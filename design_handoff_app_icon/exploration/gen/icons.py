@@ -1,0 +1,28 @@
+I = {
+"today": '<rect class="f" x="3" y="4.5" width="18" height="16.5" rx="4"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/><text x="12" y="18.4" text-anchor="middle" font-size="7.5" font-weight="800" font-family="Nunito, sans-serif" fill="currentColor" stroke="none">17</text>',
+"inbox": '<path class="f" d="M3 13.5 5.6 5.8A2 2 0 0 1 7.5 4.5h9a2 2 0 0 1 1.9 1.3L21 13.5V18a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18z"/><path d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5"/>',
+"upcoming": '<rect class="f" x="3" y="4.5" width="18" height="16.5" rx="4"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M9 15.5h6M13 13.3l2.2 2.2-2.2 2.2"/>',
+"focus": '<circle class="f" cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 2.8h4M12 2.8V6M18.3 6.6l1.3-1.3"/>',
+"smart": '<path class="f" d="M11 3.5c.7 4.2 2.3 5.8 6.5 6.5-4.2.7-5.8 2.3-6.5 6.5-.7-4.2-2.3-5.8-6.5-6.5 4.2-.7 5.8-2.3 6.5-6.5z"/><path d="M18.5 15.5v5M16 18h5"/>',
+"lists": '<rect class="f" x="2.5" y="3.5" width="19" height="17" rx="5" stroke="none"/><path d="M10 8.5h8M10 12h8M10 15.5h5"/><circle cx="6.5" cy="8.5" r=".6"/><circle cx="6.5" cy="12" r=".6"/><circle cx="6.5" cy="15.5" r=".6"/>',
+"note": '<path class="f" d="M6.5 3h7.5l5.5 5.5V19a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M13.5 3v5.5H19.5M8.5 13h7M8.5 16.5h4.5"/>',
+"ink": '<path class="f" d="M15.5 4.2a2.1 2.1 0 0 1 3 0l1.3 1.3a2.1 2.1 0 0 1 0 3L9.5 18.8 4.5 20l1.2-5z"/><path d="M13.5 6.5l4 4"/>',
+"stats": '<rect class="f" x="3.5" y="12" width="4.5" height="8.5" rx="1.6"/><rect class="f" x="9.75" y="7.5" width="4.5" height="13" rx="1.6"/><rect class="f" x="16" y="3.5" width="4.5" height="17" rx="1.6"/>',
+"search": '<circle class="f" cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/>',
+"settings": '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle class="f" cx="15" cy="7" r="2.6"/><circle class="f" cx="9" cy="17" r="2.6"/>',
+"tag": '<path class="f" d="M3 5v6.2a2 2 0 0 0 .6 1.4l7.8 7.8a2 2 0 0 0 2.8 0l6.2-6.2a2 2 0 0 0 0-2.8L12.6 3.6A2 2 0 0 0 11.2 3H5a2 2 0 0 0-2 2z"/><circle cx="7.6" cy="7.6" r=".9"/>',
+"flag": '<path class="f" d="M5 4.5h12l-2.6 4.2L17 13H5z"/><path d="M5 21V3.5"/>',
+"bell": '<path class="f" d="M6 16.5v-5.5a6 6 0 0 1 12 0v5.5l1.6 2H4.4z"/><path d="M10 21.2h4"/>',
+"add": '<circle class="f" cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+"done": '<circle class="f" cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.6"/>',
+"repeat": '<path d="M16.5 3l3 3-3 3M4.5 12v-1A5 5 0 0 1 9.5 6h10M7.5 21l-3-3 3-3M19.5 12v1a5 5 0 0 1-5 5h-10"/>',
+"image": '<rect class="f" x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 15.5l-4.5-4.5L7 20"/>',
+"trash": '<path class="f" d="M6 6.5l1 12.3A2 2 0 0 0 9 20.6h6a2 2 0 0 0 2-1.8l1-12.3z"/><path d="M4 6.5h16M9.5 6.5V4.3h5v2.2"/>',
+"home": '<path class="f" d="M3.5 10.5 12 4l8.5 6.5V19a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9.5 21v-5.5h5V21"/>',
+"calendar": '<rect class="f" x="3" y="4.5" width="18" height="16.5" rx="4"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/><circle cx="8" cy="14" r=".6"/><circle cx="12" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/><circle cx="8" cy="17.5" r=".6"/><circle cx="12" cy="17.5" r=".6"/>',
+"heading": '<path d="M5 5v14M14 5v14M5 12h9M17.5 10.5l2.5-1.5V19"/>',
+"subtask": '<rect class="f" x="3" y="3.5" width="7" height="7" rx="2.2"/><rect class="f" x="14" y="13.5" width="7" height="7" rx="2.2"/><path d="M6.5 10.5V15a2 2 0 0 0 2 2H14"/>',
+"more": '<circle cx="5.5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18.5" cy="12" r="1"/>',
+}
+def svg(name, size, color, extra=""):
+    return f'<svg class="ic" width="{size}" height="{size}" viewBox="0 0 24 24" aria-hidden="true" style="color: {color};{extra}">{I[name]}</svg>'
