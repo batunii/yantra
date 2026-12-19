@@ -588,3 +588,39 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
         db.execSQL("ALTER TABLE `event` ADD COLUMN `author` TEXT")
     }
 }
+
+/**
+ * A task remembers who added it: `node.author` from the file's `by:`, and the history's answer for
+ * every task whose line has none.
+ *
+ * The column only has to exist, as with 20→21 and 21→22: the next rebuild fills it from the files.
+ * The two tables start empty and are filled by reading the repository's history, which is where
+ * that answer lives.
+ */
+val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `node` ADD COLUMN `author` TEXT")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `task_origin` (`workspace_id` TEXT NOT NULL, `node_id` TEXT NOT NULL, " +
+                "`login` TEXT, PRIMARY KEY(`workspace_id`, `node_id`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `origin_scan` (`workspace_id` TEXT NOT NULL, `head` TEXT NOT NULL, " +
+                "PRIMARY KEY(`workspace_id`))"
+        )
+    }
+}
+
+/**
+ * In progress and focus time say whose they are: `node.started_by` from the line's `on:`, and
+ * `focus_session.by` from the log's ninth field. Both only have to exist; the next rebuild fills
+ * them from the files, which is where the answer lives.
+ *
+ * Its own number rather than folded into 23, because 23 has already run on a phone.
+ */
+val MIGRATION_23_24 = object : Migration(23, 24) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `node` ADD COLUMN `started_by` TEXT")
+        db.execSQL("ALTER TABLE `focus_session` ADD COLUMN `by` TEXT")
+    }
+}

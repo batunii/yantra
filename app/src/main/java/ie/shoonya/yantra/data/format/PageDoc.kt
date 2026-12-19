@@ -180,6 +180,31 @@ data class TaskRef(
      * again — a title, a time and this identity.
      */
     val external: ExternalRef? = null,
+    /**
+     * Who added this, as the login they were signed in with — written `by:<login>`, the token an
+     * event already uses for whose calendar it came off.
+     *
+     * Stamped once, when the line is first made, and only in a shared workspace: in Personal it is
+     * always you, and a token that can only ever say one thing is noise in a file people read. Never
+     * rewritten afterwards — editing, moving or converting a task does not change who added it.
+     * Null for every task written before this existed, and for one somebody typed by hand; those
+     * fall back to the repository's history, see [ie.shoonya.yantra.data.sync.TaskOrigins].
+     */
+    val author: String? = null,
+    /**
+     * Who is on this, as logins — written `on:<login>`, once per person.
+     *
+     * In progress is a fact about a *person*, and the file used to record it as a fact about the
+     * task: `- [~]` said somebody had picked it up, and every device reading the repository put it
+     * in its own player — so on a shared list, a teammate starting something put it in yours. Naming
+     * who lets each player carry only its own person's tasks while every list still shows the ring.
+     *
+     * A set, because two people can be on one task. Starting adds you, putting it down removes you
+     * and leaves the task in progress while anybody else is still on it, finishing clears it. Only
+     * written while the task is in progress. Empty for every `[~]` written before this, and in
+     * Personal, where it could only ever say you — both read as "whoever is looking".
+     */
+    val startedBy: List<String> = emptyList(),
     override val raw: String? = null,
 ) : Block
 

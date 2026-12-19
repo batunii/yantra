@@ -1,5 +1,8 @@
 package ie.shoonya.yantra
 
+import ie.shoonya.yantra.data.db.startedByList
+
+
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -277,7 +280,15 @@ class AppContainer(val app: Application) {
 
     private val indexer = Indexer(db)
 
-    val workspaces = Workspaces(db, indexer, device, appScope) { id, change ->
+    /** Who added each task, read out of each workspace's history — see [ie.shoonya.yantra.data.sync.TaskOrigins]. */
+    private val origins = ie.shoonya.yantra.data.sync.TaskOrigins(db, appScope)
+
+    // A task is stamped with who added it only where somebody else could be reading: Personal is
+    // yours alone, and every line in it saying so would be noise.
+    val workspaces = Workspaces(
+        db, indexer, device, appScope,
+        authorOf = { id -> if (id.isEmpty()) null else credentials.login(id) },
+    ) { id, change ->
         commits[id]?.record(change)
     }
 
@@ -334,7 +345,14 @@ class AppContainer(val app: Application) {
     val properties = PropertyRepository(db, workspaces)
     val labels = LabelRepository(db, workspaces)
     val smartLists = SmartListRepository(db, workspaces)
-    val focus = FocusRepository(db, workspaces)
+    val focus = FocusRepository(
+        db, workspaces,
+        local = app.getSharedPreferences("focus_device", android.content.Context.MODE_PRIVATE),
+        myLogins = {
+            (openWorkspaces().map { it.id } + ie.shoonya.yantra.data.sync.Credentials.ACCOUNT)
+                .mapNotNullTo(HashSet()) { credentials.login(it) }
+        },
+    )
     val ink = InkRepository(db, workspaces)
     val timer = FocusTimer(focus, appScope)
     val running = RunningTask(
@@ -359,6 +377,14 @@ class AppContainer(val app: Application) {
                 val hues = workspaceColours()
                 rows.associate { it.id to hues[it.workspaceId] }
             },
+        // Yours, or nobody's in particular: a task somebody else is on stays in the lists, with
+        // their name on it, and out of your player.
+        mine = { n ->
+            ie.shoonya.yantra.domain.isMineToPlay(
+                n.startedByList,
+                credentials.login(n.workspaceId) ?: credentials.login(ie.shoonya.yantra.data.sync.Credentials.ACCOUNT),
+            )
+        },
     )
     val reminderScheduler = ReminderScheduler(app)
     val reminders = ReminderManager(db, reminderScheduler, appScope)
@@ -456,6 +482,11 @@ class AppContainer(val app: Application) {
                     credentials.providerFor(store.id)
                 },
                 activity = network,
+                // Signed as you, so the history says who made each change — and so a task whose
+                // line has no `by:` can still be attributed from it.
+                author = { credentials.login(store.id) },
+                // Not Personal: nothing there is ever attributed, so its history is not read.
+                origins = origins.takeIf { store.id.isNotEmpty() },
             ),
         )
     }
