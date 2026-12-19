@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Night mark in Ocean: a white gate and the bright circle, for the black tile. AccentColor.OCEAN.glow.
+
+  The geometry is design_handoff_app_icon/icons/*.svg, unchanged: a 72-unit tile whose art sits
+  inside the middle 46 units. An adaptive icon is a 108dp canvas of which the launcher shows the
+  middle 72dp, so the 72 units map one to one onto that visible square — a translate of 18 and no
+  scale — which leaves every stroke inside the 66dp safe zone the launcher may mask to.
+
+  The bindu is a hole in the circle rather than a dot painted on it. The ground shows through, so
+  the centre is always exactly the tile's colour and one drawing serves every tile it sits on.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <!-- the gate: the bhupura, with soft walls -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5.2"
+            android:strokeLineJoin="round"
+            android:pathData="M16.5 22.74Q16.5 16.5 22.74 16.5L27.27 16.5Q28.98 16.5 28.98 14.79Q28.98 13.09 30.69 13.09L41.31 13.09Q43.02 13.09 43.02 14.79Q43.02 16.5 44.73 16.5L49.26 16.5Q55.5 16.5 55.5 22.74L55.5 27.27Q55.5 28.98 57.21 28.98Q58.91 28.98 58.91 30.69L58.91 41.31Q58.91 43.02 57.21 43.02Q55.5 43.02 55.5 44.73L55.5 49.26Q55.5 55.5 49.26 55.5L44.73 55.5Q43.02 55.5 43.02 57.21Q43.02 58.91 41.31 58.91L30.69 58.91Q28.98 58.91 28.98 57.21Q28.98 55.5 27.27 55.5L22.74 55.5Q16.5 55.5 16.5 49.26L16.5 44.73Q16.5 43.02 14.79 43.02Q13.09 43.02 13.09 41.31L13.09 30.69Q13.09 28.98 14.79 28.98Q16.5 28.98 16.5 27.27Z" />
+        <!-- the circle, and the bindu cut out of it -->
+        <path
+            android:fillColor="#FF00B7DA"
+            android:fillType="evenOdd"
+            android:pathData="M36,22.5a13.5,13.5 0 1,0 0,27a13.5,13.5 0 1,0 0,-27ZM36,31.8a4.2,4.2 0 1,0 0,8.4a4.2,4.2 0 1,0 0,-8.4Z" />
+    </group>
+</vector>

@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
  * there is no API to tint one from app state, and the `<monochrome>` layer is no help either
  * because on Android 13+ that is tinted from the user's wallpaper rather than from anything we
  * choose. The one supported mechanism is a set of `<activity-alias>` entries, each carrying its own
- * icon, with exactly one enabled. There are six: three colours, each as a Day and a Night icon.
+ * icon, with exactly one enabled. There are eight: four colours, each as a Day and a Night icon.
  *
  * Two rules make that safe, and both are load-bearing:
  *

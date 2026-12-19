@@ -14,8 +14,13 @@ import androidx.compose.ui.graphics.Color
  *    and they sit on the same task row as the accent. Every option here is far outside 20°–75°.
  *  - **Nothing lands on a label hue.** [ie.shoonya.yantra.data.label.LabelPalette] occupies
  *    140/190/240/290/335, so these sit in the gaps between them: rani at 356°, cobalt at 265°,
- *    emerald at 162° — each at least 21° clear. A teal tag and a teal progress arc would have said
- *    two different things in one colour.
+ *    emerald at 162°, ocean at 218° — each at least 21° clear. A teal tag and a teal progress arc
+ *    would have said two different things in one colour.
+ *
+ * Ocean was added in a gap clear of the labels and 40° from every other accent. Jamun (314°) was
+ * added beside it and taken out again by choice. The one hole left, 75°–120°, is yellow-green: tried as "mehendi", it came out olive
+ * on an icon tile, and a deeper cobalt ("midnight") was the same hue as cobalt and read as it at
+ * night. Both were left out.
  *
  * What changed from the first set is what the options are *for*. Coral, and the four tuned to its
  * weight, were chosen as inks on warm paper. These three were chosen as the app's icon — a colour
@@ -30,6 +35,11 @@ import androidx.compose.ui.graphics.Color
  * amber priority, violet on label 290 and sky on label 240. They work as icons and not as accents,
  * and the icon and the accent are one choice here.
  */
+/*
+ * Shown by their Hindi names — Neel, Rani, Panna, Firozi — while the constants keep the
+ * English ones. The constant is what is stored in preferences and what names each launcher alias
+ * (LaunchCobaltDay…), so renaming it would reset people's colour and icon; the label is only words.
+ */
 enum class AccentColor(
     val label: String,
     private val lightArgb: Long,
@@ -38,8 +48,9 @@ enum class AccentColor(
     private val glowArgb: Long,
 ) {
     RANI("Rani", 0xFFC4166F, 0xFFFF70B4, tileArgb = 0xFFDE1F84, glowArgb = 0xFFFF5CA8),
-    COBALT("Cobalt", 0xFF2456E6, 0xFF86A8FF, tileArgb = 0xFF2456E6, glowArgb = 0xFF5B8CFF),
-    EMERALD("Emerald", 0xFF067A55, 0xFF3ED6A0, tileArgb = 0xFF0E9F6E, glowArgb = 0xFF3EDDA6);
+    COBALT("Neel", 0xFF2456E6, 0xFF86A8FF, tileArgb = 0xFF2456E6, glowArgb = 0xFF5B8CFF),
+    EMERALD("Panna", 0xFF067A55, 0xFF3ED6A0, tileArgb = 0xFF0E9F6E, glowArgb = 0xFF3EDDA6),
+    OCEAN("Firozi", 0xFF007A92, 0xFF00C5EA, tileArgb = 0xFF00829C, glowArgb = 0xFF00B7DA);
 
     /** The ink for this accent in the given theme: what text, strokes and the bindu are drawn in. */
     fun ink(dark: Boolean): Color = Color(if (dark) darkArgb else lightArgb)
@@ -68,6 +79,8 @@ enum class AccentColor(
             "AZURE" to COBALT,
             "INDIGO" to COBALT,
             "ORCHID" to RANI,
+            // Briefly offered in a debug build, then withdrawn.
+            "JAMUN" to DEFAULT,
         )
 
         /** Tolerant lookup for the persisted name — an unknown value falls back to the default. */

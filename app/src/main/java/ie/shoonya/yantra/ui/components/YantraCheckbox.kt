@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -83,6 +84,9 @@ enum class TaskState { OPEN, IN_PROGRESS, DONE }
 // ---------------------------------------------------------------------------
 // Timing constants (single source of truth for the choreography)
 // ---------------------------------------------------------------------------
+
+/** No swipe in progress: one shared lambda, so a caller without a swipe passes a stable value. */
+private val NoSwipe: () -> Float = { 0f }
 
 private object Timing {
     const val FRAME_UNDRAW_MS = 280
@@ -245,8 +249,12 @@ fun YantraCheckbox(
      * finger moves, so at the moment it closes the task is started. The row itself does not move.
      * Sliding the whole row and revealing a mark behind it made the gesture about the row — a thing
      * being pushed aside — when what it is actually doing is filling in the glyph.
+     *
+     * A lambda, read only in the Canvas draw block: a swipe changes it every frame, and passing it
+     * as a plain Float recomposed this glyph and the whole row around it on each of those frames.
+     * Read in draw, a swipe only repaints the glyph.
      */
-    swipeProgress: Float = 0f,
+    swipeProgress: () -> Float = NoSwipe,
 ) {
     val context = LocalContext.current
     val reduced = remember { isReducedMotion(context) }
@@ -286,10 +294,14 @@ fun YantraCheckbox(
     /**
      * Whether the swipe that is committing has already traced the ring to full.
      *
-     * Read through [rememberUpdatedState] because the transition effect keys on `state` alone and
-     * would otherwise close over whatever the progress happened to be when the row first composed.
+     * Sampled once, in the composition where `state` changes — the same moment the old per-frame
+     * read was taken — and without observing it, so the swipe does not recompose the glyph. The
+     * transition effect keys on `state` alone and reads this when it runs.
      */
-    val tracedByHand by rememberUpdatedState(swipeProgress >= 1f)
+    val progress by rememberUpdatedState(swipeProgress)
+    val tracedByHand = remember(taskId, state) {
+        Snapshot.withoutReadObservation { progress() >= 1f }
+    }
 
     // React to state transitions with the right choreography.
     LaunchedEffect(state) {
@@ -437,8 +449,9 @@ fun YantraCheckbox(
                 // same two values, so the gesture and the state transition are the one animation
                 // seen at different speeds: your finger traces the ring, and letting go past the
                 // commit point simply leaves it drawn.
-                val ring = maxOf(ringDraw.value, swipeProgress)
-                val ringFill = maxOf(ringFillAlpha.value, 0.18f * swipeProgress)
+                val swiped = progress()
+                val ring = maxOf(ringDraw.value, swiped)
+                val ringFill = maxOf(ringFillAlpha.value, 0.18f * swiped)
                 if (ring > 0f) {
                     scale(ringScale.value) {
                         val r = s * 7.5f / 28f

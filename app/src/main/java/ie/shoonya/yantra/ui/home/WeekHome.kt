@@ -1160,7 +1160,7 @@ private fun TaskLine(
                 haptics = LocalYantraHaptics.current,
                 darkTheme = y.isDark,
                 size = 26.dp,
-                swipeProgress = (swipeX.value / commitAt).coerceIn(0f, 1f),
+                swipeProgress = { (swipeX.value / commitAt).coerceIn(0f, 1f) },
                 // Priority draws the enclosure and nothing else; a done task has none left.
                 frameTint = if (done) null else when (dress?.priority?.lowercase()) {
                     "high" -> y.overdue

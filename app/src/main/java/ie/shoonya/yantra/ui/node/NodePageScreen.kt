@@ -1591,7 +1591,7 @@ private fun PageBand(
                             haptics = LocalYantraHaptics.current,
                             darkTheme = y.isDark,
                             size = 30.dp,
-                            swipeProgress = (bandSwipe.value / bandCommit).coerceIn(0f, 1f),
+                            swipeProgress = { (bandSwipe.value / bandCommit).coerceIn(0f, 1f) },
                             modifier = Modifier.padding(top = 4.dp),
                         )
                         }
@@ -2622,7 +2622,7 @@ internal fun TextualBlockRow(
                     // Priority draws the enclosure and nothing else. A done task loses it: there is
                     // no urgency left to report, and the law keeps crimson off completion.
                     frameTint = if (child.done) null else chips.firstOrNull { it.isPriority }?.color,
-                    swipeProgress = (swipeX.value / commitAt).coerceIn(0f, 1f),
+                    swipeProgress = { (swipeX.value / commitAt).coerceIn(0f, 1f) },
                     modifier = Modifier.padding(top = 1.dp),
                 )
                 Spacer(Modifier.width(11.dp))
