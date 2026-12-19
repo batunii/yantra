@@ -31,18 +31,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 /** Theme-aware inks. Dark values are lightened steps of the same hue so
  *  hairline strokes clear 3:1 non-text contrast on dark surfaces. */
 object YantraInk {
-    val coralLight = Color(0xFFD85A30)
-    val coralDark = Color(0xFFE8865F)
     val crimsonLight = Color(0xFFA32D2D)   // high priority (task list only)
     val crimsonDark = Color(0xFFE24B4A)
-    val amberLight = Color(0xFFBA7517)     // medium priority (task list only)
+    // Deeper than the old amber on light, because the page is white now rather than cream and the
+    // old value fell under 3:1 against it as a hairline frame.
+    val amberLight = Color(0xFFB06C10)     // medium priority (task list only)
     val amberDark = Color(0xFFEF9F27)
 
-    fun coral(darkTheme: Boolean) = if (darkTheme) coralDark else coralLight
     fun crimson(darkTheme: Boolean) = if (darkTheme) crimsonDark else crimsonLight
     fun amber(darkTheme: Boolean) = if (darkTheme) amberDark else amberLight
+    // The frame's ink is the muted text grey of each theme, so a bhupura and the words beside it
+    // are demonstrably the same colour.
     fun neutral(darkTheme: Boolean) =
-        if (darkTheme) Color(0xFFB4B2A9) else Color(0xFF5F5E5A)
+        if (darkTheme) Color(0xFFA6ACB7) else Color(0xFF5B616C)
 }
 
 /** The gated square (bhupura). Pass the target size in px; the path scales

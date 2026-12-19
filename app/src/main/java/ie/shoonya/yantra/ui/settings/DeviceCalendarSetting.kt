@@ -225,7 +225,7 @@ fun DeviceCalendarSetting() {
             // reversible — "Connect again" is one tap away.
             color = y.textSecondary, fontSize = YantraType.meta, fontWeight = FontWeight.W600,
             modifier = Modifier
-                .clip(RoundedCornerShape(YantraRadius.control))
+                .clip(RoundedCornerShape(YantraRadius.key))
                 .clickable {
                     // An explicit empty choice, which is why `set` and not `clear`: clear means
                     // "ask the owning app again", and would switch the overlay straight back on.

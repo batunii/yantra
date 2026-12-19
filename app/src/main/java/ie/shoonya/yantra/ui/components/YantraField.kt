@@ -1,7 +1,6 @@
 package ie.shoonya.yantra.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,7 +49,8 @@ fun YantraField(
     enabled: Boolean = true,
 ) {
     val y = Yantra.colors
-    val shape = RoundedCornerShape(YantraRadius.panel)
+    // A field is pressed to type in, and is one line: a key, so round.
+    val shape = RoundedCornerShape(YantraRadius.key)
     val style = TextStyle(
         fontSize = YantraType.row,
         color = if (enabled) y.textPrimary else y.textMuted,
@@ -59,8 +59,9 @@ fun YantraField(
     Box(
         modifier
             .fillMaxWidth()
-            .background(y.tileWarm2, shape)
-            .border(1.dp, y.tileBorder, shape)
+            // The raised surface, so the field shows on the page and on a sheet alike, with no
+            // outline round it.
+            .background(y.tileWarm, shape)
             .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         BasicTextField(

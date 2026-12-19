@@ -178,6 +178,23 @@ class RepositoryFlowTest {
     }
 
     @Test
+    fun aLabelTypedWithASpaceIsStillALabelAfterTheFileIsRead() = runBlocking {
+        val list = nodes.create(null, NodeType.LIST, "L")
+        val task = nodes.create(list, NodeType.TASK, "Plan the trip")
+        val label = labels.getOrCreate("work trips")
+        assertEquals("work-trips", label.name)
+        labels.attach(task, label.id)
+
+        assertTrue("label missing: ${pageText(list)}", pageText(list)!!.contains("#work-trips"))
+        ws.reindexAll()
+        assertEquals("Plan the trip", db.nodeDao().byId(task)?.title)
+        assertTrue(
+            "the tag did not read back",
+            db.labelDao().forNode(task).first().single().labelId.endsWith(":label:work-trips"),
+        )
+    }
+
+    @Test
     fun aPropertyCanBeClearedAgain() = runBlocking {
         val list = nodes.create(null, NodeType.LIST, "L")
         val task = nodes.create(list, NodeType.TASK, "Loaded")
@@ -292,6 +309,30 @@ class RepositoryFlowTest {
             },
         )
         assertTrue("the label was not attached", page.contains("#home"))
+    }
+
+    @Test
+    fun aSmartListReadsTheLineItIsGivenToo() = runBlocking {
+        // The widget's quick-add on a smart list's widget goes through here. It used to file the
+        // whole sentence as the title.
+        val smart = ie.shoonya.yantra.data.repo.SmartListRepository(db, ws)
+        val home = nodes.create(null, NodeType.LIST, "Errands")
+        val rule = ie.shoonya.yantra.data.filter.Filter.All(
+            listOf(ie.shoonya.yantra.data.filter.Filter.Type(NodeType.TASK))
+        )
+        val smartId = smart.createSmartList("Everything", null, rule, emptyList(), home)
+        val def = smart.defById(smartId)!!
+
+        val id = nodes.captureIntoSmartList(def, "buy milk tomorrow !high", smart, labels, props)!!
+
+        assertEquals("buy milk", db.nodeDao().byId(id)?.title)
+        assertEquals("High", db.propertyDao().valuesForNodeOnce(id).firstOrNull {
+            it.defId == BuiltIns.PRIORITY_DEF_ID
+        }?.vText)
+        assertTrue(
+            "no due date was set",
+            db.propertyDao().valuesForNodeOnce(id).any { it.defId == BuiltIns.DUE_DEF_ID && it.vDate != null },
+        )
     }
 
     @Test

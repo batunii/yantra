@@ -19,6 +19,9 @@ import ie.shoonya.yantra.data.filter.Filter
 import ie.shoonya.yantra.data.filter.FilterCompiler
 import ie.shoonya.yantra.data.filter.completedVariant
 import ie.shoonya.yantra.data.filter.FilterJson
+import ie.shoonya.yantra.data.filter.inPlaces
+import ie.shoonya.yantra.data.filter.parseFilter
+import ie.shoonya.yantra.data.filter.workspacesAbsent
 import ie.shoonya.yantra.data.filter.SortSpec
 import ie.shoonya.yantra.data.filter.workspacesNamed
 import ie.shoonya.yantra.data.filter.deriveApplyOnCreate
@@ -72,6 +75,7 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
 
     fun topLevel() = dao.topLevel()
     fun allLists() = dao.allLists()
+    suspend fun allListsOnce() = dao.allListsOnce()
     fun children(parentId: String) = dao.children(parentId)
     suspend fun childrenOnce(parentId: String) = dao.childrenOnce(parentId)
     fun observe(id: String) = dao.observe(id)
@@ -284,6 +288,15 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
     }
 
     /**
+     * Moves a selection to the end of another list, as one operation — see [Workspaces.moveNodes].
+     *
+     * Each node takes what is indented under it, they arrive in the order they were in, and the
+     * destination may be in another workspace. Returns how many of [ids] moved.
+     */
+    suspend fun moveNodes(ids: List<String>, targetListId: String): Int =
+        ws.moveNodes(ids, targetListId)
+
+    /**
      * The event behind a node, as the block it is written as — CALENDAR_PLAN.md §28.
      *
      * Here rather than on a view model because two screens now need the same answer: the calendar,
@@ -414,7 +427,28 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         val landsIn = destination ?: inboxList()
 
         val id = create(landsIn, NodeType.TASK, parsed.title)
+        applyCaptured(id, parsed, labels, properties, zone)
+        return id
+    }
 
+    /**
+     * Writes what a line turned out to say onto a task that already exists.
+     *
+     * Split from [captureTask] because a smart list creates its task another way — through the
+     * rule's own apply-on-create — and still has to honour the same line. Two copies of these five
+     * writes already existed, one here and one in the smart list's screen, and the widget needed a
+     * third; the day one of them learned a new field the others would not have.
+     *
+     * Ordering as in [captureTask]: the task exists first, so a failure here leaves a task with
+     * less on it rather than no task.
+     */
+    suspend fun applyCaptured(
+        id: String,
+        parsed: ie.shoonya.yantra.data.capture.Captured,
+        labels: LabelRepository,
+        properties: PropertyRepository,
+        zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    ) {
         parsed.dueAt()?.let { at ->
             properties.setDue(
                 id,
@@ -425,7 +459,40 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         }
         parsed.priority?.let { properties.setValue(id, BuiltIns.PRIORITY_DEF_ID, text = it) }
         parsed.assignee?.let { properties.setValue(id, BuiltIns.ASSIGNEE_DEF_ID, text = it) }
-        parsed.labels.forEach { name -> labels.attach(id, labels.getOrCreate(name).id) }
+        // Through the same word rule the picker uses, so `#work` typed here and "work" picked there
+        // are one tag. A token that is nothing once cleaned (`#[`) is not a label.
+        parsed.labels.map(LabelCanon::wordFor).filter { it.isNotEmpty() }
+            .forEach { name -> labels.attach(id, labels.getOrCreate(name).id) }
+    }
+
+    /**
+     * Creates a task through a smart list, reading the line the way every other capture does.
+     *
+     * A smart list is a view, so the task lands in exactly one workspace — its home list's — and
+     * that is where `@name` has to be checked, whatever is on screen. The list's own apply-on-create
+     * lands first (a task added to Today is due today) and anything typed on the line overrides it,
+     * because an explicit "friday" must beat the list's default rather than lose to it.
+     *
+     * Null when the list has nowhere to put a task, or the line is nothing but tokens.
+     */
+    suspend fun captureIntoSmartList(
+        def: SmartListDefEntity,
+        text: String,
+        smartLists: SmartListRepository,
+        labels: LabelRepository,
+        properties: PropertyRepository,
+        people: ie.shoonya.yantra.data.people.People? = null,
+        zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    ): String? {
+        val homeWorkspace = def.homeParentId?.let { dao.byId(it)?.workspaceId }.orEmpty()
+        val parsed = CaptureParse.parse(
+            text,
+            people = people?.loginsFor(homeWorkspace).orEmpty(),
+            links = linkIdsFor(text),
+        )
+        if (parsed.title.isBlank()) return null
+        val id = smartLists.addTask(def, parsed.title) ?: return null
+        applyCaptured(id, parsed, labels, properties, zone)
         return id
     }
 
@@ -539,10 +606,21 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         normalizeIndents(parentId)
     }
 
-    /** Drops [node] at [toIndex] among its siblings — the commit half of a drag. */
+    /**
+     * Drops [node] at [toIndex] among its siblings — the commit half of a drag.
+     *
+     * Among the siblings **its page shows**, because that is the list the drag was made in and the
+     * only one the finger knows anything about. A task's page, and an event's, shows every line. A
+     * list shows its tasks and events and keeps anything else written on it out of sight, so there
+     * the index has to be read against those alone or the drop lands somewhere else in the file.
+     */
     suspend fun moveToIndex(node: NodeEntity, toIndex: Int) {
         val parentId = node.parentId ?: return
-        ws.writerFor(node.id).moveBlock(node.id, toIndex)
+        val document = dao.byId(parentId)?.type.let { it == NodeType.TASK || it == NodeType.EVENT }
+        ws.writerFor(node.id).moveBlock(
+            node.id, toIndex,
+            shown = if (document) null else { b -> b is TaskRef || b is EventRef },
+        )
         // A block dragged above the line it was indented under has to come back to a legal depth.
         normalizeIndents(parentId)
     }
@@ -674,18 +752,21 @@ class LabelRepository(private val db: AppDatabase, private val ws: Workspaces) {
      * wins — `#Sync` and `#sync` are one tag, spelled the way it was first written.
      */
     suspend fun getOrCreate(name: String, color: Long? = null): LabelEntity {
-        val trimmed = name.trim()
+        // A tag is one word — see [LabelCanon.wordFor]. Done here, at the only door a tag is
+        // minted through, so no screen has to remember to.
+        val trimmed = LabelCanon.wordFor(name)
+        require(trimmed.isNotEmpty()) { "a label needs a name" }
         // Any workspace's row for the name will do, as the one that speaks for it: a tag that
         // exists anywhere is reused rather than registered again beside itself.
         LabelCanon.distinct(dao.allOnce()).firstOrNull { LabelCanon.key(it.name) == LabelCanon.key(trimmed) }
             ?.let { return it }
+        // The index said no. The file is asked again, under its lock, before anything is written:
+        // the index is a moment behind a write that has not been rebuilt, and "not there yet" is
+        // how one name came to be registered twice. See [WorkspaceWriter.labelNamed].
         val store = ws.primaryStore()
-        val id = WorkspaceReconciler.idFor(store.id, trimmed)
-        ws.primary().upsertLabel(
-            LabelDef(id = id, name = trimmed, color = color ?: LabelPalette.defaultFor(trimmed))
-        )
-        return dao.byName(trimmed)
-            ?: LabelEntity(id, store.id, trimmed, color, now(), now())
+        val def = ws.primary().labelNamed(trimmed, color ?: LabelPalette.defaultFor(trimmed))
+        return dao.byName(def.name)
+            ?: LabelEntity(def.id, store.id, def.name, def.color, now(), now())
     }
 
     suspend fun attach(nodeId: String, labelId: String) {
@@ -765,7 +846,19 @@ class LabelRepository(private val db: AppDatabase, private val ws: Workspaces) {
 
 }
 
-class SmartListRepository(private val db: AppDatabase, private val ws: Workspaces) {
+class SmartListRepository(
+    private val db: AppDatabase,
+    private val ws: Workspaces,
+    /** Who "assigned to me" means on this device, asked afresh for each query. */
+    private val viewer: () -> ie.shoonya.yantra.data.filter.Viewer = { ie.shoonya.yantra.data.filter.Viewer.NONE },
+    /**
+     * The workspaces open on this device, each with its `owner/name`. A rule names a workspace by
+     * an id only the device that wrote it uses, so every rule is read through this first.
+     */
+    private val places: () -> List<ie.shoonya.yantra.data.filter.Place> = { emptyList() },
+) {
+    private fun read(def: SmartListDefEntity): Filter = parseFilter(def.filterJson).inPlaces(places())
+
     private val dao = db.smartListDao()
     private val nodeDao = db.nodeDao()
     private val propertyDao = db.propertyDao()
@@ -788,11 +881,11 @@ class SmartListRepository(private val db: AppDatabase, private val ws: Workspace
      * unaffected and still implies a workspace, because a subtree cannot cross repos.
      */
     fun query(def: SmartListDefEntity): Flow<List<NodeEntity>> {
-        val filter = FilterJson.decodeFromString(Filter.serializer(), def.filterJson)
+        val filter = read(def)
         val sort = def.sortJson
             ?.let { FilterJson.decodeFromString(ListSerializer(SortSpec.serializer()), it) }
             ?: emptyList()
-        val compiled = FilterCompiler.compile(def.scopeRootId, filter, sort, workspaceId = null)
+        val compiled = FilterCompiler.compile(def.scopeRootId, filter, sort, workspaceId = null, viewer = viewer())
         return nodeDao.rawNodeQuery(SimpleSQLiteQuery(compiled.sql, compiled.args.toTypedArray()))
     }
 
@@ -806,11 +899,9 @@ class SmartListRepository(private val db: AppDatabase, private val ws: Workspace
      * back only some of your workspaces is the ordinary way to arrive here, not an edge case — the
      * registry that lists them is device-local, so a fresh install starts with none of them.
      */
-    fun absentWorkspaces(def: SmartListDefEntity): List<String> {
-        val named = runCatching {
-            FilterJson.decodeFromString(Filter.serializer(), def.filterJson).workspacesNamed()
-        }.getOrDefault(emptySet())
-        return named.filterNot { ws.isOpen(it) }.sorted()
+    fun absentWorkspaces(def: SmartListDefEntity): List<Filter.InWorkspace> {
+        // Whatever is open counts as present even if the caller's list of places has not caught up.
+        return parseFilter(def.filterJson).workspacesAbsent(places()).filterNot { ws.isOpen(it.workspaceId) }
     }
 
     /**
@@ -820,9 +911,9 @@ class SmartListRepository(private val db: AppDatabase, private val ws: Workspace
      * [query] already returns both halves and the done ones can simply be counted.
      */
     fun queryCompleted(def: SmartListDefEntity): Flow<List<NodeEntity>>? {
-        val filter = FilterJson.decodeFromString(Filter.serializer(), def.filterJson)
+        val filter = read(def)
         val flipped = completedVariant(filter) ?: return null
-        val compiled = FilterCompiler.compile(def.scopeRootId, flipped, emptyList(), workspaceId = null)
+        val compiled = FilterCompiler.compile(def.scopeRootId, flipped, emptyList(), workspaceId = null, viewer = viewer())
         return nodeDao.rawNodeQuery(SimpleSQLiteQuery(compiled.sql, compiled.args.toTypedArray()))
     }
 

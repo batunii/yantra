@@ -162,7 +162,7 @@ internal fun MeetingHeader(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(YantraRadius.control))
+                    .clip(RoundedCornerShape(YantraRadius.key))
                     .background(y.accentFill)
                     .clickable { open(context, call.url) }
                     .padding(horizontal = 12.dp, vertical = 11.dp),

@@ -12,6 +12,8 @@ import ie.shoonya.yantra.data.label.LabelPalette
 import ie.shoonya.yantra.data.db.PropertyDefEntity
 import ie.shoonya.yantra.data.db.SmartListDefEntity
 import ie.shoonya.yantra.data.filter.Filter
+import ie.shoonya.yantra.data.filter.inPlaces
+import ie.shoonya.yantra.data.filter.summary
 import ie.shoonya.yantra.data.filter.FilterJson
 import ie.shoonya.yantra.data.filter.Op
 import ie.shoonya.yantra.ui.components.ChipData
@@ -139,10 +141,9 @@ class SmartListViewModel(
      */
     val absentWorkspaces: StateFlow<List<String>> =
         def.map { d ->
-            if (d == null) emptyList() else {
-                val names = container.openWorkspaces().associate { it.id to it.name }
-                smartLists.absentWorkspaces(d).map { names[it] ?: "an unknown workspace" }
-            }
+            // Whole sentences now, not names: a workspace known only by another phone's id has
+            // no name to give, and needs a different thing said about it.
+            if (d == null) emptyList() else ie.shoonya.yantra.data.filter.absenceNotes(smartLists.absentWorkspaces(d))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** Read side: children are computed, not stored. */
@@ -284,6 +285,34 @@ class SmartListViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     /**
+     * The rule in a few words, for the line over the view's name: "#napkin-prod", "due before
+     * friday · high". Only what picks the tasks — not where it looks or where new ones go, which
+     * are on the rules page, one tap away. Empty when the rule has nothing worth saying.
+     */
+    val brief: StateFlow<String> =
+        combine(def, properties.defs(), container.labels.byAnyId()) { d, defs, labels -> briefOf(d, defs, labels) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    private suspend fun briefOf(d: SmartListDefEntity?, defs: List<PropertyDefEntity>, labelById: Map<String, LabelEntity>): String {
+        if (d == null) return ""
+        val parts = mutableListOf<String>()
+        val filter = ie.shoonya.yantra.data.filter.parseFilter(d.filterJson)
+            .inPlaces(container.openWorkspaces().map { ie.shoonya.yantra.data.filter.Place(it.id, it.slug) })
+        val listNames = nodes.allListsOnce().associate { it.id to it.title.orEmpty().ifBlank { "Untitled" } }
+        collectParts(filter, defs.associateBy { it.id }, labelById, emptyMap(), listNames, parts)
+        return parts.asSequence()
+            .filterNot { it.startsWith("from ") }
+            .map {
+                when {
+                    it.startsWith("labelled ") -> "#" + it.removePrefix("labelled ")
+                    it.startsWith("in ") -> "~" + it.removePrefix("in ")
+                    else -> it
+                }
+            }
+            .distinct().take(3).joinToString(" · ")
+    }
+
+    /**
      * Who a typed `@` may name here — the roster of the workspace new tasks land in.
      *
      * A smart list spans repos, but a task it creates lands in exactly one: its home list's. So the
@@ -304,41 +333,9 @@ class SmartListViewModel(
     fun addTask(title: String) {
         viewModelScope.launch {
             val d = def.value ?: smartLists.defById(nodeId) ?: return@launch
-            // A smart list is a view, so the workspace a new task lands in is the one its home list
-            // is in — that is where `@name` has to be checked, and it is not necessarily the
-            // workspace of anything currently on screen.
-            val homeWorkspace = d.homeParentId?.let { nodes.byId(it)?.workspaceId }.orEmpty()
-            val parsed = ie.shoonya.yantra.data.capture.CaptureParse.parse(
-                title,
-                people = container.people.loginsFor(homeWorkspace),
-                links = nodes.linkIdsFor(title),
+            nodes.captureIntoSmartList(
+                d, title, smartLists, container.labels, container.properties, container.people,
             )
-            if (parsed.title.isBlank()) return@launch
-            // The list's own apply-on-create lands first — a task added to Today is due today — and
-            // anything typed on the line then overrides it, because an explicit "friday" must beat
-            // the list's default rather than lose to it.
-            val id = smartLists.addTask(d, parsed.title) ?: return@launch
-            applyCaptured(id, parsed)
-        }
-    }
-
-    private suspend fun applyCaptured(id: String, parsed: ie.shoonya.yantra.data.capture.Captured) {
-        parsed.dueAt()?.let { at ->
-            container.properties.setDue(
-                id,
-                at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                hasTime = parsed.time != null,
-                reminderOffsets = emptyList(),
-            )
-        }
-        parsed.priority?.let {
-            container.properties.setValue(id, ie.shoonya.yantra.data.db.BuiltIns.PRIORITY_DEF_ID, text = it)
-        }
-        parsed.assignee?.let {
-            container.properties.setValue(id, ie.shoonya.yantra.data.db.BuiltIns.ASSIGNEE_DEF_ID, text = it)
-        }
-        parsed.labels.forEach { name ->
-            container.labels.attach(id, container.labels.getOrCreate(name).id)
         }
     }
 
@@ -417,14 +414,18 @@ class SmartListViewModel(
         // Named from the workspace list, not the index: a rule may name a workspace this device
         // has since forgotten, and "from 93c907a5-…" is worse than nothing on a one-line pill.
         val wsById = container.openWorkspaces().associate { it.id to it.name }
+        // Named from the registry of lists for the same reason: a rule may name a list that has
+        // since been deleted, and the pill says "another list" rather than printing an id.
+        val listNames = nodes.allListsOnce().associate { it.id to it.title.orEmpty().ifBlank { "Untitled" } }
         val parts = mutableListOf<String>()
-        val filter = runCatching { FilterJson.decodeFromString(Filter.serializer(), d.filterJson) }.getOrNull()
-        collectParts(filter, defById, labelById, wsById, parts)
+        val filter = ie.shoonya.yantra.data.filter.parseFilter(d.filterJson).inPlaces(container.openWorkspaces().map { ie.shoonya.yantra.data.filter.Place(it.id, it.slug) })
+        collectParts(filter, defById, labelById, wsById, listNames, parts)
         val home = d.homeParentId?.let { nodes.byId(it)?.title }
-        if (home != null) parts += "lands in $home"
-        // This renders as a filter pill next to the title, not a sentence under it — keep it to
-        // the few parts that actually fit on one line.
-        return parts.take(3).joinToString(" · ")
+        // A sentence, not a pill: what it gathers, then where a new task goes. Each thing once —
+        // two any-ofs of the same shape said the same words twice.
+        val gathers = parts.distinct().joinToString(", ").replaceFirstChar { it.uppercase() }
+        val lands = home?.let { "New tasks go to $it." }
+        return listOfNotNull(gathers.takeIf { it.isNotBlank() }?.let { "$it." }, lands).joinToString(" ")
     }
 
     private fun collectParts(
@@ -432,33 +433,45 @@ class SmartListViewModel(
         defs: Map<String, PropertyDefEntity>,
         labels: Map<String, LabelEntity>,
         workspaces: Map<String, String>,
+        lists: Map<String, String>,
         out: MutableList<String>,
     ) {
         when (f) {
             null -> Unit
-            is Filter.All -> f.filters.forEach { collectParts(it, defs, labels, workspaces, out) }
-            is Filter.AnyOf -> out += "${f.filters.size} rules"
-            is Filter.Not -> out += "1 exclusion"
+            is Filter.All -> f.filters.forEach { collectParts(it, defs, labels, workspaces, lists, out) }
+            is Filter.AnyOf -> f.summary { workspaces[it.workspaceId] ?: it.slug }?.let { out += it }
+                // One clause in brackets is that clause.
+                ?: f.filters.forEach { collectParts(it, defs, labels, workspaces, lists, out) }
+            is Filter.Not -> out += "with one exception"
             // "open tasks" is the default reading of a task list — only the unusual case is worth
             // the pill's one line.
             is Filter.Done -> if (f.value) out += "completed"
             is Filter.InProgress -> out += if (f.value) "started" else "not started"
             is Filter.Type -> Unit
-            is Filter.HasLabel -> out += "label: ${labels[f.labelId]?.name ?: "?"}"
-            is Filter.InWorkspace -> out += "from ${workspaces[f.workspaceId] ?: "another workspace"}"
+            is Filter.HasLabel -> out += "labelled ${labels[f.labelId]?.name ?: "with a removed label"}"
+            is Filter.InWorkspace -> out += "from ${workspaces[f.workspaceId] ?: f.slug ?: "another workspace"}"
+            is Filter.InList -> out += "in ${lists[f.listId] ?: "another list"}"
+            is Filter.Title -> out += (if (f.not) "without " else "") + "\"${f.contains}\""
+            is Filter.HasSubtasks -> out += if (f.value) "has subtasks" else "no subtasks"
+            is Filter.IsSubtask -> out += if (f.value) "subtasks" else "not subtasks"
+            is Filter.TimeSpent -> out += "time spent"
+            // Said, because the view is showing more than its rule asks for and should not look sure.
+            is Filter.Unknown -> out += "needs a newer Yantra"
             is Filter.Prop -> {
                 val name = defs[f.defId]?.name ?: "property"
                 val op = when (f.op) {
-                    Op.EQ -> "="
-                    Op.NEQ -> "≠"
-                    Op.LT -> "<"
-                    Op.LTE -> "≤"
-                    Op.GT -> ">"
-                    Op.GTE -> "≥"
+                    Op.EQ -> "is"
+                    Op.NEQ -> "is not"
+                    Op.LT -> "before"
+                    Op.LTE -> "on or before"
+                    Op.GT -> "after"
+                    Op.GTE -> "on or after"
                     Op.IS_SET -> "is set"
                     Op.NOT_SET -> "is not set"
                 }
                 val value = when {
+                    f.me -> "me"
+                    f.day != null -> ie.shoonya.yantra.data.filter.dayWords(f.day)
                     f.dateRel != null -> "today"
                     f.text != null -> f.text
                     f.number != null -> f.number.toString()
@@ -466,7 +479,7 @@ class SmartListViewModel(
                     f.bool != null -> f.bool.toString()
                     else -> ""
                 }
-                out += listOf(name, op, value).filter { it.isNotBlank() }.joinToString(" ")
+                out += listOf(name.lowercase(), op, value).filter { it.isNotBlank() }.joinToString(" ")
             }
         }
     }

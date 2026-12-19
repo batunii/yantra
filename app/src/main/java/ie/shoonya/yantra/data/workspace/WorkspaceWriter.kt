@@ -2,6 +2,9 @@ package ie.shoonya.yantra.data.workspace
 
 import ie.shoonya.yantra.data.db.AppDatabase
 import ie.shoonya.yantra.data.db.NodeType
+import ie.shoonya.yantra.data.format.BlockRuns
+import ie.shoonya.yantra.data.label.LabelCanon
+import ie.shoonya.yantra.data.label.LabelRegistry
 import ie.shoonya.yantra.data.format.EventRef
 import ie.shoonya.yantra.data.format.Block
 import ie.shoonya.yantra.data.format.Bullet
@@ -39,10 +42,14 @@ import java.util.UUID
  * line, so changing any of them rewrites the parent's page and nothing else. Only creating,
  * deleting and re-homing touch two.
  */
-class WorkspaceWriter(
+class WorkspaceWriter internal constructor(
     private val store: WorkspaceStore,
-    private val db: AppDatabase,
-    private val indexer: Indexer,
+    /**
+     * The index, as the two things a write asks of it — see [IndexPort]. Room in the app; in a unit
+     * test, the same answers read straight off the files, which is what lets the write path be
+     * exercised on a plain JVM at all.
+     */
+    private val index: IndexPort,
     private val device: String? = null,
     /**
      * Where a deferred index rebuild runs. Null rebuilds inline after every write, which is what
@@ -62,6 +69,17 @@ class WorkspaceWriter(
      */
     private val onChange: (Change) -> Unit = {},
 ) {
+    /** The app's constructor: the index is Room, filled by [indexer]. */
+    constructor(
+        store: WorkspaceStore,
+        db: AppDatabase,
+        indexer: Indexer,
+        device: String? = null,
+        scope: kotlinx.coroutines.CoroutineScope? = null,
+        author: () -> String? = { null },
+        onChange: (Change) -> Unit = {},
+    ) : this(store, RoomIndex(db, indexer), device, scope, author, onChange)
+
     /** The login this writer stamps with, or null where it stamps nothing — see [author]. */
     fun signedIn(): String? = author()
 
@@ -91,7 +109,7 @@ class WorkspaceWriter(
     private fun newId(): String = UUID.randomUUID().toString()
 
     /** Rebuilds the index from disk. Returns anything the workspace could not resolve. */
-    suspend fun reindex(): List<String> = withContext(Dispatchers.IO) { indexer.rebuild(store) }
+    suspend fun reindex(): List<String> = withContext(Dispatchers.IO) { index.rebuild(store) }
 
     private var pendingIndex: kotlinx.coroutines.Job? = null
     private var indexOwed = false
@@ -119,7 +137,7 @@ class WorkspaceWriter(
             pendingIndex?.cancel()
             pendingIndex = null
             indexOwed = false
-            indexer.rebuild(store)
+            index.rebuild(store)
             return
         }
         indexOwed = true
@@ -130,7 +148,7 @@ class WorkspaceWriter(
             // before this runs.
             locked {
                 if (indexOwed) {
-                    indexer.rebuild(store)
+                    index.rebuild(store)
                     indexOwed = false
                 }
             }
@@ -147,7 +165,7 @@ class WorkspaceWriter(
         pendingIndex?.cancel()
         locked {
             if (indexOwed) {
-                indexer.rebuild(store)
+                index.rebuild(store)
                 indexOwed = false
             }
         }
@@ -210,7 +228,7 @@ class WorkspaceWriter(
      */
     private suspend fun ensurePage(id: String) {
         if (store.pageFile(id).exists()) return
-        val row = db.nodeDao().byId(id) ?: return
+        val row = index.node(id) ?: return
         store.writePage(
             PageDoc(
                 id = id, type = row.type, parent = row.parentId,
@@ -245,7 +263,7 @@ class WorkspaceWriter(
         ensurePage(pageId)
         val page = loadPage(pageId) ?: return@locked ""
         val block = blockOf(type, id, title.orEmpty(), indent, author = author())
-        val at = page.blocks.indexOfFirst { blockIdOf(it, page.id, page.blocks) == afterId }
+        val at = indexOfBlock(page, afterId)
         val blocks = page.blocks.toMutableList()
         if (afterId != null && at >= 0) blocks.add(at + 1, block) else blocks += block
 
@@ -269,7 +287,7 @@ class WorkspaceWriter(
             ensurePage(pageId)
             val page = loadPage(pageId) ?: return@locked ""
             val block = event.copy(id = id, raw = null)
-            val at = page.blocks.indexOfFirst { blockIdOf(it, page.id, page.blocks) == afterId }
+            val at = indexOfBlock(page, afterId)
             val blocks = page.blocks.toMutableList()
             if (afterId != null && at >= 0) blocks.add(at + 1, block) else blocks += block
 
@@ -309,16 +327,27 @@ class WorkspaceWriter(
         transform: (TaskRef) -> TaskRef,
     ) = editBlock(nodeId, change) { if (it is TaskRef) transform(it) else it }
 
-    /** Moves a block to [toIndex] among its siblings, which is what reordering *is* in this format. */
-    suspend fun moveBlock(nodeId: String, toIndex: Int) {
+    /**
+     * Moves a block to [toIndex] among its siblings, which is what reordering *is* in this format —
+     * and everything indented under it goes with it, see [BlockRuns].
+     *
+     * [shown], when the caller's [toIndex] was counted among only some of the page's lines — see
+     * [BlockRuns.slotAmong]. Answered here, against the file under the lock, and not by the caller
+     * against the index: the index is what the screen was drawn from, but the file is what moves.
+     *
+     * [Change.STRUCTURAL], as [refreshIndex] has always said a move is. It was passed as a plain
+     * edit, whose rebuild waits for typing to stop — and for that long the index went on describing
+     * the page as it had been. A block the format does not name is known by its line number, so
+     * every such id on the page named a different line than it had a moment before, and whatever
+     * acted on the ids a screen was still holding acted on the wrong one.
+     */
+    suspend fun moveBlock(nodeId: String, toIndex: Int, shown: ((Block) -> Boolean)? = null) {
         val home = homePageOf(nodeId) ?: return
-        editPage(home) { page ->
-            val from = page.blocks.indexOfFirst { i -> blockIdOf(i, page.id, page.blocks) == nodeId }
+        editPage(home, Change.STRUCTURAL) { page ->
+            val from = indexOfBlock(page, nodeId)
             if (from < 0) return@editPage page
-            val blocks = page.blocks.toMutableList()
-            val moved = blocks.removeAt(from)
-            blocks.add(toIndex.coerceIn(0, blocks.size), moved)
-            page.copy(blocks = blocks)
+            val to = if (shown == null) toIndex else BlockRuns.slotAmong(page.blocks, from, toIndex, shown)
+            page.copy(blocks = BlockRuns.move(page.blocks, from, to))
         }
     }
 
@@ -394,17 +423,18 @@ class WorkspaceWriter(
     suspend fun peekLine(nodeId: String): Block? = locked {
         val home = homePageOf(nodeId) ?: return@locked null
         val page = loadPage(home) ?: return@locked null
-        page.blocks.firstOrNull { blockIdOf(it, page.id, page.blocks) == nodeId }
+        page.blocks.getOrNull(indexOfBlock(page, nodeId))
     }
 
     /** Removes the line, once somebody else holds a copy. True when there was one to remove. */
     suspend fun dropLine(nodeId: String): Boolean = locked {
         val home = homePageOf(nodeId) ?: return@locked false
         val page = loadPage(home) ?: return@locked false
-        if (page.blocks.none { blockIdOf(it, page.id, page.blocks) == nodeId }) return@locked false
+        val at = indexOfBlock(page, nodeId)
+        if (at < 0) return@locked false
         store.writePage(
             page.copy(
-                blocks = page.blocks.filterNot { blockIdOf(it, page.id, page.blocks) == nodeId },
+                blocks = page.blocks.filterIndexed { i, _ -> i != at },
                 modifiedAt = Instant.ofEpochMilli(now()), device = device,
             )
         )
@@ -446,6 +476,142 @@ class WorkspaceWriter(
         onChange(Change.STRUCTURAL)
     }
 
+    // ---- several lines at once ----
+
+    /**
+     * Moves several lines to the end of another page of this workspace, as one thing.
+     *
+     * For "these twenty tasks should have been a list of their own". Doing that with [reparent]
+     * twenty times is twenty writes of the page they are leaving, twenty of the page they are
+     * going to, twenty index rebuilds and twenty commits — and a failure at the ninth leaves the
+     * job half done with nothing to say which half.
+     *
+     * **Each line takes what is indented under it** ([BlockRuns.end]), which [reparent] does not:
+     * nesting on a page is indentation and nothing else, so a parent that leaves without its
+     * subtasks has not been moved, it has been taken apart. A line that is asked for and is
+     * already travelling under another is not moved twice.
+     *
+     * **They arrive in the order they were in.** Lines from one page keep that page's order,
+     * whatever order they were ticked in; if they come from several pages, the pages follow one
+     * another in the order [nodeIds] first names them. Each run is set flush left — the line it was
+     * indented under may not have come — and keeps its own shape below that.
+     *
+     * **Every file is written once**: the destination, then the pages the moved lines own (their
+     * `parent`), then each page that lost lines. In that order so that being killed part-way
+     * leaves a line in two places rather than in none; a duplicate can be deleted, and a task that
+     * is on no page cannot be found to be put back. One index rebuild and one commit at the end.
+     *
+     * Lines already on [targetId] stay where they are, and so does anything [targetId] is itself
+     * inside — a page cannot be moved into its own contents. Returns how many lines were asked
+     * for and moved, not counting what travelled under them.
+     */
+    suspend fun moveLines(nodeIds: List<String>, targetId: String): Int = locked {
+        val picked = pick(nodeIds, targetId)
+        if (picked.isEmpty()) return@locked 0
+        appendLines(picked.flatMap { it.lines }, targetId)
+        picked.forEach { strike(it) }
+        refreshIndex(Change.STRUCTURAL)
+        onChange(Change.STRUCTURAL)
+        picked.sumOf { it.heads }
+    }
+
+    /**
+     * What [moveLines] would carry, without carrying it. The first half of a move to another
+     * workspace, which has to copy files across between reading the lines and removing them.
+     */
+    suspend fun peekLines(nodeIds: List<String>, targetId: String? = null): List<Block> =
+        locked { pick(nodeIds, targetId).flatMap { it.lines } }
+
+    /** Puts [blocks] at the end of [parentId] in one write. The receiving half of a move across. */
+    suspend fun putLines(blocks: List<Block>, parentId: String) = locked {
+        if (blocks.isEmpty()) return@locked
+        appendLines(blocks, parentId)
+        refreshIndex(Change.STRUCTURAL)
+        onChange(Change.STRUCTURAL)
+    }
+
+    /**
+     * Takes the lines [peekLines] reported off their pages, and removes the files they own — after
+     * the other workspace has its copies. One write per page that loses a line.
+     */
+    suspend fun dropLines(nodeIds: List<String>): Int = locked {
+        val picked = pick(nodeIds, null)
+        if (picked.isEmpty()) return@locked 0
+        picked.forEach { strike(it) }
+        picked.flatMap { it.lines }.forEach { b ->
+            when (b) {
+                is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                is InkRef -> store.deletePage(b.id)
+                is ImageRef -> if (!store.isAhead) store.imageFile(b.uri).delete()
+                else -> Unit
+            }
+        }
+        refreshIndex(Change.STRUCTURAL)
+        onChange(Change.STRUCTURAL)
+        picked.sumOf { it.heads }
+    }
+
+    /** The lines leaving one page: where they are on it, and what they look like set flush left. */
+    private class Leaving(val page: PageDoc, val at: Set<Int>, val lines: List<Block>, val heads: Int)
+
+    private suspend fun pick(nodeIds: List<String>, targetId: String?): List<Leaving> {
+        // A page cannot go inside itself: the destination, and everything it sits within, stays.
+        val pinned = HashSet<String>()
+        var up = targetId
+        while (up != null && pinned.add(up)) up = index.node(up)?.parentId
+
+        val byPage = LinkedHashMap<String, MutableList<String>>()
+        nodeIds.distinct().forEach { id ->
+            if (id in pinned) return@forEach
+            val home = homePageOf(id) ?: return@forEach
+            if (home != targetId) byPage.getOrPut(home) { ArrayList() } += id
+        }
+        return byPage.mapNotNull { (home, ids) ->
+            val page = loadPage(home) ?: return@mapNotNull null
+            val at = java.util.TreeSet<Int>()
+            val lines = ArrayList<Block>()
+            var heads = 0
+            // In the page's order, so a line already inside a run that is going is seen as such.
+            ids.map { indexOfBlock(page, it) }.filter { it >= 0 }.sorted().forEach { from ->
+                heads++
+                if (from in at) return@forEach
+                val base = page.blocks[from].indent
+                for (i in from until BlockRuns.end(page.blocks, from)) {
+                    at += i
+                    lines += withIndent(page.blocks[i], page.blocks[i].indent - base)
+                }
+            }
+            if (at.isEmpty()) null else Leaving(page, at, lines, heads)
+        }
+    }
+
+    private suspend fun appendLines(blocks: List<Block>, parentId: String) {
+        // The new home may be a task that has never held anything and so has no file yet.
+        ensurePage(parentId)
+        val stamp = Instant.ofEpochMilli(now())
+        loadPage(parentId)?.let { p ->
+            store.writePage(p.copy(blocks = p.blocks + blocks, modifiedAt = stamp, device = device))
+        }
+        blocks.forEach { b ->
+            val id = (b as? TaskRef)?.id ?: (b as? EventRef)?.id ?: return@forEach
+            if (id.isEmpty()) return@forEach
+            loadPage(id)?.let { store.writePage(it.copy(parent = parentId, modifiedAt = stamp, device = device)) }
+        }
+    }
+
+    private fun strike(leaving: Leaving) {
+        // Read again rather than written from what was read before: the pages the lines own have
+        // been written since, and one of them may be this very page's neighbour in the cache.
+        val page = loadPage(leaving.page.id) ?: return
+        store.writePage(
+            page.copy(
+                blocks = page.blocks.filterIndexed { i, _ -> i !in leaving.at },
+                modifiedAt = Instant.ofEpochMilli(now()), device = device,
+            )
+        )
+    }
+
     suspend fun reparent(nodeId: String, newParent: String?) = locked {
         val old = homePageOf(nodeId)
         val page = loadPage(nodeId)
@@ -453,10 +619,11 @@ class WorkspaceWriter(
 
         if (old != null) {
             loadPage(old)?.let { p ->
-                line = p.blocks.firstOrNull { blockIdOf(it, p.id, p.blocks) == nodeId }
+                val at = indexOfBlock(p, nodeId)
+                line = p.blocks.getOrNull(at)
                 store.writePage(
                     p.copy(
-                        blocks = p.blocks.filterNot { blockIdOf(it, p.id, p.blocks) == nodeId },
+                        blocks = p.blocks.filterIndexed { i, _ -> i != at },
                         modifiedAt = Instant.ofEpochMilli(now()), device = device,
                     )
                 )
@@ -523,7 +690,10 @@ class WorkspaceWriter(
         // the id is returned so the caller can follow the caret to it.
         val minted = if (type == NodeType.TASK || type == NodeType.INK) newId() else nodeId
         var settled = nodeId
-        editBlock(nodeId) { b ->
+        // Structural when the line is about to be known by a different id: until the index has been
+        // rebuilt the screen is holding a row whose id no longer names anything on the page, and
+        // every keystroke sent to it is dropped without a word.
+        editBlock(nodeId, if (minted != nodeId) Change.STRUCTURAL else Change.EDIT) { b ->
             val text = when (b) {
                 is TaskRef -> b.title
                 is Heading -> b.text
@@ -608,7 +778,7 @@ class WorkspaceWriter(
      * reindex would leave half-applied and looking broken.
      */
     suspend fun deleteLabel(name: String): Int = locked {
-        val matches = { it: String -> it.equals(name, ignoreCase = true) }
+        val matches = { it: String -> LabelCanon.key(it) == LabelCanon.key(name) }
         store.writeLabels(store.readLabels().filterNot { matches(it.name) })
 
         var stripped = 0
@@ -643,14 +813,43 @@ class WorkspaceWriter(
         // learned to write to the workspace that owns the label have exactly that shape, so they
         // are tidied the first time anything here writes rather than being left to keep losing the
         // argument differently on each rebuild.
-        val kept = store.readLabels().filterNot {
-            it.id == label.id || it.name.equals(label.name, ignoreCase = true)
-        }
-        store.writeLabels(kept + label)
+        //
+        // In place, and under this workspace's id for the name whatever id the caller brought: a
+        // recolour used to move the entry to the end of the file, and to keep a foreign id if it
+        // was handed one.
+        val key = LabelCanon.key(label.name)
+        val mine = label.copy(id = WorkspaceReconciler.idFor(store.id, key))
+        val had = LabelRegistry.merged(store.id, store.readLabels())
+        val at = had.indexOfFirst { LabelCanon.key(it.name) == key }
+        // The spelling stays the one the tag was first written with; only the colour is news.
+        store.writeLabels(
+            if (at < 0) had + mine
+            else had.toMutableList().also { it[at] = mine.copy(name = had[at].name) }
+        )
         // A renamed or recoloured label is visible on every chip carrying it; deferring would leave
         // the old colour on screen for no reason anyone could see.
         refreshIndex(Change.STRUCTURAL)
         onChange(Change.EDIT)
+    }
+
+    /**
+     * The workspace's label called [name], made if there is none.
+     *
+     * **Asked of the file, under the lock**, which is the only place the answer is certain. The
+     * repository asks the index first, and the index is a moment behind any write that has not
+     * been rebuilt yet: two tags made in quick succession, or one made on a registry the index
+     * has not caught up with, were each "not there yet" and each written. A name that is already
+     * in the registry comes back as it is — its spelling, its colour — and [color] is ignored,
+     * because making a label that exists is not a request to repaint it.
+     */
+    suspend fun labelNamed(name: String, color: Long?): LabelDef = locked {
+        val had = LabelRegistry.merged(store.id, store.readLabels())
+        LabelRegistry.find(had, name)?.let { return@locked it }
+        val made = LabelDef(WorkspaceReconciler.idFor(store.id, LabelCanon.key(name)), name.trim(), color)
+        store.writeLabels(had + made)
+        refreshIndex(Change.STRUCTURAL)
+        onChange(Change.EDIT)
+        made
     }
 
     /** One line, appended. Never rewritten — that is what keeps two offline devices from colliding. */
@@ -786,13 +985,13 @@ class WorkspaceWriter(
 
     /** True when anything beneath [taskId] is still open. Read from the index, which is a fine map. */
     private suspend fun hasUnfinishedChildren(taskId: String): Boolean =
-        db.nodeDao().childrenOnce(taskId).any { !it.done }
+        index.children(taskId).any { !it.done }
 
     // ---- helpers ----
 
     /** Which page holds this node's line. The index is a fine lookup even though files are truth. */
     private suspend fun homePageOf(nodeId: String): String? =
-        db.nodeDao().byId(nodeId)?.parentId
+        index.node(nodeId)?.parentId
 
     private fun blockOf(type: String, id: String, text: String, indent: Int, author: String? = null): Block = when (type) {
         NodeType.TASK -> TaskRef(id = id, title = text, indent = indent, author = author)
@@ -811,6 +1010,20 @@ class WorkspaceWriter(
      * files an event under `s1` while every edit looks for it at `page~3`, and nothing that goes
      * through [editBlock] ever finds one.
      */
+    /**
+     * Where on [page] the block known as [nodeId] sits, or -1.
+     *
+     * By position, never by `indexOf`. That is equality, and two blank paragraphs — or two bullets
+     * that say the same thing, or the same picture twice — are equal: the lower one was looked up
+     * as the upper one, its own id matched nothing, and whatever was being asked for quietly did
+     * not happen, or happened at the bottom of the page instead.
+     */
+    private fun indexOfBlock(page: PageDoc, nodeId: String?): Int {
+        if (nodeId == null) return -1
+        page.blocks.forEachIndexed { i, b -> if (blockIdOf(b, page.id, page.blocks, i) == nodeId) return i }
+        return -1
+    }
+
     private fun blockIdOf(b: Block, pageId: String, all: List<Block>, index: Int = -1): String =
         when (b) {
             is TaskRef -> b.id.ifEmpty { PageMapper.blockId(pageId, if (index >= 0) index else all.indexOf(b)) }

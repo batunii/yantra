@@ -9,22 +9,26 @@ import ie.shoonya.yantra.ui.components.YantraInk
  * Yantra's palette, governed by the colour law of the design language (see YantraGlyph.kt):
  *
  *     neutral         = structure   (frames, tracks, grounds, text)
- *     coral           = the user's own effort  (engagement, sessions, bindu, ink strike, done)
+ *     the accent      = the user's own effort  (engagement, sessions, bindu, ink strike, done)
  *     crimson / amber = the world   (priority — task-list frames only)
  *     gray            = rest        (break arc)
  *
  * Each hue lives on exactly one layer, and that is why this file contains no hue engine. The
  * palette used to be derived from one hue the user picked, every role rotating together. Under the
- * law that cannot hold: coral does not mean "accent", it means *your effort* — rotating everything
- * would let effort be rendered in the priority hue and the layers would stop being readable.
+ * law that cannot hold: the accent does not mean "decoration", it means *your effort* — rotating
+ * everything would let effort be rendered in the priority hue and the layers would stop being
+ * readable.
  *
- * What the user may choose is which ink owns the effort layer, from the closed set in
+ * What the user may choose is which colour owns the effort layer, from the closed set in
  * [AccentColor] — none of which can enter the priority band. Crimson and amber never move, the
  * grounds never move, and only lightness follows the mode.
  *
- * What survives from the old engine is [oklch] and the discipline behind it: the grounds and inks
- * are still fixed-lightness OKLCH steps, now on a single warm neutral, so paper reads as paper and
- * coral is the only warm thing on it with anything to say.
+ * **The ground is neutral now, and that is a decision rather than a default.** It was a warm cream
+ * with a coral ink on it, and both were retired together: the pair read as a house style borrowed
+ * from somewhere else, and a tinted page argues with whichever of three colours the user picked.
+ * White and a blue-black hold any of them. The greys are fixed values rather than OKLCH steps of
+ * one hue because each was chosen against a contrast floor — every text grey here is at least
+ * 4.5:1 on its page — and a formula would have had to be checked against that floor anyway.
  */
 @Immutable
 data class YantraColors(
@@ -38,14 +42,14 @@ data class YantraColors(
     val railBg: Color,
     val hairline: Color,
     val tileBorder: Color,
-    val accent: Color,          // coral: the user's own effort
+    val accent: Color,          // the user's own effort, in the chosen colour
     val accentText: Color,
     val accentGlow: Color,
     val accentEyebrow: Color,
     val accentFill: Color,
     val accentBorder: Color,
     val accentChipBg: Color,
-    val onAccent: Color,        // ink on solid coral
+    val onAccent: Color,        // ink on a solid accent
     val textPrimary: Color,
     val textSecondary: Color,
     val textMuted: Color,
@@ -60,8 +64,9 @@ data class YantraColors(
     val overdueChipBg: Color,
     val warning: Color,
     val warningChipBg: Color,
-    // Completion is the user's own effort, so it is coral — never green. Green would open a fifth
-    // hue layer that the law has no room for, and would disagree with the bindu the glyph draws.
+    // Completion is the user's own effort, so it is the accent — never a separate "success" green.
+    // That would open a fifth hue layer the law has no room for, and would disagree with the bindu
+    // the glyph draws. (Emerald, when it is the accent, is green because it is the accent.)
     val success: Color,
     val successChipBg: Color,
     /**
@@ -75,6 +80,16 @@ data class YantraColors(
     val secondaryButton: Color,
     val inkPaper: Color,
     val inkPageSep: Color,
+    /**
+     * The add key, which is the app icon's own tile — see [IconStyle].
+     *
+     * Day: the colour tile with a white plus. Night: the black tile with the plus in the icon's
+     * bright circle colour. [keyEdge] is a hairline that only exists where a black key would
+     * otherwise vanish into a dark page.
+     */
+    val keyTile: Color,
+    val keyPlus: Color,
+    val keyEdge: Color,
 )
 
 enum class ThemeMode { SYSTEM, DARK, OLED, LIGHT }
@@ -84,61 +99,67 @@ fun ThemeMode.resolve(systemDark: Boolean): ThemeMode =
     if (this == ThemeMode.SYSTEM) (if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT) else this
 
 /**
- * The one warm neutral everything structural is built from. Warm rather than blue-grey because the
- * design language is a pen on paper: coral ink has to sit on something that could plausibly hold it.
- */
-private const val PAPER_HUE = 80f
-
-/**
- * Build the palette for a [mode] and an [accent].
+ * Build the palette for a [mode], an [accent] and an [iconStyle].
  *
- * [accent] moves only the effort layer — crimson and amber stay pinned, and the grounds stay the
- * one warm neutral. This is not the old hue engine coming back: that rotated every role together,
- * which is what let effort be painted in the priority hue. See [AccentColor].
+ * [accent] moves only the effort layer — crimson and amber stay pinned, and the grounds stay
+ * neutral. This is not the old hue engine coming back: that rotated every role together, which is
+ * what let effort be painted in the priority hue. See [AccentColor].
+ *
+ * [iconStyle] reaches exactly three values, the add key's, and nothing else: the icon is not a
+ * theme.
  */
-fun yantraColors(mode: ThemeMode, accent: AccentColor = AccentColor.CORAL): YantraColors {
+fun yantraColors(
+    mode: ThemeMode,
+    accent: AccentColor = AccentColor.DEFAULT,
+    iconStyle: IconStyle = IconStyle.DEFAULT,
+): YantraColors {
     @Suppress("NAME_SHADOWING") val mode = if (mode == ThemeMode.SYSTEM) ThemeMode.DARK else mode
     val light = mode == ThemeMode.LIGHT
     val oled = mode == ThemeMode.OLED
 
-    // Grounds — warm paper on light, warm graphite on dark. Chroma stays under 0.01 so the ground
-    // never competes with coral; it only keeps it from looking like ink on a screen.
+    // Grounds. White, and a blue-black that is dark without being a hole in the screen. OLED keeps
+    // its true black for anyone already on it, with the surfaces stepped down to match.
     val page = when (mode) {
         ThemeMode.OLED -> Color.Black
-        ThemeMode.LIGHT -> oklch(0.972f, 0.006f, PAPER_HUE)
-        else -> oklch(0.171f, 0.005f, PAPER_HUE)
+        ThemeMode.LIGHT -> Color.White
+        else -> Color(0xFF101216)
     }
+    // A card on a white page has to be the darker of the two, or it has no edge at all; on a dark
+    // page it is the lighter. Same role, opposite direction.
     val surface = when (mode) {
-        ThemeMode.OLED -> oklch(0.188f, 0.006f, PAPER_HUE)
-        ThemeMode.LIGHT -> oklch(0.995f, 0.003f, PAPER_HUE)
-        else -> oklch(0.216f, 0.007f, PAPER_HUE)
+        ThemeMode.OLED -> Color(0xFF14161A)
+        ThemeMode.LIGHT -> Color(0xFFF5F6F8)
+        else -> Color(0xFF181B20)
     }
     val surfaceHigh = when (mode) {
-        ThemeMode.OLED -> oklch(0.232f, 0.008f, PAPER_HUE)
-        ThemeMode.LIGHT -> oklch(0.958f, 0.007f, PAPER_HUE)
-        else -> oklch(0.257f, 0.009f, PAPER_HUE)
+        ThemeMode.OLED -> Color(0xFF1C1F24)
+        ThemeMode.LIGHT -> Color(0xFFECEEF2)
+        else -> Color(0xFF20242A)
     }
     val rail = when (mode) {
-        ThemeMode.OLED -> oklch(0.102f, 0.005f, PAPER_HUE)
-        ThemeMode.LIGHT -> oklch(0.935f, 0.007f, PAPER_HUE)
-        else -> oklch(0.137f, 0.005f, PAPER_HUE)
+        ThemeMode.OLED -> Color(0xFF08090B)
+        ThemeMode.LIGHT -> Color(0xFFF3F4F6)
+        else -> Color(0xFF0C0E11)
     }
 
-    // Inks — the structure layer. These are the same warm neutrals the glyph strokes with, so a
-    // bhupura frame and the text beside it are demonstrably the same colour.
-    val ink = if (light) oklch(0.26f, 0.012f, PAPER_HUE) else oklch(0.948f, 0.005f, PAPER_HUE)
-    val secondary = if (light) oklch(0.44f, 0.011f, PAPER_HUE) else oklch(0.735f, 0.008f, PAPER_HUE)
-    val muted = if (light) oklch(0.545f, 0.010f, PAPER_HUE) else oklch(0.638f, 0.009f, PAPER_HUE)
-    val dim = if (light) oklch(0.655f, 0.009f, PAPER_HUE) else oklch(0.510f, 0.010f, PAPER_HUE)
+    // Inks — the structure layer. Four steps, and the bottom two are the ones with a floor under
+    // them: muted and dim are both at least 4.5:1 on the page in each theme, so nothing set in
+    // either is below what small text needs.
+    val ink = if (light) Color(0xFF15171C) else Color(0xFFF2F3F6)
+    val secondary = if (light) Color(0xFF3D424B) else Color(0xFFCDD1D8)
+    val muted = if (light) Color(0xFF5B616C) else Color(0xFFA6ACB7)
+    val dim = if (light) Color(0xFF6E7480) else Color(0xFF8A909B)
 
     // The effort ink is whichever accent is chosen; crimson and amber come from the glyph's own
     // inks and are never chosen, because the world does not take requests. One definition each, so
     // a drawn glyph and a themed surface can never disagree.
-    val coral = accent.ink(!light)
+    val effort = accent.ink(!light)
     val crimson = YantraInk.crimson(!light)
     val amber = YantraInk.amber(!light)
     // The frame's neutral, straight from the design language.
     val frame = YantraInk.neutral(!light)
+
+    val night = iconStyle == IconStyle.NIGHT
 
     return YantraColors(
         isDark = !light,
@@ -149,37 +170,42 @@ fun yantraColors(mode: ThemeMode, accent: AccentColor = AccentColor.CORAL): Yant
         tileWarm2 = surface,
         cardBg = surface,
         railBg = rail,
-        hairline = ink.copy(alpha = 0.085f),
-        tileBorder = ink.copy(alpha = 0.105f),
-        accent = coral,
-        accentText = coral,
+        hairline = ink.copy(alpha = 0.10f),
+        tileBorder = ink.copy(alpha = 0.12f),
+        accent = effort,
+        accentText = effort,
         // No glow: a lit accent is texture, and the motion law's sibling is that nothing radiates
-        // at rest either. This stays coral so old call sites read as plain coral.
-        accentGlow = coral,
-        accentEyebrow = if (light) coral.copy(alpha = 0.85f) else coral,
-        accentFill = coral.copy(alpha = if (light) 0.12f else 0.15f),
-        accentBorder = coral.copy(alpha = 0.44f),
-        accentChipBg = coral.copy(alpha = if (light) 0.15f else 0.20f),
-        onAccent = if (light) Color.White else oklch(0.16f, 0.010f, PAPER_HUE),
+        // at rest either. This stays the plain accent so old call sites read as the accent.
+        accentGlow = effort,
+        accentEyebrow = effort,
+        accentFill = effort.copy(alpha = if (light) 0.11f else 0.18f),
+        accentBorder = effort.copy(alpha = 0.45f),
+        accentChipBg = effort.copy(alpha = if (light) 0.15f else 0.20f),
+        // What sits on a solid accent: white on the light theme's deeper inks, the page itself on
+        // the dark theme's brighter ones.
+        onAccent = if (light) Color.White else Color(0xFF101216),
         textPrimary = ink,
         textSecondary = secondary,
         textMuted = muted,
         textDim = dim,
         checkOutline = frame,
-        due = coral,
-        dueText = coral,
-        dueChipBg = coral.copy(alpha = 0.14f),
-        neutralChipBg = ink.copy(alpha = if (light) 0.055f else 0.07f),
+        due = effort,
+        dueText = effort,
+        dueChipBg = effort.copy(alpha = 0.14f),
+        neutralChipBg = ink.copy(alpha = if (light) 0.06f else 0.09f),
         overdue = crimson,
         overdueChipBg = crimson.copy(alpha = if (light) 0.13f else 0.16f),
         warning = amber,
         warningChipBg = amber.copy(alpha = if (light) 0.13f else 0.16f),
-        success = coral,
-        successChipBg = coral.copy(alpha = if (light) 0.13f else 0.16f),
-        startedWash = coral.copy(alpha = if (light) 0.09f else 0.12f),
+        success = effort,
+        successChipBg = effort.copy(alpha = if (light) 0.13f else 0.16f),
+        startedWash = effort.copy(alpha = if (light) 0.09f else 0.12f),
         secondaryButton = surfaceHigh,
-        inkPaper = if (light) Color.White else if (oled) Color.Black else oklch(0.152f, 0.005f, PAPER_HUE),
+        inkPaper = if (light) Color.White else if (oled) Color.Black else Color(0xFF0C0E11),
         inkPageSep = ink.copy(alpha = 0.095f),
+        keyTile = if (night) NightTile else accent.tile,
+        keyPlus = if (night) accent.glow else Color.White,
+        keyEdge = if (night && !light) ink.copy(alpha = 0.16f) else Color.Transparent,
     )
 }
 

@@ -1,7 +1,9 @@
 package ie.shoonya.yantra
 
 import ie.shoonya.yantra.data.db.SittingSpan
+import ie.shoonya.yantra.domain.FocusTimer
 import ie.shoonya.yantra.domain.RunningTask
+import ie.shoonya.yantra.domain.sessionClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,7 +89,7 @@ class RunningStackTest {
             sittings = listOf(sitting("other", 1_000, 3_000)),
         )
         assertEquals(listOf("timed", "other"), bar.map { it.nodeId })
-        assertEquals(42, bar.first().elapsedSecs)
+        assertEquals(42, bar.first().readingSecs)
     }
 
     @Test
@@ -104,5 +106,37 @@ class RunningStackTest {
         val bar = stack(started = listOf("a" to "a", "b" to "b", "c" to "c"))
         assertEquals(listOf("a", "b", "c"), bar.map { it.nodeId })
         assertTrue(bar.none { it.scheduled })
+    }
+
+    private fun session(planned: Int, remaining: Int, elapsed: Int) = FocusTimer.State(
+        sessionId = "s", nodeId = "t", nodeTitle = "t",
+        plannedSecs = planned, remainingSecs = remaining, elapsedSecs = elapsed, isRunning = true,
+    )
+
+    /**
+     * The bar and the focus screen it opens read one session, so they read one number.
+     *
+     * The bar was handed `elapsedSecs` whatever the instrument was, so a forty-minute commitment
+     * twelve minutes in said 12:00 on the bar and 28:00 on the screen.
+     */
+    @Test
+    fun `a committed session reads what is left, as the focus screen does`() {
+        val s = session(planned = 40 * 60, remaining = 28 * 60, elapsed = 12 * 60)
+        assertEquals(28 * 60, s.readingSecs)
+        val bar = stack(started = listOf("t" to "t"), timing = "t" to s.readingSecs)
+        assertEquals(28 * 60, bar.single().readingSecs)
+    }
+
+    @Test
+    fun `an open session reads what has been given`() {
+        assertEquals(12 * 60, session(planned = 0, remaining = 0, elapsed = 12 * 60).readingSecs)
+    }
+
+    /** The screen formatted `%d:%02d`, so an open session past an hour read 90:00 beside the bar's 1:30:00. */
+    @Test
+    fun `past an hour the clock grows an hours field`() {
+        java.util.Locale.setDefault(java.util.Locale.US)
+        assertEquals("1:30:00", sessionClock(90 * 60))
+        assertEquals("12:00", sessionClock(12 * 60))
     }
 }

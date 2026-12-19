@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +48,10 @@ import ie.shoonya.yantra.App
 import ie.shoonya.yantra.data.db.BuiltIns
 import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.db.PropertyDefEntity
+import ie.shoonya.yantra.data.people.assignableLogins
 import ie.shoonya.yantra.data.repo.SelectOption
+import ie.shoonya.yantra.ui.components.rememberCaptureHighlight
+import kotlinx.coroutines.flow.map
 import ie.shoonya.yantra.ui.components.selectConfig
 import ie.shoonya.yantra.ui.theme.SuperTasksTheme
 import ie.shoonya.yantra.ui.theme.Yantra
@@ -82,22 +86,32 @@ class QuickAddActivity : ComponentActivity() {
         val theme = loadThemeController(this)
         val targetNode = intent.getStringExtra(EXTRA_TARGET_NODE)
         val targetIsSmart = intent.getBooleanExtra(EXTRA_TARGET_IS_SMART, false)
+        val target = QuickAddTarget.of(targetNode, targetIsSmart)
+        // Every route reads the line as typing — see [file]. A target that has since been deleted
+        // answers null and the line goes to the Inbox instead of being lost.
+        val capture = object : QuickAddCapture {
+            override suspend fun intoInbox(text: String) =
+                container.nodes.captureTask(null, text, container.labels, container.properties, container.people)
+
+            override suspend fun intoList(listId: String, text: String) =
+                container.nodes.byId(listId)?.let {
+                    container.nodes.captureTask(listId, text, container.labels, container.properties, container.people)
+                }
+
+            override suspend fun intoSmartList(smartListId: String, text: String) =
+                container.smartLists.defById(smartListId)?.let { def ->
+                    container.nodes.captureIntoSmartList(
+                        def, text, container.smartLists, container.labels, container.properties, container.people,
+                    )
+                }
+        }
 
         fun save(title: String, dueToday: Boolean, priority: String?, priorityDef: PropertyDefEntity?) {
             val trimmed = title.trim()
             if (trimmed.isNotEmpty()) {
                 // appScope: outlives this activity, which finishes immediately.
                 container.appScope.launch {
-                    val newId: String? = when {
-                        targetNode == null ->
-                            container.nodes.captureTask(null, trimmed, container.labels, container.properties, container.people)
-                        // Smart list: addTask applies the list's apply-on-create values
-                        // (e.g. Today stamps Due = today); stale target falls back to Inbox.
-                        targetIsSmart -> container.smartLists.defById(targetNode)
-                            ?.let { container.smartLists.addTask(it, trimmed) }
-                            ?: container.nodes.quickCaptureToInbox(trimmed)
-                        else -> container.nodes.create(targetNode, NodeType.TASK, trimmed)
-                    }
+                    val newId: String? = capture.file(target, trimmed)
                     if (newId != null) {
                         // Applied after creation so a smart list's own apply-on-create values
                         // land first and an explicit chip choice wins over them.
@@ -131,6 +145,27 @@ class QuickAddActivity : ComponentActivity() {
                 // the button you pressed instead of the place the task goes.
                 var destination by remember { mutableStateOf("Inbox") }
                 val focus = remember { FocusRequester() }
+                // What the line is read against, so what it tints is what the commit will do. The
+                // same four inputs the app's capture bar hands the same highlighter: nothing the
+                // grammar understands may leave the title without the field having said so first.
+                val allLabels by remember { container.labels.all() }.collectAsState(initial = emptyList())
+                val listNames by remember {
+                    container.nodes.allLists().map { rows ->
+                        rows.filter { it.type == NodeType.LIST }.mapNotNull { it.title }
+                    }
+                }.collectAsState(initial = emptyList())
+                var people by remember { mutableStateOf<List<String>>(emptyList()) }
+                LaunchedEffect(Unit) {
+                    people = assignableLogins(
+                        personal = container.people.loginsFor(""),
+                        shared = container.openWorkspaces()
+                            .filter { it.id.isNotEmpty() }
+                            .map { container.people.loginsFor(it.id) },
+                    )
+                }
+                var linkIds by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+                LaunchedEffect(text) { linkIds = container.nodes.linkIdsFor(text) }
+                val highlight = rememberCaptureHighlight(allLabels, listNames, people, linkIds)
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 LaunchedEffect(Unit) {
                     val resolved = when {
@@ -174,6 +209,8 @@ class QuickAddActivity : ComponentActivity() {
                                 fontWeight = FontWeight.W500,
                             ),
                             cursorBrush = SolidColor(y.accent),
+                            // A date or tag typed here leaves the title, so say so as it is typed.
+                            visualTransformation = highlight,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { send() }),
                             modifier = Modifier.fillMaxWidth().focusRequester(focus),

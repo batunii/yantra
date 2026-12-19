@@ -70,6 +70,8 @@ enum class YantraMark {
     Delete,
     Calendar,
     Stats,
+    /** Finding something. The ring of [Ring], smaller, with a handle. */
+    Search,
     Settings,
     /** A task you have taken up. Used by the now player's deck counter and the strata. */
     Ring,
@@ -340,6 +342,11 @@ fun DrawScope.drawMark(mark: YantraMark, color: Color) {
             dot(18f, 8f, 2.4f)
             dot(10f, 14f, 2.4f)
             dot(19f, 20f, 2.4f)
+        }
+
+        YantraMark.Search -> {
+            ring(12.5f, 12.5f, 7.5f)
+            line(18f, 18f, 24f, 24f)
         }
 
         YantraMark.Ring -> ring(14f, 14f, 9f)

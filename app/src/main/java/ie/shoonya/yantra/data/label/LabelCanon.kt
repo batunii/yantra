@@ -19,6 +19,30 @@ import ie.shoonya.yantra.data.workspace.WorkspaceReconciler
  */
 object LabelCanon {
 
+    /**
+     * What a typed name becomes as a tag: one word, which is the only thing a tag can be in a file.
+     *
+     * A tag is written `#word` at the end of a task's line and read back by splitting on spaces, so
+     * `#work trips` is the tag `work` and a title that ends in `trips` — and since the scan runs
+     * right to left and stops at the first word that is not a token, it is not even that: it is no
+     * tag at all and a title with `#work trips` printed on the end of it. A name with a space typed
+     * into the label box was therefore registered, attached, written, and gone on the next reindex.
+     *
+     * Spaces become hyphens rather than the name being refused, because somebody typing "work trips"
+     * means a tag and the nearest tag there is is `work-trips`; the picker shows the word it will
+     * make before it makes it. Leading `#` is dropped because the box is already about tags, and
+     * brackets because a `]]` closes a link and is never read as part of a token.
+     *
+     * Empty when nothing usable is left, which callers treat as "no label".
+     */
+    fun wordFor(typed: String): String =
+        typed.trim().trimStart('#')
+            .filterNot { it == '[' || it == ']' }
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .joinToString("-")
+
     /** What makes two labels the same tag: the name, ignoring case and stray whitespace. */
     fun key(name: String): String = name.trim().lowercase()
 

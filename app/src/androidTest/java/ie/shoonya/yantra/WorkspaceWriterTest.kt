@@ -172,6 +172,22 @@ class WorkspaceWriterTest {
     }
 
     @Test
+    fun reorderingAParentCarriesTheLinesIndentedUnderIt() = runBlocking {
+        val list = writer.createTopLevel(NodeType.LIST, "L")
+        val a = writer.addBlock(list, NodeType.TASK, "a")
+        val a1 = writer.addBlock(list, NodeType.TASK, "a1")
+        writer.addBlock(list, NodeType.TASK, "b")
+        writer.editBlock(a1) { (it as ie.shoonya.yantra.data.format.TaskRef).copy(indent = 1) }
+
+        writer.moveBlock(a, 2)
+
+        val blocks = PageCodec.decode(pageText(list)).blocks
+            .filterIsInstance<ie.shoonya.yantra.data.format.TaskRef>()
+        assertEquals(listOf("b", "a", "a1"), blocks.map { it.title })
+        assertEquals("a1 stayed under a", listOf(0, 0, 1), blocks.map { it.indent })
+    }
+
+    @Test
     fun removingATaskTakesItsLineItsPageAndItsInk() = runBlocking {
         val list = writer.createTopLevel(NodeType.LIST, "L")
         val task = writer.addBlock(list, NodeType.TASK, "doomed")

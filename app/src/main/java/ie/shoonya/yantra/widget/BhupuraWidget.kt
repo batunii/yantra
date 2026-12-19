@@ -264,7 +264,7 @@ private fun Clock(state: FocusTimer.State, side: androidx.compose.ui.unit.Dp) {
             setViewVisibility(R.id.focus_clock_frozen, android.view.View.VISIBLE)
             setTextViewText(
                 R.id.focus_clock_frozen,
-                sessionClock(if (state.isOpen) state.elapsedSecs else state.remainingSecs),
+                sessionClock(state.readingSecs),
             )
         }
     }

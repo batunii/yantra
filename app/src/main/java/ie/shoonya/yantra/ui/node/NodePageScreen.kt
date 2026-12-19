@@ -65,6 +65,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import ie.shoonya.yantra.ui.components.DoneSectionHeader
+import ie.shoonya.yantra.ui.components.appendWhere
 import ie.shoonya.yantra.ui.components.rememberSettledSections
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -136,6 +137,7 @@ import ie.shoonya.yantra.data.db.SystemKey
 import ie.shoonya.yantra.ui.Routes
 import ie.shoonya.yantra.ui.smart.Origin
 import ie.shoonya.yantra.domain.FocusTimer
+import ie.shoonya.yantra.domain.sessionClock
 import ie.shoonya.yantra.ui.components.ChipData
 import ie.shoonya.yantra.ui.components.ChipStatus
 import ie.shoonya.yantra.ui.components.chipStyleFor
@@ -154,6 +156,7 @@ import ie.shoonya.yantra.ui.components.LocalLinkResolver
 import ie.shoonya.yantra.ui.components.inlineAnnotated
 import ie.shoonya.yantra.ui.components.ListGroupRow
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
+import ie.shoonya.yantra.ui.components.appendWhere
 import ie.shoonya.yantra.ui.components.NavCircle
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.RAIL_WIDTH
@@ -841,9 +844,10 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         // index came back, recomposed every visible row down to its text field. Now a row whose
         // values are unchanged skips.
         @Composable
-        fun LazyItemScope.PageBlock(child: NodeEntity) {
+        fun LazyItemScope.PageBlock(child: NodeEntity, join: WashJoin = WashJoin.NONE) {
             PageRow(
                 child = child,
+                washJoin = join,
                 lifted = drag.id == child.id,
                 anyDrag = drag.id != null,
                 active = child.id == activeBlockId,
@@ -911,15 +915,15 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     else Modifier.fillMaxWidth()
                 )
                 .nestedScroll(headerScroll),
-            // A list card is inset like a card; a document runs to the page edge, with its start
-            // inset living inside each block's drag gutter so nothing shifts sideways.
-            contentPadding = if (isDocument) {
-                PaddingValues(start = 2.dp, end = PAGE_MARGIN, top = 8.dp, bottom = 8.dp)
-            } else {
-                PaddingValues(horizontal = PAGE_MARGIN, vertical = 10.dp)
-            },
+            // A list and a document are laid out alike now that a list's rows are lines and not
+            // cards: both run to the page edge, with the start inset living inside each block's
+            // drag gutter so nothing shifts sideways and a task sits at the same place on either.
+            contentPadding = PaddingValues(start = 2.dp, end = PAGE_MARGIN, top = 8.dp, bottom = 8.dp),
         ) {
-            items(todoRows, key = { it.id }) { child -> PageBlock(child) }
+            // Started rows that sit next to each other share one wash, so two in a row read as one
+            // group rather than two pills pinched together at the seam.
+            val joins = washJoins(todoRows)
+            items(todoRows, key = { it.id }) { child -> PageBlock(child, joins[child.id] ?: WashJoin.NONE) }
 
             // Collapsed until asked for: what is left is the list, what is finished is the
             // receipt, and the count on the header is usually the whole of what you wanted.
@@ -1368,8 +1372,10 @@ private fun PageBand(
     Column(
         Modifier
             .fillMaxWidth()
-            // Plain rounded edge; see the note on the smart view's band.
-            .background(y.band, RoundedCornerShape(bottomStart = YantraRadius.sheet, bottomEnd = YantraRadius.sheet))
+            // On the page, like what is under it. It was a band of its own colour with a rounded
+            // foot — a box above the list. The page's name is the large word here, and that and
+            // the space under it are what say where the header ends.
+            .background(y.page)
             .statusBarsPadding()
             .padding(horizontal = PAGE_MARGIN)
             .padding(top = 10.dp, bottom = if (collapsed) 10.dp else 22.dp),
@@ -1449,7 +1455,7 @@ private fun PageBand(
                     // It shows what the focus screen shows: a countdown reports what is left, a
                     // stopwatch what has been given. Two surfaces reading the same session must not
                     // disagree about the number on it.
-                    val shown = if (live.isOpen) live.elapsedSecs else live.remainingSecs
+                    val shown = live.readingSecs
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(YantraRadius.card))
@@ -1461,7 +1467,7 @@ private fun PageBand(
                     ) {
                         YantraIcon(YantraMark.Focus, tint = y.accent, contentDescription = "Open the running session")
                         Text(
-                            "%d:%02d".format(shown / 60, shown % 60),
+                            sessionClock(shown),
                             fontFamily = YantraMono,
                             fontSize = YantraType.section,
                             fontWeight = FontWeight.W700,
@@ -1650,12 +1656,10 @@ private fun PageBand(
                 }
 
                 if (!isTask && metaTotal > 0) {
-                    Text(
-                        "$metaDone of $metaTotal done",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = y.textMuted,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
+                    // How far along, as a thing you can see at a glance and a few words for the
+                    // rest. The bar fills on a soft spring when you finish something, so ticking
+                    // a task off visibly moves the list forward — a small reward, said once.
+                    ListProgress(done = metaDone, total = metaTotal, modifier = Modifier.padding(top = 14.dp))
                 }
 
                 properties()
@@ -1754,6 +1758,7 @@ private fun LazyItemScope.PageRow(
     vm: NodePageViewModel,
     actions: PageRowActions,
     addedBy: String? = null,
+    washJoin: WashJoin = WashJoin.NONE,
 ) {
     val y = Yantra.colors
     // Tasks, sketches and images are carried; prose is not. A handle on every paragraph
@@ -1873,6 +1878,7 @@ private fun LazyItemScope.PageRow(
         // Completion supersedes it and the repository clears the flag, so a finished
         // task never arrives here still lit.
         started = child.inProgress,
+        join = washJoin,
     ) {
     BlockRow(
         child = child,
@@ -1975,6 +1981,9 @@ private fun BlockRow(
  */
 private val BLOCK_GUTTER = 30.dp
 
+/** How far before a row's glyph its wash begins — enough that the glyph is not against its edge. */
+private val WASH_LEAD = 10.dp
+
 /**
  * Where prose starts.
  *
@@ -2006,13 +2015,33 @@ private fun Wrapper(
      * happens to have.
      */
     started: Boolean,
+    join: WashJoin = WashJoin.NONE,
     content: @Composable () -> Unit,
 ) {
     val y = Yantra.colors
     if (grouped) {
-        ListGroupRow(started = started) {
-            Box(Modifier.padding(start = inset, end = 4.dp)) { content() }
-        }
+        // The wash starts WASH_LEAD before the glyph rather than at the row's own edge. The row
+        // reaches almost to the screen's edge on the left (the drag gutter lives there) and stops at
+        // the page margin on the right, so a wash on the whole row sat lopsided: flush left, inset
+        // right. Starting it inside the gutter puts the same margin on both sides; the gutter is
+        // still the whole strip, for the thumb.
+        Box(
+            Modifier
+                .padding(start = (inset - WASH_LEAD).coerceAtLeast(0.dp))
+                .then(
+                    if (started) Modifier.background(
+                        y.startedWash,
+                        RoundedCornerShape(
+                            topStart = if (join.above) 0.dp else YantraRadius.control,
+                            topEnd = if (join.above) 0.dp else YantraRadius.control,
+                            bottomStart = if (join.below) 0.dp else YantraRadius.control,
+                            bottomEnd = if (join.below) 0.dp else YantraRadius.control,
+                        ),
+                    )
+                    else Modifier
+                )
+                .padding(start = WASH_LEAD.coerceAtMost(inset), end = 4.dp)
+        ) { content() }
     } else {
         Box(
             Modifier
@@ -2798,7 +2827,14 @@ internal fun TextualBlockRow(
                     if (childCount > 0) {
                         Text("$childCount", fontSize = YantraType.section, fontWeight = FontWeight.W600, color = y.textMuted)
                     }
-                    YantraIcon(YantraMark.Forward, tint = if (childCount > 0) y.textMuted else y.textDim, contentDescription = "Open as page")
+                    // Quiet unless there is something inside: a column of full-size arrows down the
+                    // right edge of every list was the loudest thing on the page.
+                    YantraIcon(
+                        YantraMark.Forward,
+                        size = 16.dp,
+                        tint = if (childCount > 0) y.textMuted else y.textDim.copy(alpha = 0.55f),
+                        contentDescription = "Open as page",
+                    )
                 }
             }
         }
@@ -2853,10 +2889,10 @@ internal fun TextualBlockRow(
                 // thing that should pay when the line runs out of room.
                 plan.place?.let { place ->
                     sep()
-                    // The list's own colour — the same one its mark wears on Home. The repository
-                    // is the spine at the row's leading edge, not a second meaning for this word.
-                    val ink = place.hue?.let { Color(LabelPalette.display(it, y.isDark).toInt()) }
-                    withStyle(SpanStyle(color = ink ?: y.textDim)) { append(place.text) }
+                    // The repository's dot and the list in the quiet ink — WhereMark, the one way
+                    // every screen says where a task lives.
+                    val dot = place.hue?.let { Color(LabelPalette.display(it, y.isDark).toInt()) }
+                    appendWhere(place.text, dot, y.textMuted)
                 }
             }
             // Drawn only when it has something to say. A row with nothing left to add gave its
@@ -2935,7 +2971,7 @@ private fun InkBlockRow(
                             Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(4.dp)
-                                .clip(RoundedCornerShape(YantraRadius.control))
+                                .clip(RoundedCornerShape(YantraRadius.key))
                                 .background(y.cardBg.copy(alpha = 0.85f))
                                 .clickable {
                                     collapsed = !collapsed
@@ -3098,7 +3134,7 @@ private fun BlockTypeBar(
 @Composable
 private fun DangerChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val y = Yantra.colors
-    val shape = RoundedCornerShape(YantraRadius.control)
+    val shape = RoundedCornerShape(YantraRadius.key)
     Row(
         modifier
             .background(y.overdueChipBg, shape)
@@ -3258,5 +3294,64 @@ private fun TaskRail(
                 }
             }
         }
+    }
+}
+
+
+/** How much of a list is done: "5 to go" and a thin bar in the accent that fills as things finish. */
+@Composable
+private fun ListProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val y = Yantra.colors
+    val left = (total - done).coerceAtLeast(0)
+    val fraction by animateFloatAsState(
+        targetValue = if (total == 0) 0f else done.toFloat() / total,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.8f,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+        ),
+        label = "listProgress",
+    )
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            if (left == 0) "All done" else "$left to go · $done of $total done",
+            fontSize = YantraType.meta,
+            fontWeight = FontWeight.W500,
+            color = if (left == 0) y.accentText else y.textMuted,
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth(0.42f)
+                .height(4.dp)
+                .clip(RoundedCornerShape(YantraRadius.pill))
+                .background(y.neutralChipBg),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(YantraRadius.pill))
+                    .background(y.accent),
+            )
+        }
+    }
+}
+
+
+/** Whether a started row's wash runs on into the row above and the row below — see [washJoins]. */
+data class WashJoin(val above: Boolean, val below: Boolean) {
+    companion object { val NONE = WashJoin(false, false) }
+}
+
+/**
+ * For each started row, whether its neighbours are started too. A run of them is drawn as one wash,
+ * square where they meet and round only at the run's two ends.
+ */
+fun washJoins(rows: List<NodeEntity>): Map<String, WashJoin> = buildMap {
+    rows.forEachIndexed { i, n ->
+        if (!n.inProgress) return@forEachIndexed
+        val above = rows.getOrNull(i - 1)?.let { it.inProgress && it.indent == n.indent } == true
+        val below = rows.getOrNull(i + 1)?.let { it.inProgress && it.indent == n.indent } == true
+        if (above || below) put(n.id, WashJoin(above, below))
     }
 }

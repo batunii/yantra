@@ -63,7 +63,7 @@ val LocalRowContext = staticCompositionLocalOf {
     RowContext(Salience.grammar(ViewContext(null, singleWorkspace = true)), Expected.NONE)
 }
 
-/** The list name is the one run that is not a chip: it keeps its own hue, unlerped, as today. */
+/** Where the task lives: the list's name, and the repository's hue for its dot — see WhereMark. */
 data class PlaceRun(val text: String, val hue: Long?)
 
 /**
@@ -192,7 +192,7 @@ fun planRow(
     // needs no second test for "the page you are standing in".
     val place = origin?.list
         ?.takeIf { Field.OriginList in grammar.subLine }
-        ?.let { PlaceRun(it, origin.listHue) }
+        ?.let { PlaceRun(it, origin.workspaceHue) }
 
     return MetaPlan(
         // A **timed** row draws no slot: its trailing slot is already a clock, and two answers to

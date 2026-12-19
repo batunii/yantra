@@ -54,6 +54,19 @@ class FocusTimer(
 
         /** What to report as "given" — the same number for either instrument. */
         fun actualOrElapsed(): Int = elapsedSecs
+
+        /**
+         * The number a clock for this session should read, on every surface that draws one.
+         *
+         * A countdown reports what is left and a stopwatch what has been given, and there is only
+         * one right answer per instrument. It was written out as `if (isOpen) elapsedSecs else
+         * remainingSecs` in the focus screen, the task page, the sketch page, the notification and
+         * both widgets — and left out of the one place that was not a copy of that line, the
+         * now-playing bar, which read [elapsedSecs] for a committed session too. So a forty-minute
+         * commitment showed 12:00 on the bar and 28:00 on the screen it opened, both honest, about
+         * the same session. A rule that lives in six places is a rule one of them can forget.
+         */
+        val readingSecs: Int get() = if (isOpen) elapsedSecs else remainingSecs
     }
 
     /**

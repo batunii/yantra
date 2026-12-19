@@ -76,6 +76,7 @@ import ie.shoonya.yantra.ui.components.durationLabel
 import ie.shoonya.yantra.ui.Routes
 import ie.shoonya.yantra.ui.container
 import ie.shoonya.yantra.domain.FocusTimer
+import ie.shoonya.yantra.domain.sessionClock
 import ie.shoonya.yantra.domain.TimingRequest
 import ie.shoonya.yantra.ui.theme.Yantra
 import kotlinx.coroutines.flow.SharingStarted
@@ -584,7 +585,7 @@ private fun WeekReviewPanel(
             // The session, named, directly under the arc that is drawing it. Mono here and nowhere
             // else on this page: this is the one number being watched rather than reported.
             Text(
-                "%d:%02d".format(live.elapsedSecs / 60, live.elapsedSecs % 60),
+                sessionClock(live.readingSecs),
                 fontFamily = YantraMono,
                 fontSize = YantraType.row,
                 fontWeight = FontWeight.W700,

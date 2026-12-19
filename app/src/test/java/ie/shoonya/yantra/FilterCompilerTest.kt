@@ -217,4 +217,72 @@ class FilterCompilerTest {
         val q = FilterCompiler.compile(null, Filter.HasLabel(":label:Extra"))
         assertTrue(q.args.contains("extra"))
     }
+
+    // ---- a clause that asks which list a task is in ----
+
+    @Test
+    fun `a list clause matches the whole subtree of that list, bound once`() {
+        val q = FilterCompiler.compile(null, Filter.InList("list-1"))
+        assertTrue(q.sql.contains("n.id IN (WITH RECURSIVE in_list(id)"))
+        assertTrue(q.sql.contains("c.parent_id = l.id"))
+        assertTrue(q.sql.contains("deleted_at IS NULL"))
+        assertEquals(listOf<Any>("list-1"), q.args)
+        assertEquals(q.sql.count { it == '?' }, q.args.size)
+    }
+
+    @Test
+    fun `a list clause composes with an OR, a NOT and a fence`() {
+        val f = Filter.All(
+            listOf(
+                Filter.Type("task"),
+                Filter.AnyOf(listOf(Filter.InList("a"), Filter.InList("b"))),
+                Filter.Not(Filter.InList("c")),
+            )
+        )
+        // A rule that is also fenced carries two recursive queries: the fence's own `subtree` and
+        // each clause's `in_list`. Their names differing is what lets both stand.
+        val q = FilterCompiler.compile("root", f)
+        assertTrue(q.sql.contains("WITH RECURSIVE subtree"))
+        assertTrue(q.sql.contains(" OR "))
+        assertTrue(q.sql.contains("NOT (n.id IN"))
+        assertEquals(listOf<Any>("root", "task", "a", "b", "c"), q.args)
+        assertEquals(q.sql.count { it == '?' }, q.args.size)
+    }
+
+    @Test
+    fun `a list clause survives the round trip through the stored rule`() {
+        val f = Filter.All(listOf(Filter.Type("task"), Filter.InList("list-1")))
+        val json = FilterJson.encodeToString(Filter.serializer(), f)
+        assertTrue(json.contains("in_list"))
+        assertEquals(f, FilterJson.decodeFromString(Filter.serializer(), json))
+    }
+
+    // ---- a row stays where it was ----
+
+    /**
+     * Ties are the ordinary case: `created_at` is the page's modified time, so every task on a page
+     * shares it, and a Today list is a column of identical due dates. Without a last word the order
+     * among them is storage order, which an edit changes.
+     */
+    @Test
+    fun `every query ends in a total order`() {
+        val sorts = listOf(
+            emptyList(),
+            listOf(SortSpec(by = SortBy.CREATED, desc = true)),
+            listOf(SortSpec(by = SortBy.PROP_DATE, defId = "due")),
+            listOf(SortSpec(by = SortBy.TITLE)),
+        )
+        sorts.forEach { sort ->
+            val q = FilterCompiler.compile(null, filter, sort)
+            assertTrue(q.sql, q.sql.endsWith(", n.parent_id, n.rank, n.id"))
+            assertEquals(q.sql.count { it == '?' }, q.args.size)
+        }
+    }
+
+    @Test
+    fun `the tiebreak comes after what the list sorts by, never before`() {
+        val q = FilterCompiler.compile(null, filter, listOf(SortSpec(by = SortBy.CREATED, desc = true)))
+        val order = q.sql.substringAfter("ORDER BY ")
+        assertTrue(order, order.startsWith("n.in_progress DESC, n.created_at DESC, n.parent_id"))
+    }
 }

@@ -394,7 +394,7 @@ private fun SessionContent(state: FocusTimer.State, m: FocusMetrics) {
             setViewVisibility(R.id.focus_clock_frozen, android.view.View.VISIBLE)
             setTextViewText(
                 R.id.focus_clock_frozen,
-                sessionClock(if (state.isOpen) state.elapsedSecs else state.remainingSecs),
+                sessionClock(state.readingSecs),
             )
         }
     }

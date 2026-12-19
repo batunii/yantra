@@ -97,6 +97,9 @@ data class SittingSpan(
     fun covers(at: Long): Boolean = at >= startUtc && at < endUtc
 }
 
+/** One text property on one node — see [PropertyDao.textValues]. */
+data class NodeText(val nodeId: String, val value: String)
+
 /** A task with a due date, for the calendar to draw beside the events. */
 data class DueRow(
     val nodeId: String,
@@ -422,7 +425,7 @@ interface NodeDao {
     )
     fun childCountsFor(parentIds: List<String>): Flow<List<SubtreeTaskCount>>
 
-    @RawQuery(observedEntities = [NodeEntity::class, PropertyValueEntity::class, NodeLabelEntity::class])
+    @RawQuery(observedEntities = [NodeEntity::class, PropertyValueEntity::class, NodeLabelEntity::class, FocusSessionEntity::class])
     fun rawNodeQuery(query: SupportSQLiteQuery): Flow<List<NodeEntity>>
 }
 
@@ -557,6 +560,19 @@ interface PropertyDao {
         """
     )
     fun railTasks(dueDefId: String, deadlineDefId: String): Flow<List<RailTask>>
+
+    /**
+     * Every node that carries a text value for [defId], and the value — priority, in practice.
+     *
+     * For a surface that draws tasks from many pages at once and has no chips to say a priority
+     * with: the week page wears it on the glyph's frame, and needs only the word to choose an ink.
+     * One query for the whole table rather than one per row, and no `IN (…)` list to outgrow.
+     */
+    @Query(
+        "SELECT node_id AS nodeId, v_text AS value FROM property_value " +
+            "WHERE def_id = :defId AND v_text IS NOT NULL AND v_text != ''"
+    )
+    fun textValues(defId: String): Flow<List<NodeText>>
 
     @Query("SELECT id FROM property_def WHERE name = :name AND is_built_in = 1 AND deleted_at IS NULL LIMIT 1")
     suspend fun builtInDefIdByName(name: String): String?

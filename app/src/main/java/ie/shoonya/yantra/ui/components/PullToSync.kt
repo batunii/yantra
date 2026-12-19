@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -27,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.data.sync.SyncResult
@@ -125,21 +125,28 @@ fun PullToSync(
             // A pill that sizes to its sentence, not a full-width bar. It floats over the list, and
             // a bar spanning the screen reads as a row that has gone wrong rather than as a message
             // laid on top of one.
+            // Two lines at most. It is a note laid over the top of a page for a few seconds, and
+            // what it once said in full was a whole exception, three lines deep across the header.
             Text(
                 said.orEmpty(),
                 color = y.textSecondary,
                 fontSize = YantraType.section,
                 fontWeight = FontWeight.W600,
                 textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .padding(horizontal = 24.dp, vertical = 10.dp)
-                    .background(y.band, RoundedCornerShape(YantraRadius.hero))
-                    .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.hero))
+                    // A floating surface, so it has a fill of its own; nothing is drawn round it.
+                    .background(y.tileWarm, RoundedCornerShape(YantraRadius.hero))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
     }
 }
+
+/** As much of a failure's reason as the note over the page carries. */
+private const val REASON_CHARS = 72
 
 /**
  * One sentence for what a pass did, or null when the retracting spinner already said it.
@@ -150,7 +157,11 @@ fun PullToSync(
  */
 private fun summarise(results: List<SyncResult>, anyRemote: Boolean): String? {
     val failed = results.firstOrNull { it.error != null }
-    if (failed != null) return "Not synced: ${failed.error}"
+    // The first line of the reason, and not much of it. The whole of it is in Settings, under the
+    // workspace it belongs to, which is where anything can be done about it.
+    if (failed != null) return "Not synced: " + failed.error.orEmpty().lineSequence().first().let {
+        if (it.length > REASON_CHARS) it.take(REASON_CHARS).trimEnd() + "…" else it
+    }
 
     // Nowhere to sync to. Succeeding silently here would read as "synced with GitHub", which is the
     // one thing that definitely did not happen.

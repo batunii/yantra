@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import ie.shoonya.yantra.ui.theme.YantraRadius
+import ie.shoonya.yantra.ui.theme.Yantra
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.dp
@@ -40,6 +45,9 @@ const val DAY_SHARE_STACKED = 0.6f
  * day to buy nothing.
  */
 const val DAY_SHARE_WIDE = 0.75f
+
+/** Where page counting starts: far enough from zero that nobody pages to the end. */
+private const val PAGE_ORIGIN = 5000
 
 /** What a sitting is worth when a single tap or a drop placed it and nobody said how long. */
 val SITTING_LENGTH: Duration = Duration.ofHours(1)
@@ -105,6 +113,17 @@ fun DayWithRail(
     /** A pinch on either timeline asking for a different hour height — CALENDAR_PLAN.md §17. */
     onHourHeight: (androidx.compose.ui.unit.Dp) -> Unit = {},
     modifier: Modifier = Modifier,
+    /**
+     * For the hours alone — the calendar's paging swipe and its slide. The tray of tasks does not
+     * depend on the day shown, so it stays still while the days move.
+     */
+    timelineModifier: Modifier = Modifier,
+    /**
+     * The view has been paged to the span starting here. Pages are the same width as [span] — a
+     * day in Day, a screenful of days in the multi-day view — and the neighbours are drawn as the
+     * finger brings them in, from [days].
+     */
+    onPage: (LocalDate) -> Unit = {},
 ) {
     // ---- dragging a task out of the rail and onto an hour ----
     //
@@ -179,18 +198,56 @@ fun DayWithRail(
         else onMark(from, to)
     }
 
-    val timeline: @Composable (Modifier) -> Unit = { mod ->
-        if (span.size <= 1) {
+    // ---- paging ----
+    //
+    // The hours are a pager, like Home's two sides: the next day (or the next screenful of days)
+    // sits beside this one and comes in under the finger, one to one, and the pager's fling settles
+    // it. Pages are counted from an anchor; when the span changes from outside (Today, a tapped
+    // date) and does not land on a page boundary, the anchor moves so the current page *is* that
+    // span — nothing scrolls, nothing jumps.
+    val per = span.size.coerceAtLeast(1)
+    var anchor by remember(per) { mutableStateOf(span.first()) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = PAGE_ORIGIN) { PAGE_ORIGIN * 2 }
+    fun startOf(page: Int): LocalDate = anchor.plusDays(((page - PAGE_ORIGIN) * per).toLong())
+    LaunchedEffect(span.first(), per) {
+        val want = span.first()
+        if (startOf(pager.currentPage) == want) return@LaunchedEffect
+        val gap = java.time.temporal.ChronoUnit.DAYS.between(anchor, want)
+        if (gap % per == 0L && kotlin.math.abs(gap / per - (pager.currentPage - PAGE_ORIGIN)) <= 1) {
+            pager.animateScrollToPage(PAGE_ORIGIN + (gap / per).toInt())
+        } else {
+            anchor = want.minusDays(((pager.currentPage - PAGE_ORIGIN) * per).toLong())
+        }
+    }
+    LaunchedEffect(pager, per) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
+            val start = startOf(p)
+            if (start != span.first()) onPage(start)
+        }
+    }
+
+    val timeline: @Composable (Modifier) -> Unit = { outer ->
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pager,
+            modifier = outer.then(timelineModifier),
+            beyondViewportPageCount = 1,
+            key = { it },
+        ) { page ->
+        val here = page == pager.currentPage
+        val first = startOf(page)
+        val pageSpan = (0 until per).map { first.plusDays(it.toLong()) }
+        val mod = Modifier.fillMaxSize()
+        if (per <= 1) {
             DayTimeline(
-                day = day,
-                items = items,
+                day = first,
+                items = days[first].orEmpty(),
                 onOpen = onOpen,
-                onEmptyTap = { at -> tapped(day, at) },
+                onEmptyTap = { at -> tapped(first, at) },
                 onSpan = onSpan,
                 onCreateRange = ranged,
                 scroll = scroll,
-                onLane = { lane = it },
-                ghost = ghostMinute?.let { it..it + SITTING_LENGTH.toMinutes().toInt() },
+                onLane = { if (here) lane = it },
+                ghost = if (!here) null else ghostMinute?.let { it..it + SITTING_LENGTH.toMinutes().toInt() },
                 onHourHeight = onHourHeight,
                 modifier = mod.padding(horizontal = 8.dp),
             )
@@ -200,7 +257,7 @@ fun DayWithRail(
             // and the honest answer to that is a second gesture rather than a guess. Arming a task
             // and tapping an hour works here exactly as it does on one day.
             WeekTimeline(
-                week = span,
+                week = pageSpan,
                 days = days,
                 selected = day,
                 onSelectDay = onSelectDay,
@@ -211,6 +268,7 @@ fun DayWithRail(
                 onHourHeight = onHourHeight,
                 modifier = mod.padding(horizontal = 4.dp),
             )
+        }
         }
     }
     val rail: @Composable (Modifier) -> Unit = { mod ->
@@ -236,26 +294,40 @@ fun DayWithRail(
                 dragged = null
                 finger = null
             },
-            // Stacked under the day on a phone it is a list of tasks like any other, so it takes the
-            // page margin and lines up with the heading above it. Beside the day it is a column.
-            modifier = mod.padding(horizontal = if (sideBySide) 8.dp else PAGE_MARGIN),
+            modifier = mod,
         )
     }
+
+    // The rail is a tray that sits over the foot of the day: a surface of its own, because it is a
+    // different thing from the day and you carry tasks out of it. That is what its fill says. It
+    // was the same ground as the timeline with a hairline ruled between them.
+    val y = Yantra.colors
+    val tray = YantraRadius.hero
 
     if (sideBySide) {
         Row(modifier) {
             timeline(Modifier.weight(if (railOpen) DAY_SHARE_WIDE else 1f))
             if (railOpen) {
-                RailDivider()
-                rail(Modifier.weight(1f - DAY_SHARE_WIDE).padding(top = 4.dp))
+                rail(
+                    Modifier
+                        .weight(1f - DAY_SHARE_WIDE)
+                        .padding(start = 8.dp)
+                        .background(y.cardBg, RoundedCornerShape(topStart = tray, bottomStart = tray))
+                        .padding(start = 10.dp, end = 10.dp, top = 14.dp),
+                )
             }
         }
     } else {
         Column(modifier) {
             timeline(Modifier.weight(if (railOpen) DAY_SHARE_STACKED else 1f))
             if (railOpen) {
-                RailDividerHorizontal()
-                rail(Modifier.weight(1f - DAY_SHARE_STACKED).padding(top = 6.dp))
+                rail(
+                    Modifier
+                        .weight(1f - DAY_SHARE_STACKED)
+                        .padding(top = 4.dp)
+                        .background(y.cardBg, RoundedCornerShape(topStart = tray, topEnd = tray))
+                        .padding(start = 10.dp, end = 10.dp, top = 14.dp),
+                )
             }
         }
     }

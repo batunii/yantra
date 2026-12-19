@@ -36,18 +36,16 @@ import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.theme.YantraRadius
 
 /**
- * One task, one card.
+ * One task, one line on the page.
  *
- * The rows used to be a single surface divided by hairlines, and the card that held them carried
- * the bhupura's gate. Both are gone: a task is a thing you pick up, complete, start, drag — it is
- * its own object, and a run of rows welded into one slab argued the opposite. Separating them by a
- * few dp costs a little density and says the true thing.
+ * It has been a slab of rows divided by hairlines, and then a card per row with a few dp between
+ * them. Both drew something around every task, and on a list of twenty that is twenty boxes: the
+ * page read as furniture with words in it. The week Home showed what a list is without any of it —
+ * a line is its glyph and its words, and the space between two lines is what separates them — and
+ * a list reads the same way now. Nothing is drawn round a row.
  *
- * The mark stays on the header band, where there is one of it. Repeating it down every row would
- * have made a signature into wallpaper.
- *
- * A *task's* page is deliberately not this. That one is a document, so its blocks sit bare on the
- * page like paragraphs, which is what they are.
+ * The one thing a row can still wear is [started]: the wash that says you are on this task. That
+ * is state, not structure, and it is the only fill on the list.
  */
 @Composable
 fun ListGroupRow(
@@ -61,11 +59,6 @@ fun ListGroupRow(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .background(y.cardBg, shape)
-            // A second layer rather than a blended colour: the wash has to sit *over* the card so
-            // it reads the same on the card as it does on a bare block, where there is no card
-            // underneath it to blend with.
             .then(if (started) Modifier.background(y.startedWash, shape) else Modifier),
     ) {
         content()
@@ -144,8 +137,9 @@ fun QuickAddBar(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(y.cardBg, RoundedCornerShape(YantraRadius.sheet))
-                    .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.sheet))
+                    // A fill one step above the page and no outline: a field is found by its
+                    // ground, the way every control here is.
+                    .background(y.tileWarm, RoundedCornerShape(YantraRadius.key))
                     .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

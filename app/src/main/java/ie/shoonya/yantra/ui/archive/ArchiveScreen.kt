@@ -38,6 +38,7 @@ import ie.shoonya.yantra.ArchivedGroup
 import ie.shoonya.yantra.ArchivedTask
 import ie.shoonya.yantra.ui.appContainer
 import ie.shoonya.yantra.ui.components.ComposedEmpty
+import ie.shoonya.yantra.ui.components.Line
 import ie.shoonya.yantra.ui.components.NavCircle
 import ie.shoonya.yantra.ui.components.rememberHeaderFold
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -132,42 +133,28 @@ fun ArchiveScreen(nav: NavHostController) {
 
 @Composable
 private fun ArchivedRow(task: ArchivedTask, onRestore: () -> Unit) {
-    val y = Yantra.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                Links.plain(task.title).ifBlank { "Untitled task" },
-                color = y.textSecondary,
-                fontFamily = YantraText,
-                fontWeight = FontWeight.W600,
-                fontSize = YantraType.body,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+    // A line on the page like every other list in the app, finished and so struck and dim. Each
+    // was a card of its own, which made the archive look busier than the lists it came from.
+    Line(
+        title = Links.plain(task.title).ifBlank { "Untitled task" },
+        note = task.doneAt?.let { "Finished ${finishedLabel(it)}" },
+        struck = true,
+        titleLines = 2,
+        // The list's column is already inset the page margin.
+        inset = 0.dp,
+        trailing = {
+            // The way back, on the row itself. Restoring one thing should not require
+            // understanding the archive as a whole, which a single "restore everything" demanded.
+            NavCircle(
+                mark = YantraMark.Undo,
+                contentDescription = "Put back",
+                onClick = onRestore,
+                accent = true,
+                size = 34.dp,
+                iconSize = 17.dp,
             )
-            task.doneAt?.let {
-                Spacer(Modifier.height(2.dp))
-                Text("Finished ${finishedLabel(it)}", color = y.textMuted, fontSize = YantraType.meta)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        // The way back, on the row itself. Restoring one thing should not require understanding the
-        // archive as a whole, which is what a single "restore everything" would have demanded.
-        NavCircle(
-            mark = YantraMark.Undo,
-            contentDescription = "Put back",
-            onClick = onRestore,
-            accent = true,
-            size = 34.dp,
-            iconSize = 17.dp,
-        )
-    }
+        },
+    )
 }
 
 /** How long ago, in the units a person would use for something they finished. */

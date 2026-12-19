@@ -70,17 +70,26 @@ class RunningTask(
     /**
      * One started task, as the bar draws it.
      *
-     * [elapsedSecs] is null for everything except the card whose focus is actually running — the
+     * [readingSecs] is null for everything except the card whose focus is actually running — the
      * honest reading, and the one that keeps a card from inventing a number. It is null on every
      * card of a device that merely received the flags through sync: the claims travel, the stopwatch
      * does not.
+     *
+     * **What the clock reads, not how long it has run.** For a committed session those are
+     * different numbers, and this was the second one: the bar counted up while the focus screen it
+     * opens counted down, so one session showed two times. See [FocusTimer.State.readingSecs].
      */
     data class Now(
         val nodeId: String,
         val title: String,
-        val elapsedSecs: Int?,
+        val readingSecs: Int?,
         /** Its sitting is happening right now. Ready, whether or not anybody has picked it up. */
         val scheduled: Boolean = false,
+        /**
+         * Whether somebody has actually put it in progress. A card that is only here because its
+         * planned time has begun is not started, and must not wear the started mark.
+         */
+        val started: Boolean = true,
         /**
          * The list this task lives on — its name and its colour.
          *
@@ -104,7 +113,7 @@ class RunningTask(
          */
         val workspaceColour: String? = null,
     ) {
-        val hasSession: Boolean get() = elapsedSecs != null
+        val hasSession: Boolean get() = readingSecs != null
     }
 
     /**
@@ -128,7 +137,7 @@ class RunningTask(
             val at = core[3] as Long
             stack(
                 started = started.filter(mine).map { it.id to Links.plain(it.title.orEmpty()) },
-                timing = session?.takeIf { !it.isFinished }?.let { it.nodeId to it.elapsedSecs },
+                timing = session?.takeIf { !it.isFinished }?.let { it.nodeId to it.readingSecs },
                 sittings = spans,
                 at = at,
                 lists = listsNow,
@@ -182,7 +191,7 @@ class RunningTask(
                 Now(
                     nodeId = id,
                     title = title,
-                    elapsedSecs = timing?.takeIf { it.first == id }?.second,
+                    readingSecs = timing?.takeIf { it.first == id }?.second,
                     scheduled = id in scheduledIds,
                     listName = lists[id]?.first,
                     listColour = lists[id]?.second,
@@ -195,7 +204,7 @@ class RunningTask(
                 .map {
                     Now(
                         it.taskId, Links.plain(it.title.orEmpty()),
-                        elapsedSecs = null, scheduled = true,
+                        readingSecs = null, scheduled = true, started = false,
                         listName = lists[it.taskId]?.first,
                         listColour = lists[it.taskId]?.second,
                         workspaceColour = workspaces[it.taskId],

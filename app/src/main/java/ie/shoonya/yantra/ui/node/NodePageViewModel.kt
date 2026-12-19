@@ -686,7 +686,7 @@ class NodePageViewModel(
 
     /** [color] null means "let the palette choose from the name" — never means "no colour". */
     fun createAndAttachLabel(targetId: String, name: String, color: Long? = null) {
-        if (name.isBlank()) return
+        if (ie.shoonya.yantra.data.label.LabelCanon.wordFor(name).isEmpty()) return
         viewModelScope.launch {
             val label = labels.getOrCreate(name, color)
             labels.attach(targetId, label.id)

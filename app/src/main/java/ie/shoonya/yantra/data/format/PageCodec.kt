@@ -255,6 +255,25 @@ object PageCodec {
             if (!consumed) break
             words.removeAt(words.size - 1)
         }
+        // Who added it and who is on it, stranded in front of the id. This app never writes them
+        // there, but a build that did not know the two tokens read them as words of the title and
+        // saved them back as title — "look into e-tenders on:batunii by:batunii ^id" — and since
+        // the id now ends the title, they would stay there for good. Nobody types `by:login` as
+        // the last word of a task on purpose, so they are taken back out; the next save writes
+        // them after the id, where they belong.
+        if (id.isNotEmpty()) {
+            while (words.size > 1) {
+                val w = words.last()
+                when {
+                    w.startsWith("by:") && w.length > 3 ->
+                        { if (author == null) author = decodeValue(w.removePrefix("by:")) }
+                    w.startsWith("on:") && w.length > 3 ->
+                        decodeValue(w.removePrefix("on:")).let { if (it !in startedBy) startedBy += it }
+                    else -> break
+                }
+                words.removeAt(words.size - 1)
+            }
+        }
 
         return TaskRef(
             id = id,

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -79,6 +80,14 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     private val _selected = MutableStateFlow(LocalDate.now())
     val selected: StateFlow<LocalDate> = _selected.asStateFlow()
 
+    /**
+     * Pages the month grid without touching the chosen day: the list under the grid stays what it
+     * was, because what is on a day does not change by looking at another month.
+     */
+    fun page(month: YearMonth) {
+        _month.value = month
+    }
+
     fun show(month: YearMonth) {
         _month.value = month
         // Keep the selection inside what is on screen, or the day list below the grid describes a
@@ -117,11 +126,40 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val days: StateFlow<CalendarDays> = _month
-        .flatMapLatest { month ->
-            val grid = monthGrid(month.atDay(1))
-            val from = grid.first()
-            val toExclusive = grid.last().plusDays(1)
+    val days: StateFlow<CalendarDays> = combine(_month, _selected) { month, day ->
+            // The months either side too, so a page coming in under the finger already has what
+            // is on it — and the chosen day, which a month paged away from no longer contains.
+            val from = minOf(monthGrid(month.minusMonths(1).atDay(1)).first(), day)
+            val to = maxOf(monthGrid(month.plusMonths(1).atDay(1)).last(), day).plusDays(1)
+            from to to
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { (from, to) -> window(from, to) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /**
+     * The days the week Home scrolls through — see [weekWindow].
+     *
+     * Fixed when this view model is made. The window is nineteen weeks wide and Home is rebuilt
+     * with the process, so it does not chase midnight: a day that has just become today is still
+     * inside it, and the screen asks the clock itself which heading to colour.
+     */
+    val weekDays: List<LocalDate> = weekWindow(LocalDate.now())
+
+    /** Everything on [weekDays], bucketed by day — the same reading the month grid gets. */
+    val week: StateFlow<CalendarDays> = window(weekDays.first(), weekDays.last().plusDays(1))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /**
+     * Everything on the days from [from] up to [toExclusive]: events, due tasks, and the phone's
+     * own calendars, as one map.
+     *
+     * One function for every span the app draws. The month asked for its six-week grid and nothing
+     * else did, so this lived inline there; Home now asks for a run of weeks, and two copies of
+     * the reconcile-then-bucket below would be two places for a meeting to be drawn twice.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun window(from: LocalDate, toExclusive: LocalDate): kotlinx.coroutines.flow.Flow<CalendarDays> {
             val fromUtc = from.atStartOfDay(zone).toInstant().toEpochMilli()
             val toUtc = toExclusive.atStartOfDay(zone).toInstant().toEpochMilli()
 
@@ -151,7 +189,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                     }.toMap()
                 }
 
-            combine(events, tasks, theirs, origins) { e, t, d, listTints ->
+            return combine(events, tasks, theirs, origins) { e, t, d, listTints ->
                 // Before drawing, not after: a block drawn from a stale due date would be visibly
                 // wrong for one frame and then jump.
                 reconcile(e, t, d)
@@ -194,8 +232,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                     zone = zone,
                 )
             }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    }
 
     /**
      * Keeps a task's due date in step with the meeting it is about — CALENDAR_PLAN.md §20, §22.
@@ -534,6 +571,138 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     /** A node's title, for the sheet to say whose time a sitting is. */
     suspend fun titleOf(nodeId: String): String? = container.nodes.byId(nodeId)?.title
 
+    // ---- the week on a page ----
+
+    /**
+     * What each task on the week Home wears beyond its words — see [RowDress].
+     *
+     * Three small tables joined here once, rather than three lookups per row per frame: Home draws
+     * tasks from every list at once, so nothing it shows is implied by where you are, and a row
+     * has to say which list it came from the way a row in a smart list does.
+     */
+    val dress: StateFlow<Map<String, RowDress>> = combine(
+        container.db.propertyDao().textValues(BuiltIns.PRIORITY_DEF_ID),
+        container.nodes.inProgress(),
+        container.db.nodeDao().taskOrigins(),
+    ) { priorities, going, origins ->
+        val out = HashMap<String, RowDress>()
+        // The repository as a hue, and nothing at all while only one is open — the same rule the
+        // calendar's blocks and the widget's rows already keep.
+        val tints = workspaceTints()
+        origins.forEach { o ->
+            out[o.id] = RowDress(list = o.listName, workspace = tints[o.workspaceId])
+        }
+        priorities.forEach { p -> out[p.nodeId] = (out[p.nodeId] ?: RowDress()).copy(priority = p.value) }
+        going.forEach { n -> out[n.id] = (out[n.id] ?: RowDress()).copy(inProgress = true) }
+        out
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** What the write-in line tints as you type: the labels and lists that already exist. */
+    val knownLabels: StateFlow<List<ie.shoonya.yantra.data.db.LabelEntity>> = container.labels.all()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val knownLists: StateFlow<List<String>> = container.nodes.allLists()
+        .map { lists ->
+            lists.filter { it.type == ie.shoonya.yantra.data.db.NodeType.LIST }.mapNotNull { it.title }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Lines written on the page that the index has not drawn yet — see [PendingLine]. */
+    private val _pending = MutableStateFlow<List<PendingLine>>(emptyList())
+    val pending: StateFlow<List<PendingLine>> = _pending.asStateFlow()
+    private var pendingKey = 0L
+
+    fun setDone(nodeId: String, done: Boolean) {
+        viewModelScope.launch { container.nodes.setDone(nodeId, done) }
+    }
+
+    /** The week page's swipe: the same in-progress write a list row's swipe makes. */
+    fun setInProgress(nodeId: String, on: Boolean) {
+        viewModelScope.launch { container.nodes.setInProgress(nodeId, on) }
+    }
+
+    /**
+     * Writes a task on [day]'s line of the week Home — or on Someday's, when [day] is null.
+     *
+     * **The line is the date.** Something written under Thursday is due Thursday without saying so,
+     * which is the whole reason to write it there. The capture grammar still reads the rest —
+     * `call Sam 6pm #work !high ~Errands` — and a date typed out loud wins over the line it was
+     * typed on, because saying it is more deliberate than where the caret happened to be.
+     *
+     * It goes through [ie.shoonya.yantra.data.repo.NodeRepository.captureTask], so it lands where
+     * every other captured task lands: the list it names, or the Inbox.
+     */
+    fun write(text: String, day: LocalDate?) {
+        val typed = text.trim()
+        if (typed.isEmpty()) return
+        // Read with the lists the field was tinting against, so the words held on the line while
+        // the write lands are the words the task will have — `~Errands` already gone from them.
+        val read = ie.shoonya.yantra.data.capture.CaptureParse.parse(typed, lists = knownLists.value)
+        val saidADate = read.spans.any { it.kind == ie.shoonya.yantra.data.capture.Captured.Kind.DATE }
+        val key = ++pendingKey
+        _pending.value += PendingLine(key, day, read.title.ifBlank { typed })
+        viewModelScope.launch {
+            val id = container.nodes.captureTask(
+                parentId = null,
+                text = typed,
+                labels = container.labels,
+                properties = container.properties,
+                // No roster, so `@name` stays in the title: the line does not tint people, and a
+                // word that was consumed without ever lighting up is the one thing capture
+                // promises not to do.
+                people = null,
+                zone = zone,
+            )
+            if (id == null) {
+                _pending.value = _pending.value.filterNot { it.key == key }
+                return@launch
+            }
+            _pending.value = _pending.value.map { if (it.key == key) it.copy(nodeId = id) else it }
+            val writer = container.workspaces.writerFor(id)
+            if (day != null && !saidADate) {
+                writer.editTask(id, PLACED) { t ->
+                    val value = read.time
+                        ?.let { ie.shoonya.yantra.data.format.DueValue.At(day.atTime(it).atZone(zone).toInstant()) }
+                        ?: ie.shoonya.yantra.data.format.DueValue.AllDay(day)
+                    t.copy(due = t.due?.copy(value = value) ?: ie.shoonya.yantra.data.format.DueSpec(value))
+                }
+            }
+            // Whatever capture itself deferred — a date it read, a priority — is owed to the index
+            // now rather than in a couple of hundred milliseconds: the page draws from the index,
+            // and the line is waiting on it.
+            writer.flushIndex()
+            // Long enough for the index to reach the screen; the page stops drawing a pending line
+            // as soon as the real one is there, so this is only tidying up after the fact — and
+            // the way out for a line that landed somewhere this week cannot show.
+            kotlinx.coroutines.delay(PENDING_LINGER_MS)
+            _pending.value = _pending.value.filterNot { it.key == key }
+        }
+    }
+
+    /**
+     * Moves a task to [day], or off the calendar altogether when [day] is null.
+     *
+     * A task with a time keeps its time: dragging "Call Sam 14:00" from Tuesday to Thursday is
+     * about the day, and quietly dropping the hour would lose something nobody asked to change.
+     * Reminders and a blocked-out length ride along untouched for the same reason.
+     */
+    fun moveTo(nodeId: String, day: LocalDate?) {
+        viewModelScope.launch {
+            container.workspaces.writerFor(nodeId).editTask(nodeId, PLACED) { t ->
+                if (day == null) return@editTask t.copy(due = null)
+                val spec = t.due
+                val value = when (val was = spec?.value) {
+                    is ie.shoonya.yantra.data.format.DueValue.At ->
+                        ie.shoonya.yantra.data.format.DueValue.At(
+                            day.atTime(was.instant.atZone(zone).toLocalTime()).atZone(zone).toInstant()
+                        )
+                    else -> ie.shoonya.yantra.data.format.DueValue.AllDay(day)
+                }
+                t.copy(due = spec?.copy(value = value) ?: ie.shoonya.yantra.data.format.DueSpec(value))
+            }
+        }
+    }
+
     /**
      * A block now runs from [start] to [end].
      *
@@ -598,6 +767,9 @@ private fun ie.shoonya.yantra.data.format.DueSpec.movedTo(
  * release, so the rebuild it costs is one, not one per frame.
  */
 private val PLACED = ie.shoonya.yantra.data.sync.Change.STRUCTURAL
+
+/** How long a written line is held after its write finished — see [CalendarViewModel.write]. */
+private const val PENDING_LINGER_MS = 1500L
 
 /** How much of the calendar is on screen. */
 enum class CalendarMode(val label: String) {

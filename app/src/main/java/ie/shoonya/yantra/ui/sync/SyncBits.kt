@@ -41,7 +41,7 @@ internal fun Note(text: String, bad: Boolean = false, good: Boolean = false) {
                     good -> y.successChipBg
                     else -> y.neutralChipBg
                 },
-                RoundedCornerShape(YantraRadius.control),
+                RoundedCornerShape(YantraRadius.key),
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
     )

@@ -1,16 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Themed-icon variant (Android 13+): the launcher tints this itself, so everything must be one
-  flat colour — the bindu becomes a filled disc in the same ink as the frame. The shape still
-  reads, which is the whole reason the mark is a silhouette and not a picture.
+  The themed-icon layer: the gate and the circle, as one flat shape.
+
+  On Android 13 and later a launcher may ignore the icon's own colours and tint this layer from the
+  wallpaper instead. Only its alpha is read, so it is the Day mark with nothing behind it.
+
+  The geometry is design_handoff_app_icon/icons/*.svg, unchanged: a 72-unit tile whose art sits
+  inside the middle 46 units. An adaptive icon is a 108dp canvas of which the launcher shows the
+  middle 72dp, so the 72 units map one to one onto that visible square — a translate of 18 and no
+  scale — which leaves every stroke inside the 66dp safe zone the launcher may mask to.
+
+  The bindu is a hole in the circle rather than a dot painted on it. The ground shows through, so
+  the centre is always exactly the tile's colour and one drawing serves every tile it sits on.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="21" android:translateY="21" android:scaleX="2.357" android:scaleY="2.357">
-        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5"
-            android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M8,4 L11,4 L11,2 L17,2 L17,4 L20,4 Q24,4 24,8 L24,11 L26,11 L26,17 L24,17 L24,20 Q24,24 20,24 L17,24 L17,26 L11,26 L11,24 L8,24 Q4,24 4,20 L4,17 L2,17 L2,11 L4,11 L4,8 Q4,4 8,4 Z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M14,10.4 A3.6,3.6 0 1 1 14,17.6 A3.6,3.6 0 1 1 14,10.4 Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18">
+        <!-- the gate: the bhupura, with soft walls -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5.2"
+            android:strokeLineJoin="round"
+            android:pathData="M16.5 22.74Q16.5 16.5 22.74 16.5L27.27 16.5Q28.98 16.5 28.98 14.79Q28.98 13.09 30.69 13.09L41.31 13.09Q43.02 13.09 43.02 14.79Q43.02 16.5 44.73 16.5L49.26 16.5Q55.5 16.5 55.5 22.74L55.5 27.27Q55.5 28.98 57.21 28.98Q58.91 28.98 58.91 30.69L58.91 41.31Q58.91 43.02 57.21 43.02Q55.5 43.02 55.5 44.73L55.5 49.26Q55.5 55.5 49.26 55.5L44.73 55.5Q43.02 55.5 43.02 57.21Q43.02 58.91 41.31 58.91L30.69 58.91Q28.98 58.91 28.98 57.21Q28.98 55.5 27.27 55.5L22.74 55.5Q16.5 55.5 16.5 49.26L16.5 44.73Q16.5 43.02 14.79 43.02Q13.09 43.02 13.09 41.31L13.09 30.69Q13.09 28.98 14.79 28.98Q16.5 28.98 16.5 27.27Z" />
+        <!-- the circle, and the bindu cut out of it -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M36,22.5a13.5,13.5 0 1,0 0,27a13.5,13.5 0 1,0 0,-27ZM36,31.8a4.2,4.2 0 1,0 0,8.4a4.2,4.2 0 1,0 0,-8.4Z" />
     </group>
 </vector>

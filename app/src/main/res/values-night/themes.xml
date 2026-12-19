@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SuperTasks" parent="android:Theme.Material.NoActionBar">
-        <!-- Must match the Yantra dark page colour or navigation transitions flash. Warm graphite:
-             oklch(0.171 0.005 80°). -->
-        <item name="android:windowBackground">#110F0D</item>
+        <!-- Must match the Yantra dark page colour or navigation transitions flash: the
+             blue-black dark page from yantraColors. -->
+        <item name="android:windowBackground">#101216</item>
     </style>
 </resources>

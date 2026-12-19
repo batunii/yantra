@@ -267,7 +267,8 @@ internal fun buildRows(
             deadlineLabel = deadlineRow?.vDate?.let { deadlineLabel(it) },
             deadlineOverdue = deadlineRow?.vDate?.let { it < todayStart + DAY_MS } == true,
             deadlinePast = deadlineRow?.vDate?.let { it < todayStart } == true,
-            priorityColor = prio?.let { priorityColors[it] },
+            // Keyed by the lower-cased option name: `!high` in a file is the High option.
+            priorityColor = prio?.let { priorityColors[it.lowercase()] },
             listName = n.parentId?.let { parentTitles[it] },
             // A tag the rule pins is on every row here, so printing it is printing it twice.
             labels = labels[n.id].orEmpty()
@@ -372,7 +373,7 @@ open class YantraListWidget : GlanceAppWidget() {
         val priorityDef = defs.firstOrNull { it.name.equals(BuiltIns.PRIORITY_NAME, ignoreCase = true) }
         val defIds = WidgetDefIds(dueDef?.id, deadlineDef?.id, priorityDef?.id)
         val priorityColors: Map<String, Long> = priorityDef
-            ?.let { def -> selectConfig(def).options.mapNotNull { o -> o.color?.let { o.name to it } }.toMap() }
+            ?.let { def -> selectConfig(def).options.mapNotNull { o -> o.color?.let { o.name.lowercase() to it } }.toMap() }
             ?: emptyMap()
 
         // The repository as a colour, resolved once: workspaces do not open and close while a

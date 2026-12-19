@@ -81,10 +81,13 @@ fun chipFor(
 
 private fun chipForKind(def: PropertyDefEntity, v: PropertyValueEntity): ChipData? = when (def.kind) {
     PropertyKind.SELECT -> v.vText?.let { name ->
-        val option = selectConfig(def).options.firstOrNull { it.name == name }
+        // Without regard to case, as the filter is: `!high` in a file is the High option, and
+        // matching exactly left it a chip with no colour and no priority enclosure on its row. The
+        // option's own spelling is what is drawn, so the same priority reads the same everywhere.
+        val option = selectConfig(def).options.firstOrNull { it.name.equals(name, ignoreCase = true) }
         val isPriority = def.name == PRIORITY_NAME
         ChipData(
-            def.id, name, option?.color?.let { Color(it) },
+            def.id, option?.name ?: name, option?.color?.let { Color(it) },
             if (isPriority) YantraMark.Priority else null,
             isPriority = isPriority,
         )
@@ -144,7 +147,7 @@ fun selectConfig(def: PropertyDefEntity): SelectConfig =
         ?: SelectConfig()
 
 fun selectOptionColor(def: PropertyDefEntity, optionName: String): Color? =
-    selectConfig(def).options.firstOrNull { it.name == optionName }?.color?.let { Color(it) }
+    selectConfig(def).options.firstOrNull { it.name.equals(optionName, ignoreCase = true) }?.color?.let { Color(it) }
 
 /**
  * The predicate [buildChips] wants, built from what the app has cached.

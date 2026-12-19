@@ -34,17 +34,21 @@ Each hue lives on exactly one layer, and never appears on another:
 | Layer | Hue | What it means |
 |---|---|---|
 | Structure | warm neutral | frames, tracks, grounds, text, rules |
-| **Your own effort** | the accent (coral by default) | engagement, sessions, the bindu, the ink strike, **done** |
+| **Your own effort** | the accent (cobalt by default) | engagement, sessions, the bindu, the ink strike, **done** |
 | **The world asking** | crimson / amber | priority — **task rows only** |
 | Rest | grey | the break arc |
 
 Three consequences that look like mistakes if you don't know the law:
 
-- **Completion is coral, never green.** Finishing is your effort, not a system status. Green would
-  open a fifth hue layer the law has no room for, and would disagree with the bindu.
+- **Completion is the accent, never a separate "success" green.** Finishing is your effort, not a
+  system status. A status green would open a fifth hue layer the law has no room for, and would
+  disagree with the bindu. (Emerald, when it is the accent, is green *because* it is the accent.)
 - **Priority never enters the focus view.** A crimson enclosure you stare at for twenty-five minutes
   is ambient alarm. Priority survives there as a text label, never on the glyph.
 - **The accent is choosable; crimson and amber are not.** The world does not take requests.
+- **The accent is spent, not spread.** On the week Home it marks one thing, today, plus what was
+  always its own: a finished task and a running clock. A screen where the accent is on every row
+  has no way left to say where you are.
 
 The law is why there is no hue engine. An earlier palette derived everything from one user-picked
 hue, every role rotating together — which meant effort could be painted in the priority hue and the
@@ -63,6 +67,69 @@ a trikona settling 12° → 0° as it is laid down.
 No pulsing, no breathing, no shimmer, no glow. `accentGlow` exists in the palette and is deliberately
 just the flat accent — a lit accent is texture.
 
+### 2.3 The page law
+
+> first drawn on the week Home (`ui/home/WeekHome.kt`); carried to the rest of the app screen by screen
+
+The week Home was rebuilt until it read as a page and not as furniture, and what made the difference
+there is the rule everywhere. Four parts, and each is a thing to take away rather than to add.
+
+**Everything sits on the page.** One ground. A header is not a band of its own colour; a row is not a
+card; a setting is not a box with a line of text in it. A surface gets a fill of its own only when it
+floats above the page — a sheet, a dialog, the dock, a task being carried — or when the fill is
+*state*: the wash on a task you are on, a selected chip.
+
+**Nothing is drawn round or under anything.** No rule under a header, no hairline between rows, no
+outline on a field, a chip or a button. A control is found by its fill — the raised surface
+(`tileWarm`), which shows on the page and on a sheet alike — and a group is found by the space above
+its label. The exceptions are lines that are the content: the hours of a timeline, ink, the ring of a
+running session, a repository's spine.
+
+**One large word a screen.** A screen's name is its large word — 32sp, 800, the display face, set the
+way Home's greeting is — against small quiet text. A second landmark, where a screen has one, is
+24sp/800 (Today, a week, a finished session). Everything else is the size of a task or smaller, and
+800 is used for nothing but those words. Section labels are the small tracked capitals of
+`SectionLabel`, on every screen.
+
+**Only what there is.** An empty day, an empty week, a count of zero, a section with nothing in it:
+not drawn. The way to something that is not there is a control, never a row saying it is empty.
+
+### 2.4 The parts
+
+> `ui/components/Page.kt`, `ui/theme/Space.kt`, and the controls beside them
+
+A screen is an arrangement of these and not a fresh drawing. To design a new feature, say which of
+these each thing on its screen is; if something is none of them, add a part here, once, with its
+reason — never draw it in place on the screen that wanted it.
+
+| Part | What it is for | Look |
+|---|---|---|
+| `PageHeader` | the top of every screen but Home: back, the name, actions; folds to one row on scroll | name via `ScreenTitle`; actions are `NavCircle` or `WordKey` |
+| `ScreenTitle` | the one large word: the screen's name | 32sp / 800 / −0.8, display face; optional `note` (a year, a count) beside it, dim |
+| `Heading` | a landmark under the name: a day, a week, a group worth a name | 24sp / 800 when `large`, else 15.5sp / 700; `highlighted` = the accent band behind it, meaning *now*; `note` at the far edge |
+| `SectionHead` | a small tracked label over a group, with the group's space above it | 11sp capitals, 28dp above (`YantraSpace.group`) |
+| `Line` | a row: lead, words, note, meta, trailing control | 48dp (56dp with a note), no fill, no rule; meta dim at the far edge |
+| `WordKey` | a secondary action that is a word: Today, Someday | 13.5sp / 600; a fill only when it is *on* |
+| `WordTabs` | a choice between a few views: Week/Lists, Month/3 days/Day | 15.5sp words, the chosen one full ink and heavier, no track |
+| `DayCell` | a date you can press, everywhere a date is pressed | today solid accent, chosen faint disc, landing accent wash, a dot if something is on it |
+| `Stat` | one of the two or three numbers a screen exists to show | 24sp / 800 figure, small label under |
+| `Note` | a sentence of explanation | 12.5sp, muted |
+| `YantraSheet` | a decision that needs room: a date, a person, an event | one fill (`cardBg`), 28dp top corners, a short handle, 19sp name |
+| `YantraField`, `SelectChip`, `NeutralChip`, `YantraButton`, `AddKey`, `NavCircle` | taking a value; acting | a fill (`tileWarm`, or the accent's wash when on), never an outline |
+
+**Space** (`YantraSpace`): xs 4 · s 8 · m 12 · l 16 · page 22 · group 28 · part 48. A screen picks
+one of these; it does not invent a distance.
+
+**Colour** is spent on: today, done, a running clock, the add key, the chosen control, and a
+workspace's own colour on its spine. Nothing else is coloured.
+
+**Motion**: one-shot, under 250ms, never at rest (§2.2).
+
+| Where it stands | |
+|---|---|
+| built from the parts | the week Home; Home's lists; a list's page and a smart view; Settings; Archive; the calendar (title, month grid, agenda, view switch, task tray, timeline dates); every `PageHeader` screen's title; fields, chips and buttons |
+| not yet | Focus; Stats; Ink's panels; the smart-list builder; the property, assignee, due and event sheets (not yet on `YantraSheet`); sign-in; the widgets |
+
 ---
 
 ## 3. The mark
@@ -79,36 +146,72 @@ mark, it scales the same path.
 The centre point is the **bindu**. In the focus glyph it is constant at 1.6 units — it is the centre,
 not a gauge.
 
+### 3.1 The app icon
+
+> `design_handoff_app_icon/icons/` · `res/drawable/ic_launcher_*` · `AppIconMark` in `YantraUi.kt`
+
+The icon is the same idea drawn for a different job. The glyph is a hairline you tick; the icon is a
+mark you find on a home screen, so it is the **soft Mandala**: a rounded bhupura line, a filled
+circle inside it, and the bindu as a hole in that circle, on a full-bleed tile. Crisp, squared walls
+were tried and rejected by name — "this is the element we don't like" — as were pen, broken-stroke,
+marker and paper finishes.
+
+It comes in two styles, and **the style is the user's choice, separate from the theme**:
+
+| | Tile | Gate | Circle |
+|---|---|---|---|
+| **Day** | the accent's tile colour | white | white |
+| **Night** | `#15171C` | white | the accent's bright ("glow") colour |
+
+Three colours × two styles is six launcher icons, switched by activity-alias (`LauncherIcon.kt`). A
+dark theme does not force a Night icon: the icon is chosen against a wallpaper, the theme against a
+room.
+
+The one place the icon appears inside the app is the **add key**, which is drawn as the icon's own
+tile — a white plus on Day, a plus in the glow colour on the black Night tile (`AddKey`). It is flat
+like everything else: a solid tile of colour on a neutral page does not need a shadow to be found.
+
 ---
 
 ## 4. Colour values
 
-### 4.1 Grounds — one warm neutral, OKLCH steps
+### 4.1 Grounds — neutral
 
-> `YantraColors.kt`, hue = 80°, chroma < 0.01
+> `YantraColors.kt`
 
-Warm rather than blue-grey because the language is a pen on paper: coral ink has to sit on something
-that could plausibly hold it. Chroma stays under 0.01 so the ground never competes with the accent.
+White, and a blue-black. The ground was a warm cream with a coral ink on it, and both were retired
+together: the pair read as a house style borrowed from somewhere else, and a tinted page argues with
+whichever of three colours the user picked. A neutral ground holds any of them.
 
 | Role | Light | Dark | OLED |
 |---|---|---|---|
-| page | `oklch(0.972 0.006 80)` | `oklch(0.171 0.005 80)` | black |
-| surface (card, band) | `oklch(0.995 0.003 80)` | `oklch(0.216 0.007 80)` | `oklch(0.188 0.006 80)` |
-| surface-high | `oklch(0.958 0.007 80)` | `oklch(0.257 0.009 80)` | `oklch(0.232 0.008 80)` |
-| rail | `oklch(0.935 0.007 80)` | `oklch(0.137 0.005 80)` | `oklch(0.102 0.005 80)` |
+| page | `#FFFFFF` | `#101216` | black |
+| surface (card, band) | `#F5F6F8` | `#181B20` | `#14161A` |
+| surface-high | `#ECEEF2` | `#20242A` | `#1C1F24` |
+| rail | `#F3F4F6` | `#0C0E11` | `#08090B` |
 
-Four modes: `SYSTEM`, `LIGHT`, `DARK`, `OLED`.
+A card on a white page is the *darker* of the two, or it has no edge; on a dark page it is the
+lighter. Same role, opposite direction.
 
-### 4.2 Text inks — the same neutral
+Three modes are offered — `SYSTEM`, `LIGHT`, `DARK`. `OLED` is still honoured for anyone already on
+it and is no longer offered: the dark page is near enough to black that the two were one choice
+asked twice.
+
+### 4.2 Text inks
 
 | Role | Light | Dark |
 |---|---|---|
-| primary | `oklch(0.26 0.012 80)` | `oklch(0.948 0.005 80)` |
-| secondary | `oklch(0.44 0.011 80)` | `oklch(0.735 0.008 80)` |
-| muted | `oklch(0.545 0.010 80)` | `oklch(0.638 0.009 80)` |
-| dim | `oklch(0.655 0.009 80)` | `oklch(0.510 0.010 80)` |
+| primary | `#15171C` | `#F2F3F6` |
+| secondary | `#3D424B` | `#CDD1D8` |
+| muted | `#5B616C` | `#A6ACB7` |
+| dim | `#6E7480` | `#8A909B` |
 
-Hairline `= primary @ 8.5%`. Tile border `= primary @ 10.5%`.
+Fixed values rather than steps of a formula, because each was chosen against a floor: **muted and
+dim are both at least 4.5:1 on the page in each theme**, so nothing set in either is below what small
+text needs.
+
+Hairline `= primary @ 10%`. Tile border `= primary @ 12%`. The soft tile (a chosen-but-not-accented
+ground, such as the date you have scrolled to) `= primary @ 6% / 9%`.
 
 ### 4.3 The fixed inks
 
@@ -117,41 +220,50 @@ Hairline `= primary @ 8.5%`. Tile border `= primary @ 10.5%`.
 
 | | Light | Dark |
 |---|---|---|
-| coral (default accent) | `#D85A30` | `#E8865F` |
 | crimson (high priority) | `#A32D2D` | `#E24B4A` |
-| amber (medium priority) | `#BA7517` | `#EF9F27` |
-| neutral (frame ink) | `#5F5E5A` | `#B4B2A9` |
+| amber (medium priority) | `#B06C10` | `#EF9F27` |
+| neutral (frame ink) | `#5B616C` | `#A6ACB7` |
 
-### 4.4 The accents — a closed set
+The frame ink is the muted text grey of each theme, so a bhupura and the words beside it are the same
+colour. Amber's light value is deeper than it was: the page is white now rather than cream, and the
+old value fell under 3:1 against it as a hairline.
+
+### 4.4 The accents — a closed set of three
 
 > `AccentColor.kt`
 
-The user chooses which ink owns the *effort* layer. Five options, and the closure is the whole point:
+The user chooses which colour owns the *effort* layer, and the same choice is the colour of the app
+icon. Each option is therefore four values, because one colour cannot be a tile, a glow and readable
+text at once:
 
-| | Light | Dark |
-|---|---|---|
-| Coral (default) | `#D85A30` | `#E8865F` |
-| Jade | `#00A072` | `#3BBE8F` |
-| Azure | `#0097B1` | `#00B8D6` |
-| Indigo | `#5480EB` | `#7BA1F7` |
-| Orchid | `#A864CF` | `#C08BE0` |
+| | Ink, light | Ink, dark | Day tile | Night circle | OKLCH hue |
+|---|---|---|---|---|---|
+| Rani | `#C4166F` | `#FF70B4` | `#DE1F84` | `#FF5CA8` | 356° |
+| Cobalt (default) | `#2456E6` | `#86A8FF` | `#2456E6` | `#5B8CFF` | 265° |
+| Emerald | `#067A55` | `#3ED6A0` | `#0E9F6E` | `#3EDDA6` | 162° |
 
-Three constraints every option satisfies, and any new one must:
+Three constraints every option satisfies, and any new one must (`AccentColorTest` asserts each):
 
-1. **Outside the priority band.** Crimson (H≈25) and amber (H≈71) sit on the same task row. Every
-   accent is far outside 20°–75°. This is the rule that cannot bend.
-2. **Off the label hues.** Labels occupy 140/190/240/290/335; accents sit in the gaps, 22°–25° clear.
-   A teal tag and a teal progress arc would say two different things in one colour.
-3. **Coral's weight.** Each is generated at coral's OKLCH lightness and chroma, clamped where sRGB
-   can't reach (Jade and Azure clamp). Switching accent changes the app's hue, never how loud it is.
+1. **Outside the priority band.** Crimson (H≈25) and amber (H≈67) sit on the same task row. Every
+   value above is far outside 20°–75°. This is the rule that cannot bend.
+2. **Off the label hues.** Labels occupy 140/190/240/290/335; every value above is at least 18° from
+   all of them. A teal tag and a teal progress arc would say two different things in one colour.
+3. **Readable.** Each ink is at least 4.5:1 on its theme's page. White on a Day tile and the circle
+   on the Night tile are at least 3:1 — enough for a mark, which is all they are used for. Emerald's
+   tile is the tight one at about 3.4:1, which is why the tile is never used behind text.
 
-Coral keeps its exact brand values rather than being regenerated — the glyph file is its source of
-truth and a rounding difference would be a real bug.
+Tried and left out by the same rules: turmeric (beside amber), violet (on label 290), sky (on label
+240). They work as icons and not as accents, and here the icon and the accent are one choice. Coral,
+and the cream it sat on, were rejected as a look rather than by a rule.
+
+The five accents this replaced (Coral, Jade, Azure, Indigo, Orchid) are still written in people's
+preferences. `AccentColor.from` maps each to its nearest neighbour — Jade to Emerald, Azure and
+Indigo to Cobalt, Orchid to Rani — and Coral, which has none, to the default.
 
 ### 4.5 Derived accent surfaces
 
-`accentFill` = accent @ 12% light / 15% dark · `accentBorder` = @ 44% · `accentChipBg` = @ 15%/20% ·
-`startedWash` = @ 9%/12% · `dueChipBg` = @ 14%.
+`accentFill` = accent @ 11% light / 18% dark · `accentBorder` = @ 45% · `accentChipBg` = @ 15%/20% ·
+`startedWash` = @ 9%/12% · `dueChipBg` = @ 14% · `onAccent` = white on light, the page on dark.
 
 `startedWash` is stronger than the 5% touch wash on an active block, because the touch wash is
 transient and this one is a claim the user made and can leave standing for days.
@@ -190,6 +302,7 @@ So the questions were separated by **place**, never by hue, and one law holds th
 | surface | spine (the edge) | fill / mark | word |
 |---|---|---|---|
 | Home row | — | the **list**, on its mark | the **workspace**, under the title |
+| Week Home line | a **dot** for the workspace, beside the list | — | the **list**, at the end of the line |
 | Player | the **workspace** | — | the **list**, in the eyebrow |
 | Widget row | the **workspace** | — | the **list**, on the meta line |
 | Calendar block | the **workspace** | its own `col:`, or a sitting's task's **list** | — |
@@ -221,21 +334,31 @@ on a day has less. A list has a word on every surface it appears on.
 
 ---
 
-## 5. Type — three voices
+## 5. Type — three voices, one face
 
 > `Theme.kt`
 
-| Voice | Face | Used for |
+| Voice | Weight | Used for |
 |---|---|---|
-| Display | **Bricolage Grotesque** (500–800) | every big title, tight tracking |
-| Text | **Space Grotesk** (400–700) | rows, labels, meta, buttons — the UI body |
-| Instrument | **Space Mono** (400/700) | the focus countdown and eyebrows, nothing else |
+| Display | 700–800 | every big title, tight tracking |
+| Text | 400–700 | rows, labels, meta, buttons — the UI body |
+| Instrument | 700, tabular figures | the focus countdown, times, counts |
 
-Scale: page hero 32 · screen title 24 · smart-list/focus title 22 · card title 15.5/W700 · row title
-15/W500 (line-height 20) · section label 12/W700 uppercase with extra tracking at the call site.
+All three are **Plus Jakarta Sans**. The app used to speak in three faces — Bricolage Grotesque,
+Space Grotesk and Space Mono — and the three *names* survive in the code (`YantraDisplay`,
+`YantraText`, `YantraMono`) because what they name is a role, and the roles are still real. One
+family now plays all of them.
 
-Mono is an instrument voice. A number that is being *watched* is mono; a number that is merely
-reported is not.
+**Tabular figures are on for the whole ramp**, not only for the instrument voice. That is the
+property the monospace was there for — a clock that does not reflow as it ticks — and a column of
+counts that does not line up is the same fault.
+
+Scale: page hero 32 · screen title 24 · smart-list/focus title 22 · sheet title 19 · card title
+15.5/W700 · row title 15/W500 (line-height 20) · section label 12/W700 uppercase with extra tracking
+at the call site.
+
+A number that is being *watched* is set heavier than one that is merely reported; it is no longer a
+different typeface.
 
 ---
 
@@ -348,6 +471,154 @@ bands for the same reason. Everything else uses `PageHeader`, and a new screen s
 
 This is why the focus stats page has no chart at the top and a column of play keys down the right:
 the diagram is read and the keys are pressed, so the diagram is where the thumb is not.
+
+---
+
+### The week Home
+
+> `ui/home/WeekHome.kt` · `ui/calendar/WeekModel.kt`
+
+Home opens on **the week**: the days that have something on them, under the name of their week, with
+a strip of seven dates above that follows wherever you have scrolled to. The lists are Home's other
+side, one word away in the bar.
+
+It is a paper planner's page, and the reasons it is this shape are the reasons paper still works.
+**Many days at once**, so moving something to Thursday does not begin with going to Thursday. **No
+hours**, because most of what a week holds has a day and not a time — the calendar is still where a
+task is given an hour. **A line left to write on** under a day, so the way to add a thing to
+Wednesday is to write it under Wednesday.
+
+**What has nothing on it is not on the page — not a day, and not a week.** Paper prints all seven
+days whether you use them or not, and on a phone that was most of the page: a week with two things in
+it was seven headings and seven empty lines to scroll through to find them. So the list is only what
+there is:
+
+| | In the list |
+|---|---|
+| a day with a task or an event on it (a finished task counts) | yes |
+| today | always, even empty |
+| a day you asked for by its date on the strip | yes, until you ask for another or go back to today |
+| any other day | no |
+| a week with at least one of those days in it | its name, above them |
+| any other week | no |
+
+An empty week was a line of its own for one build — "In 2 weeks", "In 3 weeks", down to seventeen —
+and that was a list of nothing. A page that is today and tomorrow is today and tomorrow, and then it
+ends.
+
+**The strip is where the rest is, and it turns on its own.** It always holds all seven dates of a
+week. It follows the list as you scroll; swiped sideways it turns a week at a time, and that is the
+one time it leads. A week that is on the page is scrolled to. A week that is not — an empty one — is
+shown on the strip alone, the list staying where it is, until a date is tapped or the list is
+scrolled. **Tapping a date with nothing under it opens that day** — heading, and its line to write
+on — which is the same thing a tap on a date has always done: taken you to that day. One opened day
+at a time, so empty days do not gather again on a page that was cleared of them. A task carried to
+an empty day is dropped on its date in the strip, for the same reason.
+
+**A week is called what anybody calls it, or it is its dates.** This week, Next week and Last week
+are the three anybody says, and they carry their dates small at the far edge. A week further off is
+its dates and nothing else, large: "4 – 10 Jan". Counting weeks ("In 7 weeks") has to be worked back
+into a date before it means anything, and the date was already on the line.
+
+**The list ends with room for its last day to reach the top** (the list's height, less the shortest
+a day can be, 88dp). On a page that is only what there is, that room is often the only reason today
+can sit at the top at all.
+
+**Space does the ruling; nothing is drawn.** The page was ruled like a notebook once — a 2dp bar
+under every day's name, a hairline under every row and under every empty line — and on a phone that
+is forty lines a screen, each as loud as the words between them. It read as crowded with almost
+nothing on it. So there is no rule on this page at all. A day is its name, what is on it, and the
+gap before the next day: 32dp above a name and nothing below it, which is what groups a day's tasks
+with their day rather than with the one before. The empty line keeps a small plus where the glyph will be, because empty space does not
+say it can be written on.
+
+**Large type, in three places and no others.** The page was all large type once (a 32sp greeting,
+a 24sp month, a 22sp name on every day) and then, corrected, had none: both read as flat, because a
+word is only large beside something small. So the large words are few and each is paired with a
+quiet one about a third its size, on the same baseline:
+
+| Large | Size | Set against |
+|---|---|---|
+| the greeting, on arrival | 32sp, 800 | the date and what is open, above it (15sp, muted) |
+| **Today** | 24sp, 800 | what is left of it, at the far edge (12.5sp, dim) |
+| a week's name, above its days | 24sp, 800 | the week's dates, at the far edge (12.5sp, dim), when the name is a word |
+
+Everything else is the size of a task or smaller. A day that is not today is named at 15.5sp, 700 —
+heavier than its tasks, not larger — so a week of seven days has one name you find without reading
+and six you read. The month is a section label over the strip (11sp, capitals, tracked), the same
+label every other screen uses, because that is what it is: the caption of the dates under it. The
+strip's numbers are 600, not 800: they are the index, not the content.
+
+**Today is highlighted, the way you would on paper.** A band of the accent is drawn through the
+lower half of the word — from the middle of the lowercase to just under the baseline, running a
+little past the word at each end as a pen does. It is the page's one piece of drawing, it replaces
+the rule that used to sit under every day, and it is why today's name is not itself coloured: ink
+on a highlight is read; coloured text on nothing is just a link. (55% of the accent on the dark
+ground, 30% on white.)
+
+**The words are the personality.** The greeting is said by the hour
+("Morning", "Afternoon", "Evening", "Late one"). Today says what is left of it — "2 left", then
+"All done" once the last task is ticked, and its plain date on a day with no tasks, since "All
+done" about an empty day is praise for nothing. Days are called what you would call them — Today,
+Tomorrow, Yesterday, then the weekday — and a day called by what it is to today gets its weekday
+back in its date ("Sun 20 Dec"). The weeks beside this one are "This week", "Next week" and "Last
+week"; a week further off is its dates. None of it is decoration: each is the shortest true thing
+to put there.
+
+| Above the list | |
+|---|---|
+| first line | the date and what is open, quiet (15sp, muted), and the settings key |
+| the greeting | one word, large; **folds away as soon as you scroll** and returns with today |
+| label line | the month · the way back to today, only when you are away · Someday |
+| the strip | seven dates |
+
+The greeting is for arriving. It is read off the list's own first item (today's heading, not yet
+scrolled 24dp) and never off where the content ended up after the header changed size, which would
+make the header open and shut on its own.
+
+**The week you are in goes unnamed when today is the first thing in it.** Today is already the
+large word there, and "This week" stacked on it is two of them — the crowding this page was rebuilt
+to be rid of. With an earlier day of the week still on the page above today, the name has a day to
+sit over, and is there.
+
+**One line per thing, 48dp, and that is the deliberate exception to the two-line row above.** A list
+page is read for *what a task is*, and gives it a second line to say so. The week is read for *when*,
+across many days at once, and a second line on every row halves how much week fits on the screen. So
+a line carries only what bears on when: the glyph, the hour if there is one, the words, and — because
+this screen draws from every list at once and nothing about a row is implied by where you are — the
+list's name at the end, with one small dot for the workspace when more than one is open. Labels stay
+on the task.
+
+**The strip is seven dates, fixed.** It is the only place the screen shows a whole week (the list
+holds about two days at a time), so the dates worth having are the ones you cannot see. Friday is
+always the fifth; only the marks move, and the row changes once a week. Two marks, two meanings:
+
+| Mark | Means |
+|---|---|
+| filled accent pill | today |
+| soft neutral tile | the day you have scrolled to (none, while the strip is turned to a week the list is not on) |
+| dot underneath | the day still has something on it |
+
+On today the first two are the same date, and the pill is enough.
+
+**Someday is a word beside the month's label**, not a section and not a bar. It is the answer to "when" that
+is not a date, so it sits with the dates: always one tap away, taking no line of its own. A list that
+never ends has no end to put a section at.
+
+**The label line gives way before it is cut.** It holds the month, the way back to today and
+Someday, and a phone is 360dp wide. The month takes what the keys leave; a month that needs its
+year — you have scrolled across New Year — is written short, "JAN 2027".
+
+**Moving is carrying.** Hold a task, then drop it on a date in the strip, on Someday, or on another
+day in the list. The strip is what makes a far move short: Friday is a tile, not a scroll.
+
+**Colour is spent on today.** The highlight under its name and the pill on its date are the accent. Beyond that the
+accent appears only where it always has — a finished task's bindu and strike, a running clock — and
+on the add key. A line has no other colour except priority on the glyph's frame.
+
+**The bar is set quieter than the page.** Its two words are row-sized (15.5sp, 700 for the side you
+are on and 500 for the other) and its two marks are Medium. Only the add key is large: it is the one
+primary action, and a bar as heavy as the title above it is a second thing to read.
 
 ---
 
@@ -500,9 +771,9 @@ is how people write "about five minutes".
 
 Tools: pen, marker, highlighter, shapes, eraser.
 
-The ink layer follows the **app's** theme, not the phone's. Paper is white on light, near-black on
-OLED, `oklch(0.152 0.005 80)` on dark — warm graphite and warm off-white matching the app's paper,
-because a hand-drawn stroke is the one place a mismatched ground shows immediately.
+The ink layer follows the **app's** theme, not the phone's. Paper is white on light, black on OLED,
+`#0C0E11` on dark — a step under the dark page, because a hand-drawn stroke is the one place a
+mismatched ground shows immediately.
 
 Default ink is graphite `#23211C` on light paper and chalk `#F1EEE7` on dark, and the two **swap**
 with the theme so a sketch is legible in both. Accent and colour strokes pass through unchanged.
@@ -517,7 +788,13 @@ later repaints nothing — a drawing is a drawing, not a themed surface.
 
 ## 12. Things that will look like bugs and are not
 
-- Completion is the accent, not green.
+- Completion is the accent, not a status green — and when the accent is Emerald, it is green.
+- The app icon's walls are soft and the task glyph's are squared. Two drawings of one idea, on
+  purpose (§3.1).
+- A dark theme with a Day icon, or a light one with a Night icon. The icon is not the theme.
+- A row on the week Home is one line where a row on a list is two (§6, The week Home).
+- The add key is a solid tile of colour where every other control is ink on the page. It is the
+  app icon, on purpose (§3.1).
 - A crimson frame never appears in the focus view.
 - Emphasis (`**bold**`) renders in notes and headings but **not in task titles** — a title is a name,
   and it appears on surfaces that cannot style anything (widget, notification, archive), where

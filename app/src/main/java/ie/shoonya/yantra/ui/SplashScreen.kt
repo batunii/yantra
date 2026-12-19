@@ -35,14 +35,16 @@ fun SplashScreen(nav: NavHostController) {
     val y = Yantra.colors
     val container = appContainer()
     LaunchedEffect(Unit) {
-        // As-long-as-needed splash: wait for first-run seeding, then land on Today with Home
-        // beneath it on the back stack. If the user deleted the Today smart list, open Home.
+        // As-long-as-needed splash: wait for first-run seeding, then land on Home.
+        //
+        // It used to go one step further and open the Today smart list on top of Home, because
+        // Home was a list of lists and Today was the nearest thing to "what now". Home is the week
+        // now — it opens on today, with tomorrow under it — so it *is* that screen, and pushing
+        // Today over it would hide the answer behind a narrower version of itself.
         container.seeding.join()
-        val today = container.nodes.todaySmartList()
         nav.navigate(Routes.HOME) {
             popUpTo(Routes.SPLASH) { inclusive = true }
         }
-        if (today != null) nav.navigate(Routes.smart(today.id))
     }
     Box(
         Modifier

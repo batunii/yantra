@@ -31,6 +31,7 @@ import ie.shoonya.yantra.ui.focus.StatsScreen
 import ie.shoonya.yantra.ui.smart.SmartListScreen
 import ie.shoonya.yantra.ui.settings.SettingsScreen
 import ie.shoonya.yantra.ui.archive.ArchiveScreen
+import ie.shoonya.yantra.ui.search.SearchScreen
 import ie.shoonya.yantra.ui.sync.AddWorkspaceScreen
 import ie.shoonya.yantra.ui.sync.SignInScreen
 
@@ -83,6 +84,9 @@ object Routes {
     const val ADD_WORKSPACE = "workspace/add"
     const val ARCHIVE = "archive"
     const val CALENDAR = "calendar"
+
+    /** Find a task, a list or a note by what it says — across every open workspace. */
+    const val SEARCH = "search"
 
     /**
      * The calendar, opened on a day. The bare [CALENDAR] route stays, so nothing that already
@@ -205,6 +209,9 @@ fun AppNav(
         }
         composable(Routes.ARCHIVE) {
             ArchiveScreen(navController)
+        }
+        composable(Routes.SEARCH) {
+            SearchScreen(navController)
         }
     }
     }

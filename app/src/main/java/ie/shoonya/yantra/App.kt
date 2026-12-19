@@ -116,10 +116,11 @@ class App : Application() {
         )
         container = AppContainer(this)
         // Component enabled-states are package state, not app data: a reinstall resets them to the
-        // manifest defaults while the stored accent survives in prefs, which would leave a coral
-        // icon on an indigo app. Cheap to check and a no-op whenever they already agree.
+        // manifest defaults while the stored choice survives in prefs, which would leave the
+        // default icon on an app set to another. Cheap to check and a no-op whenever they already agree.
         container.appScope.launch {
-            LauncherIcon.apply(this@App, loadThemeController(this@App).accent)
+            val look = loadThemeController(this@App)
+            LauncherIcon.apply(this@App, look.accent, look.iconStyle)
         }
         // The only path that pulls other people's work down without being asked. Everything else
         // syncs because you did something.
@@ -357,7 +358,16 @@ class AppContainer(val app: Application) {
     val nodes = NodeRepository(db, workspaces)
     val properties = PropertyRepository(db, workspaces)
     val labels = LabelRepository(db, workspaces)
-    val smartLists = SmartListRepository(db, workspaces)
+    val smartLists = SmartListRepository(
+        db, workspaces,
+        viewer = {
+            ie.shoonya.yantra.data.filter.Viewer(
+                logins = openWorkspaces().mapNotNull { w -> credentials.login(w.id)?.let { w.id to it } }.toMap(),
+                fallback = credentials.login(ie.shoonya.yantra.data.sync.Credentials.ACCOUNT),
+            )
+        },
+        places = { openWorkspaces().map { ie.shoonya.yantra.data.filter.Place(it.id, it.slug) } },
+    )
     val focus = FocusRepository(
         db, workspaces,
         local = app.getSharedPreferences("focus_device", android.content.Context.MODE_PRIVATE),

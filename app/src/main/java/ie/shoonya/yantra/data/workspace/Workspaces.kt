@@ -61,6 +61,8 @@ class Workspaces(
             // `git add .` will walk while a keystroke is mid-rename, and one of those is how a sync
             // dies with ENOENT on a file that was never an edit. See WorkspaceStore.ensureGitignore.
             store.ensureGitignore()
+            // A registry written by a build that could say one name twice — see LabelRegistry.
+            store.mergeDuplicateLabels()
         }
         stores[id] = store
         writers[id] = WorkspaceWriter(store, db, indexer, device, scope, author = { authorOf(id) }) {
@@ -186,6 +188,63 @@ class Workspaces(
         }
         sourceWriter.dropLine(nodeId)
         sourceWriter.dropFiles(nodeId)
+    }
+
+    /**
+     * Moves several nodes, each with what is indented under it, to the end of [targetId].
+     *
+     * The many-at-once form of [moveAcross], and not a loop over it: see
+     * [WorkspaceWriter.moveLines] for what "as one thing" buys and for the order they arrive in.
+     * The nodes may come from several pages and from several workspaces. Those already in the
+     * destination's workspace are one write per file; those from another are carried the way
+     * [moveAcross] carries one — files copied in, lines put down, and only then anything removed,
+     * so a failure in the middle leaves two copies rather than none.
+     *
+     * Returns how many of [nodeIds] moved. Ones that are already on [targetId], that no longer
+     * exist, or that [targetId] is itself inside, are left alone and not counted.
+     */
+    suspend fun moveNodes(nodeIds: List<String>, targetId: String): Int {
+        val to = awaitPresent { db.nodeDao().byId(targetId) }?.workspaceId
+            ?: return 0.also { Trace.warn("move", "no list ${Trace.id(targetId)} to move into") }
+        val dest = stores[to] ?: return 0.also { Trace.warn("move", "no store for '${to}'") }
+        val destWriter = writers[to] ?: return 0.also { Trace.warn("move", "no writer for '${to}'") }
+
+        // By the workspace each is in now, keeping the order they were given in within each.
+        val byWorkspace = LinkedHashMap<String, MutableList<String>>()
+        nodeIds.distinct().forEach { id ->
+            val from = db.nodeDao().byId(id)?.workspaceId
+                ?: return@forEach Trace.warn("move", "no node ${Trace.id(id)} to move")
+            byWorkspace.getOrPut(from) { ArrayList() } += id
+        }
+        var moved = 0
+        byWorkspace.forEach { (from, ids) ->
+            if (from == to) {
+                moved += destWriter.moveLines(ids, targetId)
+                return@forEach
+            }
+            val source = stores[from] ?: return@forEach Trace.warn("move", "no store for '${from}'")
+            val sourceWriter = writers[from] ?: return@forEach Trace.warn("move", "no writer for '${from}'")
+            val lines = sourceWriter.peekLines(ids)
+            if (lines.isEmpty()) return@forEach
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                lines.forEach { line -> fileKeyOf(line)?.let { dest.adopt(source, it) } }
+            }
+            destWriter.putLines(lines, targetId)
+            moved += sourceWriter.dropLines(ids)
+        }
+        return moved
+    }
+
+    /**
+     * What a line's files are named after, if it can own any: a task's or an event's page tree, a
+     * drawing's strokes, a picture. The key [WorkspaceStore.adopt] is asked for.
+     */
+    private fun fileKeyOf(line: ie.shoonya.yantra.data.format.Block): String? = when (line) {
+        is ie.shoonya.yantra.data.format.TaskRef -> line.id.takeIf { it.isNotEmpty() }
+        is ie.shoonya.yantra.data.format.EventRef -> line.id.takeIf { it.isNotEmpty() }
+        is ie.shoonya.yantra.data.format.InkRef -> line.id
+        is ie.shoonya.yantra.data.format.ImageRef -> line.uri
+        else -> null
     }
 
     /** Applies any index rebuild a deferred edit still owes. The app going to the background. */

@@ -10,6 +10,7 @@ import ie.shoonya.yantra.data.filter.Salience
 import ie.shoonya.yantra.data.filter.ViewContext
 import ie.shoonya.yantra.data.filter.Weight
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -210,5 +211,26 @@ class SalienceTest {
         assertTrue(Field.Label("urgent") in g.branched)
         assertTrue(Field.Label("blocked") in g.branched)
         assertTrue("a tag is never a sub-line field", g.subLine.none { it is Field.Label })
+    }
+
+    // ---- a rule that names the list ----
+
+    @Test
+    fun `a rule in one list pins the list, so the row does not repeat it`() {
+        val f = Filter.All(listOf(Filter.InList("work")))
+        assertEquals(Weight.Pinned, Salience.weigh(ctx(f))[Field.OriginList])
+        assertFalse(Field.OriginList in Salience.grammar(ctx(f)).subLine)
+    }
+
+    @Test
+    fun `a rule in several lists makes the list the reason a row is there`() {
+        val f = Filter.AnyOf(listOf(Filter.InList("work"), Filter.InList("home")))
+        assertEquals(Weight.Branched, Salience.weigh(ctx(f))[Field.OriginList])
+    }
+
+    @Test
+    fun `excluding a list leaves the list worth saying`() {
+        val f = Filter.Not(Filter.InList("work"))
+        assertEquals(Weight.Bounded, Salience.weigh(ctx(f))[Field.OriginList])
     }
 }

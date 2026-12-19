@@ -620,7 +620,36 @@ val MIGRATION_22_23 = object : Migration(22, 23) {
  */
 val MIGRATION_23_24 = object : Migration(23, 24) {
     override fun migrate(db: SupportSQLiteDatabase) {
+        // A development build once shipped a *different* 23 to the side-by-side debug install: no
+        // `node.author` or origin tables, and a `focus_session.person` column instead. Its 23 is
+        // repaired into this one's before the step proper, so that install upgrades instead of
+        // crashing. On every real 23 both checks find nothing to do.
+        if (!hasColumn(db, "node", "author")) MIGRATION_22_23.migrate(db)
+        if (hasColumn(db, "focus_session", "person")) {
+            db.execSQL("ALTER TABLE `focus_session` RENAME TO `focus_session_old`")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `focus_session` (`id` TEXT NOT NULL, `workspace_id` TEXT NOT NULL, " +
+                    "`node_id` TEXT NOT NULL, `started_at` INTEGER NOT NULL, `ended_at` INTEGER, " +
+                    "`planned_secs` INTEGER NOT NULL, `actual_secs` INTEGER, `outcome` TEXT NOT NULL, " +
+                    "`created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`node_id`) REFERENCES `node`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )"
+            )
+            db.execSQL(
+                "INSERT INTO `focus_session` (`id`, `workspace_id`, `node_id`, `started_at`, `ended_at`, " +
+                    "`planned_secs`, `actual_secs`, `outcome`, `created_at`, `updated_at`) " +
+                    "SELECT `id`, `workspace_id`, `node_id`, `started_at`, `ended_at`, `planned_secs`, " +
+                    "`actual_secs`, `outcome`, `created_at`, `updated_at` FROM `focus_session_old`"
+            )
+            db.execSQL("DROP TABLE `focus_session_old`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_focus_node` ON `focus_session` (`node_id`, `started_at`)")
+        }
         db.execSQL("ALTER TABLE `node` ADD COLUMN `started_by` TEXT")
         db.execSQL("ALTER TABLE `focus_session` ADD COLUMN `by` TEXT")
     }
 }
+
+private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean =
+    db.query("PRAGMA table_info(`$table`)").use { c ->
+        val name = c.getColumnIndex("name")
+        generateSequence { if (c.moveToNext()) c.getString(name) else null }.any { it == column }
+    }

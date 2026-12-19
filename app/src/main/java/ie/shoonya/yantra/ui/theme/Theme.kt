@@ -36,24 +36,41 @@ object Yantra {
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun bricolage(w: Int) =
-    Font(R.font.bricolage_grotesque, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+private fun jakarta(w: Int) =
+    Font(R.font.plus_jakarta_sans, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
-@OptIn(ExperimentalTextApi::class)
-private fun grotesk(w: Int) =
-    Font(R.font.space_grotesk, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+/**
+ * One typeface: Plus Jakarta Sans.
+ *
+ * The app spoke in three faces — Bricolage Grotesque for titles, Space Grotesk for text, Space Mono
+ * for numbers being watched — and the three names are kept, because what they name is a *role* at
+ * three hundred call sites and the roles are still real. What changed is that one family now plays
+ * all of them: a title is the heavy end of it, text the middle, and the instrument voice is the
+ * same face with tabular figures, which is the property a mono was being used for.
+ *
+ * Tabular figures are switched on for the whole ramp rather than only where a number is watched
+ * (see [tabular]). A clock that reflows as it ticks is the visible failure, but a column of counts
+ * that does not line up is the same fault, and there is no text in this app that is better for
+ * proportional figures.
+ */
+private val Jakarta = FontFamily(jakarta(400), jakarta(500), jakarta(600), jakarta(700), jakarta(800))
 
-/** Display voice: Bricolage Grotesque — characterful contemporary grotesque, all big titles. */
-val YantraDisplay = FontFamily(bricolage(500), bricolage(600), bricolage(700), bricolage(800))
+/** Display voice: every big title. The heavy end of the one family. */
+val YantraDisplay = Jakarta
 
-/** Text voice: Space Grotesk — the UI/body face (rows, labels, meta, buttons). */
-val YantraText = FontFamily(grotesk(400), grotesk(500), grotesk(600), grotesk(700))
+/** Text voice: rows, labels, meta, buttons — the UI body. */
+val YantraText = Jakarta
 
-/** Instrument voice: Space Mono — the focus countdown and eyebrows only. */
-val YantraMono = FontFamily(
-    Font(R.font.space_mono_regular, weight = FontWeight.W400),
-    Font(R.font.space_mono_bold, weight = FontWeight.W700),
-)
+/**
+ * Instrument voice: the focus countdown, times, counts — a number that is being *watched*.
+ *
+ * No longer a monospace. Its figures are tabular, which is what kept a ticking clock from
+ * jittering, and its letters are the same letters as everything else on the screen.
+ */
+val YantraMono = Jakarta
+
+/** OpenType: figures that all take the same width. */
+internal const val TABULAR = "tnum"
 
 internal fun materialScheme(y: YantraColors) = if (y.isDark) {
     darkColorScheme(
@@ -128,20 +145,35 @@ internal fun materialScheme(y: YantraColors) = if (y.isDark) {
  * no name.
  */
 object YantraRadius {
+    /**
+     * **The shape law.** Two shapes, and what a thing is decides which:
+     *
+     *   [key]      anything you press — a button, a chip, a tab, a field, a round key — is fully
+     *              round: a capsule, or a circle when it is square.
+     *   [surface]  anything that holds things — a card, a tray, a tile of rule, a sheet — is a
+     *              rounded rectangle, and they all share one corner.
+     *
+     * Half the app was square-cornered controls and half was pills and circles, with nothing to say
+     * which a new one should be. Now the question has an answer.
+     */
+    val key = 999.dp
+    /** See [key]. */
+    val surface = 16.dp
+
     /** A capsule: a pill whose radius is half its height, whatever that turns out to be. */
     val pill = 999.dp
     /** The smallest mark that still has corners — a swatch, a dot with a square shoulder. */
     val tiny = 4.dp
     /** A block on the timeline, a row in the rail: small, clipped, many of them at once. */
     val block = 8.dp
-    /** A button, a field, a chip. Material's `small`. */
-    val control = 10.dp
-    /** A secondary surface inside something else — a panel in the ink kit, a tool tray. */
-    val panel = 12.dp
-    /** A card on the page. The most used radius in the app. */
-    val card = 14.dp
+    /** The press area of a row or a line — something that holds words. A [surface]. (Buttons, fields and chips are [key].) */
+    val control = surface
+    /** A secondary surface inside something else — a panel in the ink kit, a tool tray. A [surface]. */
+    val panel = surface
+    /** A card on the page. The most used radius in the app. A [surface]. */
+    val card = surface
     /** A band, a bottom sheet, the header's rounded foot. Material's `large`. */
-    val sheet = 18.dp
+    val sheet = 24.dp
     /** The largest: a full-height surface that still wants a corner. Material's `extraLarge`. */
     val hero = 28.dp
 }
@@ -150,15 +182,17 @@ private val AppShapes = Shapes(
     // Expressed in the named scale, so Material's components and the app's own surfaces cannot
     // drift apart. `medium` is the card radius the app actually uses rather than Material's 16.
     extraSmall = RoundedCornerShape(YantraRadius.tiny),
-    small = RoundedCornerShape(YantraRadius.control),
+    // Material's buttons and chips read `small`: keys, so round.
+    small = RoundedCornerShape(YantraRadius.key),
     medium = RoundedCornerShape(YantraRadius.card),
     large = RoundedCornerShape(YantraRadius.sheet),
     extraLarge = RoundedCornerShape(YantraRadius.hero),
 )
 
 /**
- * Type ramp: Bricolage Grotesque (display) for big titles with tight tracking, Space Grotesk
- * (text) for everything else. Space Mono is set at call sites for the timer/eyebrows only.
+ * Type ramp: the display voice for big titles with tight tracking, the text voice for everything
+ * else, the instrument voice set at call sites for the timer and eyebrows. One family plays all
+ * three — see [YantraMono].
  */
 private val AppTypography = Typography().let { base ->
     base.copy(
@@ -168,15 +202,16 @@ private val AppTypography = Typography().let { base ->
         headlineLarge = base.headlineLarge.copy(
             fontFamily = YantraDisplay, fontWeight = FontWeight.W700, letterSpacing = (-0.5).sp,
         ),
-        // Page hero title (32sp).
+        // The one large word on a screen: its name (32sp). Set the way Home's greeting is, at
+        // 800 — the weight that is kept for the few large words and used nowhere else.
         headlineMedium = TextStyle(
-            fontFamily = YantraDisplay, fontWeight = FontWeight.W700, fontSize = 32.sp,
-            lineHeight = 38.sp, letterSpacing = (-0.6).sp,
+            fontFamily = YantraDisplay, fontWeight = FontWeight.W800, fontSize = 32.sp,
+            lineHeight = 38.sp, letterSpacing = (-0.8).sp,
         ),
-        // Screen title — Home greeting / Stats / smart-list (24sp).
+        // A landmark a step down from the name (24sp): Today, a week, a finished session.
         headlineSmall = TextStyle(
-            fontFamily = YantraDisplay, fontWeight = FontWeight.W700, fontSize = 24.sp,
-            lineHeight = 29.sp, letterSpacing = (-0.5).sp,
+            fontFamily = YantraDisplay, fontWeight = FontWeight.W800, fontSize = 24.sp,
+            lineHeight = 29.sp, letterSpacing = (-0.6).sp,
         ),
         // Smart-list / focus title (22sp).
         titleLarge = TextStyle(
@@ -214,6 +249,17 @@ private val AppTypography = Typography().let { base ->
         ),
     )
 }
+
+private fun TextStyle.tabular() = copy(fontFeatureSettings = TABULAR)
+
+/** [AppTypography] with tabular figures in every role — see [YantraMono]. */
+private fun Typography.tabular() = copy(
+    displayLarge = displayLarge.tabular(), displayMedium = displayMedium.tabular(), displaySmall = displaySmall.tabular(),
+    headlineLarge = headlineLarge.tabular(), headlineMedium = headlineMedium.tabular(), headlineSmall = headlineSmall.tabular(),
+    titleLarge = titleLarge.tabular(), titleMedium = titleMedium.tabular(), titleSmall = titleSmall.tabular(),
+    bodyLarge = bodyLarge.tabular(), bodyMedium = bodyMedium.tabular(), bodySmall = bodySmall.tabular(),
+    labelLarge = labelLarge.tabular(), labelMedium = labelMedium.tabular(), labelSmall = labelSmall.tabular(),
+)
 
 /**
  * The sanctioned sizes, named by the job they do.
@@ -278,18 +324,18 @@ object YantraType {
     val dense = 10.sp
 }
 
-/** Space Mono ramp for the timer countdown and breadcrumb — set at call sites. */
+/** The instrument ramp for the timer countdown and breadcrumb — set at call sites. */
 val MonoLarge = TextStyle(
     fontFamily = YantraMono, fontWeight = FontWeight.W700,
-    fontSize = 46.sp, letterSpacing = (-1).sp,
+    fontSize = 46.sp, letterSpacing = (-1).sp, fontFeatureSettings = TABULAR,
 )
 val MonoBanner = TextStyle(
     fontFamily = YantraMono, fontWeight = FontWeight.W700,
-    fontSize = 19.sp, letterSpacing = (0).sp,
+    fontSize = 19.sp, letterSpacing = (0).sp, fontFeatureSettings = TABULAR,
 )
 val MonoBreadcrumb = TextStyle(
-    fontFamily = YantraMono, fontWeight = FontWeight.W400,
-    fontSize = 10.sp, letterSpacing = 1.4.sp,
+    fontFamily = YantraMono, fontWeight = FontWeight.W600,
+    fontSize = 10.sp, letterSpacing = 1.4.sp, fontFeatureSettings = TABULAR,
 )
 
 /**
@@ -322,11 +368,12 @@ object YantraMotion {
 @Composable
 fun SuperTasksTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
-    accent: AccentColor = AccentColor.CORAL,
+    accent: AccentColor = AccentColor.DEFAULT,
+    iconStyle: IconStyle = IconStyle.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val resolved = mode.resolve(isSystemInDarkTheme())
-    val yantra = remember(resolved, accent) { yantraColors(resolved, accent) }
+    val yantra = remember(resolved, accent, iconStyle) { yantraColors(resolved, accent, iconStyle) }
     // The completion choreography's shared state. Haptics are the feel channel the motion law
     // leans on — when the user has animations off, the thud is what is left of the reward.
     val context = LocalContext.current
@@ -340,7 +387,7 @@ fun SuperTasksTheme(
         MaterialTheme(
             colorScheme = materialScheme(yantra),
             shapes = AppShapes,
-            typography = AppTypography,
+            typography = AppTypography.tabular(),
             content = content,
         )
     }

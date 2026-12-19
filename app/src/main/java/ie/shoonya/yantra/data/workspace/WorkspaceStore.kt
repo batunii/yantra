@@ -670,6 +670,22 @@ class WorkspaceStore(
     fun writeLabels(labels: List<LabelDef>) =
         labelsFile.write(FilterJson.encodeToString(ListSerializer(LabelDef.serializer()), labels))
 
+    /**
+     * Rewrites the registry with each name said once, if it says any twice. True if it wrote.
+     *
+     * Run when a workspace is opened, beside the other things an older build left for a newer one
+     * to finish. Once: a registry that is already clean is not written, so this costs a commit the
+     * first time and nothing ever after. See [ie.shoonya.yantra.data.label.LabelRegistry] for
+     * which entry of several is kept.
+     */
+    fun mergeDuplicateLabels(): Boolean {
+        val had = readLabels()
+        val merged = ie.shoonya.yantra.data.label.LabelRegistry.merged(id, had)
+        if (merged === had) return false
+        writeLabels(merged)
+        return true
+    }
+
     fun readProperties(): List<PropertyDef> = propsFile.readList(PropertyDef.serializer())
 
     fun writeProperties(defs: List<PropertyDef>) =

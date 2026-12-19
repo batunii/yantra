@@ -85,6 +85,7 @@ import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.ink.ShapeKind
 import ie.shoonya.yantra.data.format.Links
 import ie.shoonya.yantra.domain.FocusTimer
+import ie.shoonya.yantra.domain.sessionClock
 import ie.shoonya.yantra.data.ink.StrokeCodec
 import ie.shoonya.yantra.ui.container
 import ie.shoonya.yantra.ui.Routes
@@ -627,7 +628,7 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
             // nicety and the elapsed time is the news, and there is room for exactly one of them.
             val live = liveOwner
             if (live != null) {
-                val shown = if (live.isOpen) live.elapsedSecs else live.remainingSecs
+                val shown = live.readingSecs
                 // The same pill as the task page's band, and it goes to the same place. A clock on
                 // screen that cannot be tapped is a clock you have to navigate back out of the
                 // sketch to reach, which is the one thing you were avoiding by drawing here.
@@ -642,7 +643,7 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
                 ) {
                     YantraIcon(YantraMark.Focus, tint = y.accent, contentDescription = "Open the running session")
                     Text(
-                        "%d:%02d".format(shown / 60, shown % 60),
+                        sessionClock(shown),
                         fontFamily = YantraMono,
                         fontSize = YantraType.section,
                         fontWeight = FontWeight.W700,

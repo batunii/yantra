@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plus Jakarta Sans at weight 700, for the two layouts that cannot ask for a weight in code: the
+  focus notification and the focus clock widget are RemoteViews, inflated in another process from
+  XML alone. The file is the one variable font the app ships; this names the instance of it.
+
+  Those layouts set android:fontFeatureSettings="tnum" beside it. The face replaced a monospace
+  there, and tabular figures are what the monospace was for: a countdown whose width changes every
+  second is the one place a proportional digit is visible as a fault.
+-->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font
+        android:font="@font/plus_jakarta_sans"
+        android:fontStyle="normal"
+        android:fontWeight="700"
+        android:fontVariationSettings="'wght' 700" />
+</font-family>

@@ -1,7 +1,6 @@
 package ie.shoonya.yantra.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -55,14 +54,15 @@ fun SelectChip(
 ) {
     val y = Yantra.colors
     val small = size == ChipSize.Small
-    val shape = RoundedCornerShape(if (small) YantraRadius.block else YantraRadius.control)
+    val shape = RoundedCornerShape(YantraRadius.key)
     Row(
         modifier
             // A chip is a switch, not a stop on the way through a form: taking focus here would
             // pull the caret out of whatever field the chip is configuring.
             .focusProperties { canFocus = false }
-            .background(if (selected) y.accentFill else y.tileWarm2, shape)
-            .border(1.dp, if (selected) y.accentBorder else y.tileBorder, shape)
+            // Told apart by fill alone. Unselected is the raised surface, which shows on the page
+            // and on a sheet; selected is the accent's wash. An outline on each was a row of boxes.
+            .background(if (selected) y.accentFill else y.tileWarm, shape)
             .clickable(onClick = onClick)
             .padding(
                 horizontal = if (stretch) 6.dp else if (small) 9.dp else 14.dp,

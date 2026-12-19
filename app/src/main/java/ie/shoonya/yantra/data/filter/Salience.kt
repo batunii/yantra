@@ -183,8 +183,25 @@ object Salience {
                     else -> Weight.Pinned
                 },
             )
+            // The list the task is in, said by the rule. Same shape as a workspace and for the same
+            // reason: one list on every row is already said, and an OR of lists is the reader's
+            // reason for being here. Excluding one list leaves the rest, so the list still varies.
+            is Filter.InList -> put(
+                out,
+                Field.OriginList,
+                when {
+                    inAny && negated -> Weight.Bounded
+                    inAny -> Weight.Branched
+                    negated -> Weight.Bounded
+                    else -> Weight.Pinned
+                },
+            )
             // Done, in-progress and type are the glyph's business, not the meta line's.
             is Filter.Done, is Filter.InProgress, is Filter.Type -> Unit
+            // Nothing a row draws: a word in the title is the title, and subtasks and time spent
+            // have their own marks. A clause nobody could read fixes nothing either.
+            is Filter.Title, is Filter.HasSubtasks, is Filter.IsSubtask, is Filter.TimeSpent,
+            is Filter.Unknown -> Unit
         }
     }
 

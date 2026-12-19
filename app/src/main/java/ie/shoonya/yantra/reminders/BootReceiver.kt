@@ -41,6 +41,12 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         container.appScope.launch {
             try {
+                // The index first, when the zone moved. An all-day due date is indexed as the
+                // instant its day starts *where the phone was at the time*, and a reminder is that
+                // instant minus its offset — so re-arming from the old rows armed every "9am on the
+                // day" reminder for 9am in the zone left behind. Nothing else rebuilds the index
+                // while the app stays alive, and travelling is exactly when it does.
+                if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) container.workspaces.reindexAll()
                 container.reminders.rescheduleAll()
             } finally {
                 pending.finish()

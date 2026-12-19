@@ -48,9 +48,15 @@ object TimelineLayout {
         val allDay = ArrayList<DayItem>()
         val timed = ArrayList<Triple<DayItem, Int, Int>>()
 
+        // A task with time set aside for it on this day is that block. Listing it again in the
+        // all-day strip above said the same words twice — the task, and its sitting — when they are
+        // one thing seen as an hour. The week page folds them the same way (withSittingsFolded).
+        val sat = items.mapNotNullTo(HashSet()) { (it as? DayItem.Event)?.takeIf { e -> !e.allDay }?.forTaskId }
         for (item in items) {
             val span = spanOf(item, day)
-            if (span == null) allDay += item else timed += Triple(item, span.first, span.second)
+            if (span == null) {
+                if (!(item is DayItem.Task && item.nodeId in sat)) allDay += item
+            } else timed += Triple(item, span.first, span.second)
         }
 
         // Start first, then longest, so the thing that began earliest takes the leftmost column and

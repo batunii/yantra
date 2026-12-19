@@ -284,7 +284,7 @@ object SessionNotification {
                 setViewVisibility(R.id.focus_frozen, android.view.View.VISIBLE)
                 setTextViewText(
                     R.id.focus_frozen,
-                    clock(if (state.isOpen) state.elapsedSecs else state.remainingSecs),
+                    clock(state.readingSecs),
                 )
             }
 

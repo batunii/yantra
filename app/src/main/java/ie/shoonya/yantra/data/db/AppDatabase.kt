@@ -31,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun eventDao(): EventDao
     abstract fun labelDao(): LabelDao
     abstract fun originDao(): OriginDao
+    abstract fun searchDao(): SearchDao
 
     companion object {
         fun build(context: Context): AppDatabase =

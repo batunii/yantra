@@ -58,7 +58,8 @@ object WorkspaceReconciler {
      * [mapCache] lets a caller that rebuilds repeatedly — which is every caller, since the index is
      * rebuilt after every write — reuse the mapping of pages that did not change. Keyed by page id
      * and validated by *identity*: [WorkspaceStore] returns the same [PageDoc] instance while a file
-     * is untouched, so same instance means same file. Omit it and every page is mapped afresh.
+     * is untouched, so same instance means same file — and by the zone it was mapped in, because the
+     * rows depend on it as well as on the file. Omit it and every page is mapped afresh.
      */
     fun read(
         store: WorkspaceStore,
@@ -73,7 +74,10 @@ object WorkspaceReconciler {
         val stamp = stampFor(store, now)
         val mapped = pages.map { page ->
             val hit = mapCache?.get(page.id)
-            if (hit != null && hit.first === page) hit.second
+            // Same file *and* same zone. An all-day due date is the instant its day starts in the
+            // zone it was read in, so a mapping made before a flight is wrong after it even though
+            // not a byte of the file has changed — and identity alone said it was still good.
+            if (hit != null && hit.first === page && hit.second.zone == zone) hit.second
             else PageMapper.toRows(page, ws, zone).also { mapCache?.put(page.id, page to it) }
         }
         // A page that is gone stays in the cache otherwise, one entry per deleted page forever.
@@ -316,12 +320,12 @@ object WorkspaceReconciler {
         if (blobs.isEmpty() && !store.inkFile(nodeId).exists()) {
             problems += "page ${m.page.id} references ink $nodeId but no sidecar is present"
         }
-        var rank = Rank.after(null)
-        blobs.map { data ->
+        blobs.mapIndexed { i, data ->
+            val rank = Rank.at(i)
             InkStrokeEntity(
                 id = "$nodeId#${rank}", workspaceId = ws, nodeId = nodeId, data = data,
                 rank = rank, createdAt = now, updatedAt = now,
-            ).also { rank = Rank.after(rank) }
+            )
         }
     }
 
@@ -364,8 +368,11 @@ object WorkspaceReconciler {
         ws: String,
     ): Map<String, LabelEntity> {
         val byName = LinkedHashMap<String, LabelEntity>()
-        store.readLabels().forEach {
-            val key = it.name.lowercase()
+        // Each name once, by the rule the file itself is held to — [LabelRegistry]. This loop used
+        // to overwrite as it went, so of two entries for one name the index showed the *last* and
+        // the file went on holding both.
+        ie.shoonya.yantra.data.label.LabelRegistry.merged(ws, store.readLabels()).forEach {
+            val key = ie.shoonya.yantra.data.label.LabelCanon.key(it.name)
             // **The id comes from the workspace and the name, never from the file.**
             //
             // The registry entry is a colour for a tag; the id written beside it is a cache of
@@ -382,7 +389,7 @@ object WorkspaceReconciler {
             byName[key] = LabelEntity(idFor(ws, key), ws, it.name, it.color, now, now)
         }
         links.forEach { link ->
-            val key = link.name.lowercase()
+            val key = ie.shoonya.yantra.data.label.LabelCanon.key(link.name)
             if (key !in byName) {
                 byName[key] = LabelEntity(
                     id = idFor(ws, key),

@@ -8,10 +8,13 @@ import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +23,7 @@ import ie.shoonya.yantra.ui.AppNav
 import ie.shoonya.yantra.ui.OpenTarget
 import ie.shoonya.yantra.ui.theme.LocalThemeController
 import ie.shoonya.yantra.ui.theme.SuperTasksTheme
+import ie.shoonya.yantra.ui.theme.ThemeMode
 import ie.shoonya.yantra.ui.theme.loadThemeController
 import ie.shoonya.yantra.ui.theme.resolve
 import ie.shoonya.yantra.ui.theme.yantraColors
@@ -77,10 +81,23 @@ class MainActivity : ComponentActivity() {
         // With dynamic color on, the stored hue's near-neutral ground is indistinguishable.
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val pageColor = yantraColors(theme.mode.resolve(systemDark), theme.accent).page
+        val pageColor = yantraColors(theme.mode.resolve(systemDark), theme.accent, theme.iconStyle).page
         window.setBackgroundDrawable(ColorDrawable(pageColor.toArgb()))
         setContent {
-            SuperTasksTheme(mode = theme.mode, accent = theme.accent) {
+            // **The status bar's icons follow the app's theme, not the phone's.**
+            //
+            // `enableEdgeToEdge()` picks light or dark icons from the system's night mode. The app's
+            // theme is its own choice, so on a phone in dark mode with the app set to Light the
+            // clock and battery were drawn white on a white page — there, and unreadable. It was
+            // just as wrong on the cream page; white makes it impossible to miss.
+            val dark = theme.mode.resolve(isSystemInDarkTheme()) != ThemeMode.LIGHT
+            DisposableEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
+            }
+            SuperTasksTheme(mode = theme.mode, accent = theme.accent, iconStyle = theme.iconStyle) {
                 CompositionLocalProvider(LocalThemeController provides theme) {
                     AppNav(openTarget = openTarget, onOpenConsumed = { openTarget = null })
                 }

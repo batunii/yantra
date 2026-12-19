@@ -32,8 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -151,7 +151,7 @@ fun timingTaskId(): String? {
 fun ElapsedSlot(nodeId: String, modifier: Modifier = Modifier) {
     val y = Yantra.colors
     val now by LocalNow.current.collectAsStateWithLifecycle()
-    val elapsed = now.firstOrNull { it.nodeId == nodeId }?.elapsedSecs ?: return
+    val elapsed = now.firstOrNull { it.nodeId == nodeId }?.readingSecs ?: return
     Text(
         elapsedLabel(elapsed),
         fontFamily = YantraMono,
@@ -325,7 +325,7 @@ fun NowPlayer(
             // like everywhere else in the app.
             //
             // Inset, because the dock above it has rounded top corners and a block does not.
-            .then(if (spineInk == null) Modifier else Modifier.spine(spineInk, inset = 10.dp))
+            // No stripe: the repository is the dot beside the list name.
             .then(
                 if (dealt.size < 2) Modifier else Modifier.draggable(
                     state = dragState,
@@ -385,9 +385,11 @@ fun NowPlayer(
             // are — the frame is neutral because structure is not a hue, the ring is the accent
             // because being on something is your own effort — and with no flood there is nothing
             // to make an exception for.
+            // The ring says "started". A card that is here only because its planned time has come
+            // is an open task whose hour has arrived, so it wears the open mark — the frame alone.
             RunningGlyph(
                 frameTint = y.checkOutline,
-                ringTint = y.accent,
+                ringTint = if (current.started) y.accent else Color.Transparent,
                 size = 20.dp,
             )
             Spacer(Modifier.width(11.dp))
@@ -444,7 +446,7 @@ fun NowPlayer(
                 // it: the hour has come and nothing is counting. The bar says so; the file says
                 // nothing, which is the whole arrangement — see RunningTask.stack.
                 val state = when {
-                    current.elapsedSecs != null -> elapsedLabel(current.elapsedSecs)
+                    current.readingSecs != null -> elapsedLabel(current.readingSecs)
                     current.scheduled -> "IT IS TIME"
                     // Only when the name is missing — a task whose list could not be resolved would
                     // otherwise have a blank eyebrow and look broken.
@@ -474,21 +476,9 @@ fun NowPlayer(
                       verticalAlignment = Alignment.CenterVertically,
                   ) {
                     current.listName?.takeIf { it.isNotBlank() }?.let { list ->
-                        Text(
-                            list.uppercase(),
-                            fontFamily = YantraMono,
-                            // The bottom of the scale — the size the app gives dense data, which is
-                            // what this is. It sat one step up and still read as an announcement.
-                            fontSize = YantraType.dense,
-                            fontWeight = FontWeight.W400,
-                            letterSpacing = 1.sp,
-                            color = listInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // Yields first. The clock and the rings are fixed-width facts; a list
-                            // name is the only thing here that can be shortened and still be read.
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
+                        // Where it lives, the way every row says it — WhereMark. Yields first: the
+                        // clock and the rings are fixed-width facts; a list name can be shortened.
+                        WhereMark(list = list, workspace = spineInk, modifier = Modifier.weight(1f, fill = false))
                         if (state != null) {
                             Text(
                                 "  ·  ",
@@ -691,16 +681,15 @@ private fun TransportKey(live: Boolean, onClick: () -> Unit) {
 /**
  * The seam between two rows of the dock.
  *
- * One surface holding two things needs to say they are two things. Without it the player's words
- * and the keys beneath them float on one ground with nothing between them, which is the opposite
- * failure to the one the dock fixed: it read as two objects, and then as none.
- *
- * The app's hairline, so it is the same mark that ends a run on Home — a line is a boundary here
- * too, just a horizontal one inside a surface rather than between rows of a list.
+ * It was the app's hairline, ruled across the dock between the running task and the keys under it,
+ * on the argument that one surface holding two things has to say they are two. It does — but the
+ * two rows already say it: one is a sentence with a play key, the other is a row of words and
+ * keys, and they are different heights. The rule was the one drawn line left on Home after every
+ * other one had gone, and it read as the top edge of a toolbar. What is left is a little air.
  */
 @Composable
 fun NowDockSeam() {
-    HorizontalDivider(color = Yantra.colors.hairline, thickness = 1.dp)
+    Spacer(Modifier.height(2.dp))
 }
 
 @Composable

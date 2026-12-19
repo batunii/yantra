@@ -41,6 +41,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +62,9 @@ import ie.shoonya.yantra.data.db.NodeEntity
 import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.ui.Routes
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
+import ie.shoonya.yantra.ui.components.BAR_MARGIN
+import ie.shoonya.yantra.ui.components.arrives
+import ie.shoonya.yantra.ui.components.WordTabs
 import ie.shoonya.yantra.ui.components.ComposedEmpty
 import ie.shoonya.yantra.ui.components.PullToSync
 import ie.shoonya.yantra.ui.components.NowPlayer
@@ -69,6 +78,7 @@ import ie.shoonya.yantra.ui.components.ConfirmDialog
 import ie.shoonya.yantra.ui.components.NavCircle
 import ie.shoonya.yantra.ui.components.NavCircleSurface
 import ie.shoonya.yantra.ui.components.ListGlyph
+import androidx.compose.foundation.layout.requiredSize
 import ie.shoonya.yantra.ui.components.YantraField
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.SelectChip
@@ -112,6 +122,11 @@ import ie.shoonya.yantra.ui.components.YantraIcons
 import ie.shoonya.yantra.data.format.ListIcon
 import ie.shoonya.yantra.data.label.LabelPalette
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import ie.shoonya.yantra.ui.theme.YantraType
@@ -143,6 +158,21 @@ fun HomeScreen(nav: NavHostController) {
     val assignable by vm.assignable.collectAsStateWithLifecycle()
 
     var showCreate by remember { mutableStateOf(false) }
+    // Home has two sides: the week, which is where the app opens, and the lists. Kept across
+    // leaving and coming back, so opening a list and returning lands on the lists, not the week.
+    var side by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(HomeSide.WEEK) }
+    // Back from the lists goes to the week rather than out of the app: the week is the front of
+    // Home, and the lists are one step in from it.
+    androidx.activity.compose.BackHandler(enabled = side == HomeSide.LISTS) { side = HomeSide.WEEK }
+
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = side.ordinal) { HomeSide.entries.size }
+    LaunchedEffect(side) {
+        if (pager.currentPage != side.ordinal) pager.animateScrollToPage(side.ordinal)
+    }
+    LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { side = HomeSide.entries[it] }
+    }
+
     var showNewGroup by remember { mutableStateOf(false) }
     // Non-null while the smart-list builder is open, seeded with the name typed in step 1.
     var customSmartName by remember { mutableStateOf<String?>(null) }
@@ -222,7 +252,11 @@ fun HomeScreen(nav: NavHostController) {
             // Every list says where it stands. "Updates live" described the machinery instead —
             // true of a smart list, but it is not what you came to the row to find out, and it
             // left the one genuinely useful number missing from half the lists on the screen.
-            subtitle = if (c == null || c.total == 0) "Empty" else "${c.doneCount} of ${c.total} done",
+            subtitle = when {
+                c == null || c.total == 0 -> ""
+                c.total == c.doneCount -> "done"
+                else -> "${c.total - c.doneCount}"
+            },
             smart = smart,
             fraction = if (c == null || c.total == 0) 0f else c.doneCount.toFloat() / c.total,
             showCompass = (c?.total ?: 0) > 0,
@@ -266,7 +300,11 @@ fun HomeScreen(nav: NavHostController) {
                         onDismiss = { vm.timing.dismiss() },
                     )
                 }
-                HomeTabBar(
+                HomeDock(
+                    // The page the pager is mostly on, which flips at the half-way point of a
+                    // drag — so the tab follows the finger rather than waiting for the settle.
+                    side = HomeSide.entries[pager.currentPage],
+                    onSide = { side = it },
                     onCreate = { showCreate = true },
                     onStats = { nav.navigate(Routes.STATS) },
                     onCalendar = { nav.navigate(Routes.CALENDAR) },
@@ -274,6 +312,33 @@ fun HomeScreen(nav: NavHostController) {
             }
         },
     ) { padding ->
+        // The two sides cross over rather than swap in one frame: Week and Lists are two views of
+        // the same work, and a fifth of a second of fade says so.
+        // The two sides are two pages of one pager: they sit side by side and move with the finger
+        // one to one, and let go they settle with the pager's own fling. Left from the week to the
+        // lists, right back. A task's swipe is rightward only and claims its gesture first, so it
+        // never turns the page; the Lists side has no tasks, so right is free there. The date
+        // strip claims its own sideways turn first too. The tabs and Back move the pager; the
+        // pager, once settled, is what says which side we are on.
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            key = { it },
+        ) { page ->
+        val shown = HomeSide.entries[page]
+        if (shown == HomeSide.WEEK) {
+            WeekHome(
+                nav = nav,
+                openCount = openCount,
+                bookedMinutes = booked,
+                // The insets are spent here, so the list's own keyboard padding is what is left of
+                // the keyboard above the dock rather than the whole of it.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding),
+            )
+        } else
         PullToSync(Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -284,8 +349,15 @@ fun HomeScreen(nav: NavHostController) {
                         openCount = openCount,
                         bookedMinutes = booked,
                         onSettings = { nav.navigate(Routes.SETTINGS) },
+                        // This side is named for what it holds. The time of day belongs to the
+                        // week, which is the side you arrive on.
+                        headline = "Lists",
                     )
                 }
+                // Search lives under the name of the side you go looking on, shaped like the field
+                // it opens into. It was a fourth key in the dock, and the dock is for the two places
+                // you go and the one thing you make — a fourth made it a toolbar.
+                item(key = "search") { SearchEntry(onClick = { nav.navigate(Routes.SEARCH) }) }
 
                 // The session used to be reported twice on this screen — a card up here and,
                 // now, the bar at the bottom. One running task, one treatment: the card goes, and
@@ -296,6 +368,7 @@ fun HomeScreen(nav: NavHostController) {
                 // on one screen out of five — not this one, which is the first screen anyone sees.
                 if (views.isNotEmpty()) {
                     items(views, key = { "view-" + it.id }) { node ->
+                        Box(arrives()) {
                         val c = counts[node.id]
                         ViewRow(
                             node = node,
@@ -313,7 +386,8 @@ fun HomeScreen(nav: NavHostController) {
                             onRename = if (SystemKey.isProtected(node.systemKey)) null else ({ renaming = node }),
                             onDelete = if (SystemKey.isProtected(node.systemKey)) null else ({ deleting = node }),
                         )
-                    }
+                                            }
+}
                 }
                 // NEXT — HOME_UI.md §6. Above PINNED, today only, gone when there is nothing left.
                 //
@@ -356,8 +430,10 @@ fun HomeScreen(nav: NavHostController) {
                 if (pinned.isNotEmpty()) {
                     item(key = "smart-header") { SectionHeader("Pinned") }
                     items(pinned, key = { "pinned-" + it.id }) { node ->
+                        Box(arrives()) {
                         renderRow(node)
-                    }
+                                            }
+}
                 }
                 // Lists under the repository they belong to, and groups nested inside it.
                 //
@@ -422,7 +498,7 @@ fun HomeScreen(nav: NavHostController) {
                     }
                     entries.forEach { node ->
                         if (node.type != NodeType.GROUP) {
-                            item(key = node.id) { renderRow(node) }
+                            item(key = node.id) { Box(arrives()) { renderRow(node) } }
                             return@forEach
                         }
                         item(key = "g-${node.id}") {
@@ -438,14 +514,17 @@ fun HomeScreen(nav: NavHostController) {
                         if (!node.collapsed) {
                             val kids = byGroup[node.id].orEmpty()
                             items(kids, key = { it.id }) { kid ->
+                                Box(arrives()) {
                                 renderRow(kid)
-                            }
+                                                            }
+}
                         }
                     }
                 }
 
                 item(key = "bottom-spacer") { Spacer(Modifier.height(24.dp)) }
             }
+        }
         }
     }
 
@@ -564,7 +643,8 @@ fun HomeScreen(nav: NavHostController) {
     }
 }
 
-private val dateFmt = DateTimeFormatter.ofPattern("EEEE · d MMM")
+/** The date as Home's first line says it, on both of its sides: "Saturday 19 Dec". */
+internal val HOME_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMM")
 
 /**
  * Choosing the colour a list wears.
@@ -796,75 +876,118 @@ private val CLOCK_FMT: java.time.format.DateTimeFormatter =
     java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
 /** "2h 20m", "45m" — how much of the day is already spoken for. */
-private fun bookedWords(minutes: Int): String =
+internal fun bookedWords(minutes: Int): String =
     if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${minutes % 60}m".removeSuffix(" 0m")
 
+/** The word for the hour you opened the app in. Yantra's one line of small talk. */
+internal fun timeOfDayWord(hour: Int = LocalTime.now().hour): String = when (hour) {
+    in 5..11 -> "Morning"
+    in 12..16 -> "Afternoon"
+    in 17..21 -> "Evening"
+    else -> "Late one"
+}
+
+/**
+ * The top of the Lists side: the date and what is open on one line, and one large word under it.
+ *
+ * The week side has the same first line — see [HomeTopLine] — and puts the month under it instead.
+ */
 @Composable
-private fun Greeting(openCount: Int, bookedMinutes: Int, onSettings: () -> Unit) {
+internal fun Greeting(
+    openCount: Int,
+    bookedMinutes: Int,
+    onSettings: () -> Unit,
+    headline: String,
+) {
     val y = Yantra.colors
-    val greeting = remember {
-        when (LocalTime.now().hour) {
-            in 5..11 -> "Morning"
-            in 12..16 -> "Afternoon"
-            in 17..21 -> "Evening"
-            else -> "Late one"
-        }
+    val date = remember { LocalDate.now().format(HOME_DATE) }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp)) {
+        HomeTopLine(lead = date, openCount = openCount, bookedMinutes = bookedMinutes, onSettings = onSettings)
+        Text(
+            headline,
+            fontFamily = YantraDisplay,
+            fontSize = YantraType.hero,
+            lineHeight = 38.sp,
+            fontWeight = FontWeight.W800,
+            letterSpacing = (-0.8).sp,
+            color = y.textPrimary,
+        )
     }
-    val date = remember { LocalDate.now().format(dateFmt) }
-    // **The pulse is drawn over the header, not laid out inside it.**
-    //
-    // It sat in this Row, and a Row shares its width out: the pill expanding took width from the
-    // weighted column beside it, the greeting re-wrapped to fit what was left, the header grew a
-    // line taller, and the whole screen moved down — every time a sync started, and back up when it
-    // finished. A report that something is happening in the background must not rearrange the
-    // foreground; that is the one thing it was built not to do.
-    //
-    // Chrome's shared header does not have the problem and does not need this: the pill eats a
-    // flexible spacer there, and the title beside it is one line with an ellipsis, so nothing it
-    // takes can make anything taller.
-    Box(Modifier.fillMaxWidth()) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(date, fontFamily = YantraText, fontSize = YantraType.meta, fontWeight = FontWeight.W500, color = y.textMuted)
-            Text(greeting, style = MaterialTheme.typography.headlineSmall, color = y.textPrimary, modifier = Modifier.padding(top = 3.dp))
+}
+
+/**
+ * Home's first line, on both of its sides: a few quiet words about now, and the way to Settings.
+ *
+ * [lead] is what the line opens with — the date on the Lists side, the greeting on the week side,
+ * where the date is already said twice below it.
+ *
+ * **The pulse is drawn over the line, not laid out inside it.**
+ *
+ * It sat in this Row, and a Row shares its width out: the pill expanding took width from the
+ * weighted text beside it, the text re-wrapped to fit what was left, the header grew a line taller,
+ * and the whole screen moved down — every time a sync started, and back up when it finished. A
+ * report that something is happening in the background must not rearrange the foreground; that is
+ * the one thing it was built not to do.
+ *
+ * Chrome's shared header does not have the problem and does not need this: the pill eats a
+ * flexible spacer there, and the title beside it is one line with an ellipsis, so nothing it takes
+ * can make anything taller.
+ */
+@Composable
+internal fun HomeTopLine(
+    lead: String,
+    openCount: Int,
+    bookedMinutes: Int,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val y = Yantra.colors
+    // What the app is doing with GitHub, when it is doing anything. It takes the count's place in
+    // the line for as long as it lasts: a line says one thing at a time. It was a pill laid over
+    // the end of this row, and on a long date the two were printed on top of each other.
+    val network = ie.shoonya.yantra.ui.components.rememberNetworkNote()
+    Box(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             // What the day costs, not how it is filed — HOME_UI.md §5.
             //
             // "across 2 lists" told you nothing you could not get by looking down the screen.
             // Booked hours is the one figure Home cannot otherwise show, and the only one that
             // makes tasks and events commensurable — which is this app's actual argument about
-            // time. Numerals in mono, per the type rule.
+            // time. It rides on this line rather than one of its own.
             Text(
                 buildAnnotatedString {
-                    if (openCount == 0 && bookedMinutes == 0) {
-                        append("Nothing open. Breathe.")
-                    } else {
-                        withStyle(SpanStyle(fontFamily = YantraMono)) { append("$openCount") }
-                        append(" open")
-                        if (bookedMinutes > 0) {
-                            append(" · ")
-                            withStyle(SpanStyle(fontFamily = YantraMono)) {
-                                append(bookedWords(bookedMinutes))
-                            }
-                            append(" booked")
+                    append(lead)
+                    append(" · ")
+                    if (network != null) {
+                        // The first word is the whole of it here: "syncing", "connecting".
+                        withStyle(SpanStyle(color = y.accent, fontWeight = FontWeight.W600)) {
+                            append(network.substringBefore(' ').lowercase())
                         }
+                    } else if (openCount == 0) {
+                        append("nothing open")
+                    } else {
+                        withStyle(SpanStyle(fontWeight = FontWeight.W800, color = y.textSecondary)) { append("$openCount") }
+                        append(" open")
+                        // Booked time is not said here any more. With a long date and a big count
+                        // the line ran out of room and cut it to "1h boo…" — on a phone, the normal
+                        // case. It belongs to a day, so it is said under Today (and on the Lists
+                        // side, nowhere: that side is about lists).
                     }
                 },
-                fontFamily = YantraText, fontSize = YantraType.meta, fontWeight = FontWeight.W500, color = y.textMuted,
-                modifier = Modifier.padding(top = 6.dp),
+                fontFamily = YantraText, fontSize = YantraType.row, fontWeight = FontWeight.W500, color = y.textMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(8.dp))
+            // The disc is the size every other screen draws it; the thing you press is 48dp. A
+            // 48dp disc was the heaviest object at the top of a page that is otherwise words.
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Settings", onClick = onSettings),
+                contentAlignment = Alignment.Center,
+            ) {
+                NavCircle(mark = YantraMark.Settings, contentDescription = "Settings")
+            }
         }
-        NavCircle(mark = YantraMark.Settings, contentDescription = "Settings", onClick = onSettings, size = 40.dp)
-    }
-        // Home has its own header rather than the shared one, so it needs this explicitly. It is
-        // also the screen most likely to be open while a sync runs, since that is where you land
-        // after writing something. Aligned past the cog's 40dp and its gap, into the space beside
-        // the date, which is empty on every screen width this app supports.
-        ie.shoonya.yantra.ui.components.NetworkPulse(
-            Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 48.dp),
-        )
     }
 }
 
@@ -913,6 +1036,13 @@ private fun ViewRow(
             .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // A view somebody made wears the icon they gave it, as a list does. Today and Inbox keep
+        // their marks: those are how the two are recognised, on every phone.
+        if (node.icon != null && node.systemKey == null) {
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                ListGlyph(node.icon, node.color, smart = true, modifier = Modifier.requiredSize(28.dp), size = 28.dp)
+            }
+        } else
         YantraIcon(mark, tint = tint, contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(16.dp))
         Text(
@@ -921,23 +1051,17 @@ private fun ViewRow(
             color = y.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        // A number at the far edge, in the quiet ink every line keeps there. It was in a pill,
+        // and a column of pills down the side of a list is a column of small boxes.
         if (open > 0) {
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .background(y.tileWarm)
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("$open", fontFamily = YantraMono, fontSize = YantraType.caption, color = y.textMuted)
-            }
+            Text("$open", fontSize = YantraType.meta, fontWeight = FontWeight.W500, color = y.textDim)
         }
         Box {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (onRename != null) {
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
                 }
-                DropdownMenuItem(text = { Text("Colour…") }, onClick = { menu = false; onColour() })
+                DropdownMenuItem(text = { Text(if (node.systemKey == null) "Icon and colour…" else "Colour…") }, onClick = { menu = false; onColour() })
                 if (onDelete != null) {
                     DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
                 }
@@ -966,69 +1090,36 @@ private fun HomeRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     val y = Yantra.colors
+    // One line, like a view above it and like every row in the app: the list's mark, its name,
+    // and how much is open in it at the far edge in the quiet ink. It was two lines — the name and
+    // "7 of 22 done" under it in a monospaced face — and a column of those read as a report.
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(YantraRadius.control))
                 .combinedClickable(onClick = onClick, onLongClick = { menu = true })
-                // 8dp against a 34dp mark: a 50dp row, which still clears the 48 a finger needs.
-                // Rows were separated by a rule when this was 11, and a line and a gap were both
-                // paying for the same separation; with the rules gone the gap can come in.
-                .padding(vertical = 8.dp),
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Both bare, and wearing whatever colour you gave them — HOME_UI.md §1, and the
-            // colour law as remade.
-            //
-            // A list used to be a coral-tinted tile around its mark while a smart list was a bare
-            // mark: the same kind of thing in two treatments, and the tile was the heaviest element
-            // on the screen after the title. They are told apart by their drawing now.
-            //
-            // The colour is *yours*, not the app's. The accent means your own effort and a list is
-            // not effort, so it cannot borrow the accent — but it can carry a hue you chose, the
-            // way a label already does, and then the colour on this screen comes from your data
-            // rather than from the app having one loud idea. Uncoloured lists stay frame ink, which
-            // is what makes a coloured one mean something.
-            //
-            // And the glyph is the way in to changing it. It was behind a long press and a menu
-            // item, which meant nothing on the row said the mark could be anything else -- the
-            // feature was there for whoever had already found it. Tapping the thing you want to
-            // change is the gesture people try first, and it costs the row nothing: the title and
-            // the rest of it still open the list.
             ListGlyph(
                 icon = node.icon,
                 color = node.color,
                 smart = smart,
+                size = 26.dp,
                 onClick = onColour,
                 contentDescription = "Icon and colour",
             )
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    node.title.orEmpty().ifBlank { "Untitled" },
-                    fontFamily = YantraDisplay, fontSize = YantraType.row, fontWeight = FontWeight.W500,
-                    color = y.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                // Mono, per the type rule for numbers — HOME_UI.md §2. The subtitle is "0 of 4
-                // done", which is a count and reads as one — and only that, now that the repository
-                // is named once at the top of its section rather than on every row under it.
-                Text(
-                    subtitle,
-                    fontFamily = YantraMono,
-                    fontSize = YantraType.caption,
-                    color = y.textMuted,
-                )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                node.title.orEmpty().ifBlank { "Untitled" },
+                fontFamily = YantraDisplay, fontSize = YantraType.row, fontWeight = FontWeight.W500,
+                color = y.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(subtitle, fontSize = YantraType.meta, fontWeight = FontWeight.W500, color = y.textDim)
             }
-            // The ring is gone, and so is the trailing key.
-            //
-            // The ring said what "0 of 4 done" already said, less precisely — the same argument
-            // NAMING.md makes for keeping Rhythm as a numeral. It was also a collision: a ring means
-            // "a task you have taken up" in the deck counter, so one beside a list title claimed a
-            // state a list cannot be in.
-            //
-            // Four identical overflow keys at full ink ran down the right edge of a four-row screen.
-            // The menu is on long press, which also fixes the ragged edge where Inbox carried a key
-            // but no ring while its neighbours carried both.
             Box {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
@@ -1246,54 +1337,51 @@ private fun CreatePanel(
 }
 
 
+/** The two sides of Home. The week is the front; the lists are one step in. */
+internal enum class HomeSide { WEEK, LISTS }
+
+/**
+ * Home's bar: two words, two marks, and the add key.
+ *
+ * **The words are the two sides of Home**, and they are words because there are only two and a
+ * word needs no learning: the one you are on is set heavy, the other is quiet. They sit at the
+ * left, where a thumb coming up from the corner finds them.
+ *
+ * The calendar and the focus ledger are the two other ways of *looking* at your work, and stay as
+ * marks beside the one way of adding to it. The add key is the same object as the calendar's,
+ * in the same corner on both — see [ie.shoonya.yantra.ui.components.AddKey].
+ */
 @Composable
-private fun HomeTabBar(onCreate: () -> Unit, onStats: () -> Unit, onCalendar: () -> Unit) {
+private fun HomeDock(
+    side: HomeSide,
+    onSide: (HomeSide) -> Unit,
+    onCreate: () -> Unit,
+    onStats: () -> Unit,
+    onCalendar: () -> Unit,
+) {
     val y = Yantra.colors
-    // Three zones, one thing in each, and the cog in the middle where it can be found without
-    // looking — it is the biggest, the only accented, and the only one whose position does not move
-    // when something is added beside it.
-    //
-    // **The home mark is gone.** It sat on the left of the home screen's own bar doing nothing: a
-    // button for where you already are is a button that can only ever be a no-op, and it was taking
-    // the best-reachable corner of the bar to do it. The calendar has that corner now, which also
-    // puts the two ways of *looking* at your work on either side of the one way of *adding* to it.
     Row(
         // No ground and no navigation-bar inset of its own: it is a row inside the dock, which
-        // carries both. It painted y.page here, which is what made the player above it read as a
-        // separate panel rather than the top of this one.
+        // carries both.
         Modifier.fillMaxWidth()
             // 22dp, the one page margin — CALENDAR_UI.md §1 asked for the bars to agree, and
             // PAGE_MARGIN is the number they should agree on rather than a third one.
-            .padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 8.dp, bottom = 10.dp),
+            .padding(start = BAR_MARGIN, end = BAR_MARGIN, top = 8.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable(onClick = onCalendar), contentAlignment = Alignment.Center) {
-                YantraIcon(YantraMark.Calendar, size = YantraIcons.Large, tint = y.textSecondary, contentDescription = "Calendar")
-            }
-        }
-        // The make-something key — HOME_UI.md §3.
-        //
-        // It wore `GearMark` while opening the create sheet, and Settings lived in the top-right
-        // circle wearing sliders. That is inverted from every other app on the phone: a cog means
-        // settings, and a person reaching for one found a new-list sheet. The key is `Add` now, at
-        // 56dp and radius 17 so it is the same object as the calendar's create key in size, shape
-        // and position — the make-something key is in one place on both board screens.
-        Box(
-            Modifier.size(56.dp)
-                .background(y.accentFill, RoundedCornerShape(YantraRadius.card))
-                .border(1.dp, y.accentBorder, RoundedCornerShape(YantraRadius.card))
-                .clickable(onClick = onCreate),
-            contentAlignment = Alignment.Center,
-        ) { YantraIcon(YantraMark.Add, size = YantraIcons.Large, tint = y.accent) }
-        Row(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(44.dp).clickable(onClick = onStats), contentAlignment = Alignment.Center) {
-                YantraIcon(YantraMark.Stats, size = YantraIcons.Large, tint = y.textSecondary, contentDescription = "Stats")
-            }
+        WordTabs(
+            options = HomeSide.entries.map { if (it == HomeSide.WEEK) "Week" else "Lists" },
+            selected = HomeSide.entries.indexOf(side),
+            onSelect = { onSide(HomeSide.entries[it]) },
+            modifier = Modifier.weight(1f, fill = false).padding(end = 10.dp),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ie.shoonya.yantra.ui.components.BarKey(YantraMark.Calendar, "Calendar", onCalendar)
+            Spacer(Modifier.width(8.dp))
+            ie.shoonya.yantra.ui.components.BarKey(YantraMark.Stats, "Focus stats", onStats)
+            Spacer(Modifier.width(10.dp))
+            ie.shoonya.yantra.ui.components.AddKey(onClick = onCreate, contentDescription = "New")
         }
     }
 }
@@ -1357,3 +1445,28 @@ private fun MoveRow(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+
+
+/**
+ * The way into search, drawn as the field it opens into: the raised fill, the mark, a few words.
+ * Pressing it goes to the search screen, where the real field takes the keyboard.
+ */
+@Composable
+private fun SearchEntry(onClick: () -> Unit) {
+    val y = Yantra.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 12.dp)
+            .clip(RoundedCornerShape(YantraRadius.pill))
+            .background(y.tileWarm)
+            .clickable(onClickLabel = "Search", onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        YantraIcon(YantraMark.Search, size = 18.dp, tint = y.textDim, contentDescription = null)
+        Spacer(Modifier.width(10.dp))
+        Text("Search tasks and notes", fontSize = YantraType.body, color = y.textDim, maxLines = 1)
+    }
+}

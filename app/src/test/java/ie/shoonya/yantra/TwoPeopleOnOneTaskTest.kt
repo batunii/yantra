@@ -134,4 +134,59 @@ class TwoPeopleOnOneTaskTest {
 
         assertTrue(merged, "Draft the reply by Friday" in merged)
     }
+
+    private val a = "- [ ] Alpha ^2b69047e-6173-4637-9055-129c157d361a"
+    private val b = "- [ ] Bravo ^a2d00125-686e-40c7-ada7-5a5e4a446521"
+    private val c = "- [ ] Charlie ^f40f069a-efd2-4654-a54a-006f9f5518dc"
+
+    private fun titles(merged: String) =
+        merged.lines().filter { it.startsWith("- [") }.map { it.substringAfter("] ").substringBefore(" ^") }
+
+    /**
+     * I drag a task to the top; somebody else, later, ticks a different one off. Nobody disagreed
+     * about the order — one of us changed it and the other never touched it — but the order used to
+     * be taken wholesale from whichever page was saved last, so their tick carried the *old* order
+     * back with it and my task was where it had started. On a shared list that is every reorder
+     * followed by anything at all from anybody else.
+     *
+     * The base says who moved things, the same way it says who edited a block.
+     */
+    @Test fun `a reorder survives a later edit from somebody who did not reorder`() {
+        val base = page("2026-09-24T09:00:00.000Z", "sm-s921b", "$a\n$b\n$c")
+        val mine = page("2026-09-24T09:30:00.000Z", "sm-s921b", "$c\n$a\n$b")
+        val theirs = page("2026-09-24T09:31:00.000Z", "pixel-8", "$a\n${b.replace("[ ]", "[x]")}\n$c")
+
+        val merged = bothWays(base, mine, theirs)
+
+        assertEquals(listOf("Charlie", "Alpha", "Bravo"), titles(merged))
+        assertTrue("their tick was lost: $merged", "- [x] Bravo" in merged)
+    }
+
+    /** And the other way about, so that this is a rule about the pages and not about the clock. */
+    @Test fun `a reorder made last is still kept`() {
+        val base = page("2026-09-24T09:00:00.000Z", "sm-s921b", "$a\n$b\n$c")
+        val mine = page("2026-09-24T09:31:00.000Z", "sm-s921b", "$c\n$a\n$b")
+        val theirs = page("2026-09-24T09:30:00.000Z", "pixel-8", "$a\n${b.replace("[ ]", "[x]")}\n$c")
+
+        assertEquals(listOf("Charlie", "Alpha", "Bravo"), titles(bothWays(base, mine, theirs)))
+    }
+
+    /** Adding a line is not moving the others, and must not be mistaken for it. */
+    @Test fun `a reorder survives a later addition from somebody else`() {
+        val d = "- [ ] Delta ^0c1d2e3f-0000-4000-8000-000000000001"
+        val base = page("2026-09-24T09:00:00.000Z", "sm-s921b", "$a\n$b\n$c")
+        val mine = page("2026-09-24T09:30:00.000Z", "sm-s921b", "$c\n$a\n$b")
+        val theirs = page("2026-09-24T09:31:00.000Z", "pixel-8", "$a\n$b\n$c\n$d")
+
+        assertEquals(listOf("Charlie", "Alpha", "Bravo", "Delta"), titles(bothWays(base, mine, theirs)))
+    }
+
+    /** Both of us dragged. That one is a real disagreement, and the later page still settles it. */
+    @Test fun `two different reorders are settled by the later one`() {
+        val base = page("2026-09-24T09:00:00.000Z", "sm-s921b", "$a\n$b\n$c")
+        val mine = page("2026-09-24T09:30:00.000Z", "sm-s921b", "$c\n$a\n$b")
+        val theirs = page("2026-09-24T09:31:00.000Z", "pixel-8", "$b\n$a\n$c")
+
+        assertEquals(listOf("Bravo", "Alpha", "Charlie"), titles(bothWays(base, mine, theirs)))
+    }
 }

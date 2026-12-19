@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
@@ -79,6 +80,9 @@ fun NavCircle(
     Box(
         modifier
             .size(size)
+            // Clipped, so the press ripple is the circle and not the square it is drawn in. It was
+            // a square all along; at 38dp on a dark page nobody saw the corners.
+            .clip(CircleShape)
             .background(
                 if (accent) y.accent.copy(alpha = 0.12f) else y.textPrimary.copy(alpha = 0.05f),
                 CircleShape,
@@ -106,6 +110,9 @@ fun NavCircleSurface(
     Box(
         modifier
             .size(size)
+            // Clipped, so the press ripple is the circle and not the square it is drawn in. It was
+            // a square all along; at 38dp on a dark page nobody saw the corners.
+            .clip(CircleShape)
             .background(
                 if (accent) y.accent.copy(alpha = 0.12f) else y.textPrimary.copy(alpha = 0.05f),
                 CircleShape,
@@ -241,6 +248,8 @@ fun PageHeader(
     title: String,
     onBack: (() -> Unit)? = null,
     collapsed: Boolean = false,
+    /** The half of the name that is true but not the headline: the year after a month. */
+    note: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val y = Yantra.colors
@@ -266,7 +275,7 @@ fun PageHeader(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    title,
+                    if (note == null) title else "$title $note",
                     fontFamily = YantraDisplay,
                     fontSize = YantraType.sheetTitle,
                     fontWeight = FontWeight.W700,
@@ -289,19 +298,7 @@ fun PageHeader(
             enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
             exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
         ) {
-            Text(
-                title,
-                fontFamily = YantraDisplay,
-                fontSize = YantraType.hero,
-                lineHeight = 38.sp,
-                fontWeight = FontWeight.W700,
-                letterSpacing = (-0.6).sp,
-                color = y.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                // The same edge the content below it keeps, so the title and the first row line up.
-                modifier = Modifier.fillMaxWidth().padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 14.dp, bottom = 20.dp),
-            )
+            ScreenTitle(title, note = note, modifier = Modifier.fillMaxWidth().padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 14.dp, bottom = 20.dp))
         }
     }
 }

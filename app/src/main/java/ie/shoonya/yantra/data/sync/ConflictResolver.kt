@@ -128,7 +128,18 @@ object ConflictResolver {
         // naturally and is wrong for the same reason "keep mine" is wrong: I walk my page first and
         // you walk yours, so my new subtask lands above yours and yours lands above mine. Same
         // blocks, different bytes, and the merge is a conflict again on the next pull.
-        val (lead, follow) = if (localFirst) lk.keys to rk.keys else rk.keys to lk.keys
+        //
+        // **Whose order, though, is asked of the base first** — the same question that is asked of
+        // every block. The order used to come wholesale from the later page, so a task dragged to
+        // the top on one device was back where it started as soon as anybody ticked a different
+        // one off somewhere else: their save was later, and it carried the old order with it. Only
+        // one of them had an opinion about the order. If exactly one side moved the blocks the
+        // base had, that side's order stands; if both did, or neither, it is the later page as
+        // before. Still a fact about the three pages and not about who is asking.
+        val localMoved = reordered(bk.keys, lk.keys)
+        val remoteMoved = reordered(bk.keys, rk.keys)
+        val localLeads = if (localMoved != remoteMoved) localMoved else localFirst
+        val (lead, follow) = if (localLeads) lk.keys to rk.keys else rk.keys to lk.keys
         val order = lead.toMutableList()
         follow.forEach { if (it !in lead) order += it }
 
@@ -171,9 +182,21 @@ object ConflictResolver {
     }
 
     /**
+     * Whether [side] has the blocks it still shares with [base] in a different order.
+     *
+     * Only what both have is compared, so adding a line or deleting one is not a move. Only blocks
+     * that carry an id are compared, too: the rest are named by counting their kind from the top
+     * of the page, so they are in the same "order" on every page there is and can say nothing.
+     */
+    private fun reordered(base: Set<String>, side: Set<String>): Boolean {
+        fun named(k: String) = k.startsWith("task:") || k.startsWith("ink:") || k.startsWith("event:")
+        return base.filter { named(it) && it in side } != side.filter { named(it) && it in base }
+    }
+
+    /**
      * A stable name for a block.
      *
-     * Tasks and ink carry ids, which is what makes this work at all. Everything else is identified
+     * Tasks, events and ink carry ids, which is what makes this work at all. Everything else is identified
      * by its kind and how many of that kind came before it, so an untouched paragraph still matches
      * itself across all three versions.
      */
@@ -186,6 +209,12 @@ object ConflictResolver {
                 is ie.shoonya.yantra.data.format.TaskRef ->
                     if (blk.id.isNotEmpty()) "task:${blk.id}" else null
                 is ie.shoonya.yantra.data.format.InkRef -> "ink:${blk.id}"
+                // An event has carried an id as long as a task has, and was being counted from the
+                // top of the page like a paragraph: two people each adding a meeting were "the same
+                // block", and a meeting dragged past a task had not, as far as this could tell,
+                // moved.
+                is ie.shoonya.yantra.data.format.EventRef ->
+                    if (blk.id.isNotEmpty()) "event:${blk.id}" else null
                 else -> null
             } ?: run {
                 val kind = blk::class.simpleName.orEmpty()

@@ -1,7 +1,6 @@
 package ie.shoonya.yantra.ui.calendar
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
@@ -26,6 +25,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import ie.shoonya.yantra.ui.components.YantraMark
+import ie.shoonya.yantra.ui.components.YantraIcon
+import ie.shoonya.yantra.ui.components.SelectChip
+import ie.shoonya.yantra.ui.components.Note
+import ie.shoonya.yantra.ui.components.ChipSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,9 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.data.format.Links
 import ie.shoonya.yantra.data.db.RailTask
-import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.YantraIcons
-import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.theme.Yantra
 import ie.shoonya.yantra.ui.theme.YantraMono
 import ie.shoonya.yantra.ui.theme.YantraType
@@ -92,38 +95,19 @@ fun TaskRail(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // The app's own chip, at the size the app's chips are. These were a row of 10sp words
+            // about 22dp tall — a thing to squint at and then miss with a thumb.
             RailBucket.entries.forEach { b ->
-                val on = b == shelf
                 val count = shelves[b].orEmpty().size
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(YantraRadius.block))
-                        .then(if (on) Modifier.background(y.accentFill) else Modifier)
-                        .clickable { onShelf(b) }
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // A tab is a control, not a column of data, so it reads at chip size.
-                    Text(
-                        b.label,
-                        fontSize = YantraType.section,
-                        fontWeight = if (on) FontWeight.W700 else FontWeight.W500,
-                        color = if (on) y.accentText else y.textMuted,
-                        maxLines = 1,
-                    )
-                    if (count > 0) {
-                        Text(
-                            count.toString(),
-                            fontFamily = YantraMono,
-                            fontSize = YantraType.section,
-                            color = if (on) y.accentText.copy(alpha = 0.7f) else y.textDim,
-                            modifier = Modifier.padding(start = 4.dp),
-                        )
-                    }
-                }
+                SelectChip(
+                    label = if (count > 0) "${b.label}  $count" else b.label,
+                    selected = b == shelf,
+                    size = ChipSize.Small,
+                    onClick = { onShelf(b) },
+                )
             }
         }
 
@@ -131,25 +115,19 @@ fun TaskRail(
             // The instruction only exists while it is true. A standing hint is furniture.
             Text(
                 "Tap a time on the day",
-                fontSize = YantraType.caption,
-                fontWeight = FontWeight.W700,
-                color = y.accent,
-                modifier = Modifier.padding(bottom = 4.dp),
+                fontSize = YantraType.meta,
+                fontWeight = FontWeight.W600,
+                color = y.accentText,
+                modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
             )
         }
 
         if (tasks.isEmpty()) {
-            Text(
-                emptyWord(shelf),
-                fontSize = YantraType.caption,
-                color = y.textDim,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
+            Note(emptyWord(shelf), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items(tasks, key = { it.nodeId }) { task ->
                     RailRow(
@@ -211,9 +189,10 @@ private fun RailRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(YantraRadius.block))
-            .background(if (armed) y.accentFill else y.cardBg)
-            .then(if (armed) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.block)) else Modifier)
+            // A line on the tray. Picked up, it wears the accent's wash — state, the one fill a row
+            // has — and no outline; put down, it is words.
+            .clip(RoundedCornerShape(YantraRadius.control))
+            .then(if (armed) Modifier.background(y.accentFill) else Modifier)
             .clickable(onClick = onTap)
             .onGloballyPositioned { coords = it }
             .pointerInput(task.nodeId) {
@@ -232,7 +211,8 @@ private fun RailRow(
                     onDragCancel = { onDrop() },
                 )
             }
-            .padding(horizontal = 8.dp, vertical = 7.dp)
+            .heightIn(min = 44.dp)
+            .padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
             .testTag("rail:${task.nodeId}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -242,8 +222,8 @@ private fun RailRow(
                 // on — see CalendarBucketer.shown. A rail chip is two lines of a phone's width, and
                 // `[[Call Bob|^9f1e…]]` spends both of them on punctuation.
                 Links.plain(task.title.orEmpty()).ifEmpty { "Untitled" },
-                fontSize = YantraType.section,
-                fontWeight = FontWeight.W600,
+                fontSize = YantraType.body,
+                fontWeight = FontWeight.W500,
                 color = if (armed) y.accentText else y.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -253,7 +233,7 @@ private fun RailRow(
             if (task.sittings > 1) {
                 Text(
                     "planned ${task.sittings}×",
-                    fontSize = YantraType.dense,
+                    fontSize = YantraType.caption,
                     color = if (armed) y.accentText.copy(alpha = 0.75f) else y.textDim,
                 )
             }
@@ -262,17 +242,17 @@ private fun RailRow(
         if (roomForOpen) {
             Box(
                 Modifier
-                    .size(28.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onOpen)
+                    .clickable(onClickLabel = "Open the task", onClick = onOpen)
                     .testTag("open:${task.nodeId}"),
                 contentAlignment = Alignment.Center,
             ) {
                 YantraIcon(
                     YantraMark.Forward,
-                    size = YantraIcons.Medium,
                     tint = if (armed) y.accentText else y.textDim,
-                    contentDescription = "Open task",
+                    contentDescription = "Open",
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -287,22 +267,3 @@ private fun RailRow(
  * one it keeps is the one the rail exists for.
  */
 private val ROOM_FOR_OPEN = 120.dp
-
-/** Separator between the day and the rail, so the two read as two things rather than one column. */
-@Composable
-fun RailDivider() {
-    val y = Yantra.colors
-    Spacer(
-        Modifier
-            .width(1.dp)
-            .fillMaxHeight()
-            .background(y.tileBorder.copy(alpha = 0.5f)),
-    )
-}
-
-/** A hairline used when the rail sits under the day rather than beside it. */
-@Composable
-fun RailDividerHorizontal() {
-    val y = Yantra.colors
-    Spacer(Modifier.fillMaxWidth().height(1.dp).background(y.tileBorder.copy(alpha = 0.5f)))
-}

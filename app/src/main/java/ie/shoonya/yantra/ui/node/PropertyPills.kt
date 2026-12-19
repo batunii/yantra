@@ -57,6 +57,7 @@ import ie.shoonya.yantra.data.db.PropertyKind
 import ie.shoonya.yantra.data.db.PropertyValueEntity
 import ie.shoonya.yantra.ui.components.DueSheet
 import ie.shoonya.yantra.ui.components.chipFor
+import ie.shoonya.yantra.data.label.LabelCanon
 import ie.shoonya.yantra.data.label.LabelPalette
 import ie.shoonya.yantra.ui.components.chipStyleFor
 import ie.shoonya.yantra.ui.components.horizontalFadingEdge
@@ -458,7 +459,7 @@ private fun LabelChip(label: LabelEntity, onClick: () -> Unit, onRecolour: () ->
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .background(s.bg, RoundedCornerShape(YantraRadius.tiny))
+            .background(s.bg, RoundedCornerShape(YantraRadius.key))
             .combinedClickable(onClick = onClick, onLongClick = onRecolour)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
@@ -503,10 +504,20 @@ internal fun LabelPickerDialog(
     var picked by remember { mutableStateOf<Long?>(null) }
     var pinned by remember { mutableStateOf(false) }
     val matches = remember(query, allLabels, attachedIds) {
-        allLabels.filter { it.id !in attachedIds && it.name.contains(query, ignoreCase = true) }
+        allLabels.filter { it.id !in attachedIds && it.name.contains(LabelCanon.wordFor(query), ignoreCase = true) }
     }
-    val exactMatch = remember(query, allLabels) {
-        allLabels.any { it.name.equals(query.trim(), ignoreCase = true) }
+    // What typing would make, which is a single word — see LabelCanon.wordFor. Everything below
+    // that decides whether a tag already exists or what to offer asks about this, not the raw text:
+    // "work trips" is the tag `work-trips`, and comparing the raw text would offer to create a tag
+    // that is already there.
+    val word = remember(query) { LabelCanon.wordFor(query) }
+    val exactMatch = remember(word, allLabels) {
+        word.isNotEmpty() && allLabels.any { LabelCanon.key(it.name) == LabelCanon.key(word) }
+    }
+    // A tag already on this task is filtered out of the list, so typing its exact name used to leave
+    // the box with no matches and no way to create one — an empty dialog with no explanation.
+    val alreadyOn = remember(word, allLabels, attachedIds) {
+        exactMatch && allLabels.any { it.id in attachedIds && LabelCanon.key(it.name) == LabelCanon.key(word) }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -557,19 +568,26 @@ internal fun LabelPickerDialog(
                             }
                         }
                     }
-                    if (query.isNotBlank() && !exactMatch) {
-                        val colour = if (pinned) picked else LabelPalette.defaultFor(query.trim())
+                    if (alreadyOn) {
+                        Text(
+                            "\"$word\" is already on this task",
+                            color = Yantra.colors.textMuted,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        )
+                    }
+                    if (word.isNotEmpty() && !exactMatch) {
+                        val colour = if (pinned) picked else LabelPalette.defaultFor(word)
                         SwatchStrip(
                             selected = colour,
                             onPick = { picked = it; pinned = true },
                             modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
                         )
                         Text(
-                            "Create \"${query.trim()}\"",
+                            "Create \"$word\"",
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onCreate(query.trim(), colour) }
+                                .clickable { onCreate(word, colour) }
                                 .padding(vertical = 10.dp),
                         )
                     }
@@ -632,14 +650,14 @@ private fun PropertyPill(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .background(s.bg, RoundedCornerShape(YantraRadius.tiny))
+                    .background(s.bg, RoundedCornerShape(YantraRadius.key))
                     .clickable(onClick = onClick)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 if (chip.mark != null) {
                     YantraIcon(chip.mark, size = YantraIcons.Small, tint = s.dot)
                 } else {
-                    Box(Modifier.size(6.dp).background(s.dot, RoundedCornerShape(YantraRadius.tiny)))
+                    Box(Modifier.size(6.dp).background(s.dot, androidx.compose.foundation.shape.CircleShape))
                 }
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -717,7 +735,8 @@ private const val GHOST_ALPHA = 0.55f
 @Composable
 private fun GhostPill(label: String, dashed: Boolean, onClick: () -> Unit) {
     val y = Yantra.colors
-    val shape = RoundedCornerShape(YantraRadius.tiny)
+    // A key — round, like every chip (YantraRadius.key).
+    val shape = RoundedCornerShape(YantraRadius.key)
     val borderColor = y.textPrimary.copy(alpha = if (dashed) 0.28f else 0.22f)
     val base = Modifier
         .alpha(GHOST_ALPHA)
@@ -732,7 +751,7 @@ private fun GhostPill(label: String, dashed: Boolean, onClick: () -> Unit) {
             drawRoundRect(
                 color = borderColor,
                 style = stroke,
-                cornerRadius = CornerRadius(YantraRadius.tiny.toPx(), YantraRadius.tiny.toPx()),
+                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
             )
         }
     } else {

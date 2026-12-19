@@ -81,6 +81,7 @@ import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.theme.YantraDisplay
 import ie.shoonya.yantra.ui.theme.YantraMono
 import ie.shoonya.yantra.domain.FocusTimer
+import ie.shoonya.yantra.domain.sessionClock
 import androidx.compose.ui.graphics.vector.ImageVector
 import ie.shoonya.yantra.data.format.Links
 import ie.shoonya.yantra.ui.components.YantraIcon
@@ -539,9 +540,9 @@ private fun ActiveTimer(
         // the marks it is supposed to be summarising.
         // A countdown shows what is left; a stopwatch shows what has been given. Reading a
         // stopwatch's "remaining" would show 0:00 for the whole session.
-        val shown = if (state.isOpen) state.elapsedSecs else state.remainingSecs
+        val shown = state.readingSecs
         Text(
-            "%d:%02d".format(shown / 60, shown % 60),
+            sessionClock(shown),
             style = MonoLarge,
             color = y.textPrimary,
             modifier = Modifier.padding(top = 26.dp),

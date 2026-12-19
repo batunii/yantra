@@ -61,6 +61,11 @@ android {
     }
 
     buildTypes {
+        // Local dev: install the debug build next to the release-signed app instead of over it.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+
         /**
          * The build to *use*, when what you are doing is finding out what is broken.
          *
@@ -230,6 +235,11 @@ dependencies {
     implementation(libs.jgit)
 
     testImplementation(libs.junit)
+    // A real SQLite on the JVM, for one reason: a smart list's rule is compiled to SQL, and whether
+    // "due before Friday" includes a task due at 23:30 on Thursday is a fact about what that SQL
+    // returns, not about what it looks like. The same version Room's own compiler already brings
+    // in to check queries, so it adds nothing to download.
+    testImplementation(libs.sqlite.jdbc)
 
     // Compose UI tests exist for one reason: the states of the sign-in screen that cannot be reached
     // by hand. Reaching "signed in, app not installed yet" on a device needs a registered GitHub App

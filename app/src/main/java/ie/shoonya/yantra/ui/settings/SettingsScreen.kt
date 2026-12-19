@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,6 +48,7 @@ import androidx.navigation.NavHostController
 import ie.shoonya.yantra.ui.components.NavCircle
 import ie.shoonya.yantra.ui.components.rememberHeaderFold
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ie.shoonya.yantra.ui.components.Line
 import ie.shoonya.yantra.ui.components.PageHeader
 import ie.shoonya.yantra.ui.components.SelectChip
 import ie.shoonya.yantra.ui.components.SectionLabel
@@ -153,14 +155,7 @@ fun SettingsScreen(nav: NavHostController) {
                 .padding(horizontal = PAGE_MARGIN)
                 .padding(top = 12.dp, bottom = 40.dp),
         ) {
-            SectionLabel("Theme")
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                SelectChip("System", theme.mode == ThemeMode.SYSTEM, onClick = { theme.update(ctx, mode = ThemeMode.SYSTEM) }, modifier = Modifier.weight(1f), stretch = true)
-                SelectChip("Dark", theme.mode == ThemeMode.DARK, onClick = { theme.update(ctx, mode = ThemeMode.DARK) }, modifier = Modifier.weight(1f), stretch = true)
-                SelectChip("OLED", theme.mode == ThemeMode.OLED, onClick = { theme.update(ctx, mode = ThemeMode.OLED) }, modifier = Modifier.weight(1f), stretch = true)
-                SelectChip("Light", theme.mode == ThemeMode.LIGHT, onClick = { theme.update(ctx, mode = ThemeMode.LIGHT) }, modifier = Modifier.weight(1f), stretch = true)
-            }
+            AppearanceSection()
 
             Spacer(Modifier.height(28.dp))
             // The account is not a workspace and is listed apart from them on purpose: it is what
@@ -387,37 +382,9 @@ fun SettingsScreen(nav: NavHostController) {
             }
 
             Spacer(Modifier.height(28.dp))
-            // One choice, not a wheel. The set is closed so the effort ink can never land on the
-            // priority hues, which is the constraint the colour law actually rests on.
-            SectionLabel("Accent")
-            Spacer(Modifier.height(2.dp))
-            Text(
-                "The ink that means your effort",
-                color = y.textMuted,
-                fontSize = YantraType.meta,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                AccentColor.entries.forEach { option ->
-                    AccentSwatch(
-                        name = option.label,
-                        color = option.ink(y.isDark),
-                        selected = theme.accent == option,
-                        onClick = {
-                            theme.update(ctx, accent = option)
-                            // Off the main thread: enabling a component makes the package manager
-                            // rebuild and the launcher re-read, which is far too slow to do under
-                            // a tap. App.onCreate reconciles anyway, so a dropped call self-heals.
-                            container.appScope.launch { LauncherIcon.apply(ctx, option) }
-                        },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
             // Priority and structure are still not preferences: those hues carry meaning the user
             // does not get to reassign, so this says what they mean rather than offering to change
-            // them. The accent above is the one ink whose hue is a choice.
+            // them. The colour at the top of this screen is the one ink whose hue is a choice.
             SectionLabel("Ink")
             Spacer(Modifier.height(2.dp))
             Text(
@@ -458,24 +425,6 @@ fun SettingsScreen(nav: NavHostController) {
             }
         }
     }
-}
-
-
-/** An accent option. Bigger than a label swatch, because this one repaints the whole app. */
-@Composable
-private fun AccentSwatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    Box(
-        // clickable before the insets: the target is the whole swatch, not the drawn circle.
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = name }
-            .then(if (selected) Modifier.border(2.dp, y.textPrimary, CircleShape) else Modifier)
-            .padding(if (selected) 6.dp else 3.dp)
-            .background(color, CircleShape),
-    )
 }
 
 /**
@@ -550,30 +499,23 @@ private fun SettingRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val y = Yantra.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        leading?.let {
-            it()
-            Spacer(Modifier.width(12.dp))
-        }
-        if (icon) {
-            YantraIcon(YantraMark.Add, tint = y.accent, contentDescription = null)
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, color = y.textPrimary, fontSize = YantraType.body, fontWeight = FontWeight.W600)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, color = y.textMuted, fontSize = YantraType.caption)
-        }
-        trailing?.invoke()
-        if (onClick != null) {
-            YantraIcon(YantraMark.Forward, tint = y.textDim, contentDescription = null)
-        }
-    }
+    // The shared row, and nothing of its own: a setting is a line on the page like any other. The
+    // screen's column is already inset, so the row adds none.
+    Line(
+        title = title,
+        note = subtitle,
+        strong = true,
+        onClick = onClick,
+        inset = 0.dp,
+        leadWidth = androidx.compose.ui.unit.Dp.Unspecified,
+        lead = when {
+            leading != null -> ({ Box(Modifier.padding(end = 12.dp)) { leading() } })
+            icon -> ({ YantraIcon(YantraMark.Add, tint = y.accent, contentDescription = null, modifier = Modifier.padding(end = 12.dp)) })
+            else -> null
+        },
+        trailing = if (trailing == null && onClick == null) null else ({
+            trailing?.invoke()
+            if (onClick != null) YantraIcon(YantraMark.Forward, tint = y.textDim, contentDescription = null)
+        }),
+    )
 }

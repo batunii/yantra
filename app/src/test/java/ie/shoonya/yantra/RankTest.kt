@@ -73,4 +73,36 @@ class RankTest {
             lo = mid
         }
     }
+
+    /**
+     * What the phone reported as "Not synced: rank generation did not converge between 'zzz…' and
+     * 'null'". A drawing with a few hundred strokes, or a very long page, is ranked by appending,
+     * and the generator gave up once a neighbour was 128 characters long — a long rank, not an
+     * impossible one.
+     */
+    @Test
+    fun `a long rank still has one after it`() {
+        val long = "z".repeat(130)
+        val next = Rank.after(long)
+        assertTrue(next > long)
+        assertTrue(!next.endsWith("0"))
+        val between = Rank.between(long, next)
+        assertTrue(long < between && between < next)
+    }
+
+    @Test
+    fun `two thousand appends in a row stay in order`() {
+        var last: String? = null
+        repeat(2000) {
+            val r = Rank.after(last)
+            assertTrue("append $it went backwards", last == null || r > last!!)
+            last = r
+        }
+    }
+
+    /** The one input with nothing under it still stops, and says so, instead of spinning. */
+    @Test(expected = IllegalStateException::class)
+    fun `a bound ending in zero is refused`() {
+        Rank.between("i", "i0")
+    }
 }

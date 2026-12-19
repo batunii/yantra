@@ -5,13 +5,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /**
- * Keeps the home-screen icon on the same ink as the app.
+ * Keeps the home-screen icon on the colour and the style the user chose.
  *
  * A launcher icon is a static resource, resolved in the *launcher's* process from the manifest —
  * there is no API to tint one from app state, and the `<monochrome>` layer is no help either
  * because on Android 13+ that is tinted from the user's wallpaper rather than from anything we
  * choose. The one supported mechanism is a set of `<activity-alias>` entries, each carrying its own
- * icon, with exactly one enabled.
+ * icon, with exactly one enabled. There are six: three colours, each as a Day and a Night icon.
  *
  * Two rules make that safe, and both are load-bearing:
  *
@@ -26,55 +26,74 @@ import android.content.pm.PackageManager
  * a component removes every task whose root intent names it, so an alias that opened the app
  * directly closed it the moment [apply] switched it off.
  *
+ * **The five aliases this replaced are gone from the manifest, not kept disabled.** A component
+ * that is no longer declared cannot be live, so there is nothing for an upgrade to switch off: the
+ * package manager drops the old enabled-states with the components, the manifest's default alias
+ * shows, and the first [apply] moves to whatever the stored accent maps to (see
+ * [AccentColor.from]). Keeping them declared would have meant five more icons to draw for a state
+ * nobody can choose.
+ *
  * The cost that cannot be designed away: a home-screen *shortcut* pinned to the old alias points at
- * a component that no longer resolves, so it may need re-adding. Widgets are unaffected — they bind
- * to their own provider components, and everything else launches MainActivity by class.
+ * a component that no longer resolves, so it may need re-adding — once on this upgrade, and again
+ * whenever the icon is changed. Widgets are unaffected — they bind to their own provider
+ * components, and everything else launches MainActivity by class.
  */
 object LauncherIcon {
 
-    /** Alias declared in the manifest for each accent. Names are API — do not rename casually. */
-    private fun aliasFor(accent: AccentColor): String = when (accent) {
-        AccentColor.CORAL -> "ie.shoonya.yantra.LaunchCoral"
-        AccentColor.JADE -> "ie.shoonya.yantra.LaunchJade"
-        AccentColor.AZURE -> "ie.shoonya.yantra.LaunchAzure"
-        AccentColor.INDIGO -> "ie.shoonya.yantra.LaunchIndigo"
-        AccentColor.ORCHID -> "ie.shoonya.yantra.LaunchOrchid"
-    }
+    /**
+     * The alias declared in the manifest for each icon, without the package.
+     *
+     * Names are API — the launcher stores them — so do not rename casually. `LaunchCobaltDay`,
+     * `LaunchRaniNight`, and so on: the colour, then the style, each capitalised as a word.
+     */
+    internal fun aliasFor(accent: AccentColor, style: IconStyle): String =
+        "Launch" + accent.name.capitalised() + style.name.capitalised()
+
+    private fun String.capitalised() = lowercase().replaceFirstChar { it.uppercase() }
+
+    /** The one alias the manifest declares enabled. Every other one starts disabled. */
+    private fun isManifestDefault(accent: AccentColor, style: IconStyle) =
+        accent == AccentColor.DEFAULT && style == IconStyle.DEFAULT
 
     /**
-     * Point the launcher at [accent]'s icon. Safe to call from anywhere and on any thread —
-     * a no-op when nothing needs to change, which is the common case on startup.
+     * Point the launcher at this icon. Safe to call from anywhere and on any thread — a no-op when
+     * nothing needs to change, which is the common case on startup.
      */
-    fun apply(context: Context, accent: AccentColor) {
+    fun apply(context: Context, accent: AccentColor, style: IconStyle) {
         val pm = context.packageManager
-        val wanted = ComponentName(context.packageName, aliasFor(accent))
+        // The aliases are declared under the code's namespace, which is not the package when the
+        // build has an application-id suffix — a debug build installed beside the real app.
+        fun component(a: AccentColor, s: IconStyle) =
+            ComponentName(context.packageName, "$NAMESPACE.${aliasFor(a, s)}")
 
-        // COMPONENT_ENABLED_STATE_DEFAULT means "whatever the manifest says", which for the coral
+        // COMPONENT_ENABLED_STATE_DEFAULT means "whatever the manifest says", which for the default
         // alias is enabled and for the rest is disabled — so it is not a synonym for "off".
-        fun isLive(name: ComponentName, isManifestDefault: Boolean): Boolean =
-            when (pm.getComponentEnabledSetting(name)) {
+        fun isLive(a: AccentColor, s: IconStyle): Boolean =
+            when (pm.getComponentEnabledSetting(component(a, s))) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
-                else -> isManifestDefault
+                else -> isManifestDefault(a, s)
             }
 
-        if (isLive(wanted, accent == AccentColor.CORAL)) return
+        if (isLive(accent, style)) return
 
         // Enable first: these are the app's only launcher entries, and a gap between the two calls
         // is a moment with no way in.
         pm.setComponentEnabledSetting(
-            wanted,
+            component(accent, style),
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             PackageManager.DONT_KILL_APP,
         )
-        AccentColor.entries.filter { it != accent }.forEach { other ->
-            val name = ComponentName(context.packageName, aliasFor(other))
-            if (!isLive(name, other == AccentColor.CORAL)) return@forEach
+        for (a in AccentColor.entries) for (s in IconStyle.entries) {
+            if (a == accent && s == style) continue
+            if (!isLive(a, s)) continue
             pm.setComponentEnabledSetting(
-                name,
+                component(a, s),
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP,
             )
         }
     }
+
+    private const val NAMESPACE = "ie.shoonya.yantra"
 }

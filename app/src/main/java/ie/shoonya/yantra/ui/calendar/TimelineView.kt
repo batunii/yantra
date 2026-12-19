@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import ie.shoonya.yantra.ui.components.DayCell
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -168,6 +169,8 @@ private fun Modifier.pinchToZoom(
         } while (event.changes.any { it.pressed })
     }
 }
+
+private val SPOKEN_DAY = java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")
 
 private val RULER_WIDTH = 36.dp
 
@@ -429,29 +432,18 @@ fun WeekTimeline(
         // Day headings, tappable, so the week is also how you move around it.
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(RULER_WIDTH))
+            // The same cell as Home's strip and the month's grid, so a date looks like a date on
+            // every screen it appears on.
             week.forEach { d ->
-                val isSel = d == selected
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(YantraRadius.block))
-                        .then(if (isSel) Modifier.background(y.accentFill) else Modifier)
-                        .clickable { onSelectDay(d) }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale),
-                        fontSize = YantraType.dense, color = y.textDim,
-                    )
-                    Text(
-                        d.dayOfMonth.toString(),
-                        fontFamily = YantraMono,
-                        fontSize = YantraType.section,
-                        fontWeight = if (d == LocalDate.now()) FontWeight.W700 else FontWeight.W500,
-                        color = if (d == LocalDate.now()) y.accent else y.textPrimary,
-                    )
-                }
+                DayCell(
+                    number = d.dayOfMonth,
+                    spoken = d.format(SPOKEN_DAY),
+                    letter = d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale),
+                    isToday = d == LocalDate.now(),
+                    chosen = d == selected,
+                    onClick = { onSelectDay(d) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
         // One all-day strip across the week, so a conference spanning Tuesday to Thursday reads as
@@ -512,7 +504,8 @@ private fun HourRuler() {
                     Text(
                         // No leading zero. "9" is a time; "09" is a field in a form.
                         "$hour",
-                        fontSize = YantraType.dense,
+                        fontSize = YantraType.caption,
+                        fontWeight = FontWeight.W500,
                         color = y.textDim,
                         textAlign = TextAlign.End,
                         // Lifted half a line so the number straddles its own hour rule rather than
@@ -813,9 +806,11 @@ private fun BlockChip(
             Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
                 Text(
                     item.title,
-                    fontSize = if (compact) YantraType.dense else YantraType.section,
+                    // Sizes from the ramp. These were 9sp and 12sp, picked to fit, and at 9sp the
+                    // name of a thing you have planned is a smudge.
+                    fontSize = if (compact) YantraType.caption else YantraType.label,
                     fontWeight = FontWeight.W600,
-                    lineHeight = if (compact) 12.sp else 14.sp,
+                    lineHeight = if (compact) 13.sp else 17.sp,
                     color = when {
                         // A meeting you have made work of is one you have a stake in, so it reads
                         // at full strength rather than as backdrop.
@@ -837,7 +832,7 @@ private fun BlockChip(
                         theirs?.taskTitle?.takeIf { live == null }
                             ?: ("%d:%02d".format(startMin / 60, startMin % 60) +
                                 if (live != null) "–%d:%02d".format(endMin / 60 % 24, endMin % 60) else ""),
-                        fontSize = YantraType.dense,
+                        fontSize = YantraType.caption,
                         fontWeight = if (live != null) FontWeight.W700 else FontWeight.W400,
                         color = if (isEvent && !sitting && tint == null) y.accentText.copy(alpha = 0.85f) else y.textMuted,
                     )
@@ -1026,14 +1021,15 @@ private fun AllDayChip(item: DayItem, compact: Boolean = false, onClick: () -> U
     Box(
         Modifier
             .padding(vertical = 1.dp)
-            .clip(RoundedCornerShape(YantraRadius.tiny))
-            .background(if (isEvent) y.accentFill else y.cardBg)
+            .clip(RoundedCornerShape(YantraRadius.block))
+            .background(if (isEvent) y.accentFill else y.tileWarm)
             .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 2.dp),
+            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
     ) {
         Text(
             item.title,
-            fontSize = if (compact) YantraType.dense else YantraType.caption,
+            fontSize = if (compact) YantraType.dense else YantraType.section,
+            fontWeight = FontWeight.W500,
             color = if (isEvent) y.accentText else y.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

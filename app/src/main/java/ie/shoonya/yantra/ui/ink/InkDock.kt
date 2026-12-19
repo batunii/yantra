@@ -237,9 +237,9 @@ private fun WidthDot(width: Float, dotSize: Float, on: Boolean, onClick: () -> U
     Box(
         Modifier
             .size(32.dp)
-            .clip(RoundedCornerShape(YantraRadius.control))
+            .clip(RoundedCornerShape(YantraRadius.key))
             .background(if (on) y.accentFill else Color.Transparent)
-            .then(if (on) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.control)) else Modifier)
+            .then(if (on) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.key)) else Modifier)
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Width ${"%.1f".format(width)}" },
         contentAlignment = Alignment.Center,
@@ -254,9 +254,9 @@ private fun DockWord(label: String, on: Boolean, onClick: () -> Unit) {
     val y = Yantra.colors
     Box(
         Modifier
-            .clip(RoundedCornerShape(YantraRadius.control))
+            .clip(RoundedCornerShape(YantraRadius.key))
             .background(if (on) y.accentFill else Color.Transparent)
-            .then(if (on) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.control)) else Modifier)
+            .then(if (on) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.key)) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,

@@ -1,7 +1,6 @@
 package ie.shoonya.yantra.ui.smart
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,18 +31,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import ie.shoonya.yantra.ui.Routes
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
+import ie.shoonya.yantra.ui.components.arrives
+import ie.shoonya.yantra.ui.components.ScreenTitle
 import ie.shoonya.yantra.ui.components.PullToSync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import ie.shoonya.yantra.ui.components.TextFieldDialog
 import ie.shoonya.yantra.ui.components.SectionLabel
-import ie.shoonya.yantra.ui.components.HeaderFold
 import ie.shoonya.yantra.ui.components.ComposedEmpty
 import ie.shoonya.yantra.data.db.NodeEntity
 import ie.shoonya.yantra.ui.components.ListGroupRow
@@ -68,8 +70,12 @@ import ie.shoonya.yantra.ui.components.LocalLinkOpener
 import ie.shoonya.yantra.ui.components.LocalLinkResolver
 import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.components.YantraIcon
+import ie.shoonya.yantra.ui.theme.YantraDisplay
 import ie.shoonya.yantra.ui.theme.YantraType
 import ie.shoonya.yantra.ui.theme.YantraRadius
+
+/** How far a row's content sits in from the row's own edge: room for the repository's spine. */
+private val ROW_INSET = 14.dp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -86,7 +92,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
     val pomoCounts by vm.pomoCounts.collectAsStateWithLifecycle()
     val childCounts by vm.childCounts.collectAsStateWithLifecycle()
     val completed by vm.completed.collectAsStateWithLifecycle()
-    val description by vm.description.collectAsStateWithLifecycle()
+    val brief by vm.brief.collectAsStateWithLifecycle()
     val y = Yantra.colors
     var activeId by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -104,19 +110,15 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
             .fillMaxSize()
             .background(y.page),
     ) {
-        // band header
+        // The header sits on the page, like everything under it. It was a band of its own colour
+        // with a rounded foot and a hairline beneath: a box above the list, and a line to say
+        // where the box ended. The name is large and the list starts lower; that is the edge.
         Column(
             Modifier
                 .fillMaxWidth()
-                // A plain rounded edge. The bhupura's gate was tried here and it was too loud for
-                // a band that sits above every screen — a signature you cannot look away from stops
-                // being cosmetic. What is left is the hairline below, which reads as the fold
-                // between two sheets of paper rather than as a shape.
-                .background(y.band, RoundedCornerShape(bottomStart = YantraRadius.sheet, bottomEnd = YantraRadius.sheet))
                 .statusBarsPadding()
-                // The same edge as the rows below, so the view's name lines up with its first task.
-                .padding(horizontal = PAGE_MARGIN)
-                .padding(top = 10.dp, bottom = 20.dp),
+                .padding(horizontal = 12.dp)
+                .padding(top = 6.dp, bottom = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 NavCircle(
@@ -156,55 +158,36 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
             // The star moves up into an eyebrow: it says what kind of page this is, which is
             // context, not part of the title.
             Row(
-                Modifier.padding(top = 18.dp),
+                Modifier
+                    .padding(start = PAGE_MARGIN - 12.dp - 8.dp, top = 18.dp)
+                    .clip(RoundedCornerShape(YantraRadius.control))
+                    .clickable(onClickLabel = "Edit rules") { editingRule = true }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // The view's own icon where it has been given one; Today and Inbox keep the mark.
+                val own = node?.icon?.takeIf { node?.systemKey == null }
+                if (own != null) Text(own, fontSize = 17.sp) else
                 YantraIcon(YantraMark.SmartList, tint = y.accent, contentDescription = null)
                 Spacer(Modifier.width(7.dp))
+                // The rule in a few words, where "SMART VIEW" used to say only what kind of page
+                // this is — the mark beside it already says that. The whole rule is on the rules
+                // page, which pressing this opens.
                 Text(
-                    "SMART VIEW",
-                    fontFamily = YantraMono,
+                    brief.ifBlank { "every task" },
                     fontSize = YantraType.section,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.W600,
                     color = y.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
+            ScreenTitle(
                 node?.title.orEmpty(),
-                style = MaterialTheme.typography.titleLarge,
-                color = y.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
+                // The page margin, less the header's own inset: the name starts where the rows do.
+                modifier = Modifier.padding(start = PAGE_MARGIN - 12.dp, end = PAGE_MARGIN - 12.dp, top = 14.dp),
             )
-            // Rule-speak demoted to a pill. How the view is assembled is mechanics; it belongs
-            // beside the title at label size, not under it in a sentence.
-            if (description.isNotBlank()) {
-                Row(
-                    Modifier
-                        .padding(top = 12.dp)
-                        .background(y.page, RoundedCornerShape(YantraRadius.pill))
-                        .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.pill))
-                        .padding(horizontal = 11.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        description,
-                        fontFamily = YantraText,
-                        fontSize = YantraType.section,
-                        fontWeight = FontWeight.W600,
-                        color = y.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
         }
-        // The whole cosmetic budget for this edge: one hairline, inset past the band's corners so
-        // it reads as the fold between two sheets rather than as an underline.
-        HeaderFold()
-
         // The SAME row a list page draws. Not a look-alike: this screen used to carry its own
         // read-only copy, which is how tap-to-edit ended up working on Inbox and not here. A task
         // is a task wherever it is shown; the only thing a screen decides is which tasks to put in
@@ -264,8 +247,8 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                 // and tapping it goes where it points rather than opening the task it sits on.
                 Box(
                     Modifier
-                        .then(if (spineInk == null) Modifier else Modifier.spine(spineInk, inset = 7.dp))
-                        .padding(horizontal = 14.dp)
+                        /* No stripe: the repository is the dot before the list name, as everywhere. */
+                        .padding(horizontal = ROW_INSET)
                 ) {
                 CompositionLocalProvider(
                     LocalLinkOpener provides { id: String -> nav.navigate(Routes.node(id)) },
@@ -310,24 +293,29 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
         PullToSync(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = PAGE_MARGIN, vertical = 10.dp),
+                // Less than the page margin by a row's own inset, so a row's glyph lands on the
+                // margin — under the first letter of the view's name — and the repository's spine
+                // sits in the margin beside it. What is not a row is given the difference back.
+                contentPadding = PaddingValues(horizontal = PAGE_MARGIN - ROW_INSET, vertical = 10.dp),
             ) {
                 // Before the results, because it is about whether to believe them. A rule may name
                 // a workspace this device has not added — after a reinstall, most likely, since the
                 // registry that lists them is device-local — and then it can only answer for the
                 // repos present. Saying nothing would make a half-answer look like a whole one.
                 if (absentWorkspaces.isNotEmpty()) {
-                    item(key = "absent-workspaces") { AbsentWorkspaces(absentWorkspaces) }
+                    item(key = "absent-workspaces") {
+                        Box(Modifier.padding(horizontal = ROW_INSET)) { AbsentWorkspaces(absentWorkspaces) }
+                    }
                 }
                 if (sections.todo.isEmpty() && sections.done.isEmpty()) {
                     item(key = "empty") {
-                        ComposedEmpty("Nothing matches right now")
+                        Box(Modifier.padding(horizontal = ROW_INSET)) { ComposedEmpty("Nothing matches right now") }
                     }
                 } else if (sections.todo.isEmpty()) {
                     // Everything this view asked for is finished. Saying so beats "nothing matches",
                     // which would be true of the rule and wrong about the day.
                     item(key = "all-done") {
-                        ComposedEmpty("All done here")
+                        Box(Modifier.padding(horizontal = ROW_INSET)) { ComposedEmpty("All done here") }
                     }
                 }
                 // One card, hairline-divided: two elevation layers instead of rows floating on the
@@ -335,21 +323,23 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                 // Open first, then what you finished. Two cards rather than one run of rows: the done
                 // half is not part of the rule's ordering — it is there because you did it today, not
                 // because it still matches — and giving it its own surface says so.
-                items(sections.todo, key = { it.id }) { task -> SmartTaskRow(task) }
+                items(sections.todo, key = { it.id }) { task -> Box(arrives()) { SmartTaskRow(task) } }
 
                 // Collapsed until asked for: what is left is the list, what is finished is the
                 // receipt, and the count on the header is usually the whole of what you wanted from
                 // it.
                 if (sections.done.isNotEmpty()) {
                     item(key = "done-header") {
-                        DoneSectionHeader(
-                            count = sections.done.size,
-                            expanded = doneExpanded,
-                            onToggle = { doneExpanded = !doneExpanded },
-                        )
+                        Box(Modifier.padding(horizontal = ROW_INSET)) {
+                            DoneSectionHeader(
+                                count = sections.done.size,
+                                expanded = doneExpanded,
+                                onToggle = { doneExpanded = !doneExpanded },
+                            )
+                        }
                     }
                     if (doneExpanded) {
-                        items(sections.done, key = { "done-" + it.id }) { task -> SmartTaskRow(task) }
+                        items(sections.done, key = { "done-" + it.id }) { task -> Box(arrives()) { SmartTaskRow(task) } }
                     }
                 }
 
@@ -439,12 +429,9 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
 @Composable
 private fun AbsentWorkspaces(names: List<String>) {
     val y = Yantra.colors
-    val what = when (names.size) {
-        1 -> "${names.single()} isn't on this device"
-        else -> names.joinToString(", ").let { "$it aren't on this device" }
-    }
     Text(
-        "$what — tasks from ${if (names.size == 1) "it" else "them"} aren't shown here.",
+        // Already sentences — see absenceNotes, which knows the two different things to say.
+        names.joinToString(" "),
         fontSize = YantraType.section,
         color = y.textSecondary,
         modifier = Modifier

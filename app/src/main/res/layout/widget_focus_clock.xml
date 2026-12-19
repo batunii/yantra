@@ -21,7 +21,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:fontFamily="@font/space_mono_bold"
+        android:fontFamily="@font/jakarta_bold"
+        android:fontFeatureSettings="tnum"
         android:includeFontPadding="false"
         android:singleLine="true" />
 
@@ -30,7 +31,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:fontFamily="@font/space_mono_bold"
+        android:fontFamily="@font/jakarta_bold"
+        android:fontFeatureSettings="tnum"
         android:includeFontPadding="false"
         android:singleLine="true"
         android:visibility="gone" />

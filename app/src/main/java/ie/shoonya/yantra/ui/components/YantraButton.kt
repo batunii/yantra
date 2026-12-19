@@ -1,7 +1,6 @@
 package ie.shoonya.yantra.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -83,16 +82,10 @@ fun YantraButton(
         tone == ButtonTone.Soft -> y.accentFill
         else -> y.secondaryButton
     }
-    val edge = when (tone) {
-        ButtonTone.Solid -> null                 // a filled shape needs no outline
-        ButtonTone.Soft -> y.accentBorder
-        ButtonTone.Quiet -> y.tileBorder
-    }
-
     Row(
         modifier
+            // A filled shape needs no outline, in any of the three tones.
             .background(fill, shape)
-            .then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
             .clickable(enabled = live, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -121,4 +114,5 @@ fun YantraButton(
  * Sits between the 12dp of a field and the 14dp of a card, which is the order these things should
  * read in. The previous four values were not decisions, they were four afternoons.
  */
-private val RADIUS = 13.dp
+/** A key — see [YantraRadius.key]. */
+private val RADIUS = ie.shoonya.yantra.ui.theme.YantraRadius.key

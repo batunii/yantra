@@ -1,52 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Yantra's mark: the bhupura (gated square) with the bindu at its centre.
+  The application icon's mark, and the only variant with no colour in it.
 
-  The path is the SAME geometry the app draws at runtime (bhupuraPath in YantraGlyph.kt, a 28-unit
-  design space) so the launcher icon, the task glyph, the focus glyph and the notification icon are
-  demonstrably one shape rather than four drawings of an idea. Here the 28 units are mapped onto the
-  adaptive-icon 108dp viewport, inset to the 66dp safe zone: scale 66/28 = 2.357, offset 21dp.
-
-  **The application icon, and the only variant with a neutral bindu.**
-
-  Every other copy of the mark colours its centre, because the bindu is where the user's own effort
-  lands and the accent is what effort looks like. This one cannot, and the reason is structural: the
-  five accent icons are reached through activity-aliases, which are *components*, and a component's
-  enabled state is the one thing about an icon an app may change while installed. The launcher asks
-  the enabled LAUNCHER component for its icon and gets the right accent. Everything that asks the
+  The six icons a person can choose are reached through activity-aliases, which are components, and
+  a component's enabled state is the one thing about an icon an app may change while installed. The
+  launcher asks the enabled alias for its icon and gets the chosen one. Everything that asks the
   *package* — the notification shade, Settings, the share sheet, recents — gets this file, and
-  `<application android:icon>` is fixed when the APK is built. There is no runtime, shutdown, or
-  reinstall path that repoints it.
+  `<application android:icon>` is fixed when the APK is built. So this one is the Night tile with a
+  white circle: it names neither a colour the user may not have picked nor a style, which is the
+  only thing it can say that is true for all six.
 
-  So a coral bindu here was not the brand asserting itself; it was the mark stating an accent the
-  user had not chosen, and stating it beside a notification whose own progress bar was drawn in the
-  accent they had. One notification, two answers. Grey states nothing instead, which is the only
-  thing this file can say that is true for all five.
+  The geometry is design_handoff_app_icon/icons/*.svg, unchanged: a 72-unit tile whose art sits
+  inside the middle 46 units. An adaptive icon is a 108dp canvas of which the launcher shows the
+  middle 72dp, so the 72 units map one to one onto that visible square — a translate of 18 and no
+  scale — which leaves every stroke inside the 66dp safe zone the launcher may mask to.
 
-  The old mark was a gold compass-rose with a tick in it; it belonged to a palette this app no
-  longer has, and a tick is exactly the gesture the bindu replaced.
+  The bindu is a hole in the circle rather than a dot painted on it. The ground shows through, so
+  the centre is always exactly the tile's colour and one drawing serves every tile it sits on.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <group android:translateX="21" android:translateY="21"
-        android:scaleX="2.357" android:scaleY="2.357">
-
-        <!-- the gated square -->
+    <group android:translateX="18" android:translateY="18">
+        <!-- the gate: the bhupura, with soft walls -->
         <path
             android:fillColor="#00000000"
-            android:strokeColor="#FFB4B2A9"
-            android:strokeWidth="1.5"
-            android:strokeLineCap="round"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5.2"
             android:strokeLineJoin="round"
-            android:pathData="M8,4 L11,4 L11,2 L17,2 L17,4 L20,4 Q24,4 24,8 L24,11 L26,11 L26,17 L24,17 L24,20 Q24,24 20,24 L17,24 L17,26 L11,26 L11,24 L8,24 Q4,24 4,20 L4,17 L2,17 L2,11 L4,11 L4,8 Q4,4 8,4 Z" />
-
-        <!-- the bindu, in the frame's own ink: see the note above on why this one cannot be an accent -->
+            android:pathData="M16.5 22.74Q16.5 16.5 22.74 16.5L27.27 16.5Q28.98 16.5 28.98 14.79Q28.98 13.09 30.69 13.09L41.31 13.09Q43.02 13.09 43.02 14.79Q43.02 16.5 44.73 16.5L49.26 16.5Q55.5 16.5 55.5 22.74L55.5 27.27Q55.5 28.98 57.21 28.98Q58.91 28.98 58.91 30.69L58.91 41.31Q58.91 43.02 57.21 43.02Q55.5 43.02 55.5 44.73L55.5 49.26Q55.5 55.5 49.26 55.5L44.73 55.5Q43.02 55.5 43.02 57.21Q43.02 58.91 41.31 58.91L30.69 58.91Q28.98 58.91 28.98 57.21Q28.98 55.5 27.27 55.5L22.74 55.5Q16.5 55.5 16.5 49.26L16.5 44.73Q16.5 43.02 14.79 43.02Q13.09 43.02 13.09 41.31L13.09 30.69Q13.09 28.98 14.79 28.98Q16.5 28.98 16.5 27.27Z" />
+        <!-- the circle, and the bindu cut out of it -->
         <path
-            android:fillColor="#FFB4B2A9"
-            android:pathData="M14,10.4 A3.6,3.6 0 1 1 14,17.6 A3.6,3.6 0 1 1 14,10.4 Z" />
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M36,22.5a13.5,13.5 0 1,0 0,27a13.5,13.5 0 1,0 0,-27ZM36,31.8a4.2,4.2 0 1,0 0,8.4a4.2,4.2 0 1,0 0,-8.4Z" />
     </group>
 </vector>

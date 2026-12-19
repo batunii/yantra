@@ -8,9 +8,11 @@ system nobody is using.
 
 **Rule owner:** Theme.kt AppTypography
 
-0 call sites across 0 files. The ramp already names every one of these roles; a literal here is a size nobody can change centrally, and the half-point neighbours (11.5, 12, 12.5) are drift rather than decisions.
+1 call sites across 1 files. The ramp already names every one of these roles; a literal here is a size nobody can change centrally, and the half-point neighbours (11.5, 12, 12.5) are drift rather than decisions.
 
-Clean.
+```
+  20sp × 1
+```
 
 ## Raw corner radii instead of the named scale
 
@@ -44,6 +46,8 @@ Each of these defines light and dark twins correctly, which is why none of them 
 
 ```
   app/src/main/java/ie/shoonya/yantra/ui/components/YantraGlyph.kt
+  app/src/main/java/ie/shoonya/yantra/ui/theme/AccentColor.kt
+  app/src/main/java/ie/shoonya/yantra/ui/theme/YantraColors.kt
 ```
 
 ## Screens drawing their own glyphs
@@ -71,14 +75,14 @@ Clean.
 Not all of these are page margins — a chip has its own inset — but a screen-level one that is not PAGE_MARGIN is drift.
 
 ```
-  8dp × 13
-  10dp × 12
-  12dp × 11
-  16dp × 10
-  14dp × 10
-  4dp × 8
+  12dp × 22
+  20dp × 14
+  10dp × 13
+  8dp × 11
+  14dp × 11
+  16dp × 9
+  4dp × 7
   6dp × 7
-  20dp × 5
 ```
 
 ## Ways of asking a question
@@ -88,7 +92,7 @@ Not all of these are page margins — a chip has its own inset — but a screen-
 Three shapes for one job. Which one a question gets is currently a matter of who wrote it.
 
 ```
-  AlertDialog × 14
-  ModalBottomSheet × 8
+  AlertDialog × 15
+  ModalBottomSheet × 9
   Dialog × 1
 ```

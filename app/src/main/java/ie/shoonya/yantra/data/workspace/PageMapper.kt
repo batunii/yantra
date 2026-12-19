@@ -37,6 +37,13 @@ data class MappedPage(
     val labels: List<LabelLink>,
     val inkNodeIds: List<String>,
     val events: List<EventEntity> = emptyList(),
+    /**
+     * The zone the day-based values in [values] were worked out in.
+     *
+     * An all-day due date is stored as the instant its day starts, and where a day starts depends on
+     * where you are. Kept on the result so a cached mapping can tell it was made for somewhere else.
+     */
+    val zone: ZoneId? = null,
 ) {
     val nodes: List<NodeEntity> get() = listOf(page) + children
 }
@@ -88,8 +95,8 @@ object PageMapper {
         val ink = ArrayList<String>()
         val events = ArrayList<EventEntity>()
 
-        var rank = Rank.after(null)
         page.blocks.forEachIndexed { i, block ->
+            val rank = Rank.at(i)
             val id = when (block) {
                 is InkRef -> block.id
                 is TaskRef -> block.id.ifEmpty { blockId(page.id, i) }
@@ -120,7 +127,6 @@ object PageMapper {
                 createdAt = ts,
                 updatedAt = ts,
             )
-            rank = Rank.after(rank)
 
             if (block is InkRef) ink += block.id
             if (block is EventRef) events += eventRow(id, block, workspaceId, zone)
@@ -157,6 +163,7 @@ object PageMapper {
             labels = labels,
             inkNodeIds = ink,
             events = events,
+            zone = zone,
         )
     }
 

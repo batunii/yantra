@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,15 +53,47 @@ import ie.shoonya.yantra.ui.theme.YantraRadius
  */
 @Composable
 fun NetworkPulse(modifier: Modifier = Modifier) {
+    val shown = rememberNetworkNote()
+
+    AnimatedVisibility(
+        visible = shown != null,
+        enter = fadeIn() + expandHorizontally(),
+        exit = fadeOut() + shrinkHorizontally(),
+        modifier = modifier,
+    ) {
+        val y = Yantra.colors
+        // One word in the accent — "syncing", "connecting" — the way Home's top line says it.
+        // It was a pill reading "Syncing with GitHub", and in a header that is the width of a
+        // title: "Today Sat 19 Dec" ran into it. The full phrase is kept for a screen reader.
+        Text(
+            shown.orEmpty().substringBefore(' ').lowercase(),
+            color = y.accent,
+            fontSize = YantraType.meta,
+            fontWeight = FontWeight.W600,
+            maxLines = 1,
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .semantics { contentDescription = shown.orEmpty() },
+        )
+    }
+}
+
+/**
+ * What the app is doing over the network right now, in the words of [NetworkWords], or null.
+ *
+ * Held briefly after the work ends. A sync with nothing to send finishes in milliseconds, and a
+ * label that appears and vanishes inside two frames reads as a flicker in the interface rather than
+ * as a thing that happened. Worse, it draws the eye without ever being readable. So what is shown
+ * lags what is true, on purpose, and only in the direction of staying longer.
+ *
+ * Apart from [NetworkPulse] so a screen can say it in a line it already has. Home does: its top
+ * line is a date and a count, the pill was laid over the end of that line, and with a long date the
+ * two were printed on top of each other.
+ */
+@Composable
+fun rememberNetworkNote(): String? {
     val container = appContainer()
     val what by container.network.current.collectAsStateWithLifecycle()
-
-    // Held briefly after the work ends.
-    //
-    // A sync with nothing to send finishes in milliseconds, and a label that appears and vanishes
-    // inside two frames reads as a flicker in the interface rather than as a thing that happened.
-    // Worse, it draws the eye without ever being readable. So what is shown lags what is true, on
-    // purpose, and only in the direction of staying longer.
     var shown by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(what) {
         if (what != null) {
@@ -69,38 +103,7 @@ fun NetworkPulse(modifier: Modifier = Modifier) {
             shown = null
         }
     }
-
-    AnimatedVisibility(
-        visible = shown != null,
-        enter = fadeIn() + expandHorizontally(),
-        exit = fadeOut() + shrinkHorizontally(),
-        modifier = modifier,
-    ) {
-        val y = Yantra.colors
-        // Still rather than spinning or breathing. A spinner is the shape of something you are
-        // waiting for, and you are not waiting for this — it is work the app took on by itself and
-        // you are free to keep typing through it. A breathing dot was tried and broke the motion law
-        // (§2.2: nothing moves at rest): its arrival and departure already say that something began
-        // and ended, and the label says what.
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(YantraRadius.block))
-                .background(y.neutralChipBg)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(y.accent))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                shown.orEmpty(),
-                color = y.textMuted,
-                fontSize = YantraType.caption,
-                fontWeight = FontWeight.W600,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    return shown
 }
 
 /** Long enough to read three words, short enough not to outstay a sync that is already done. */

@@ -193,7 +193,7 @@ private fun KitColumn(
         Box(
             Modifier
                 .size(width = 56.dp, height = 26.dp)
-                .clip(RoundedCornerShape(YantraRadius.control))
+                .clip(RoundedCornerShape(YantraRadius.key))
                 .clickable(onClick = onFold),
             contentAlignment = Alignment.Center,
         ) {
