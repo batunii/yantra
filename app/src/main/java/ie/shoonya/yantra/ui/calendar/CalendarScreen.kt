@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.calendar
 
+import ie.shoonya.yantra.ui.components.risesIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -206,6 +207,12 @@ fun CalendarScreen(
     // How tall an hour is — CALENDAR_PLAN.md §17. Read once from this device's preferences and
     // written back as it changes, because re-pinching on every visit would be worse than no zoom.
     var hourHeight by remember { mutableStateOf(loadHourHeight(context)) }
+    // Saved once the pinch rests, not on each of the dozens of events in one: every save queued a
+    // write to disk.
+    LaunchedEffect(hourHeight) {
+        kotlinx.coroutines.delay(400)
+        saveHourHeight(context, hourHeight)
+    }
 
     // A permission granted in Settings, or a calendar ticked there, cannot reach this screen as a
     // Flow. Asking again on resume is the cheap and correct answer: it is one provider query.
@@ -382,7 +389,7 @@ fun CalendarScreen(
                     modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                 )
                 if (items.isEmpty()) {
-                    Note("Nothing on this day.", Modifier.padding(horizontal = PAGE_MARGIN, vertical = 12.dp))
+                    Note("Nothing on this day.", Modifier.risesIn(selected).padding(horizontal = PAGE_MARGIN, vertical = 12.dp))
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
@@ -462,7 +469,7 @@ fun CalendarScreen(
                 onSit = vm::createSitting,
                 onSpan = vm::spanTo,
                 onSelectDay = vm::select,
-                onHourHeight = { hourHeight = it; saveHourHeight(context, it) },
+                onHourHeight = { hourHeight = it },
                 modifier = Modifier.weight(1f),
                 onPage = vm::select,
             )

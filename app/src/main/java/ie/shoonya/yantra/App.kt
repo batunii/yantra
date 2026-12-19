@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -378,12 +379,22 @@ class AppContainer(val app: Application) {
     )
     val ink = InkRepository(db, workspaces)
     val timer = FocusTimer(focus, appScope)
+    /**
+     * Each task's list and repository ([ie.shoonya.yantra.data.db.NodeDao.taskOrigins]) — one
+     * recursive query, shared. The player's two maps, the week's row dress and the calendar's
+     * sitting tints all read it; collected separately, every write to the node table ran the same
+     * recursive CTE four times over. Replays the last answer to a late subscriber, and lets go five
+     * seconds after the last one leaves so a backgrounded app is not holding the query open.
+     */
+    val taskOriginRows: Flow<List<ie.shoonya.yantra.data.db.TaskOrigin>> = db.nodeDao().taskOrigins()
+        .distinctUntilChanged()
+        .shareIn(appScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), replay = 1)
     val running = RunningTask(
         timer, nodes, appScope, db.eventDao().openSittings(),
         // Where each task lives: the list gives the bar its word and its hue, the workspace gives
         // the spine its colour. Two facts because they are drawn two ways — a word you can read and
         // a rule you cannot, which is what keeps five swatches from having to mean two things.
-        lists = db.nodeDao().taskOrigins()
+        lists = taskOriginRows
             // "Untitled" rather than nothing, the way Home and the widget already name a list
             // nobody got round to naming. A blank title used to fall through every
             // `takeIf { isNotBlank() }` downstream and leave the player's eyebrow saying ON THE GO
@@ -395,7 +406,7 @@ class AppContainer(val app: Application) {
                     row.id to (name to row.listColor)
                 }
             },
-        workspaceColours = db.nodeDao().taskOrigins()
+        workspaceColours = taskOriginRows
             .map { rows ->
                 val hues = workspaceColours()
                 rows.associate { it.id to hues[it.workspaceId] }

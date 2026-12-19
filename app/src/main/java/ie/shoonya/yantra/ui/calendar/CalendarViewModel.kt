@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -178,10 +179,13 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                 .map {
                     device.instances(fromUtc, toUtc, calendarChoice.effective(device))
                 }
+                // A content-provider query and a preferences read: off the main thread, which is
+                // where it ran, between frames of whatever the screen was animating.
+                .flowOn(kotlinx.coroutines.Dispatchers.IO)
 
             // Task id → its list's colour, for the sittings on screen. The same query the now
             // player reads, so a task that is teal on the bar is teal as an hour on the day.
-            val origins = container.db.nodeDao().taskOrigins()
+            val origins = container.taskOriginRows
                 .map { rows ->
                     rows.mapNotNull { r ->
                         ie.shoonya.yantra.data.label.LabelPalette.byName(r.listColor)
@@ -232,6 +236,8 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                     zone = zone,
                 )
             }
+                // Bucketing three months of rows is not work for the thread drawing the swipe.
+                .flowOn(kotlinx.coroutines.Dispatchers.Default)
     }
 
     /**
@@ -583,7 +589,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     val dress: StateFlow<Map<String, RowDress>> = combine(
         container.db.propertyDao().textValues(BuiltIns.PRIORITY_DEF_ID),
         container.nodes.inProgress(),
-        container.db.nodeDao().taskOrigins(),
+        container.taskOriginRows,
     ) { priorities, going, origins ->
         val out = HashMap<String, RowDress>()
         // The repository as a hue, and nothing at all while only one is open — the same rule the
@@ -594,8 +600,12 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
         }
         priorities.forEach { p -> out[p.nodeId] = (out[p.nodeId] ?: RowDress()).copy(priority = p.value) }
         going.forEach { n -> out[n.id] = (out[n.id] ?: RowDress()).copy(inProgress = true) }
-        out
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+        out as Map<String, RowDress>
+    }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
+        // Most writes change nothing a row wears; the map is equal and nothing need redraw.
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** What the write-in line tints as you type: the labels and lists that already exist. */
     val knownLabels: StateFlow<List<ie.shoonya.yantra.data.db.LabelEntity>> = container.labels.all()
@@ -632,12 +642,29 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
      * It goes through [ie.shoonya.yantra.data.repo.NodeRepository.captureTask], so it lands where
      * every other captured task lands: the list it names, or the Inbox.
      */
+    /**
+     * Who an `@` on a week line may name: everyone across the open repositories, as on Home's add
+     * field — the line lands in the Inbox or the list it names, and capture checks the name
+     * against that destination.
+     */
+    val assignable: StateFlow<List<String>> =
+        kotlinx.coroutines.flow.flow {
+            emit(
+                ie.shoonya.yantra.data.people.assignableLogins(
+                    personal = container.people.loginsFor(""),
+                    shared = container.openWorkspaces()
+                        .filter { it.id.isNotEmpty() }
+                        .map { container.people.loginsFor(it.id) },
+                )
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     fun write(text: String, day: LocalDate?) {
         val typed = text.trim()
         if (typed.isEmpty()) return
         // Read with the lists the field was tinting against, so the words held on the line while
         // the write lands are the words the task will have — `~Errands` already gone from them.
-        val read = ie.shoonya.yantra.data.capture.CaptureParse.parse(typed, lists = knownLists.value)
+        val read = ie.shoonya.yantra.data.capture.CaptureParse.parse(typed, lists = knownLists.value, people = assignable.value)
         val saidADate = read.spans.any { it.kind == ie.shoonya.yantra.data.capture.Captured.Kind.DATE }
         val key = ++pendingKey
         _pending.value += PendingLine(key, day, read.title.ifBlank { typed })
@@ -647,10 +674,8 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                 text = typed,
                 labels = container.labels,
                 properties = container.properties,
-                // No roster, so `@name` stays in the title: the line does not tint people, and a
-                // word that was consumed without ever lighting up is the one thing capture
-                // promises not to do.
-                people = null,
+                // The same people the line tints, so a name that lit up is a name that assigns.
+                people = container.people,
                 zone = zone,
             )
             if (id == null) {

@@ -242,7 +242,9 @@ fun DayWithRail(
         // the same hour so a day slides in at the height you were looking at. They used to share
         // the hoisted one, and three scrolling columns on one state fought over it: a pinch, which
         // moves the scroll on every event to keep its hour under the fingers, shook.
-        val own = androidx.compose.foundation.rememberScrollState(scroll.value)
+        // Seeded in an effect, not read here: reading the shared scroll in composition made every
+        // page recompose on every pixel of scrolling and every event of a pinch.
+        val own = androidx.compose.foundation.rememberScrollState()
         LaunchedEffect(here) { if (!here) own.scrollTo(scroll.value) }
         if (per <= 1) {
             DayTimeline(

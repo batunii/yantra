@@ -431,7 +431,7 @@ fun YantraCheckbox(
             scale(squash.value) {
                 // Layer 1: bhupura frame (neutral; un-draws on completion)
                 drawPartialPath(
-                    bhupuraPath(s), frame.value, neutral, 1.6.dp.toPx()
+                    bhupuraPath(s), frame.value, neutral, 2.dp.toPx()
                 )
                 // Layer 2: circle — in-progress fill + trace/collapse. A live swipe drives the
                 // same two values, so the gesture and the state transition are the one animation
@@ -455,7 +455,7 @@ fun YantraCheckbox(
                                 )
                             )
                         }
-                        drawPartialPath(circle, ring, coral, 1.6.dp.toPx())
+                        drawPartialPath(circle, ring, coral, 2.dp.toPx())
                     }
                 }
                 // Layer 3: bindu

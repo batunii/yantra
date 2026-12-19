@@ -1,6 +1,7 @@
 package ie.shoonya.yantra.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +55,8 @@ import ie.shoonya.yantra.ui.theme.YantraRadius
 @Composable
 fun NetworkPulse(modifier: Modifier = Modifier) {
     val shown = rememberNetworkNote()
+    val held = remember { arrayOfNulls<String>(1) }
+    if (shown != null) held[0] = shown
 
     AnimatedVisibility(
         visible = shown != null,
@@ -65,16 +68,30 @@ fun NetworkPulse(modifier: Modifier = Modifier) {
         // One word in the accent — "syncing", "connecting" — the way Home's top line says it.
         // It was a pill reading "Syncing with GitHub", and in a header that is the width of a
         // title: "Today Sat 19 Dec" ran into it. The full phrase is kept for a screen reader.
-        Text(
-            shown.orEmpty().substringBefore(' ').lowercase(),
-            color = y.accent,
-            fontSize = YantraType.meta,
-            fontWeight = FontWeight.W600,
-            maxLines = 1,
-            modifier = Modifier
-                .padding(horizontal = 6.dp)
-                .semantics { contentDescription = shown.orEmpty() },
-        )
+        //
+        // The word last shown is held while the pulse leaves, so it fades out as itself rather
+        // than collapsing to nothing first; a change of word ("connecting" → "syncing") fades
+        // across rather than swapping in one frame.
+        val word = (shown ?: held[0]).orEmpty()
+        androidx.compose.animation.AnimatedContent(
+            targetState = word.substringBefore(' ').lowercase(),
+            transitionSpec = {
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ARRIVE_MS)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(LEAVE_MS))
+            },
+            label = "networkWord",
+        ) { w ->
+            Text(
+                w,
+                color = y.accent,
+                fontSize = YantraType.meta,
+                fontWeight = FontWeight.W600,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .semantics { contentDescription = word },
+            )
+        }
     }
 }
 

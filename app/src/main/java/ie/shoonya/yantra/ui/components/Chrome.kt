@@ -156,7 +156,9 @@ fun ComposedEmpty(
 ) {
     val y = Yantra.colors
     Column(
-        modifier.fillMaxWidth().padding(vertical = 40.dp),
+        // Arrives rather than blinks on: an empty screen is usually one that just emptied, and the
+        // sentence rising into place is the app noticing with you. Again when the sentence changes.
+        modifier.risesIn(line).fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

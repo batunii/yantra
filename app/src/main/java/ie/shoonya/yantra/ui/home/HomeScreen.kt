@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusRequester
@@ -70,6 +71,7 @@ import ie.shoonya.yantra.ui.components.PullToSync
 import ie.shoonya.yantra.ui.components.NowPlayer
 import ie.shoonya.yantra.ui.components.SwitchHereDialog
 import ie.shoonya.yantra.ui.components.LocalNow
+import ie.shoonya.yantra.ui.components.pressable
 import androidx.compose.ui.text.input.VisualTransformation
 import ie.shoonya.yantra.ui.components.CaptureSuggestions
 import ie.shoonya.yantra.ui.components.rememberCaptureHighlight
@@ -149,10 +151,13 @@ private enum class CreateType(
 fun HomeScreen(nav: NavHostController) {
     val vm: HomeViewModel = viewModel { HomeViewModel(container()) }
     val allLists by vm.allLists.collectAsStateWithLifecycle()
+    val settled = ie.shoonya.yantra.ui.components.rememberSettled(allLists.isNotEmpty())
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
     val nodes by vm.topLevel.collectAsStateWithLifecycle()
     val counts by vm.counts.collectAsStateWithLifecycle()
-    val timer by vm.timerState.collectAsStateWithLifecycle()
+    // A yes/no, not the session itself: the session ticks every second and Home only needs to
+    // know whether one is running. Reading the tick redrew every list on the screen with it.
+    val sessionRunning by vm.sessionRunning.collectAsStateWithLifecycle()
     val defs by vm.defs.collectAsStateWithLifecycle()
     val labels by vm.labels.collectAsStateWithLifecycle()
     val assignable by vm.assignable.collectAsStateWithLifecycle()
@@ -187,25 +192,37 @@ fun HomeScreen(nav: NavHostController) {
     //
     // The local workspace's Inbox when there is one: that is where capture lands. Another repo's
     // Inbox stays in that repo's section.
-    val inbox = allLists.firstOrNull { it.systemKey == SystemKey.INBOX && it.workspaceId == "" }
-        ?: allLists.firstOrNull { it.systemKey == SystemKey.INBOX }
-    val today = allLists.firstOrNull { it.systemKey == SystemKey.TODAY }
-    val views = listOfNotNull(inbox, today) +
-        allLists.filter { it.type == NodeType.SMART_LIST && it.id != today?.id }
-    val viewIds = views.mapTo(HashSet()) { it.id }
+    // Derived once per change of what it is derived from, not on every recomposition of Home —
+    // which happens for things like a dialog opening or the pager settling.
+    val shape = remember(allLists, nodes) {
+        val inbox = allLists.firstOrNull { it.systemKey == SystemKey.INBOX && it.workspaceId == "" }
+            ?: allLists.firstOrNull { it.systemKey == SystemKey.INBOX }
+        val today = allLists.firstOrNull { it.systemKey == SystemKey.TODAY }
+        val views = listOfNotNull(inbox, today) +
+            allLists.filter { it.type == NodeType.SMART_LIST && it.id != today?.id }
+        val viewIds = views.mapTo(HashSet()) { it.id }
 
-    val groups = nodes.filter { it.type == NodeType.GROUP }
-    val ungrouped = allLists.filter { it.parentId == null && it.id !in viewIds }
-    // Pinned is a choice now, not a type. It was "every ungrouped smart list", which meant the
-    // section held exactly the two lists the app scaffolds and nothing you put there — and the one
-    // thing you could not do to a pinned list was unpin it. A pinned list keeps its place in its
-    // repository: pinning moves a list to the top, it does not put a copy there.
-    val pinned = allLists.filter { it.pinned && it.id !in viewIds }
-    val ungroupedLists = ungrouped.filter { it.type == NodeType.LIST }
-    // Pinned excluded here too, for the same reason it is excluded from the repository sections:
-    // a pinned list is at the top, and showing it again inside its group is the same list twice.
-    val byGroup = allLists.filter { it.parentId != null && !it.pinned && it.id !in viewIds }.groupBy { it.parentId!! }
-    val allRegularLists = allLists.filter { it.type == NodeType.LIST }
+        val groups = nodes.filter { it.type == NodeType.GROUP }
+        val ungrouped = allLists.filter { it.parentId == null && it.id !in viewIds }
+        // Pinned is a choice now, not a type. It was "every ungrouped smart list", which meant the
+        // section held exactly the two lists the app scaffolds and nothing you put there — and the one
+        // thing you could not do to a pinned list was unpin it. A pinned list keeps its place in its
+        // repository: pinning moves a list to the top, it does not put a copy there.
+        val pinned = allLists.filter { it.pinned && it.id !in viewIds }
+        val ungroupedLists = ungrouped.filter { it.type == NodeType.LIST }
+        // Pinned excluded here too, for the same reason it is excluded from the repository sections:
+        // a pinned list is at the top, and showing it again inside its group is the same list twice.
+        val byGroup = allLists.filter { it.parentId != null && !it.pinned && it.id !in viewIds }.groupBy { it.parentId!! }
+        val allRegularLists = allLists.filter { it.type == NodeType.LIST }
+        HomeShape(views, viewIds, groups, ungroupedLists, pinned, byGroup, allRegularLists)
+    }
+    val views = shape.views
+    val viewIds = shape.viewIds
+    val groups = shape.groups
+    val pinned = shape.pinned
+    val ungroupedLists = shape.ungroupedLists
+    val byGroup = shape.byGroup
+    val allRegularLists = shape.allRegularLists
     val y = Yantra.colors
 
     // Lists that OWN their tasks only. A smart list re-counts tasks that already live in one of
@@ -218,7 +235,6 @@ fun HomeScreen(nav: NavHostController) {
     var colouring by remember { mutableStateOf<NodeEntity?>(null) }
     val booked by vm.bookedMinutes.collectAsStateWithLifecycle()
     val next by vm.nextToday.collectAsStateWithLifecycle()
-    val live = timer
 
     // Which repository each list came from, as a word and a hue — the one resolver in AppContainer,
     // so Home does not derive a colour of its own. Both maps are empty while a single workspace is
@@ -244,7 +260,9 @@ fun HomeScreen(nav: NavHostController) {
         }
     }
 
-    val renderRow: @Composable (NodeEntity) -> Unit = { node ->
+    // Remembered so the rows below are handed the same lambda across recompositions that did not
+    // change the counts — a fresh one each time is a fresh parameter, and skips nothing.
+    val renderRow: @Composable (NodeEntity) -> Unit = remember(counts, nav, vm) { { node ->
         val smart = node.type == NodeType.SMART_LIST
         val c = counts[node.id]
         HomeRow(
@@ -269,7 +287,7 @@ fun HomeScreen(nav: NavHostController) {
             onMove = { movingNode = node },
             onColour = { colouring = node },
         )
-    }
+    } }
 
     Scaffold(
         containerColor = y.page,
@@ -280,7 +298,8 @@ fun HomeScreen(nav: NavHostController) {
                 // The same bar as every other screen, above the strip rather than replacing it —
                 // Home's capture is already a key in that strip (the cog), so there is nothing here
                 // for the now bar to take.
-                val stack by LocalNow.current.collectAsStateWithLifecycle()
+                // Tick-free — the clock is a leaf inside the player.
+                val stack = ie.shoonya.yantra.ui.components.stillStack()
                 NowPlayer(
                     stack = stack,
                     onOpen = { n ->
@@ -368,7 +387,7 @@ fun HomeScreen(nav: NavHostController) {
                 // on one screen out of five — not this one, which is the first screen anyone sees.
                 if (views.isNotEmpty()) {
                     items(views, key = { "view-" + it.id }) { node ->
-                        Box(arrives()) {
+                        Box(arrives(settled)) {
                         val c = counts[node.id]
                         ViewRow(
                             node = node,
@@ -408,7 +427,7 @@ fun HomeScreen(nav: NavHostController) {
                             // opposite ends of the screen signal two kinds of urgency at once, and
                             // the one you are *in* should win. The row stays, because what is
                             // coming is exactly what you need while overrunning.
-                            accented = live == null,
+                            accented = !sessionRunning,
                             // The task, not the sitting — see EventWithTitle.displayTarget.
                             // A sitting has no page worth opening, and this opened one:
                             // a header reading "Untitled" for the thing the row above it
@@ -430,7 +449,7 @@ fun HomeScreen(nav: NavHostController) {
                 if (pinned.isNotEmpty()) {
                     item(key = "smart-header") { SectionHeader("Pinned") }
                     items(pinned, key = { "pinned-" + it.id }) { node ->
-                        Box(arrives()) {
+                        Box(arrives(settled)) {
                         renderRow(node)
                                             }
 }
@@ -498,7 +517,7 @@ fun HomeScreen(nav: NavHostController) {
                     }
                     entries.forEach { node ->
                         if (node.type != NodeType.GROUP) {
-                            item(key = node.id) { Box(arrives()) { renderRow(node) } }
+                            item(key = node.id) { Box(arrives(settled)) { renderRow(node) } }
                             return@forEach
                         }
                         item(key = "g-${node.id}") {
@@ -514,7 +533,7 @@ fun HomeScreen(nav: NavHostController) {
                         if (!node.collapsed) {
                             val kids = byGroup[node.id].orEmpty()
                             items(kids, key = { it.id }) { kid ->
-                                Box(arrives()) {
+                                Box(arrives(settled)) {
                                 renderRow(kid)
                                                             }
 }
@@ -672,6 +691,17 @@ internal val HOME_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d 
  * you pick an emoji, see it against the colour, and change the colour rather than guessing. Done
  * closes; there is nothing to confirm, since everything is already done.
  */
+/** Home's lists, sorted into the places they are shown — derived in one remembered pass. */
+private class HomeShape(
+    val views: List<NodeEntity>,
+    val viewIds: Set<String>,
+    val groups: List<NodeEntity>,
+    val ungroupedLists: List<NodeEntity>,
+    val pinned: List<NodeEntity>,
+    val byGroup: Map<String, List<NodeEntity>>,
+    val allRegularLists: List<NodeEntity>,
+)
+
 @Composable
 private fun ListLookDialog(
     icon: String?,
@@ -954,30 +984,52 @@ internal fun HomeTopLine(
             // Booked hours is the one figure Home cannot otherwise show, and the only one that
             // makes tasks and events commensurable — which is this app's actual argument about
             // time. It rides on this line rather than one of its own.
-            Text(
-                buildAnnotatedString {
-                    append(lead)
-                    append(" · ")
-                    if (network != null) {
-                        // The first word is the whole of it here: "syncing", "connecting".
-                        withStyle(SpanStyle(color = y.accent, fontWeight = FontWeight.W600)) {
-                            append(network.substringBefore(' ').lowercase())
+            // The lead stays put; what follows it changes in place. A count rolls to its new value,
+            // and the network word fades in over it and back out — never a jump of the whole line.
+            val tail: Any = network?.substringBefore(' ')?.lowercase() ?: openCount
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "$lead · ",
+                    fontFamily = YantraText, fontSize = YantraType.row, fontWeight = FontWeight.W500, color = y.textMuted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                androidx.compose.animation.AnimatedContent(
+                    targetState = tail,
+                    transitionSpec = {
+                        val a = initialState; val b = targetState
+                        if (a is Int && b is Int) {
+                            val up = b > a
+                            (androidx.compose.animation.slideInVertically(tween(ie.shoonya.yantra.ui.components.ARRIVE_MS)) { h -> if (up) h / 2 else -h / 2 } +
+                                androidx.compose.animation.fadeIn(tween(ie.shoonya.yantra.ui.components.ARRIVE_MS))) togetherWith
+                                (androidx.compose.animation.slideOutVertically(tween(ie.shoonya.yantra.ui.components.LEAVE_MS)) { h -> if (up) -h / 2 else h / 2 } +
+                                    androidx.compose.animation.fadeOut(tween(ie.shoonya.yantra.ui.components.LEAVE_MS)))
+                        } else {
+                            androidx.compose.animation.fadeIn(tween(ie.shoonya.yantra.ui.components.ARRIVE_MS)) togetherWith
+                                androidx.compose.animation.fadeOut(tween(ie.shoonya.yantra.ui.components.LEAVE_MS))
                         }
-                    } else if (openCount == 0) {
-                        append("nothing open")
-                    } else {
-                        withStyle(SpanStyle(fontWeight = FontWeight.W800, color = y.textSecondary)) { append("$openCount") }
-                        append(" open")
-                        // Booked time is not said here any more. With a long date and a big count
-                        // the line ran out of room and cut it to "1h boo…" — on a phone, the normal
-                        // case. It belongs to a day, so it is said under Today (and on the Lists
-                        // side, nowhere: that side is about lists).
-                    }
-                },
-                fontFamily = YantraText, fontSize = YantraType.row, fontWeight = FontWeight.W500, color = y.textMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+                    },
+                    label = "topLineTail",
+                ) { shown ->
+                    Text(
+                        buildAnnotatedString {
+                            when {
+                                // The first word is the whole of it here: "syncing", "connecting".
+                                shown is String -> withStyle(SpanStyle(color = y.accent, fontWeight = FontWeight.W600)) { append(shown) }
+                                shown == 0 -> append("nothing open")
+                                else -> {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.W800, color = y.textSecondary)) { append("$shown") }
+                                    append(" open")
+                                }
+                            }
+                        },
+                        // Booked time is not said here any more: it belongs to a day, so it is said
+                        // under Today (and on the Lists side, nowhere: that side is about lists).
+                        fontFamily = YantraText, fontSize = YantraType.row, fontWeight = FontWeight.W500, color = y.textMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
             Spacer(Modifier.width(8.dp))
             // The disc is the size every other screen draws it; the thing you press is 48dp. A
             // 48dp disc was the heaviest object at the top of a page that is otherwise words.
@@ -993,11 +1045,14 @@ internal fun HomeTopLine(
 
 @Composable
 private fun SectionHeader(text: String, ink: Color? = null) {
-    SectionLabel(
-        text,
-        modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
-        color = ink ?: Yantra.colors.textMuted,
-    )
+    // The workspace's mark beside its name: this is where the dot on every row is learned.
+    Row(Modifier.padding(top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (ink != null) {
+            ie.shoonya.yantra.ui.components.WorkspaceDot(ink, size = 10.dp)
+            Spacer(Modifier.width(7.dp))
+        }
+        SectionLabel(text, color = ink ?: Yantra.colors.textMuted)
+    }
 }
 
 /**
@@ -1032,7 +1087,7 @@ private fun ViewRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(YantraRadius.control))
-            .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+            .pressable(onClick = onClick, onLongClick = { menu = true })
             .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1098,7 +1153,7 @@ private fun HomeRow(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(YantraRadius.control))
-                .combinedClickable(onClick = onClick, onLongClick = { menu = true })
+                .pressable(onClick = onClick, onLongClick = { menu = true })
                 .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -496,6 +496,36 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         return id
     }
 
+    /**
+     * Reads a task line just written on a page the way capture reads a line: "call mom friday 6pm"
+     * becomes "call mom", due Friday at six.
+     *
+     * Only ever for a line made in this sitting and only once, when you leave it. A title that
+     * already existed is somebody's words, and "Meeting at 6pm" must not lose its time to an edit
+     * of its spelling. Not lists: a line on a page is already where it was written, and `~` moving
+     * it elsewhere from under the caret would be a surprise. The text is the field's, handed in,
+     * because the index may not have caught up with the last keystroke.
+     */
+    suspend fun readWrittenLine(
+        id: String,
+        text: String,
+        labels: LabelRepository,
+        properties: PropertyRepository,
+        people: ie.shoonya.yantra.data.people.People? = null,
+        zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    ) {
+        val node = dao.byId(id) ?: return
+        if (node.type != NodeType.TASK) return
+        val parsed = CaptureParse.parse(
+            text,
+            people = people?.loginsFor(node.workspaceId).orEmpty(),
+            links = linkIdsFor(text),
+        )
+        if (!parsed.hasAnything || parsed.title.isBlank()) return
+        if (parsed.title != text) rename(id, parsed.title)
+        applyCaptured(id, parsed, labels, properties, zone)
+    }
+
     /** Fast capture: new task into the Inbox. */
     suspend fun quickCaptureToInbox(title: String): String =
         create(inboxList(), NodeType.TASK, title)

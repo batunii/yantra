@@ -227,6 +227,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
             idOf = { it.id },
             isDone = { it.done },
         )
+        val settled = ie.shoonya.yantra.ui.components.rememberSettled(sections.todo.isNotEmpty() || sections.done.isNotEmpty())
         var doneExpanded by rememberSaveable(nodeId) { mutableStateOf(false) }
 
         @Composable
@@ -323,7 +324,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                 // Open first, then what you finished. Two cards rather than one run of rows: the done
                 // half is not part of the rule's ordering — it is there because you did it today, not
                 // because it still matches — and giving it its own surface says so.
-                items(sections.todo, key = { it.id }) { task -> Box(arrives()) { SmartTaskRow(task) } }
+                items(sections.todo, key = { it.id }) { task -> Box(arrives(settled)) { SmartTaskRow(task) } }
 
                 // Collapsed until asked for: what is left is the list, what is finished is the
                 // receipt, and the count on the header is usually the whole of what you wanted from
@@ -339,7 +340,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                         }
                     }
                     if (doneExpanded) {
-                        items(sections.done, key = { "done-" + it.id }) { task -> Box(arrives()) { SmartTaskRow(task) } }
+                        items(sections.done, key = { "done-" + it.id }) { task -> Box(arrives(settled)) { SmartTaskRow(task) } }
                     }
                 }
 

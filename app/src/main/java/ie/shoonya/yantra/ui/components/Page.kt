@@ -42,9 +42,17 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -178,6 +186,19 @@ fun Heading(
         // Strong enough to read as a mark and not as a tint: the same blue at a third of this
         // disappears on the dark page, and at full strength it is a label and not a highlight.
         val mark = if (highlighted) y.accent.copy(alpha = if (y.isDark) 0.55f else 0.30f) else Color.Transparent
+        // The highlighter is drawn through the word once, left to right, the first time the word
+        // is marked — and then it is simply there. Saveable, so a lazy list scrolling Today off
+        // and back keeps it drawn rather than swiping it again on every return. Read in the draw
+        // phase only: the stroke moves without recomposing or relaying out anything.
+        var stroked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        val sweep = remember { androidx.compose.animation.core.Animatable(if (stroked) 1f else 0f) }
+        LaunchedEffect(highlighted) {
+            if (!highlighted) { sweep.snapTo(0f); stroked = false; return@LaunchedEffect }
+            if (stroked) { sweep.snapTo(1f); return@LaunchedEffect }
+            kotlinx.coroutines.delay(60)
+            sweep.animateTo(1f, tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            stroked = true
+        }
         Text(
             text,
             fontFamily = YantraDisplay,
@@ -192,10 +213,12 @@ fun Heading(
                 .alignByBaseline()
                 .drawBehind {
                     if (!highlighted) return@drawBehind
+                    val reach = sweep.value
+                    if (reach <= 0f) return@drawBehind
                     drawRoundRect(
                         color = mark,
                         topLeft = Offset(-3.dp.toPx(), size.height * 0.50f),
-                        size = Size(size.width + 9.dp.toPx(), size.height * 0.40f),
+                        size = Size((size.width + 9.dp.toPx()) * reach, size.height * 0.40f),
                         cornerRadius = CornerRadius(3.dp.toPx()),
                     )
                 },
@@ -431,16 +454,6 @@ fun WordTabs(
     modifier: Modifier = Modifier,
 ) {
     val y = Yantra.colors
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    // Where each word sits, measured, so the dot under the chosen one can travel to it.
-    val spots = remember(options) { androidx.compose.runtime.mutableStateListOf<Pair<Float, Float>>().apply { repeat(options.size) { add(0f to 0f) } } }
-    val spot = spots.getOrNull(selected) ?: (0f to 0f)
-    val x by androidx.compose.animation.core.animateFloatAsState(
-        spot.first + spot.second / 2f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
-        label = "tabDot",
-    )
-    val dot = with(density) { 5.dp.toPx() }
     // Words on the page and nothing behind them. The chosen one is in full ink and heavier; that is
     // the whole of the signal (a travelling dot was tried, and the weight already said it).
     // A track with a pill in it was tried and was the loudest thing on the screen: five filled
@@ -454,10 +467,12 @@ fun WordTabs(
                     animationSpec = androidx.compose.animation.core.tween(ARRIVE_MS),
                     label = "tabInk",
                 )
+                // The word you move to settles into place — a breath up and back, once — so the
+                // change of weight reads as arriving rather than as a font swap.
+                val settle = rememberPulse(on, peak = 1.07f)
                 Box(
                     Modifier
                         .fillMaxHeight()
-                        .onGloballyPositioned { c -> spots[i] = c.positionInParent().x to c.size.width.toFloat() }
                         .clip(RoundedCornerShape(YantraRadius.key))
                         .clickable { onSelect(i) }
                         .semantics { role = Role.Tab; this.selected = on }
@@ -471,6 +486,7 @@ fun WordTabs(
                         fontWeight = if (on) FontWeight.W700 else FontWeight.W500,
                         color = ink,
                         maxLines = 1,
+                        modifier = Modifier.graphicsLayer { scaleX = settle.value; scaleY = settle.value },
                     )
                 }
             }
@@ -534,18 +550,26 @@ fun DayCell(
             )
             Spacer(Modifier.height(5.dp))
         }
+        // The disc fades between states rather than switching, and a day you pick takes its disc
+        // with a small give — the strip answering the thumb. Both read in the draw phase.
+        val disc = androidx.compose.animation.animateColorAsState(
+            when {
+                landing -> y.accentFill
+                isToday -> y.accent
+                chosen -> y.neutralChipBg
+                else -> Color.Transparent
+            },
+            animationSpec = tween(ARRIVE_MS),
+            label = "dayDisc",
+        )
+        val give = rememberPulse(chosen && !isToday, peak = 1.1f)
         Box(
             Modifier
                 .sizeIn(minWidth = 36.dp, minHeight = 32.dp)
-                .background(
-                    when {
-                        landing -> y.accentFill
-                        isToday -> y.accent
-                        chosen -> y.neutralChipBg
-                        else -> Color.Transparent
-                    },
-                    CircleShape,
-                ),
+                .graphicsLayer { scaleX = give.value; scaleY = give.value }
+                .drawBehind {
+                    drawRoundRect(disc.value, cornerRadius = CornerRadius(size.minDimension / 2f))
+                },
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -671,11 +695,98 @@ fun YantraSheet(
  * as a page that was replaced. The system's animation scale still applies, so "remove animations"
  * in Android's settings makes all of this instant.
  */
-fun LazyItemScope.arrives(): Modifier = Modifier.animateItem(
-    fadeInSpec = tween(ARRIVE_MS),
+fun LazyItemScope.arrives(fadeIn: Boolean = true): Modifier = Modifier.animateItem(
+    fadeInSpec = if (fadeIn) tween(ARRIVE_MS) else null,
     placementSpec = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold),
     fadeOutSpec = tween(LEAVE_MS),
 )
+
+/**
+ * False until a list has drawn its first real contents, then true for good.
+ *
+ * For [arrives]: a screen opening on its data is not every row arriving at once. Without this the
+ * whole page faded in row by row on every open, while it was also scrolling to today — work for the
+ * first frames that matter most, spent on an animation that said nothing.
+ */
+@Composable
+fun rememberSettled(loaded: Boolean): Boolean {
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(loaded) {
+        if (loaded && !settled) {
+            // Two frames: the first lays the rows out, the second is the first one a change could
+            // be seen against.
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            settled = true
+        }
+    }
+    return settled
+}
+
+/**
+ * A one-shot give: when [trigger] turns true — not on first draw — the value rises to [peak] and
+ * springs back to 1, in about a quarter of a second. For scale in a graphicsLayer, so the beat costs
+ * no recomposition. Nothing repeats; the system's animation scale applies.
+ */
+@Composable
+fun rememberPulse(trigger: Boolean, peak: Float = 1.06f): androidx.compose.runtime.State<Float> {
+    val v = remember { androidx.compose.animation.core.Animatable(1f) }
+    val seen = remember { booleanArrayOf(false) }
+    LaunchedEffect(trigger) {
+        val first = !seen[0]
+        seen[0] = true
+        if (first || !trigger) { v.snapTo(1f); return@LaunchedEffect }
+        v.animateTo(peak, tween(80, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        v.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
+    }
+    return v.asState()
+}
+
+/**
+ * Rises into place: a short fade and a few dp of travel, once, when first composed — or again when
+ * [key] changes. For the sentence on an empty screen, so "nothing here" arrives rather than blinks.
+ */
+@Composable
+fun Modifier.risesIn(key: Any? = Unit): Modifier {
+    val p = remember(key) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(key) {
+        p.animateTo(1f, tween(220, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+    }
+    return this.graphicsLayer {
+        alpha = p.value
+        translationY = (1f - p.value) * 6.dp.toPx()
+    }
+}
+
+/**
+ * A row's press: click and long-press, with the row giving a little under the thumb (0.98) and
+ * springing back — the same answer [AddKey] gives, at a row's scale. The press shows only once the
+ * gesture is a tap, so a scroll does not shrink the rows it starts on.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.pressable(
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+): Modifier {
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val down by press.collectIsPressedAsState()
+    val scale = androidx.compose.animation.core.animateFloatAsState(
+        if (down) 0.98f else 1f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "rowPress",
+    )
+    return this
+        .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+        .combinedClickable(
+            interactionSource = press,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            onClickLabel = onClickLabel,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+}
 
 /** Long enough to be seen arriving, short enough never to be waited for. */
 const val ARRIVE_MS = 180
@@ -741,25 +852,72 @@ fun WhereMark(list: String, workspace: Color?, modifier: Modifier = Modifier, di
     val y = Yantra.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (workspace != null) {
-            Box(Modifier.size(6.dp).background(workspace, androidx.compose.foundation.shape.CircleShape))
-            Spacer(Modifier.width(6.dp))
+            WorkspaceDot(workspace)
+            Spacer(Modifier.width(5.dp))
         }
         Text(
             list,
             fontSize = YantraType.meta,
-            fontWeight = FontWeight.W500,
-            color = if (dim) y.textDim else y.textMuted,
+            fontWeight = if (workspace != null) FontWeight.W600 else FontWeight.W500,
+            color = whereInk(workspace, if (dim) y.textDim else y.textMuted),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
+/**
+ * A workspace, as a mark: a plain solid dot of its colour.
+ *
+ * Plain on purpose. A halo round it read as a status light — live, recording, busy — and a square
+ * broke the app's one shape rule. What makes the dot legible is the name beside it wearing the same
+ * colour ([whereInk]), not decoration on the dot. Worn wherever a task says where it lives, and on
+ * the Lists side beside the workspace's name, where the colour is learned.
+ */
+@Composable
+fun WorkspaceDot(colour: Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 9.dp) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        drawCircle(colour, radius = this.size.minDimension * 0.4f)
+    }
+}
+
+/**
+ * The list's name in its workspace's colour, held back toward the quiet ink so a row's title stays
+ * the loudest thing on it. The name and the dot then say one thing — "this list, in that
+ * workspace" — rather than a coloured speck beside a grey word that could belong to anything.
+ */
+@Composable
+fun whereInk(workspace: Color?, quiet: Color): Color =
+    if (workspace == null) quiet else androidx.compose.ui.graphics.lerp(quiet, workspace, 0.62f)
+
 /** [WhereMark] inside a line of text: the same dot, as a glyph, and the same quiet name. */
 fun androidx.compose.ui.text.AnnotatedString.Builder.appendWhere(list: String, workspace: Color?, ink: Color) {
     if (workspace != null) {
-        withStyle(androidx.compose.ui.text.SpanStyle(color = workspace, fontSize = 8.sp)) { append("\u25CF") }
+        // The same mark as [WorkspaceDot], drawn as a placeholder; the caller's Text must pass
+        // [WHERE_INLINE] as inlineContent, which [whereInline] builds.
+        appendInlineContent(WHERE_DOT_ID, "\u25CF")
         append("\u2009")
+        withStyle(
+            androidx.compose.ui.text.SpanStyle(
+                color = androidx.compose.ui.graphics.lerp(ink, workspace, 0.62f),
+                fontWeight = FontWeight.W600,
+            )
+        ) { append(list) }
+    } else {
+        withStyle(androidx.compose.ui.text.SpanStyle(color = ink)) { append(list) }
     }
-    withStyle(androidx.compose.ui.text.SpanStyle(color = ink)) { append(list) }
 }
+
+const val WHERE_DOT_ID = "where-dot"
+
+/** What a Text holding [appendWhere] passes as `inlineContent`, for the dot in [workspace]'s colour. */
+fun whereInline(workspace: Color?): Map<String, androidx.compose.foundation.text.InlineTextContent> =
+    if (workspace == null) emptyMap() else mapOf(
+        WHERE_DOT_ID to androidx.compose.foundation.text.InlineTextContent(
+            androidx.compose.ui.text.Placeholder(
+                width = 9.sp,
+                height = 9.sp,
+                placeholderVerticalAlign = androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter,
+            )
+        ) { WorkspaceDot(workspace, Modifier.fillMaxSize(), size = 9.dp) }
+    )

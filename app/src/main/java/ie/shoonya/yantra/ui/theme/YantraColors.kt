@@ -199,7 +199,7 @@ fun yantraColors(
         warningChipBg = amber.copy(alpha = if (light) 0.13f else 0.16f),
         success = effort,
         successChipBg = effort.copy(alpha = if (light) 0.13f else 0.16f),
-        startedWash = effort.copy(alpha = if (light) 0.09f else 0.12f),
+        startedWash = effort.copy(alpha = if (light) 0.11f else 0.16f),
         secondaryButton = surfaceHigh,
         inkPaper = if (light) Color.White else if (oled) Color.Black else Color(0xFF0C0E11),
         inkPageSep = ink.copy(alpha = 0.095f),

@@ -237,6 +237,11 @@ class InlineTransformation(
      * Off by default, and off for prose, where `@sai` is simply the characters `@sai`.
      */
     private val taskTokens: Boolean = false,
+    /**
+     * Whether this task line is still being written, and so will be read like capture when the
+     * caret leaves it: dates and times anywhere in it ("friday", "6pm") are tinted as tokens are.
+     */
+    private val spoken: Boolean = false,
 ) : VisualTransformation {
 
     override fun filter(text: AnnotatedString): TransformedText = collapsed(text.text)
@@ -255,15 +260,18 @@ class InlineTransformation(
     private fun tokenSpans(source: String): List<AnnotatedString.Range<SpanStyle>> {
         val colour = style.token ?: return emptyList()
         if (!taskTokens) return emptyList()
+        val tint = SpanStyle(color = colour, fontWeight = FontWeight.W700)
         val start = PageCodec.tokenStart(source)
-        if (start >= source.length) return emptyList()
-        return listOf(
-            AnnotatedString.Range(
-                SpanStyle(color = colour, fontWeight = FontWeight.W700),
-                start,
-                source.length,
-            )
-        )
+        val trailing = if (start < source.length) listOf(AnnotatedString.Range(tint, start, source.length)) else emptyList()
+        if (!spoken) return trailing
+        val said = ie.shoonya.yantra.data.capture.CaptureParse.parse(source).let { p ->
+            if (!p.hasAnything || p.title.isBlank()) emptyList()
+            else p.spans
+                .filter { it.kind == ie.shoonya.yantra.data.capture.Captured.Kind.DATE || it.kind == ie.shoonya.yantra.data.capture.Captured.Kind.TIME }
+                .filter { it.range.first < start && it.range.last < source.length }
+                .map { AnnotatedString.Range(tint, it.range.first, it.range.last + 1) }
+        }
+        return said + trailing
     }
 
     /**
@@ -314,7 +322,7 @@ class InlineTransformation(
      */
     override fun equals(other: Any?): Boolean =
         other is InlineTransformation && other.style == style && other.emphasis == emphasis &&
-            other.taskTokens == taskTokens && other.resolve === resolve
+            other.taskTokens == taskTokens && other.spoken == spoken && other.resolve === resolve
 
     override fun hashCode(): Int =
         ((style.hashCode() * 31 + emphasis.hashCode()) * 31 + taskTokens.hashCode()) * 31 +

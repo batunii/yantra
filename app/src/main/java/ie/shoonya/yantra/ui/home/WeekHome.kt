@@ -215,12 +215,14 @@ internal fun WeekHome(
 ) {
     val vm: CalendarViewModel = viewModel(key = "week-home") { CalendarViewModel(container()) }
     val items by vm.week.collectAsStateWithLifecycle()
+    val settled = ie.shoonya.yantra.ui.components.rememberSettled(items.isNotEmpty())
     val dress by vm.dress.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val rail by vm.rail.collectAsStateWithLifecycle()
     val knownLabels by vm.knownLabels.collectAsStateWithLifecycle()
     val knownLists by vm.knownLists.collectAsStateWithLifecycle()
-    val highlight = rememberCaptureHighlight(knownLabels, knownLists)
+    val people by vm.assignable.collectAsStateWithLifecycle()
+    val highlight = rememberCaptureHighlight(knownLabels, knownLists, people)
     val timing = timingTaskId()
     val haptics = LocalYantraHaptics.current
     val density = LocalDensity.current
@@ -380,8 +382,13 @@ internal fun WeekHome(
         return line.section ?: SOMEDAY
     }
 
-    val landing: Any? = lifted?.let { held ->
-        landingAt(finger)?.takeIf { it != (held.from ?: SOMEDAY) }
+    // Derived, so the page recomposes when the place under the finger changes — a few times in a
+    // drag — and not on every move of the finger, which is every frame of it.
+    val landingFn = androidx.compose.runtime.rememberUpdatedState<(Offset) -> Any?> { landingAt(it) }
+    val landing: Any? by remember {
+        androidx.compose.runtime.derivedStateOf {
+            lifted?.let { held -> landingFn.value(finger)?.takeIf { it != (held.from ?: SOMEDAY) } }
+        }
     }
 
     // The page follows a task carried to its bottom edge — next week is not on screen when you
@@ -547,6 +554,7 @@ internal fun WeekHome(
                         landing = landing,
                         highlight = highlight,
                         actions = rowActions,
+                        settled = settled,
                         tail = 96.dp,
                     )
                 } else {
@@ -560,6 +568,7 @@ internal fun WeekHome(
                         landing = landing,
                         highlight = highlight,
                         actions = rowActions,
+                        settled = settled,
                         tail = (room - SHORTEST_DAY).coerceAtLeast(96.dp),
                         // What is left of today and how much of it is booked: the two facts about the day,
                         // under the day's own name rather than crowded into the top line.
@@ -612,8 +621,8 @@ private val GREETING_HOLDS = 24.dp
 /** How far down the list today's heading may sit and still count as arriving on today. */
 private val GREETING_WITHIN = 140.dp
 
-/** One line. 48dp: a touch target first, and the page's whole rhythm second. */
-private val LINE_HEIGHT = 48.dp
+/** One line. 54dp: a touch target first, and room enough that a task reads as a line of its own. */
+private val LINE_HEIGHT = 54.dp
 
 /** The glyph's column, and so the edge every title on the page starts from. */
 private val GLYPH_COLUMN = 36.dp
@@ -789,6 +798,7 @@ private fun Lines(
     actions: RowActions,
     tail: Dp,
     todayNote: String? = null,
+    settled: Boolean = true,
 ) {
     LazyColumn(
         state = state,
@@ -796,7 +806,7 @@ private fun Lines(
         contentPadding = PaddingValues(bottom = tail),
     ) {
         itemsIndexed(lines, key = { _, l -> l.key }, contentType = { _, l -> l::class }) { index, line ->
-            Box(arrives()) {
+            Box(arrives(settled)) {
             when (line) {
                 is PageLine.Head -> {
                     val day = line.section
@@ -1076,10 +1086,46 @@ private fun TaskLine(
         animationSpec = tween(if (done) INK_STRIKE_MS else 160),
         label = "inkStrike",
     )
+    // The band an in-progress task sits on, as on a list page: wide, the page margin's own inset on
+    // both sides, so "this is the one I'm on" is said by the whole line and not only by its glyph.
+    // It grows in under a swipe to start, which is what makes the gesture read as picking the task
+    // up, and eases away under a swipe to stop. Read in draw, so a swipe repaints and never
+    // recomposes the line.
+    val going = dress?.inProgress == true && !done
+    val held = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (going) 1f else 0f,
+        animationSpec = tween(if (going) 220 else 160),
+        label = "inProgressBand",
+    )
+    val wash = y.startedWash
+    val bandInset = with(LocalDensity.current) { (PAGE_MARGIN - 10.dp).toPx() }
+    // The row's full height, as on a list page: a band inset top and bottom read as thinner.
+    val bandRise = 0f
+    val bandCorner = with(LocalDensity.current) { YantraRadius.surface.toPx() }
+    val band = Modifier.drawBehind {
+        val swiped = (swipeX.value / commitAt).coerceIn(0f, 1f)
+        val shown = if (nowInProgress) held.value * (1f - 0.7f * swiped) else maxOf(held.value, swiped * 0.85f)
+        if (shown <= 0.01f) return@drawBehind
+        drawRoundRect(
+            color = wash.copy(alpha = wash.alpha * shown),
+            topLeft = Offset(bandInset, bandRise),
+            size = androidx.compose.ui.geometry.Size(size.width - bandInset * 2f, size.height - bandRise * 2f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(bandCorner, bandCorner),
+        )
+    }
+    // A started task stands as tall as one on a list page, where its row carries a second line:
+    // the band is the same size in both places, and the line opens up as the task is picked up.
+    val tall by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (going) 64.dp else LINE_HEIGHT,
+        animationSpec = tween(220),
+        label = "inProgressHeight",
+    )
     Line(
         Modifier
+            .heightIn(min = tall)
             // Left faint where it was, so the page shows what was picked up and from where.
             .alpha(if (carried) 0.3f else 1f)
+            .then(band)
             .then(swipe)
             .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
     ) {
@@ -1113,7 +1159,7 @@ private fun TaskLine(
                 tempo = LocalCompletionTempo.current,
                 haptics = LocalYantraHaptics.current,
                 darkTheme = y.isDark,
-                size = 22.dp,
+                size = 26.dp,
                 swipeProgress = (swipeX.value / commitAt).coerceIn(0f, 1f),
                 // Priority draws the enclosure and nothing else; a done task has none left.
                 frameTint = if (done) null else when (dress?.priority?.lowercase()) {
@@ -1130,7 +1176,9 @@ private fun TaskLine(
         } else if (time != null) {
             Hour(time, if (done) y.textDim else y.textMuted)
         }
-        Box(Modifier.weight(1f)) {
+        // Where the task lives sits under its title, small, as labels do on a list page: the title
+        // gets the whole width. It was at the line's end, and the title paid for it in letters.
+        Column(Modifier.weight(1f)) {
             Box {
                 Text(
                     title,
@@ -1144,8 +1192,8 @@ private fun TaskLine(
                     InkStrike(taskId = id, progress = strike, darkTheme = y.isDark, modifier = Modifier.matchParentSize())
                 }
             }
+            Where(dress, dim = done)
         }
-        Where(dress, dim = done)
     }
 }
 
@@ -1166,7 +1214,7 @@ private fun Where(dress: RowDress?, dim: Boolean) {
         list = list,
         workspace = dress.workspace?.let { Color(LabelPalette.display(it, y.isDark)) },
         dim = dim,
-        modifier = Modifier.padding(start = 12.dp).widthIn(max = 104.dp),
+        modifier = Modifier.padding(top = 2.dp),
     )
 }
 

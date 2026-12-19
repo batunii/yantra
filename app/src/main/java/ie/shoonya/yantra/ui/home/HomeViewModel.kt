@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -86,7 +87,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val counts: StateFlow<Map<String, SubtreeTaskCount>> =
         combine(nodes.listTaskCounts(), smartCounts()) { owned, smart ->
             owned.associateBy { it.rootId } + smart
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+        }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private fun smartCounts(): Flow<Map<String, SubtreeTaskCount>> =
         smartLists.allDefs().flatMapLatest { defs ->
@@ -97,7 +98,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private fun countOf(def: SmartListDefEntity): Flow<Pair<String, SubtreeTaskCount>> {
         val matching = smartLists.query(def)
         val completed = smartLists.queryCompleted(def)
-        return if (completed == null) {
+        return (if (completed == null) {
             // No done clause, so the rule already returns both halves.
             matching.map { all ->
                 def.nodeId to SubtreeTaskCount(def.nodeId, all.size, all.count { it.done })
@@ -106,10 +107,19 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             combine(matching, completed) { open, done ->
                 def.nodeId to SubtreeTaskCount(def.nodeId, open.size + done.size, done.size)
             }
-        }
+        })
+            // Any write to the node table re-runs every rule; most writes change no count. Only a
+            // changed number goes on to rebuild the map and redraw Home's rows.
+            .distinctUntilChanged()
     }
 
     val timerState: StateFlow<FocusTimer.State?> = container.timer.state
+
+    /** Whether a session is running — what Home uses, without the once-a-second tick. */
+    val sessionRunning: StateFlow<Boolean> = container.timer.state
+        .map { it != null }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     /**
      * Today's events, for the byline and for NEXT — HOME_UI.md §5, §6.

@@ -150,8 +150,7 @@ fun timingTaskId(): String? {
 @Composable
 fun ElapsedSlot(nodeId: String, modifier: Modifier = Modifier) {
     val y = Yantra.colors
-    val now by LocalNow.current.collectAsStateWithLifecycle()
-    val elapsed = now.firstOrNull { it.nodeId == nodeId }?.readingSecs ?: return
+    val elapsed = readingSecs(nodeId) ?: return
     Text(
         elapsedLabel(elapsed),
         fontFamily = YantraMono,
@@ -162,6 +161,56 @@ fun ElapsedSlot(nodeId: String, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
+
+/**
+ * One task's clock reading, and nothing else — the only thing in the app that should change every
+ * second. Mapped and de-duplicated before it reaches state, so a row whose task is not the timed one
+ * never hears the tick at all.
+ */
+@Composable
+@android.annotation.SuppressLint("StateFlowValueCalledInComposition")
+fun readingSecs(nodeId: String): Int? {
+    val flow = LocalNow.current
+    val secs by remember(flow, nodeId) {
+        flow.map { list -> list.firstOrNull { it.nodeId == nodeId }?.readingSecs }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = flow.value.firstOrNull { it.nodeId == nodeId }?.readingSecs)
+    return secs
+}
+
+/**
+ * The running stack with the tick taken out: every reading pinned to zero, so whether a clock runs
+ * survives (`hasSession`) and how far it has got does not. What the player is drawn from — the bar
+ * recomposes when a card is picked up, put down or started, never once a second. The live number is
+ * a leaf of its own ([readingSecs]).
+ */
+@Composable
+@android.annotation.SuppressLint("StateFlowValueCalledInComposition")
+fun stillStack(): List<RunningTask.Now> {
+    val flow = LocalNow.current
+    val still by remember(flow) {
+        flow.map { it.stilled() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = flow.value.stilled())
+    return still
+}
+
+/** The player's clock: the one Text on the bar that recomposes every second. */
+@Composable
+private fun LiveReading(nodeId: String, color: Color) {
+    val secs = readingSecs(nodeId) ?: return
+    Text(
+        elapsedLabel(secs),
+        fontFamily = YantraMono,
+        fontSize = YantraType.caption,
+        fontWeight = FontWeight.W700,
+        letterSpacing = 1.2.sp,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+private fun List<RunningTask.Now>.stilled(): List<RunningTask.Now> =
+    map { if (it.readingSecs != null && it.readingSecs != 0) it.copy(readingSecs = 0) else it }
 
 /**
  * The glyph's running state, drawn once and not animated: the neutral bhupura with the ring closed
@@ -445,8 +494,10 @@ fun NowPlayer(
                 // IT IS TIME keeps its words, because it is the one state with no numeral to carry
                 // it: the hour has come and nothing is counting. The bar says so; the file says
                 // nothing, which is the whole arrangement — see RunningTask.stack.
+                // The stack the player is given is still (see [stillStack]): the reading itself is
+                // a leaf below, so the bar does not recompose once a second.
                 val state = when {
-                    current.readingSecs != null -> elapsedLabel(current.readingSecs)
+                    current.readingSecs != null -> ""
                     current.scheduled -> "IT IS TIME"
                     // Only when the name is missing — a task whose list could not be resolved would
                     // otherwise have a blank eyebrow and look broken.
@@ -488,7 +539,9 @@ fun NowPlayer(
                             )
                         }
                     }
-                    if (state != null) {
+                    if (current.readingSecs != null) {
+                        LiveReading(current.nodeId, color = if (live) accentInk else y.textMuted)
+                    } else if (state != null) {
                         Text(
                             state,
                             fontFamily = YantraMono,
@@ -738,7 +791,8 @@ fun BottomBar(
     showNow: Boolean = true,
     capture: @Composable (bottomPadding: Dp) -> Unit,
 ) {
-    val stack by LocalNow.current.collectAsStateWithLifecycle()
+    // Tick-free: the player recomposes when the deck changes, not every second.
+    val stack = stillStack()
     val shown = if (showNow && !WindowInsets.isImeVisible) stack else emptyList()
     // The player's key is the other way a session begins, and every screen that shows a player
     // shows this one — so asking here covers Home, the smart lists, a task's page and the stats

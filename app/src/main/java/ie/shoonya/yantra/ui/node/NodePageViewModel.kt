@@ -499,8 +499,42 @@ class NodePageViewModel(
             // should continue at that level, not jump back to the margin. Appending to the page
             // (no afterId) starts flush left.
             val after = afterId?.let { nodes.byId(it) }
-            onCreated(nodes.create(after?.parentId ?: nodeId, type, title, afterId, after?.indent ?: 0))
+            val id = nodes.create(after?.parentId ?: nodeId, type, title, afterId, after?.indent ?: 0)
+            if (type == NodeType.TASK) _written.value += id
+            onCreated(id)
         }
+    }
+
+    /**
+     * Task lines made on this page in this sitting, which are read like capture once you leave
+     * them — see [ie.shoonya.yantra.data.repo.NodeRepository.readWrittenLine]. Shown to the rows so
+     * a date being typed lights up the way it does in the add field.
+     */
+    private val _written = MutableStateFlow<Set<String>>(emptySet())
+    val written: StateFlow<Set<String>> = _written
+
+    /** The caret has left a line, or Enter finished it. [text] is the field's own. */
+    fun leaveLine(id: String, text: String) {
+        if (id !in _written.value) return
+        _written.value -= id
+        // The app's scope, not this screen's: leaving the page is one of the ways to leave a line.
+        container.appScope.launch {
+            nodes.readWrittenLine(id, text, container.labels, container.properties, container.people)
+        }
+    }
+
+    override fun onCleared() {
+        // Lines still holding the caret when the page closed. Their text is in the index by now,
+        // and there is no field left to ask.
+        val left = _written.value
+        _written.value = emptySet()
+        if (left.isNotEmpty()) container.appScope.launch {
+            left.forEach { id ->
+                val text = nodes.byId(id)?.title ?: return@forEach
+                nodes.readWrittenLine(id, text, container.labels, container.properties, container.people)
+            }
+        }
+        super.onCleared()
     }
 
     fun rename(id: String, title: String) {
@@ -584,7 +618,12 @@ class NodePageViewModel(
      * row. Anything following the caret has to be told where it went.
      */
     fun convert(node: NodeEntity, type: String, onConverted: (String) -> Unit = {}) {
-        viewModelScope.launch { onConverted(nodes.setType(node.id, type)) }
+        viewModelScope.launch {
+            val id = nodes.setType(node.id, type)
+            // A blank line turned into a task is a task being written now.
+            if (type == NodeType.TASK && node.title.isNullOrBlank()) _written.value += id
+            onConverted(id)
+        }
     }
 
     /**
@@ -615,7 +654,11 @@ class NodePageViewModel(
             // list — that is the whole point of pressing Enter in one.
             val type = if (node.type == NodeType.HEADING) NodeType.PARAGRAPH else node.type
             // Same level as the block being split — Enter on an indented line keeps you there.
-            onCreated(nodes.create(node.parentId ?: nodeId, type, after, node.id, node.indent))
+            val id = nodes.create(node.parentId ?: nodeId, type, after, node.id, node.indent)
+            if (type == NodeType.TASK) _written.value += id
+            // Enter finished the line above.
+            leaveLine(node.id, before)
+            onCreated(id)
         }
     }
 

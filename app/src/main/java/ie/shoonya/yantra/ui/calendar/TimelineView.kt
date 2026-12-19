@@ -168,12 +168,14 @@ private fun Modifier.pinchToZoom(
                 // has not moved.
                 val ratio = after / before
                 val atFocus = scroll.value + focus.y
-                val delta = (atFocus * ratio - atFocus).toInt()
+                // Kept fractional: rounding each event's share threw a part of a pixel away every
+                // time, and over a pinch those parts add up to the day drifting.
+                val delta = atFocus * ratio - atFocus
                 reached = after
                 setHeight(after)
                 // Dispatched rather than awaited: this is inside a pointer callback, and the scroll
                 // has to land on the same frame as the size change or the day flickers.
-                scroll.dispatchRawDelta(delta.toFloat())
+                scroll.dispatchRawDelta(delta)
             }
         } while (event.changes.any { it.pressed })
     }
@@ -357,7 +359,7 @@ fun DayTimeline(
     modifier: Modifier = Modifier,
 ) {
     val hourHeight = LocalHourHeight.current
-    val laid = TimelineLayout.forDay(items, day)
+    val laid = remember(items, day) { TimelineLayout.forDay(items, day) }
     val editing = remember(day) { Editing() }
     SettleHeld(editing, laid.blocks)
 
@@ -426,7 +428,7 @@ fun WeekTimeline(
 ) {
     val hourHeight = LocalHourHeight.current
     val y = Yantra.colors
-    val laid = week.map { TimelineLayout.forDay(days[it].orEmpty(), it) }
+    val laid = remember(week, days) { week.map { TimelineLayout.forDay(days[it].orEmpty(), it) } }
     val sep = y.tileBorder.copy(alpha = 0.45f)
     val scroll = rememberScrollState()
     val density = LocalDensity.current
@@ -582,9 +584,25 @@ private fun NowLine(day: LocalDate) {
     val y = Yantra.colors
     val hourHeight = LocalHourHeight.current
 
-    val minute = LocalTime.now().toSecondOfDay() / 60
+    // Its own clock, once a minute, on the minute. It read the time once when composed and then
+    // stood still, so a calendar left open drifted behind the day it was marking. Read in the
+    // offset's layout lambda, so the line moves without anything recomposing.
+    val minute = androidx.compose.runtime.produceState(LocalTime.now().toSecondOfDay() / 60) {
+        while (true) {
+            val now = LocalTime.now()
+            kotlinx.coroutines.delay((60 - now.second) * 1000L - now.nano / 1_000_000L + 50L)
+            value = LocalTime.now().toSecondOfDay() / 60
+        }
+    }
     Row(
-        Modifier.offset(y = hourHeight * (minute / 60f) - 3.dp).fillMaxWidth(),
+        Modifier
+            .offset {
+                androidx.compose.ui.unit.IntOffset(
+                    0,
+                    (hourHeight * (minute.value / 60f) - 3.dp).roundToPx(),
+                )
+            }
+            .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(y.accent))

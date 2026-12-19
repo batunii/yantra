@@ -112,6 +112,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.zIndex
@@ -295,7 +296,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     val imeVisible = WindowInsets.isImeVisible
     val panes = paneWidth()
     val siblings by vm.siblings.collectAsStateWithLifecycle()
-    val liveHere by vm.liveHere.collectAsStateWithLifecycle()
+    // Held as a State and read only inside the header: the session ticks every second, and reading
+    // it here recomposed the whole page with it.
+    val liveHere = vm.liveHere.collectAsStateWithLifecycle()
     val workspaceName by vm.workspaceName.collectAsStateWithLifecycle()
     /**
      * Whether the rail has been put away to give the page the whole window.
@@ -525,11 +528,11 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             // Only where there is a rail to put away. On a phone the page already has the window.
             onSolo = if (panes.isWide && siblings.size > 1) ({ soloed = !soloed }) else null,
             soloed = soloed,
-            live = liveHere,
+            liveState = liveHere,
             onFocus = {
                 // Running already: go to the session rather than to a setup screen offering to
                 // start one that is already going.
-                nav.navigate(if (liveHere != null) Routes.FOCUS_CURRENT else Routes.focus(nodeId))
+                nav.navigate(if (liveHere.value != null) Routes.FOCUS_CURRENT else Routes.focus(nodeId))
             },
             // Inbox is where capture lands and cannot be deleted — see SystemKey.isProtected.
             onDelete = if (SystemKey.isProtected(current?.systemKey)) null else ({ deletingPage = true }),
@@ -902,6 +905,10 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         val todoRows = if (isDocument) shown else sections.todo
         val doneRows = if (isDocument) emptyList() else sections.done
         var doneExpanded by rememberSaveable(nodeId) { mutableStateOf(false) }
+        // Started rows that sit next to each other share one wash, so two in a row read as one
+        // group rather than two pills pinched together at the seam. Worked out once per change of
+        // the rows, out here — inside the lazy content it was redone on every pass of it.
+        val joins = remember(todoRows) { washJoins(todoRows) }
 
         LazyColumn(
             state = listState,
@@ -920,9 +927,6 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             // drag gutter so nothing shifts sideways and a task sits at the same place on either.
             contentPadding = PaddingValues(start = 2.dp, end = PAGE_MARGIN, top = 8.dp, bottom = 8.dp),
         ) {
-            // Started rows that sit next to each other share one wash, so two in a row read as one
-            // group rather than two pills pinched together at the seam.
-            val joins = washJoins(todoRows)
             items(todoRows, key = { it.id }) { child -> PageBlock(child, joins[child.id] ?: WashJoin.NONE) }
 
             // Collapsed until asked for: what is left is the list, what is finished is the
@@ -1343,7 +1347,7 @@ private fun PageBand(
     onSolo: (() -> Unit)?,
     soloed: Boolean,
     /** The session running on this page's own task, if there is one. */
-    live: FocusTimer.State?,
+    liveState: androidx.compose.runtime.State<FocusTimer.State?>,
     onFocus: () -> Unit,
     onDelete: (() -> Unit)?,
     onRename: (String) -> Unit,
@@ -1362,6 +1366,7 @@ private fun PageBand(
      */
     collapsedExtra: @Composable () -> Unit = {},
 ) {
+    val live = liveState.value
     val y = Yantra.colors
     val crumbCurrent = y.textSecondary
     var menu by remember { mutableStateOf(false) }
@@ -1967,6 +1972,8 @@ private fun BlockRow(
             replaceWith = replaceWith,
             onReplaced = onReplaced,
             addedBy = addedBy,
+            written = child.id in vm.written.collectAsStateWithLifecycle().value,
+            onLeave = { vm.leaveLine(child.id, it) },
         )
     }
 }
@@ -2275,6 +2282,9 @@ internal fun TextualBlockRow(
      * bury it.
      */
     addedBy: String? = null,
+    /** A task line written in this sitting, read like capture when the caret leaves it. */
+    written: Boolean = false,
+    onLeave: (String) -> Unit = {},
 ) {
     val y = Yantra.colors
     val isTask = child.type == NodeType.TASK
@@ -2699,7 +2709,7 @@ internal fun TextualBlockRow(
                 // plain-text reading and emphasis does not: a widget can show "Call Bob", it
                 // cannot show bold. They collapse to that reading the moment the caret leaves,
                 // and show their real characters while it is here — see InlineText.
-                visualTransformation = remember(inlineStyle, isTask, resolveLink) {
+                visualTransformation = remember(inlineStyle, isTask, resolveLink, written) {
                     InlineTransformation(
                         style = inlineStyle,
                         emphasis = !isTask,
@@ -2711,6 +2721,7 @@ internal fun TextualBlockRow(
                         // line and look. The quick-add bar has said so for months; the page, where
                         // subtasks are actually written, did not.
                         taskTokens = isTask,
+                        spoken = isTask && written,
                     )
                 },
                 modifier = Modifier
@@ -2723,6 +2734,7 @@ internal fun TextualBlockRow(
                     .focusRequester(focusRequester)
                     .onPreviewKeyEvent { ev -> eatLink(ev) || editing.onKey(ev) }
                     .onFocusChanged {
+                        if (hasFocus && !it.isFocused) onLeave(field.text)
                         hasFocus = it.isFocused
                         onFocusChange(it.isFocused)
                         if (it.isFocused) {
@@ -2900,6 +2912,9 @@ internal fun TextualBlockRow(
             // well would make that row three lines tall.
             if (!quietMeta) Text(
                 meta,
+                inlineContent = ie.shoonya.yantra.ui.components.whereInline(
+                    plan.place?.hue?.let { Color(LabelPalette.display(it, y.isDark).toInt()) }
+                ),
                 fontFamily = YantraMono,
                 fontSize = YantraType.caption,
                 maxLines = 1,
@@ -3303,7 +3318,9 @@ private fun TaskRail(
 private fun ListProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
     val y = Yantra.colors
     val left = (total - done).coerceAtLeast(0)
-    val fraction by animateFloatAsState(
+    // A State, not a delegate: read only in the bar's draw, so the spring runs without
+    // recomposing or re-measuring the header on every frame of it.
+    val fraction = animateFloatAsState(
         targetValue = if (total == 0) 0f else done.toFloat() / total,
         animationSpec = androidx.compose.animation.core.spring(
             dampingRatio = 0.8f,
@@ -3311,29 +3328,43 @@ private fun ListProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
         ),
         label = "listProgress",
     )
+    // The moment the last one goes: the bar takes one breath, once. Not on opening a list that was
+    // already finished — only on finishing it here.
+    val finished = left == 0 && total > 0
+    val breath = ie.shoonya.yantra.ui.components.rememberPulse(finished, peak = 1.9f)
     Column(modifier.fillMaxWidth()) {
-        Text(
-            if (left == 0) "All done" else "$left to go · $done of $total done",
-            fontSize = YantraType.meta,
-            fontWeight = FontWeight.W500,
-            color = if (left == 0) y.accentText else y.textMuted,
-        )
+        // The words cross-fade rather than swap, so "1 to go" becoming "All done" is a change you
+        // see happen.
+        androidx.compose.animation.Crossfade(
+            targetState = if (left == 0) "All done" else "$left to go · $done of $total done",
+            animationSpec = androidx.compose.animation.core.tween(ie.shoonya.yantra.ui.components.ARRIVE_MS),
+            label = "listProgressWords",
+        ) { words ->
+            Text(
+                words,
+                fontSize = YantraType.meta,
+                fontWeight = FontWeight.W500,
+                color = if (words == "All done") y.accentText else y.textMuted,
+            )
+        }
         Spacer(Modifier.height(8.dp))
+        val track = y.neutralChipBg
+        val fill = y.accent
         Box(
             Modifier
                 .fillMaxWidth(0.42f)
                 .height(4.dp)
-                .clip(RoundedCornerShape(YantraRadius.pill))
-                .background(y.neutralChipBg),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(YantraRadius.pill))
-                    .background(y.accent),
-            )
-        }
+                .graphicsLayer {
+                    scaleY = breath.value
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                }
+                .drawBehind {
+                    val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+                    drawRoundRect(track, cornerRadius = r)
+                    val w = size.width * fraction.value.coerceIn(0f, 1f)
+                    if (w > 0f) drawRoundRect(fill, size = androidx.compose.ui.geometry.Size(w, size.height), cornerRadius = r)
+                },
+        )
     }
 }
 

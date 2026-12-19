@@ -241,7 +241,7 @@ class YantraCalendarWidget : GlanceAppWidget() {
         val theirs = device.changes().map { device.instances(fromUtc, toUtc, choice.effective(device)) }
 
         // Task id to its list's colour, so a sitting is the same colour here as on the day view.
-        val origins = container.db.nodeDao().taskOrigins().map { rowsIn ->
+        val origins = container.taskOriginRows.map { rowsIn ->
             rowsIn.mapNotNull { r -> LabelPalette.byName(r.listColor)?.let { r.id to it.light } }.toMap()
         }
 
