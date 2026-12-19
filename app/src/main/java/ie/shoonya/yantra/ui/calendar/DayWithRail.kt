@@ -237,6 +237,13 @@ fun DayWithRail(
         val first = startOf(page)
         val pageSpan = (0 until per).map { first.plusDays(it.toLong()) }
         val mod = Modifier.fillMaxSize()
+        // One scroll per page. The page on screen uses the hoisted one — a drag out of the tray
+        // reads it to find the hour under the finger — and the neighbours keep their own, set to
+        // the same hour so a day slides in at the height you were looking at. They used to share
+        // the hoisted one, and three scrolling columns on one state fought over it: a pinch, which
+        // moves the scroll on every event to keep its hour under the fingers, shook.
+        val own = androidx.compose.foundation.rememberScrollState(scroll.value)
+        LaunchedEffect(here) { if (!here) own.scrollTo(scroll.value) }
         if (per <= 1) {
             DayTimeline(
                 day = first,
@@ -245,10 +252,11 @@ fun DayWithRail(
                 onEmptyTap = { at -> tapped(first, at) },
                 onSpan = onSpan,
                 onCreateRange = ranged,
-                scroll = scroll,
+                scroll = if (here) scroll else own,
                 onLane = { if (here) lane = it },
                 ghost = if (!here) null else ghostMinute?.let { it..it + SITTING_LENGTH.toMinutes().toInt() },
                 onHourHeight = onHourHeight,
+                current = here,
                 modifier = mod.padding(horizontal = 8.dp),
             )
         } else {

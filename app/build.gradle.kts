@@ -251,5 +251,8 @@ dependencies {
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // Compose's test rule brings Espresso 3.5, which asks for InputManager.getInstance — gone on
+    // Android 16, so every Compose UI test failed on a current phone before it ran. 3.7 does not.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation(libs.room.testing)
 }

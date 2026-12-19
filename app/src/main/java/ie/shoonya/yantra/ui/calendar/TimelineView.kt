@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -125,34 +126,42 @@ private const val SETTLE_MS = 1500L
  * having to find Tuesday afternoon again; scaling the scroll offset about the focal point keeps the
  * hour you are looking at under the fingers looking at it.
  */
+@Composable
 private fun Modifier.pinchToZoom(
     scroll: ScrollState,
     hourHeight: Dp,
     onHeight: (Dp) -> Unit,
-): Modifier = pointerInput(Unit) {
+): Modifier {
+    // Read live. The gesture block below is built once, and it used to close over the height it
+    // was built with: every frame of a pinch scaled the *first* height by that frame's tiny zoom,
+    // so the hours trembled around where they started and never got anywhere.
+    val height by rememberUpdatedState(hourHeight)
+    val setHeight by rememberUpdatedState(onHeight)
+    return pointerInput(Unit) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var zooming = false
-        var last = 1f
+        // The height this gesture has reached, kept here rather than read back from composition:
+        // touch events arrive faster than frames, and between two frames the composed height is
+        // still the old one — so each event scaled the same stale value and the pinch barely moved.
+        var reached = height
         do {
-            val event = awaitPointerEvent()
+            // The Initial pass, ahead of everything under and around it: two fingers on the hours
+            // are a pinch, and are taken before the pager can read them as a page turn or the
+            // scroll as a drag. One finger is left alone and reaches them as before.
+            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             val pointers = event.changes.filter { it.pressed }
             if (pointers.size < 2) {
-                // One finger is somebody else's gesture. Nothing is consumed, so it reaches them.
                 if (zooming) break
                 continue
             }
+            if (!zooming) reached = height
+            zooming = true
+            event.changes.forEach { it.consume() }
             val zoom = event.calculateZoom()
             if (zoom == 0f || zoom.isNaN()) continue
-            if (!zooming) {
-                // A little slack before claiming the gesture, so a two-finger scroll that never
-                // spreads is still a scroll.
-                last *= zoom
-                if (kotlin.math.abs(last - 1f) < 0.06f) continue
-                zooming = true
-            }
             val focus = event.calculateCentroid(useCurrent = true)
-            val before = hourHeight
+            val before = reached
             val after = (before * zoom).clampedHourHeight()
             if (after != before) {
                 // The minute under the centroid, before and after. Scroll by the difference and it
@@ -160,13 +169,14 @@ private fun Modifier.pinchToZoom(
                 val ratio = after / before
                 val atFocus = scroll.value + focus.y
                 val delta = (atFocus * ratio - atFocus).toInt()
-                onHeight(after)
+                reached = after
+                setHeight(after)
                 // Dispatched rather than awaited: this is inside a pointer callback, and the scroll
                 // has to land on the same frame as the size change or the day flickers.
                 scroll.dispatchRawDelta(delta.toFloat())
             }
-            event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
+    }
     }
 }
 
@@ -342,6 +352,8 @@ fun DayTimeline(
     ghost: IntRange? = null,
     /** A pinch asking for a different hour height — CALENDAR_PLAN.md §17. */
     onHourHeight: (Dp) -> Unit = {},
+    /** Whether this is the page on screen. Only that one sets where the hours open: neighbouring pages share the scroll. */
+    current: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val hourHeight = LocalHourHeight.current
@@ -359,7 +371,8 @@ fun DayTimeline(
     // is not a thing that follows the clock, because a timeline that scrolls itself out from under
     // a finger is worse than one that opened in the wrong place.
     val density = LocalDensity.current
-    LaunchedEffect(day) {
+    LaunchedEffect(day, current) {
+        if (!current) return@LaunchedEffect
         scroll.scrollTo(with(density) { (hourHeight * openAtHour(listOf(day))).roundToPx() })
     }
 
@@ -407,6 +420,8 @@ fun WeekTimeline(
     onSpan: (String, LocalDateTime, LocalDateTime) -> Unit,
     onCreateRange: (LocalDateTime, LocalDateTime) -> Unit,
     onHourHeight: (Dp) -> Unit = {},
+    /** Whether this is the page on screen. Only that one sets where the hours open: neighbouring pages share the scroll. */
+    current: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val hourHeight = LocalHourHeight.current
@@ -497,22 +512,35 @@ private fun HourRuler() {
     val y = Yantra.colors
     val hourHeight = LocalHourHeight.current
 
-    Column(Modifier.width(RULER_WIDTH)) {
-        repeat(24) { hour ->
-            Box(Modifier.height(hourHeight).fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                if (hour > 0) {
-                    Text(
-                        // No leading zero. "9" is a time; "09" is a field in a form.
-                        "$hour",
-                        fontSize = YantraType.caption,
-                        fontWeight = FontWeight.W500,
-                        color = y.textDim,
-                        textAlign = TextAlign.End,
-                        // Lifted half a line so the number straddles its own hour rule rather than
-                        // floating in the middle of the hour above it.
-                        modifier = Modifier.padding(end = 8.dp).offset(y = (-7).dp),
-                    )
-                }
+    // Each number placed at its hour's exact pixel, the way the grid's lines are drawn. They used
+    // to sit in twenty-four boxes stacked one hour tall each, and every box rounded its own height
+    // to whole pixels: the errors added up down the day and flipped back and forth as a pinch
+    // changed the height, so the numbers wobbled against lines that did not.
+    val lift = with(LocalDensity.current) { 7.dp.roundToPx() }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            for (hour in 1 until 24) {
+                Text(
+                    // No leading zero. "9" is a time; "09" is a field in a form.
+                    "$hour",
+                    fontSize = YantraType.caption,
+                    fontWeight = FontWeight.W500,
+                    color = y.textDim,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+        },
+        modifier = Modifier.width(RULER_WIDTH).height(hourHeight * 24),
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val perHour = constraints.maxHeight / 24f
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeables.forEachIndexed { i, p ->
+                // Lifted half a line so the number straddles its own hour rule rather than
+                // floating in the middle of the hour above it.
+                val at = kotlin.math.round(perHour * (i + 1)).toInt() - lift
+                p.place(constraints.maxWidth - p.width, at)
             }
         }
     }
