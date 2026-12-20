@@ -1782,9 +1782,12 @@ private fun PageBar(
                 val segments = remember(crumbs, workspace) {
                     // Blank until the page has been read: a trail that says nothing beats one that
                     // says the word "Workspace" for a frame and then changes its mind.
-                    // Each step with the page it opens; the workspace and the "…" open nothing.
-                    val all = (listOf<Pair<String?, String>>(null to workspace) + crumbs).filter { it.second.isNotBlank() }
-                    if (all.size <= 3) all else listOf<Pair<String?, String>>(null to "…") + all.takeLast(2)
+                    // Only the parent, and a tap on it goes there: the whole trail was more than
+                    // the bar needed, and every step of it tappable was too much to aim at. A page
+                    // with no parent names its workspace, which opens nothing.
+                    val parent = crumbs.lastOrNull()
+                    if (parent != null) listOf<Pair<String?, String>>(parent)
+                    else listOf<Pair<String?, String>>(null to workspace).filter { it.second.isNotBlank() }
                 }
                 // Body face, not tracked mono caps. The trail is a place you can read at a
                 // glance; the mono voice stays reserved for instruments (the timer, the ink
