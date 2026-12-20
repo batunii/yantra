@@ -1779,48 +1779,49 @@ private fun PageBar(
                 enter = fadeIn(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
                 exit = fadeOut(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
             ) {
-                val segments = remember(crumbs, workspace) {
-                    // Blank until the page has been read: a trail that says nothing beats one that
-                    // says the word "Workspace" for a frame and then changes its mind.
-                    // Only the parent, and a tap on it goes there: the whole trail was more than
-                    // the bar needed, and every step of it tappable was too much to aim at. A page
-                    // with no parent names its workspace, which opens nothing.
-                    val parent = crumbs.lastOrNull()
-                    if (parent != null) listOf<Pair<String?, String>>(parent)
-                    else listOf<Pair<String?, String>>(null to workspace).filter { it.second.isNotBlank() }
-                }
-                // Body face, not tracked mono caps. The trail is a place you can read at a
-                // glance; the mono voice stays reserved for instruments (the timer, the ink
-                // watermark), where a machine-set look actually means something.
-                val trail = remember(segments) {
-                    buildAnnotatedString {
-                        segments.forEachIndexed { i, (id, seg) ->
-                            if (i > 0) {
-                                withStyle(SpanStyle(fontWeight = FontWeight.W400)) { append("  /  ") }
-                            }
-                            val from = length
-                            if (i == segments.lastIndex) {
-                                withStyle(SpanStyle(color = crumbCurrent, fontWeight = FontWeight.W600)) { append(seg) }
-                            } else {
-                                append(seg)
-                            }
-                            if (id != null) {
-                                addLink(androidx.compose.ui.text.LinkAnnotation.Clickable(tag = id) { onCrumb(id) }, from, length)
-                            }
+                val parent = crumbs.lastOrNull()
+                if (parent != null) {
+                    // The way up, as a key: the same warm fill as the round keys either side of it,
+                    // stretched to hold a name, with the Up wedge saying where it goes. A link-blue
+                    // word in the bar read as a stray hyperlink; this reads as part of the bar.
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Row(
+                            Modifier
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(YantraRadius.key))
+                                .background(y.tileWarm)
+                                .clickable(role = androidx.compose.ui.semantics.Role.Button) { onCrumb(parent.first) }
+                                .semantics { contentDescription = "Up to ${parent.second}" }
+                                .padding(start = 10.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            YantraIcon(YantraMark.Up, size = 16.dp, tint = y.textMuted)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                parent.second,
+                                fontFamily = YantraText,
+                                fontSize = YantraType.section,
+                                fontWeight = FontWeight.W600,
+                                color = crumbCurrent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
+                } else {
+                    // A page with no parent: its workspace, named, and nothing to tap.
+                    Text(
+                        workspace,
+                        fontFamily = YantraText,
+                        fontSize = YantraType.section,
+                        fontWeight = FontWeight.W500,
+                        color = y.textMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    trail,
-                    fontFamily = YantraText,
-                    fontSize = YantraType.section,
-                    fontWeight = FontWeight.W500,
-                    color = y.textMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
             androidx.compose.animation.AnimatedVisibility(
                 visible = collapsed,
