@@ -18,7 +18,7 @@ import { TextBlock } from './TextBlock'
 import { useRoute } from './route'
 import { CALENDAR_ROUTE, CalendarView } from './CalendarView'
 import { reducedMotion } from './Bhupura'
-import { useFocusWorkspace } from './Focus'
+import { useFocusHost, useFocusWorkspace } from './Focus'
 import { rowMetaParts } from '../format/rowMeta'
 import type { RowMetaContext } from '../format/rowMeta'
 import { parseEventLine } from '../format/eventLine'
@@ -254,10 +254,30 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
     if (ws && open) document.title = `${nameOf(ws, open)} · Yantra`
   }, [ws, open])
 
-  // What Stats knows of a focused task: only this workspace's are loaded, so another's is unnamed.
+  // Stats reads the whole log, across every workspace added on this laptop, so it needs every one of
+  // them loaded to name their tasks — not only the one on screen. The others are read once, when
+  // Stats is first opened (the blob cache makes a second visit cheap), and held while it is up.
+  const host = useFocusHost()
+  const [others, setOthers] = useState<ReadonlyMap<string, Workspace>>(new Map())
+  const statsOpen = route.id === STATS_ROUTE
+  useEffect(() => {
+    if (!statsOpen || !host) return
+    let gone = false
+    for (const sp of host.spaces) {
+      if (sp.key === backend.label || others.has(sp.key)) continue
+      loadWorkspace(sp.backend.source).then(
+        (w) => { if (!gone) setOthers((m) => new Map(m).set(sp.key, w)) },
+        () => { /* unreadable: its tasks stay unnamed, as before */ },
+      )
+    }
+    return () => { gone = true }
+  }, [statsOpen, host?.spaces, backend.label]) // eslint-disable-line react-hooks/exhaustive-deps
+  const loadedAs = (wsKey: string): Workspace | null =>
+    wsKey === backend.label ? wsRef.current : others.get(wsKey) ?? null
+
   const statsFacts = useCallback((wsKey: string, id: string): TaskFacts | null => {
-    const w = wsRef.current
-    if (!w || wsKey !== backend.label) return null
+    const w = loadedAs(wsKey)
+    if (!w) return null
     const line = lineOf(w, id)
     if (!line) return null
     const list = listOf(w, line.page.id)
@@ -267,20 +287,21 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
       inProgress: line.task.status === 'in_progress',
       list: list ? { id: list.id, title: nameOf(w, list) } : null,
     }
-  }, [backend.label, ws]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [backend.label, ws, others]) // eslint-disable-line react-hooks/exhaustive-deps
   // A focused task's line read as history: where it lives and its tags (RowMetaContext.history).
   const statsMeta = useCallback((wsKey: string, id: string) => {
-    const w = wsRef.current
-    if (!w || wsKey !== backend.label) return null
+    const w = loadedAs(wsKey)
+    if (!w) return null
     const line = lineOf(w, id)
     if (!line) return null
     const list = listOf(w, line.page.id)
+    const wsOwner = wsKey === backend.label ? owner : wsKey.split('/')[0]
     return rowMetaParts(metaTaskOf(line.task, {
       list: list ? nameOf(w, list) : undefined,
       listColour: list?.doc.unknownKeys.color,
-      workspaceId: isShared(w, me, owner) ? backend.label : '',
+      workspaceId: isShared(w, me, wsOwner) ? wsKey : '',
     }, w.labels), { today: localDay(new Date()), history: true })
-  }, [backend.label, me, owner, ws]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [backend.label, me, owner, ws, others]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The focus timer names this workspace's tasks and opens their pages (Focus.tsx).
   const focusNamer = useCallback((id: string) => (wsRef.current ? linkName(wsRef.current, id) : null), [])
