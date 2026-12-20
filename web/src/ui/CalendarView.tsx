@@ -43,8 +43,11 @@ const KEY = 'yantra.calendar'
 export function CalendarView({ ws, me, workspaceId, onOpenPage, onToggle, hooks }: {
   ws: Workspace
   me?: string
-  /** The workspace as row meta knows it (`''` for a personal one) — decides whether "You" is said. */
-  workspaceId: string
+  /**
+   * The workspace as row meta knows it (`''` for a personal one) — decides whether "You" is said.
+   * Asked per page when the calendar spans several workspaces.
+   */
+  workspaceId: string | ((pageId: string) => string)
   /** Opens a page by id; a task with no page of its own opens the page listing it. */
   onOpenPage: (id: string) => void
   onToggle?: (ref: TaskRef, to: TaskStatus) => void
@@ -129,7 +132,8 @@ export function CalendarView({ ws, me, workspaceId, onOpenPage, onToggle, hooks 
 
   const where = useCallback((pageId: string) => {
     const list = listOf(ws, pageId)
-    return { list: list ? nameOf(ws, list) : undefined, listColour: list?.doc.unknownKeys.color, workspaceId }
+    const wsId = typeof workspaceId === 'function' ? workspaceId(pageId) : workspaceId
+    return { list: list ? nameOf(ws, list) : undefined, listColour: list?.doc.unknownKeys.color, workspaceId: wsId }
   }, [ws, workspaceId])
   const context = (under: string): RowMetaContext => ({ today, now: nowMinute, listedUnder: under, showList: true, ...(me ? { me } : {}) })
   const metaFor = (task: TaskBlock, pageId: string, under: string): MetaPart[] =>

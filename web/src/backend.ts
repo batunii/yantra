@@ -1,6 +1,6 @@
 import type { PageSource } from './workspace/workspace'
 import { GitHubClient, GitHubError } from './github/client'
-import { demoSource } from './demo'
+import { demoSource, demoStudioSource } from './demo'
 import { mergePage } from './sync/merge'
 import { isFocusLog, mergeLog } from './focus/log'
 import { cachedText, prune, rememberText } from './github/blobCache'
@@ -130,4 +130,11 @@ export const demoBackend: Backend = {
   // the row settles exactly as it would against a real repository.
   write: async () => ({ sha: 'demo-' + Math.random().toString(36).slice(2, 8) }),
   remove: async () => {},
+}
+
+/** The second demo workspace (`?demo=multi`), as invented as the first. */
+export const demoStudioBackend: Backend = {
+  ...demoBackend,
+  label: 'demo-studio',
+  source: demoStudioSource,
 }

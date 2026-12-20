@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bhupura } from './Bhupura'
+import { YantraMark } from './YantraMark'
 import { Qr } from './Qr'
 import { DeviceAuth, DEFAULT_METHOD } from '../auth/deviceFlow'
 import type { DeviceCode, Method } from '../auth/deviceFlow'
@@ -143,7 +143,7 @@ export function Pair({ relay, onSignedIn, notice }: {
       <div className="pair-grid">
         <section className="pair-words rises">
           <div className="pair-brand">
-            <span className="pair-mark"><Bhupura state="in_progress" size={30} /></span>
+            <span className="pair-mark"><YantraMark size={24} /></span>
             <span className="pair-wordmark">Yantra</span>
           </div>
           <h1 className="hero">Your tasks, on this laptop</h1>

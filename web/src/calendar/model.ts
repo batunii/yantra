@@ -51,6 +51,11 @@ export interface EventItem {
   done: boolean
   /** The block's colour, a stored palette value: its `col:`, or a sitting's list colour. */
   tint?: number
+  /**
+   * The workspace the block is in, as a stored palette colour — drawn as its spine. Absent while
+   * one workspace is drawn: then the spine says what kind of block it is, as before.
+   */
+  workspaceTint?: number
   sortKey: number
 }
 
@@ -82,14 +87,15 @@ export interface RailTask {
 
 /** Everything the calendar needs from a workspace, gathered once per load. */
 export interface CalendarSource {
-  events: Array<{ line: EventLine; pageId: string; index: number }>
+  /** [spine]: the stored colour of the workspace the line is in, when more than one is drawn. */
+  events: Array<{ line: EventLine; pageId: string; index: number; spine?: number }>
   tasks: Array<{ ref: TaskRef; task: TaskBlock; listColour?: number }>
 }
 
 const sourceCache = new WeakMap<Map<string, LoadedPage>, CalendarSource>()
 
 /** Every event line and task line in [ws], in a stable (path, line) order. */
-export function calendarSource(ws: Workspace): CalendarSource {
+export function calendarSource(ws: Workspace & { spine?: Map<string, number> }): CalendarSource {
   const held = sourceCache.get(ws.pages)
   if (held) return held
   const out: CalendarSource = { events: [], tasks: [] }
@@ -99,7 +105,8 @@ export function calendarSource(ws: Workspace): CalendarSource {
     page.doc.blocks.forEach((b, index) => {
       if (b.kind === 'prose' && b.text.startsWith('@ ')) {
         const line = parseEvent(b.text)
-        if (line) out.events.push({ line, pageId: page.id, index })
+        const spine = ws.spine?.get(page.id)
+        if (line) out.events.push({ line, pageId: page.id, index, ...(spine !== undefined ? { spine } : {}) })
       } else if (b.kind === 'task') {
         if (colour === null) colour = listColourOf(ws, page)
         out.tasks.push({ ref: { pageId: page.id, index, taskId: b.id }, task: b, ...(colour !== undefined ? { listColour: colour } : {}) })
@@ -152,7 +159,7 @@ export function bucket(src: CalendarSource, from: string, toExclusive: string): 
   const tasksById = new Map<string, { task: TaskBlock; listColour?: number }>()
   for (const t of src.tasks) if (t.ref.taskId && !tasksById.has(t.ref.taskId)) tasksById.set(t.ref.taskId, t)
 
-  for (const { line: e, pageId, index } of src.events) {
+  for (const { line: e, pageId, index, spine } of src.events) {
     // A cancelled occurrence is an absence, not an entry.
     if (e.cancelled) continue
     // The exclusive end: a one-day all-day event ends at the next midnight, and an hour ending at
@@ -178,6 +185,7 @@ export function bucket(src: CalendarSource, from: string, toExclusive: string): 
         ...(e.external ? { external: true } : {}),
         done: sat?.task.status === 'done',
         ...(tint !== undefined ? { tint } : {}),
+        ...(spine !== undefined ? { workspaceTint: spine } : {}),
         sortKey: e.allDay ? -Infinity : e.start % 86_400,
       })
     }

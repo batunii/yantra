@@ -73,6 +73,16 @@ export function withBlockRemoved(doc: PageDoc, index: number, now: Date, device:
 }
 
 /**
+ * Backspace on a line its text was all deleted from: the line goes. The emptying was only ever on
+ * screen — the file still holds the words — so this clears and removes in one write; removing
+ * alone refused a line that was not empty in the file, and the deleted words came back.
+ */
+export function withBlockDeleted(doc: PageDoc, index: number, now: Date, device: string): PageDoc {
+  if (!isTextBlock(doc.blocks[index])) return doc
+  return withBlockRemoved(withBlockText(doc, index, '', now, device), index, now, device)
+}
+
+/**
  * A new paragraph at [at] holding [typed] — what a new line becomes once something was written on
  * it (the "Write something…" line of an empty page, or a click under the last line). Read as any
  * typed line is: `- ` makes a bullet, `# ` a heading.

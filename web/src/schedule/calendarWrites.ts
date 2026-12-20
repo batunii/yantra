@@ -29,20 +29,25 @@ import { sittingLine, withEventAdded, withEventRemoved, withEventShifted } from 
  */
 
 type Apply = (pageId: string, change: (doc: PageDoc) => PageDoc, message: string) => Promise<void>
-/** Removes whole files: what a deleted block owned. */
-export type Drop = (paths: string[], message: string) => Promise<void>
+/** Removes whole files: what a deleted block owned, in the workspace holding [pageId]. */
+export type Drop = (paths: string[], message: string, pageId: string) => Promise<void>
+/**
+ * The workspace holding [pageId] — the one a write about that page goes to. The calendar spans
+ * every workspace; each write lands in the one the block or task belongs to.
+ */
+export type WorkspaceOf = (pageId: string) => Workspace | null
 
 /**
  * [drop] takes a deleted event's own files away after its line, as `removeBlock` does: the line
  * first, then the page and what it owns (`filesOwnedBy`), so a failure between the two leaves an
  * orphaned page rather than a line pointing at nothing. Without it, only the line goes.
  */
-export function calendarWrites(apply: Apply, ws: () => Workspace | null, drop?: Drop): CalendarHooks {
+export function calendarWrites(apply: Apply, ws: WorkspaceOf, drop?: Drop): CalendarHooks {
   const run = (pageId: string, change: (d: PageDoc) => PageDoc, message: string) => { void apply(pageId, change, message).catch(() => {}) }
   return {
     dayDrops: false,
     onDropTask: (task, day, minute) => {
-      const w = ws()
+      const w = ws(task.pageId)
       if (minute === null || !w || task.taskId === '') return
       const home = sittingPage(w, task)
       if (!home) return
@@ -59,7 +64,7 @@ export function calendarWrites(apply: Apply, ws: () => Workspace | null, drop?: 
       }
     },
     onRemoveBlock: (block) => {
-      const w = ws()
+      const w = ws(block.pageId)
       if (block.kind === 'task') {
         const ref = { pageId: block.pageId, index: block.index, taskId: block.id }
         run(block.pageId, (d) => {
@@ -80,7 +85,7 @@ export function calendarWrites(apply: Apply, ws: () => Workspace | null, drop?: 
         removed = next !== d
         return next
       }, message)
-        .then(() => (removed && drop && owned.length > 0 ? drop(owned, message) : undefined))
+        .then(() => (removed && drop && owned.length > 0 ? drop(owned, message, block.pageId) : undefined))
         .catch(() => {})
     },
     onResizeBlock: (block, endMinute) => {

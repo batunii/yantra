@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GitHubClient, GitHubError } from './github/client'
-import { demoBackend, githubBackend } from './backend'
+import { demoBackend, demoStudioBackend, githubBackend } from './backend'
 import { clearCredential, loadCredential, saveCredential } from './auth/credentials'
 import type { Credential } from './auth/credentials'
 import { DeviceAuth } from './auth/deviceFlow'
@@ -8,27 +8,36 @@ import { TokenKeeper } from './auth/renewal'
 import { RELAY_URL } from './config'
 import type { PairBundle } from './pair/payload'
 import {
-  DEFAULT_BRANCH, PALETTE, applyAppearance, mergeWorkspaces, readWorkspaces, writeAppearance, writeWorkspaces,
+  DEFAULT_BRANCH, applyAppearance, mergeWorkspaces, readWorkspaces, writeAppearance, writeWorkspaces,
 } from './prefs'
 import type { WorkspaceRef } from './prefs'
 import { Pair } from './ui/Pair'
-import { WorkspaceView } from './ui/WorkspaceView'
 import { FocusHost } from './ui/Focus'
-import type { Space } from './focus/store'
+import { Shell } from './ui/Shell'
+import { WorkspacesHost } from './ui/Workspaces'
+import type { SpaceRef } from './ui/Workspaces'
+import { YantraMark } from './ui/YantraMark'
 import { clearBlobs } from './github/blobCache'
 import { localBackend } from './dev/localBackend'
 import './ui/app.css'
 
-/** `?demo` opens a synthetic workspace with no token and no network. */
+/**
+ * `?demo` opens a synthetic workspace with no token and no network; `?demo=multi` adds a second
+ * invented one beside it, to show the sidebar's per-workspace sections and the calendar across both.
+ */
 const DEMO = new URLSearchParams(location.search).has('demo')
+const DEMO_MULTI = new URLSearchParams(location.search).get('demo') === 'multi'
 /** `?dev` (dev server only) opens the folder named by `YANTRA_DEV_WS` — see src/dev/localBackend.ts. */
 const LOCAL = import.meta.env.DEV && new URLSearchParams(location.search).has('dev')
 const LOCAL_BACKEND = LOCAL ? localBackend() : null
 /** Who the demo pretends you are, so its shared tasks can say "You". */
 const DEMO_LOGIN = 'batunii'
-/** The workspaces the focus timer watches in the demo and the local dev build (one each). */
-const DEMO_SPACES: Space[] = [{ key: demoBackend.label, backend: demoBackend }]
-const LOCAL_SPACES: Space[] = LOCAL_BACKEND ? [{ key: LOCAL_BACKEND.label, backend: LOCAL_BACKEND }] : []
+/** The workspaces of the demo and the local dev build: what the sidebar lists and the timer watches. */
+const DEMO_SPACES: SpaceRef[] = [
+  { key: demoBackend.label, ...(DEMO_MULTI ? { color: 'Blue' } : {}), backend: demoBackend },
+  ...(DEMO_MULTI ? [{ key: demoStudioBackend.label, color: 'Plum', backend: demoStudioBackend }] : []),
+]
+const LOCAL_SPACES: SpaceRef[] = LOCAL_BACKEND ? [{ key: LOCAL_BACKEND.label, backend: LOCAL_BACKEND }] : []
 
 applyAppearance()
 
@@ -40,7 +49,6 @@ type Auth =
 export function App() {
   const [auth, setAuth] = useState<Auth>({ kind: 'loading' })
   const [workspaces, setWorkspaces] = useState<WorkspaceRef[]>(() => readWorkspaces())
-  const [active, setActive] = useState<string | null>(() => readWorkspaces()[0]?.slug ?? null)
 
   /** One keeper for the tab, so every request shares one renewal in flight (see auth/renewal.ts). */
   const keeper = useMemo(() => new TokenKeeper(
@@ -100,7 +108,6 @@ export function App() {
       const next = mergeWorkspaces(readWorkspaces(), incoming)
       writeWorkspaces(next)
       setWorkspaces(next)
-      setActive((a) => a ?? next[0]?.slug ?? null)
       if (bundle.settings) writeAppearance(bundle.settings)
     }
     await check()
@@ -119,33 +126,40 @@ export function App() {
       writeWorkspaces(next)
       return next
     })
-    setActive(slug)
+    // Open it, so what was just added is what is on screen.
+    location.hash = encodeURIComponent(slug) + '/'
   }, [])
+  const askForRepo = useCallback(() => {
+    const slug = prompt('Repository holding a workspace, as owner/name')
+    if (slug?.includes('/')) addRepo(slug.trim())
+  }, [addRepo])
 
-  const current = workspaces.find((w) => w.slug === active) ?? null
-  const backend = useMemo(
-    () => (current ? githubBackend(client, current.slug, current.branch) : null),
-    [client, current?.slug, current?.branch], // eslint-disable-line react-hooks/exhaustive-deps
-  )
-  // Every workspace, for the focus timer: one clock across them all, as on the phone.
-  const focusSpaces = useMemo<Space[]>(
-    () => workspaces.map((w) => ({ key: w.slug, name: w.name, backend: githubBackend(client, w.slug, w.branch) })),
-    [client, workspaces],
-  )
+  // Every workspace, read once each for the sidebar, the pages, the calendar and Focus stats, and
+  // watched by the focus timer: one clock across them all, as on the phone. A backend is kept
+  // while its workspace's slug and branch are, so renaming one is not a re-read.
+  const backends = useRef(new Map<string, ReturnType<typeof githubBackend>>())
+  const spaces = useMemo<SpaceRef[]>(() => workspaces.map((w) => {
+    const id = `${w.slug}@${w.branch}`
+    const backend = backends.current.get(id) ?? githubBackend(client, w.slug, w.branch)
+    backends.current.set(id, backend)
+    return { key: w.slug, ...(w.name ? { name: w.name } : {}), ...(w.color ? { color: w.color } : {}), backend, owner: w.slug.split('/')[0] }
+  }), [client, workspaces])
 
   if (LOCAL_BACKEND) {
     return (
       <div className="app">
         <header className="chrome">
           <div className="brand">
-            <span className="wordmark">Yantra</span>
+            <Wordmark />
             <span className="chrome-sep">/</span>
             <span className="repo on">local</span>
           </div>
         </header>
-        <FocusHost spaces={LOCAL_SPACES} me={new URLSearchParams(location.search).get('me') ?? undefined}>
-          <WorkspaceView backend={LOCAL_BACKEND} me={new URLSearchParams(location.search).get('me') ?? undefined} />
-        </FocusHost>
+        <WorkspacesHost spaces={LOCAL_SPACES}>
+          <FocusHost spaces={LOCAL_SPACES} me={new URLSearchParams(location.search).get('me') ?? undefined}>
+            <Shell me={new URLSearchParams(location.search).get('me') ?? undefined} />
+          </FocusHost>
+        </WorkspacesHost>
       </div>
     )
   }
@@ -155,15 +169,17 @@ export function App() {
       <div className="app">
         <header className="chrome">
           <div className="brand">
-            <span className="wordmark">Yantra</span>
+            <Wordmark />
             <span className="chrome-sep">/</span>
             <span className="repo on">demo</span>
           </div>
           <a className="ghost" href={location.pathname}>Leave the demo</a>
         </header>
-        <FocusHost spaces={DEMO_SPACES} me={DEMO_LOGIN}>
-          <WorkspaceView backend={demoBackend} me={DEMO_LOGIN} />
-        </FocusHost>
+        <WorkspacesHost spaces={DEMO_SPACES}>
+          <FocusHost spaces={DEMO_SPACES} me={DEMO_LOGIN}>
+            <Shell me={DEMO_LOGIN} />
+          </FocusHost>
+        </WorkspacesHost>
       </div>
     )
   }
@@ -178,46 +194,30 @@ export function App() {
     <div className="app">
       <header className="chrome">
         <div className="brand">
-          <span className="wordmark">Yantra</span>
-          <span className="chrome-sep">/</span>
-          <RepoPicker workspaces={workspaces} active={active} onPick={setActive} onAdd={addRepo} />
+          <Wordmark />
         </div>
         <button className="ghost" onClick={() => { void signOut() }} title={`Signed in as ${auth.login}`}>
           {auth.avatarUrl && <img src={auth.avatarUrl} alt="" width={22} height={22} className="avatar" />}
           Sign out
         </button>
       </header>
-      <FocusHost spaces={focusSpaces} me={auth.login}>
-        {current && backend
-          ? <WorkspaceView key={current.slug} backend={backend} me={auth.login} owner={current.slug.split('/')[0]} />
-          : <Empty onAdd={addRepo} />}
-      </FocusHost>
+      <WorkspacesHost spaces={spaces}>
+        <FocusHost spaces={spaces} me={auth.login}>
+          {spaces.length > 0
+            ? <Shell me={auth.login} onAdd={askForRepo} />
+            : <Empty onAdd={addRepo} />}
+        </FocusHost>
+      </WorkspacesHost>
     </div>
   )
 }
 
-function RepoPicker({ workspaces, active, onPick, onAdd }: {
-  workspaces: WorkspaceRef[]
-  active: string | null
-  onPick: (s: string) => void
-  onAdd: (s: string) => void
-}) {
-  const dark = !matchMedia('(prefers-color-scheme: light)').matches
+/** The app's icon and its name, wherever the app names itself. */
+function Wordmark() {
   return (
-    <span className="repo-picker">
-      {workspaces.map((w) => {
-        const swatch = w.color ? PALETTE[w.color] : undefined
-        return (
-          <button key={w.slug} className={w.slug === active ? 'repo on' : 'repo'} onClick={() => onPick(w.slug)} title={w.slug}>
-            {swatch && <span className="ws-dot" style={{ background: dark ? swatch.dark : swatch.light }} aria-hidden />}
-            {w.name ?? w.slug.split('/')[1]}
-          </button>
-        )
-      })}
-      <button className="repo add" aria-label="Add a workspace" onClick={() => {
-        const slug = prompt('Repository holding a workspace, as owner/name')
-        if (slug?.includes('/')) onAdd(slug.trim())
-      }}>+</button>
+    <span className="wordmark-lockup">
+      <YantraMark size={20} />
+      <span className="wordmark">Yantra</span>
     </span>
   )
 }

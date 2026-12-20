@@ -32,6 +32,14 @@ interface Ctx {
   active: string | null
   nameOf: (ws: string, nodeId: string) => string | null
   setActive: (ws: string, namer: (id: string) => string | null) => void
+  /** Registers how to name [ws]'s tasks without making it the workspace on screen. */
+  setNamer: (ws: string, namer: (id: string) => string | null) => void
+  /**
+   * The workspace a task is in, when the screen spans several (the calendar's tray); falls back to
+   * the workspace on screen.
+   */
+  spaceOf: (nodeId: string) => string | null
+  setSpaceOf: (fn: ((nodeId: string) => string | null) | null) => void
   open: (v: View) => void
   /** Opens a task's page, if the workspace on screen can. */
   goTo: (ws: string, nodeId: string) => void
@@ -61,10 +69,14 @@ export function FocusHost({ spaces, me, children }: { spaces: Space[]; me?: stri
   const [active, setActiveKey] = useState<string | null>(null)
   const namers = useRef(new Map<string, (id: string) => string | null>())
   const goTo = useRef<((ws: string, nodeId: string) => void) | null>(null)
+  const spaceOf = useRef<((nodeId: string) => string | null) | null>(null)
   // Stable, so a view registering itself on every render does not re-render the host in a loop.
   const fixed = useMemo(() => ({
     nameOf: (ws: string, id: string) => namers.current.get(ws)?.(id) ?? null,
     setActive: (ws: string, namer: (id: string) => string | null) => { namers.current.set(ws, namer); setActiveKey(ws) },
+    setNamer: (ws: string, namer: (id: string) => string | null) => { namers.current.set(ws, namer) },
+    spaceOf: (nodeId: string) => spaceOf.current?.(nodeId) ?? null,
+    setSpaceOf: (fn: ((nodeId: string) => string | null) | null) => { spaceOf.current = fn },
     goTo: (ws: string, nodeId: string) => goTo.current?.(ws, nodeId),
     setGoTo: (fn: ((ws: string, nodeId: string) => void) | null) => { goTo.current = fn },
   }), [])
@@ -142,9 +154,10 @@ export function FocusMark({ size = 16 }: { size?: number }) {
  */
 export function FocusKey({ taskId, title: given }: { taskId: string; title?: string }) {
   const ctx = useContext(FocusCtx)
-  if (!ctx || !ctx.active || !taskId) return null
-  const title = given ?? ctx.nameOf(ctx.active, taskId) ?? ''
-  const timing = ctx.state.here?.nodeId === taskId && ctx.state.here.ws === ctx.active
+  const ws = ctx && taskId ? ctx.spaceOf(taskId) ?? ctx.active : null
+  if (!ctx || !ws || !taskId) return null
+  const title = given ?? ctx.nameOf(ws, taskId) ?? ''
+  const timing = ctx.state.here?.nodeId === taskId && ctx.state.here.ws === ws
   return (
     <button
       className={timing ? 'focus-key live' : 'focus-key'}
@@ -152,7 +165,7 @@ export function FocusKey({ taskId, title: given }: { taskId: string; title?: str
       aria-label={timing ? 'Open the running focus' : `Focus on ${title || 'this task'}`}
       onClick={(e) => {
         e.stopPropagation()
-        ctx.open(timing ? { kind: 'live' } : { kind: 'setup', ws: ctx.active!, nodeId: taskId, title })
+        ctx.open(timing ? { kind: 'live' } : { kind: 'setup', ws, nodeId: taskId, title })
       }}
     >
       {timing ? <FocusMark size={16} /> : <PlayMark size={14} />}
@@ -163,13 +176,14 @@ export function FocusKey({ taskId, title: given }: { taskId: string; title?: str
 /** The task page's "Focus" chip (NodePageScreen's `NeutralChip("Focus")`). */
 export function FocusChip({ taskId, title: given }: { taskId: string; title?: string }) {
   const ctx = useContext(FocusCtx)
-  if (!ctx || !ctx.active || !taskId) return null
-  const title = given ?? ctx.nameOf(ctx.active, taskId) ?? ''
+  const ws = ctx && taskId ? ctx.spaceOf(taskId) ?? ctx.active : null
+  if (!ctx || !ws || !taskId) return null
+  const title = given ?? ctx.nameOf(ws, taskId) ?? ''
   const timing = ctx.state.here?.nodeId === taskId
   return (
     <button
       className={timing ? 'focus-chip on' : 'focus-chip'}
-      onClick={() => ctx.open(timing ? { kind: 'live' } : { kind: 'setup', ws: ctx.active!, nodeId: taskId, title })}
+      onClick={() => ctx.open(timing ? { kind: 'live' } : { kind: 'setup', ws, nodeId: taskId, title })}
     >
       <FocusMark size={14} />{timing ? 'Focusing' : 'Focus'}
     </button>

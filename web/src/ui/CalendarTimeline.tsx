@@ -272,6 +272,10 @@ function Block({ block, day, compact, hourPx, onOpen, draggable, onResize, onMen
   const sitting = item.kind === 'event' && !!item.forTask
   const kind = item.kind === 'task' ? 'task' : sitting ? 'sitting' : 'event'
   const tint = item.kind === 'event' && item.tint !== undefined ? tintVars(item.tint) : undefined
+  // The edge says whose day this is in, the fill what kind of thing it is (`TimelineView`'s spine):
+  // the workspace's hue, when more than one is drawn. Somebody else's meeting has no workspace.
+  const spine = item.kind === 'event' && item.workspaceTint !== undefined && !item.external
+    ? spineVars(item.workspaceTint) : undefined
   const endMinute = stretch ?? block.endMinute
   const height = ((endMinute - block.startMinute) / 60) * hourPx
   const done = item.done
@@ -281,6 +285,7 @@ function Block({ block, day, compact, hourPx, onOpen, draggable, onResize, onMen
     left: `${(100 * block.column) / block.columns}%`,
     width: `${100 / block.columns}%`,
     ...tint,
+    ...spine,
   } as CSSProperties
   const ref = blockRefOf(item, day, block.startMinute, block.endMinute)
   const time = blockTime(block.startMinute)
@@ -313,7 +318,7 @@ function Block({ block, day, compact, hourPx, onOpen, draggable, onResize, onMen
   } : undefined
   return (
     <button
-      className={['cal-block', `is-${kind}`, tint && 'is-tinted', done && 'is-done', height < 30 && 'is-short'].filter(Boolean).join(' ')}
+      className={['cal-block', `is-${kind}`, tint && 'is-tinted', spine && 'has-spine', done && 'is-done', height < 30 && 'is-short'].filter(Boolean).join(' ')}
       style={style}
       onClick={(e) => {
         if (stretching.current) return
@@ -354,8 +359,10 @@ export function useNow(): Date {
 }
 
 /** A stored palette colour as the two CSS variables the stylesheet picks between by theme. */
-function tintVars(stored: number): CSSProperties {
+function tintVars(stored: number, name = 'tint'): CSSProperties {
   const s = SWATCHES.find((x) => x.light === stored || x.dark === stored)
   const css = (v: number) => '#' + (v & 0xFFFFFF).toString(16).padStart(6, '0')
-  return { '--tint-l': css(s ? s.light : stored), '--tint-d': css(s ? s.dark : stored) } as CSSProperties
+  return { [`--${name}-l`]: css(s ? s.light : stored), [`--${name}-d`]: css(s ? s.dark : stored) } as CSSProperties
 }
+
+const spineVars = (stored: number) => tintVars(stored, 'spine')

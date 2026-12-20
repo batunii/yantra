@@ -107,6 +107,8 @@
 .cal-block.is-event { background-color: var(--surface-2); }
 .cal-block.is-event::before { background: var(--frame); }
 .cal-block.is-sitting::before { background: var(--accent); }
+/* With more than one workspace drawn, the edge is the workspace's hue (TimelineView's spine). */
+.cal-block.has-spine::before { background: light-dark(var(--spine-l), var(--spine-d)); }
 .cal-block.is-tinted { background-color: color-mix(in srgb, light-dark(var(--tint-l), var(--tint-d)) 16%, var(--page)); }
 .cal-block:hover { filter: brightness(1.06); }
 [data-theme='LIGHT'] .cal-block:hover { filter: brightness(0.97); }

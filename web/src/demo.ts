@@ -160,3 +160,68 @@ export const demoSource: PageSource = {
 
 /** Writes are accepted and discarded — the point is to show the interaction, not to keep it. */
 export const demoWrite = async () => ({ sha: 'demo' })
+
+/**
+ * A second invented workspace, for `?demo=multi`: the sidebar's one section per workspace, a group
+ * holding lists, a list pinned to the top, its own Inbox (which stays in its own section) and a few
+ * blocks on the calendar, which then draws both workspaces with each one's hue on the spine.
+ */
+const studio: Record<string, string> = {
+  '.yantra/manifest.json': '{"name":"Studio","createdAt":1787674492642}',
+  'pages/s-inbox.md': page(
+    'id: s-inbox\ntype: list\ntitle: Inbox\nsystem_key: inbox\nmodified_at: 2026-09-06T09:00:00Z',
+    [
+      `- [ ] Order more glaze samples ^s-glaze due:${day(2)}`,
+      '- [ ] Photograph the new mugs ^s-photo',
+      '',
+    ].join('\n'),
+  ),
+  'pages/s-commissions.md': page(
+    'id: s-commissions\ntype: list\ntitle: Commissions\ncolor: Plum\npinned: true\nmodified_at: 2026-09-06T09:00:00Z',
+    [
+      `- [ ] Dinner set for twelve ^s-dinner due:${day(5)} !high`,
+      `- [ ] Bowls for the café ^s-bowls due:${todayAt(16)}`,
+      '- [x] Quote the wedding order ^s-quote done:2026-09-04',
+      '',
+      `@ ${day(0)}T15:00/PT1H ^s-sit1 for:s-bowls`,
+      `@ ${day(1)}T13:00/PT1H Client call ^s-call`,
+      '',
+    ].join('\n'),
+  ),
+  'pages/s-shop.md': page(
+    'id: s-shop\ntype: group\ntitle: Shop\nmodified_at: 2026-09-06T09:00:00Z',
+    [
+      '- [ ] Listings ^s-listings',
+      '- [ ] Shipping ^s-shipping',
+      '',
+    ].join('\n'),
+  ),
+  'pages/s-listings.md': page(
+    'id: s-listings\ntype: list\nparent: s-shop\ncolor: Moss\nmodified_at: 2026-09-06T09:00:00Z',
+    [
+      '- [ ] Write the speckled mug listing ^s-l1',
+      '- [ ] Refresh the shop banner ^s-l2',
+      '- [x] Price the seconds ^s-l3 done:2026-09-05',
+      '',
+    ].join('\n'),
+  ),
+  'pages/s-shipping.md': page(
+    'id: s-shipping\ntype: list\nparent: s-shop\nmodified_at: 2026-09-06T09:00:00Z',
+    '- [x] Find a box that fits a teapot ^s-box done:2026-09-03\n',
+  ),
+  'pages/s-firing.md': page(
+    'id: s-firing\ntype: list\ntitle: Firing log\ncolor: Blue\nmodified_at: 2026-09-06T09:00:00Z',
+    [
+      `- [ ] Bisque load ^s-bisque due:${day(1)}`,
+      `- [ ] Glaze load ^s-glazeload due:${day(3)}`,
+      '',
+      `@ ${day(0)}T08:00/PT2H Kiln on ^s-kiln`,
+      '',
+    ].join('\n'),
+  ),
+}
+
+export const demoStudioSource: PageSource = {
+  list: async () => Object.keys(studio).map((path) => ({ path, sha: 'studio:' + path })),
+  read: async (path) => studio[path]!,
+}

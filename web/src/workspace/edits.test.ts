@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { decode, encode } from '../format/pageCodec'
-import { withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from './edits'
+import { withBlockAdded, withBlockDeleted, withBlockRemoved, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from './edits'
 
 const now = new Date('2026-09-06T10:00:00Z')
 const file = '---\nid: p\ntype: task\nparent: l\nmodified_at: 2026-09-01T00:00:00Z\n---\n# Notes\n\nSome  *spaced*  prose\n\n- a bullet\n- [ ] keep ^k due:2026-09-09\n'
 
 describe('editing a page body', () => {
+  it('Backspace on a line emptied on screen takes the line away, though the file still has its words', () => {
+    const withLine = encode(withBlockAdded(decode(file), 3, now, 'd', '==uknow=='))
+    expect(withLine).toContain('==uknow==')
+    const after = encode(withBlockDeleted(decode(withLine), 3, now, 'd'))
+    expect(after).not.toContain('uknow')
+    expect(after).toContain('- a bullet\n- [ ] keep ^k due:2026-09-09\n')
+    // A task line is not a text line: never removed this way.
+    const doc = decode(file)
+    expect(withBlockDeleted(doc, 3, now, 'd')).toBe(doc)
+  })
+
   it('changes only the line that was edited', () => {
     const next = encode(withBlockText(decode(file), 2, 'a new bullet', now, 'd'))
     expect(next).toContain('Some  *spaced*  prose\n')

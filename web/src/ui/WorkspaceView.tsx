@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Backend } from '../backend'
-import { GitHubError } from '../github/client'
-import { pageText, withTaskStatus, withTaskTitle, withBlockMoved, withIndent, loadWorkspace, resolveSmartList, tasksOf, topLevel, deviceId } from '../workspace/workspace'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { withTaskStatus, withTaskTitle, withBlockMoved, withIndent, resolveSmartList, tasksOf, topLevel, deviceId } from '../workspace/workspace'
 import type { LoadedPage, Workspace } from '../workspace/workspace'
 import type { PageDoc, TaskStatus } from '../format/pageDoc'
-import { decode } from '../format/pageCodec'
-import { mergePage } from '../sync/merge'
 import { Inline, Links } from './Inline'
 import type { LinkWorld } from './Inline'
 import { Capture } from './Capture'
@@ -16,9 +12,8 @@ import { PageHeader } from './PageHeader'
 import type { Crumb } from './PageHeader'
 import { TextBlock } from './TextBlock'
 import { useRoute } from './route'
-import { CALENDAR_ROUTE, CalendarView } from './CalendarView'
 import { reducedMotion } from './Bhupura'
-import { useFocusHost, useFocusWorkspace } from './Focus'
+import { useFocusWorkspace } from './Focus'
 import { rowMetaParts } from '../format/rowMeta'
 import type { RowMetaContext } from '../format/rowMeta'
 import { parseEventLine } from '../format/eventLine'
@@ -26,138 +21,40 @@ import { hasEnded, localSecondsOf, parseEvent } from '../calendar/event'
 import { isShared, metaTaskOf, viewContext } from '../workspace/rowFacts'
 import type { TaskBlock } from '../workspace/workspace'
 import { ancestors, lineOf, linkName, nameOf, parentOf, rawTitle, taskPageOf } from '../workspace/names'
-import { isTextBlock, withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from '../workspace/edits'
-import { ScheduleHost, calendarScheduleHooks, scheduleRowHandlers, useSchedule } from './ScheduleHost'
+import { isTextBlock, withBlockAdded, withBlockDeleted, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from '../workspace/edits'
+import { ScheduleHost, scheduleRowHandlers, useSchedule } from './ScheduleHost'
 import { PropertyPills } from './Pills'
 import { withCapturedTask } from '../schedule/schedule'
 import { captureOptions, captureTarget } from '../schedule/captureInto'
 import { writeTaskDrag } from '../schedule/drag'
 import { linkTargets } from '../workspace/linkTargets'
 import { useLinkPicker } from './LinkPicker'
-import { STATS_ROUTE, StatsView } from './Stats'
-import type { TaskFacts } from '../focus/stats'
-import { localDay } from '../format/rowMeta'
+import type { LiveWorkspace } from '../workspace/live'
 
 /** Where the caret should land in a body line: its index, and where in it. */
 type Caret = { index: number; at: 'start' | 'end' | number }
 
 /**
+ * One workspace's open page. The workspace itself — read, edits, writes — is [live], which the
+ * shell's host keeps across pages and screens; the sidebar and the calendar are the shell's.
+ *
  * `me` is the signed-in GitHub login and `owner` the repository's owner: together they decide
  * whether a task assigned to you here is worth a "You" chip (see `isShared`).
  */
-export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: string; owner?: string }) {
-  const [ws, setWs] = useState<Workspace | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(0)
-  const { route, open: openRoute, settle, up } = useRoute()
+export function WorkspaceView({ live, me, owner }: { live: LiveWorkspace; me?: string; owner?: string }) {
+  const space = live.key
+  useSyncExternalStore(live.subscribe, () => live.version)
+  const ws = live.ws
+  const error = live.error
+  const { route, open: openIn, settle: settleIn, up: upIn } = useRoute()
+  const openRoute = useCallback((id: string) => openIn(space, id), [openIn, space])
+
+  useEffect(() => { void live.ensure() }, [live])
+
+  const edit = live.edit
+  const apply = live.apply
   const wsRef = useRef<Workspace | null>(null)
-
-  /** The page as GitHub last confirmed it, by path — what a failed write goes back to. */
-  const confirmed = useRef(new Map<string, { sha: string; doc: PageDoc }>())
-  const inflight = useRef(new Set<string>())
-  const messages = useRef(new Map<string, string[]>())
-  const waiters = useRef(new Map<string, Array<{ ok: () => void; fail: (e: unknown) => void }>>())
-
-  const apply = useCallback((page: LoadedPage) => {
-    if (!wsRef.current) return
-    wsRef.current = patch(wsRef.current, page)
-    setWs(wsRef.current)
-  }, [])
-
-  const load = useCallback(async () => {
-    setError(null)
-    try {
-      const t0 = performance.now()
-      const w = await loadWorkspace(backend.source)
-      console.info(`[yantra] workspace read in ${Math.round(performance.now() - t0)} ms (${w.byPath.size} pages)`)
-      confirmed.current.clear()
-      wsRef.current = w
-      setWs(w)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }, [backend])
-
-  useEffect(() => { void load() }, [load])
-
-  /**
-   * Writes a page's local state to GitHub, one write at a time per page.
-   *
-   * Edits land on screen at once and queue here, so ticking three tasks in a row — or typing a
-   * line, pressing Enter and typing the next — never waits on the network and never drops an edit
-   * because a write was already in flight (which the old one-write-at-a-time guard did, silently).
-   * Whatever piled up while a write was out goes in the next one.
-   */
-  const flush = useCallback(async (pageId: string) => {
-    if (inflight.current.has(pageId)) return
-    inflight.current.add(pageId)
-    setSaving((n) => n + 1)
-    let failed: unknown = null
-    try {
-      for (;;) {
-        const page = wsRef.current?.pages.get(pageId)
-        if (!page) break
-        const base = confirmed.current.get(page.path)
-        const text = pageText(page.doc)
-        if (!base || text === pageText(base.doc)) break
-        const said = messages.current.get(pageId) ?? []
-        messages.current.delete(pageId)
-        const message = [...new Set(said)].join('; ').slice(0, 120) || 'Edit'
-        const { sha, merged } = await backend.write({ path: page.path, sha: page.sha, text, message })
-        const now = wsRef.current?.pages.get(pageId) ?? page
-        if (merged !== undefined) {
-          // Merged with an edit made elsewhere. Anything typed while the write was out is merged
-          // onto that too, rather than written over it.
-          const nowText = pageText(now.doc)
-          const result = nowText === text ? merged : (mergePage(text, nowText, merged) ?? merged)
-          confirmed.current.set(page.path, { sha, doc: decode(merged) })
-          apply({ ...now, sha, doc: decode(result) })
-        } else {
-          confirmed.current.set(page.path, { sha, doc: decode(text) })
-          apply({ ...now, sha })
-        }
-      }
-      setError(null)
-    } catch (e) {
-      failed = e
-      const page = wsRef.current?.pages.get(pageId)
-      const base = page && confirmed.current.get(page.path)
-      // The one outcome worse than not writing is a screen claiming something the file does not say.
-      if (page && base) apply({ ...page, doc: base.doc, sha: base.sha })
-      messages.current.delete(pageId)
-      const conflict = e instanceof GitHubError && e.status === 409
-      setError(conflict
-        ? 'That page changed on GitHub since it loaded — reloading rather than overwriting.'
-        : e instanceof Error ? e.message : String(e))
-      if (conflict) void load()
-    } finally {
-      inflight.current.delete(pageId)
-      setSaving((n) => n - 1)
-    }
-    const page = wsRef.current?.pages.get(pageId)
-    const base = page && confirmed.current.get(page.path)
-    const pending = !failed && page && base && pageText(page.doc) !== pageText(base.doc)
-    if (pending) { void flush(pageId); return }
-    const ws_ = waiters.current.get(pageId) ?? []
-    waiters.current.delete(pageId)
-    ws_.forEach((w) => (failed ? w.fail(failed) : w.ok()))
-  }, [backend, apply, load])
-
-  /** Every edit goes through here: it changes the page on screen now, and the file soon after. */
-  const edit = useCallback((pageId: string, change: (doc: PageDoc) => PageDoc, message: string): Promise<void> => {
-    const page = wsRef.current?.pages.get(pageId)
-    if (!page) return Promise.resolve()
-    const next = change(page.doc)
-    if (next === page.doc) return Promise.resolve()
-    if (!confirmed.current.has(page.path)) confirmed.current.set(page.path, { sha: page.sha, doc: page.doc })
-    messages.current.set(pageId, [...(messages.current.get(pageId) ?? []), message])
-    apply({ ...page, doc: next })
-    const done = new Promise<void>((ok, fail) => {
-      waiters.current.set(pageId, [...(waiters.current.get(pageId) ?? []), { ok, fail }])
-    })
-    void flush(pageId)
-    return done
-  }, [apply, flush])
+  wsRef.current = ws
 
   const now = () => new Date()
   const quiet = (p: Promise<void>) => p.catch(() => {})
@@ -178,34 +75,10 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
     retitle: (pageId, index, typed) => quiet(edit(pageId, (d) => withTaskTitle(d, index, typed, now(), deviceId()), `Edit ${typed}`)),
     text: (pageId, index, typed) => quiet(edit(pageId, (d) => withBlockText(d, index, typed, now(), deviceId()), 'Edit')),
     split: (pageId, index, before, after) => quiet(edit(pageId, (d) => withBlockSplit(d, index, before, after, now(), deviceId()), 'Edit')),
-    remove: (pageId, index) => quiet(edit(pageId, (d) => withBlockRemoved(d, index, now(), deviceId()), 'Edit')),
+    remove: (pageId, index) => quiet(edit(pageId, (d) => withBlockDeleted(d, index, now(), deviceId()), 'Edit')),
     addBlock: (pageId, at, typed) => quiet(edit(pageId, (d) => withDraftCommitted(d, at, typed, now(), deviceId()), 'Edit')),
     addLine: (pageId, at, typed) => quiet(edit(pageId, (d) => withBlockAdded(d, at, now(), deviceId(), typed), 'Edit')),
   }), [edit])
-  /**
-   * Removes whole files — what a deleted event owned (`filesOwnedBy`) — one at a time, each gone
-   * from the screen once it is gone from the branch. A failure stops there and says so; what was
-   * not removed is still listed, so a reload shows the truth.
-   */
-  const dropFiles = useCallback(async (paths: string[], message: string) => {
-    setSaving((n) => n + 1)
-    try {
-      for (const path of paths) {
-        const w = wsRef.current
-        const sha = w?.byPath.get(path)?.sha || w?.files?.get(path)
-        await backend.remove({ path, sha: sha || undefined, message })
-        confirmed.current.delete(path)
-        if (wsRef.current) { wsRef.current = without(wsRef.current, path); setWs(wsRef.current) }
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSaving((n) => n - 1)
-    }
-  }, [backend])
-
-  // A task dropped on the calendar is given a day, or a day and an hour (schedule/schedule.ts).
-  const calendarHooks = useMemo(() => calendarScheduleHooks(edit, () => wsRef.current, dropFiles), [edit, dropFiles])
 
   // A page's own name lives on its line when something lists it, in its frontmatter when not.
   const rename = useCallback((page: LoadedPage, typed: string) => {
@@ -228,154 +101,53 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
     if (line) openRoute(line.page.id)
   }, [openRoute, apply])
 
+  const routeId = route.ws === space ? route.id : null
   const links: LinkWorld = useMemo(() => ({
     name: (id) => (ws ? linkName(ws, id) : null),
     open: go,
     // A page never offers itself (`NodePageViewModel.linkTargets`).
-    targets: (query, exclude) => (ws ? linkTargets(ws, query, [...(route.id ? [route.id] : []), ...exclude]) : []),
-  }), [ws, go, route.id])
+    targets: (query, exclude) => (ws ? linkTargets(ws, query, [...(routeId ? [routeId] : []), ...exclude]) : []),
+  }), [ws, go, routeId])
 
   // A bare URL, or one naming a page this workspace has no more, lands on the first list.
   useEffect(() => {
-    if (!ws || route.id === CALENDAR_ROUTE || route.id === STATS_ROUTE) return
-    if (!route.id || !ws.pages.has(route.id)) {
+    if (!ws) return
+    if (!route.id || route.ws !== space || !ws.pages.has(route.id)) {
       // A task page not written yet (opened, then reloaded) is still that task's page.
       const fresh = route.id ? taskPageOf(ws, route.id) : undefined
-      if (fresh) { apply(fresh); return }
+      if (fresh) { apply(fresh); if (route.ws !== space) settleIn(space, fresh.id); return }
+      if (route.id && route.ws !== space && ws.pages.has(route.id)) { settleIn(space, route.id); return }
       const first = topLevel(ws)[0]
-      if (first && route.id !== first.id) settle(first.id)
+      if (first && !(route.ws === space && route.id === first.id)) settleIn(space, first.id)
     }
-  }, [ws, route.id, settle, apply])
+  }, [ws, route.id, route.ws, space, settleIn, apply])
 
-  const open = ws && route.id ? ws.pages.get(route.id) ?? null : null
+  const open = ws && routeId ? ws.pages.get(routeId) ?? null : null
   const parent = ws && open ? parentOf(ws, open) : undefined
 
   useEffect(() => {
     if (ws && open) document.title = `${nameOf(ws, open)} · Yantra`
   }, [ws, open])
 
-  // Stats reads the whole log, across every workspace added on this laptop, so it needs every one of
-  // them loaded to name their tasks — not only the one on screen. The others are read once, when
-  // Stats is first opened (the blob cache makes a second visit cheap), and held while it is up.
-  const host = useFocusHost()
-  const [others, setOthers] = useState<ReadonlyMap<string, Workspace>>(new Map())
-  const statsOpen = route.id === STATS_ROUTE
-  useEffect(() => {
-    if (!statsOpen || !host) return
-    let gone = false
-    for (const sp of host.spaces) {
-      if (sp.key === backend.label || others.has(sp.key)) continue
-      loadWorkspace(sp.backend.source).then(
-        (w) => { if (!gone) setOthers((m) => new Map(m).set(sp.key, w)) },
-        () => { /* unreadable: its tasks stay unnamed, as before */ },
-      )
-    }
-    return () => { gone = true }
-  }, [statsOpen, host?.spaces, backend.label]) // eslint-disable-line react-hooks/exhaustive-deps
-  const loadedAs = (wsKey: string): Workspace | null =>
-    wsKey === backend.label ? wsRef.current : others.get(wsKey) ?? null
-
-  const statsFacts = useCallback((wsKey: string, id: string): TaskFacts | null => {
-    const w = loadedAs(wsKey)
-    if (!w) return null
-    const line = lineOf(w, id)
-    if (!line) return null
-    const list = listOf(w, line.page.id)
-    return {
-      title: line.task.title,
-      done: line.task.status === 'done',
-      inProgress: line.task.status === 'in_progress',
-      list: list ? { id: list.id, title: nameOf(w, list) } : null,
-    }
-  }, [backend.label, ws, others]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A focused task's line read as history: where it lives and its tags (RowMetaContext.history).
-  const statsMeta = useCallback((wsKey: string, id: string) => {
-    const w = loadedAs(wsKey)
-    if (!w) return null
-    const line = lineOf(w, id)
-    if (!line) return null
-    const list = listOf(w, line.page.id)
-    const wsOwner = wsKey === backend.label ? owner : wsKey.split('/')[0]
-    return rowMetaParts(metaTaskOf(line.task, {
-      list: list ? nameOf(w, list) : undefined,
-      listColour: list?.doc.unknownKeys.color,
-      workspaceId: isShared(w, me, wsOwner) ? wsKey : '',
-    }, w.labels), { today: localDay(new Date()), history: true })
-  }, [backend.label, me, owner, ws, others]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The focus timer names this workspace's tasks and opens their pages (Focus.tsx).
+  // The focus timer names this workspace's tasks; it is the one a row's focus key starts in.
   const focusNamer = useCallback((id: string) => (wsRef.current ? linkName(wsRef.current, id) : null), [])
-  useFocusWorkspace(ws ? backend.label : null, focusNamer, go)
+  useFocusWorkspace(ws ? space : null, focusNamer)
 
-  if (error && !ws) return <main className="empty"><h1>Could not open {backend.label}</h1><p className="error">{error}</p></main>
-  if (!ws) return <main className="empty"><p className="mono">Reading {backend.label}…</p></main>
+  if (error && !ws) return <main className="empty"><h1>Could not open {space}</h1><p className="error">{error}</p></main>
+  if (!ws) return <main className="empty"><p className="mono">Reading {space}…</p></main>
 
-  const lists = topLevel(ws)
-  const reading: Reading = { me, workspaceId: isShared(ws, me, owner) ? backend.label : '' }
-  // The list in the sidebar this page lives under, so it stays lit while you are inside it.
-  const home = open ? (ancestors(ws, open)[0] ?? open) : null
+  const reading: Reading = { me, workspaceId: isShared(ws, me, owner) ? space : '' }
 
   return (
     <Links.Provider value={links}>
       <ScheduleHost ws={ws} apply={edit}>
-      <div className="workspace">
-        <nav className="lists">
-          <div className="mono lists-head">
-            {ws.name}
-            {saving > 0 && <span className="saving" aria-live="polite">Saving…</span>}
-          </div>
-          <a
-            href={'#' + CALENDAR_ROUTE}
-            className={route.id === CALENDAR_ROUTE ? 'list cal-link on' : 'list cal-link'}
-            onClick={(e) => { e.preventDefault(); openRoute(CALENDAR_ROUTE) }}
-          >
-            <span className="list-title"><CalendarMark />Calendar</span>
-          </a>
-          <a
-            href={'#' + STATS_ROUTE}
-            className={route.id === STATS_ROUTE ? 'list cal-link on' : 'list cal-link'}
-            onClick={(e) => { e.preventDefault(); openRoute(STATS_ROUTE) }}
-          >
-            <span className="list-title"><StatsMark />Focus stats</span>
-          </a>
-          {lists.map((p) => (
-            <a
-              key={p.id}
-              href={'#' + p.id}
-              className={p.id === home?.id ? 'list on' : 'list'}
-              onClick={(e) => { e.preventDefault(); openRoute(p.id) }}
-            >
-              <span className="list-title">{nameOf(ws, p)}</span>
-              <span className="list-count">{countOf(ws, p) || ''}</span>
-            </a>
-          ))}
-        </nav>
-
-        {route.id === STATS_ROUTE ? (
-          <main className="page stats-page">
-            <div className={reducedMotion() ? 'page-body' : 'page-body page-in'}>
-              <StatsView facts={statsFacts} metaFor={statsMeta} />
-            </div>
-          </main>
-        ) : route.id === CALENDAR_ROUTE ? (
-          <main className="cal-main">
-            <CalendarView
-              ws={ws}
-              me={me}
-              workspaceId={reading.workspaceId}
-              onOpenPage={go}
-              onToggle={(ref, to) => { void actions.toggle(ref.pageId, ref.index, to) }}
-              hooks={calendarHooks}
-            />
-          </main>
-        ) : (
         <main className="page" key={open?.id ?? 'none'}>
           <div className={reducedMotion() ? 'page-body' : 'page-body page-in'}>
             {error && <p className="error banner">{error}</p>}
             {open && (
               <PageHeader
                 trail={trailOf(ws, open)}
-                onBack={parent ? () => up(parent.id) : undefined}
+                onBack={parent ? () => upIn(space, parent.id) : undefined}
                 onCrumb={openRoute}
                 kicker={open.doc.type === 'smart_list' ? 'Smart view' : undefined}
                 title={rawTitle(ws, open)}
@@ -394,29 +166,8 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
             ) : null}
           </div>
         </main>
-        )}
-      </div>
       </ScheduleHost>
     </Links.Provider>
-  )
-}
-
-/** The Stats mark in the sidebar: three bars of time given. */
-function StatsMark() {
-  return (
-    <svg className="cal-link-mark" width="15" height="15" viewBox="0 0 12 12" aria-hidden focusable="false">
-      <path d="M2.5 10.5 V6.5 M6 10.5 V2 M9.5 10.5 V4.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-/** The calendar's mark in the sidebar. */
-function CalendarMark() {
-  return (
-    <svg className="cal-link-mark" width="15" height="15" viewBox="0 0 12 12" aria-hidden focusable="false">
-      <rect x="1.5" y="2.5" width="9" height="8" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M1.5 5.2 H10.5 M4 1.2 V3.4 M8 1.2 V3.4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
   )
 }
 
@@ -479,7 +230,7 @@ function Progress({ ws, page }: { ws: Workspace; page: LoadedPage }) {
 interface Reading { me: string | undefined; workspaceId: string }
 
 /** The list a page belongs to: itself if it is one, else the nearest list above it. */
-function listOf(ws: Workspace, pageId: string): LoadedPage | undefined {
+export function listOf(ws: Workspace, pageId: string): LoadedPage | undefined {
   let p = ws.pages.get(pageId)
   for (let hops = 0; p && hops < 32; hops++) {
     if (p.doc.type === 'list') return p
@@ -1034,31 +785,11 @@ function DoneSection({ count, open, onToggle, children }: { count: number; open:
 }
 
 /** Open tasks in a list; matches in a smart list. */
-function countOf(ws: Workspace, p: LoadedPage): number {
+export function countOf(ws: Workspace, p: LoadedPage): number {
   if (p.doc.type === 'smart_list') {
     return resolveSmartList(ws, p.id, new Date()).candidates.filter((c) => c.task.status !== 'done').length
   }
   return tasksOf(p).filter((t) => t.task.status !== 'done').length
-}
-
-function patch(ws: Workspace, page: LoadedPage): Workspace {
-  const pages = new Map(ws.pages)
-  const byPath = new Map(ws.byPath)
-  if (page.id) pages.set(page.id, page)
-  byPath.set(page.path, page)
-  return { ...ws, pages, byPath }
-}
-
-/** [ws] without the file at [path]: its page, if it was one, and its entry in the listing. */
-function without(ws: Workspace, path: string): Workspace {
-  const page = ws.byPath.get(path)
-  const byPath = new Map(ws.byPath)
-  byPath.delete(path)
-  const pages = new Map(ws.pages)
-  if (page?.id && pages.get(page.id)?.path === path) pages.delete(page.id)
-  const files = ws.files && new Map(ws.files)
-  files?.delete(path)
-  return { ...ws, pages, byPath, files }
 }
 
 function titleOf(b: unknown): string {
