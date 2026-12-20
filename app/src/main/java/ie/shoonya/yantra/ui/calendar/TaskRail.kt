@@ -108,8 +108,29 @@ fun TaskRail(
     // Rows already there when the rail first draws are simply there; only later changes move.
     val settled = ie.shoonya.yantra.ui.components.rememberSettled(loaded)
 
-    // The day's own shelf goes when you page back to today; what you were looking at becomes Today.
-    val shelf = if (shelf == RailBucket.DAY && RailBucket.DAY !in shelves) RailBucket.TODAY else shelf
+    // The first chip is the day on screen. When that is another day it holds the day's own tasks
+    // and, under them, today's still waiting for a time — paging to tomorrow is often how today's
+    // leftovers get moved there, so they stay in reach without a click. The chips themselves never
+    // move or multiply (see railShelves): DAY is never a chip of its own, it is part of the first.
+    val shelf = if (shelf == RailBucket.DAY) RailBucket.TODAY else shelf
+    val planningOther = RailBucket.DAY in shelves
+    // One row of the tray; [under] is the day its line is read against (a date equal to it is left out).
+    val railRow: @Composable androidx.compose.foundation.lazy.LazyItemScope.(RailTask, java.time.LocalDate?) -> Unit = { task, under ->
+        val entry = ie.shoonya.yantra.ui.components.LocalRowMeta.current[task.nodeId]
+        val meta = androidx.compose.runtime.remember(entry, under) { entry?.partsUnder(under).orEmpty() }
+        RailRow(
+            meta = meta,
+            modifier = arrives(fadeIn = settled),
+            task = task,
+            armed = task.nodeId == armed,
+            shareTitle = shareTitles,
+            onTap = { onArm(if (task.nodeId == armed) null else task) },
+            onOpen = { onOpen(task.nodeId) },
+            onDragStart = { onDragStart(task) },
+            onDragTo = onDragTo,
+            onDrop = onDrop,
+        )
+    }
     Column(modifier.testTag("rail")) {
         if (!loaded) return@Column
         // The four shelves, always all four — see railShelves. Scrollable because four words do not
@@ -123,9 +144,10 @@ fun TaskRail(
         ) {
             // The app's own chip, at the size the app's chips are. These were a row of 10sp words
             // about 22dp tall — a thing to squint at and then miss with a thumb.
-            RailBucket.entries.filter { it != RailBucket.DAY || it in shelves }.forEach { b ->
-                val count = shelves[b].orEmpty().size
-                val name = shelfName(b, day)
+            RailBucket.entries.filter { it != RailBucket.DAY }.forEach { b ->
+                val first = b == RailBucket.TODAY
+                val count = shelves[b].orEmpty().size + if (first) shelves[RailBucket.DAY].orEmpty().size else 0
+                val name = if (first && planningOther) shelfName(RailBucket.DAY, day) else b.label
                 SelectChip(
                     label = if (count > 0) "$name  $count" else name,
                     selected = b == shelf,
@@ -159,33 +181,43 @@ fun TaskRail(
             modifier = Modifier.fillMaxSize(),
             label = "railShelf",
         ) { shown ->
+        // On another day, the first chip is two runs: that day's, then today's still waiting.
+        val ownDay = if (shown == RailBucket.TODAY && planningOther) shelves[RailBucket.DAY].orEmpty() else null
         val tasks = shelves[shown].orEmpty()
-        if (tasks.isEmpty()) {
-            Note(emptyWord(shown, day), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
+        if (tasks.isEmpty() && ownDay.isNullOrEmpty()) {
+            Note(emptyWord(if (ownDay != null) RailBucket.DAY else shown, day), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
         } else {
+            // A fresh list per day: the list keeps its place by task, so paging to tomorrow stayed
+            // pinned to today's first row and tomorrow's own (and "Still today") sat above, unseen.
+            val listState = androidx.compose.runtime.remember(day) { androidx.compose.foundation.lazy.LazyListState() }
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(bottom = 12.dp),
             ) {
-                items(tasks, key = { it.nodeId }) { task ->
-                    val entry = ie.shoonya.yantra.ui.components.LocalRowMeta.current[task.nodeId]
-                    val meta = androidx.compose.runtime.remember(entry, day) {
-                        // Under the Today shelf the rows are today's, whatever day is on screen: the shelf
-                        // already says "Today", so the rows don't repeat it as a chip each.
-                        entry?.partsUnder(if (shown == RailBucket.TODAY) java.time.LocalDate.now() else day).orEmpty()
+                if (ownDay != null) {
+                    if (ownDay.isEmpty()) {
+                        item(key = "own-empty") {
+                            Note(emptyWord(RailBucket.DAY, day), Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp))
+                        }
                     }
-                    RailRow(
-                        meta = meta,
-                        modifier = arrives(fadeIn = settled),
-                        task = task,
-                        armed = task.nodeId == armed,
-                        shareTitle = shareTitles,
-                        onTap = { onArm(if (task.nodeId == armed) null else task) },
-                        onOpen = { onOpen(task.nodeId) },
-                        onDragStart = { onDragStart(task) },
-                        onDragTo = onDragTo,
-                        onDrop = onDrop,
-                    )
+                    items(ownDay, key = { it.nodeId }) { task -> railRow(task, day) }
+                    if (tasks.isNotEmpty()) {
+                        item(key = "still-today") {
+                            Text(
+                                "Still today",
+                                fontSize = YantraType.meta,
+                                fontWeight = FontWeight.W600,
+                                color = y.textDim,
+                                modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
+                }
+                // Today's rows are today's, whatever day is on screen: the chip or the heading says
+                // "Today", so the rows don't repeat it as a chip each.
+                items(tasks, key = { it.nodeId }) { task ->
+                    railRow(task, if (shown == RailBucket.TODAY) java.time.LocalDate.now() else day)
                 }
             }
         }
