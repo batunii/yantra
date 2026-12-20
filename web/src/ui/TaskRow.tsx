@@ -162,7 +162,13 @@ export function MetaLine({ parts }: { parts: MetaPart[] }) {
             <span key={i}>
               {i > 0 && <span className="meta-sep"> · </span>}
               {w.role === 'list' && <span className="meta-dot" style={hue(w.colour)} aria-hidden />}
-              <span className={`meta-${w.role}`} style={w.role === 'tag' ? hue(w.colour) : undefined}>{w.text}</span>
+              {w.role === 'list' && w.workspace
+                // Where it lives, said as `WhereMark` says it: the workspace's dot, the list's name in
+                // the workspace's ink — and, for anyone who has not learned the colour, its name.
+                ? <span className="meta-list where" style={hue(w.colour)} title={`${w.text} · ${w.workspace}`}>
+                    {w.text}<span className="visually-hidden">, in {w.workspace}</span>
+                  </span>
+                : <span className={`meta-${w.role}`} style={w.role === 'tag' ? hue(w.colour) : undefined}>{w.text}</span>}
             </span>
           ))}
           {dropped > 0 && <span className="meta-more">{shown.length > 0 ? ' ' : ''}+{dropped}</span>}

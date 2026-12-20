@@ -165,14 +165,22 @@ export const demoWrite = async () => ({ sha: 'demo' })
  * A second invented workspace, for `?demo=multi`: the sidebar's one section per workspace, a group
  * holding lists, a list pinned to the top, its own Inbox (which stays in its own section) and a few
  * blocks on the calendar, which then draws both workspaces with each one's hue on the spine.
+ *
+ * It has no Today of its own and needs none: the Demo's Today gathers from every workspace, so its
+ * tasks due today (one late, one at a time, one finished, one carrying a tag only Studio colours)
+ * appear there beside the Demo's, each wearing its own workspace's hue.
  */
 const studio: Record<string, string> = {
   '.yantra/manifest.json': '{"name":"Studio","createdAt":1787674492642}',
+  // A tag the Demo's registry does not name: on Today it wears Studio's colour for it, not a seed.
+  '.yantra/meta/labels.json': JSON.stringify([{ id: ':label:class', name: 'class', color: 0xFFA66799 }]),
   'pages/s-inbox.md': page(
     'id: s-inbox\ntype: list\ntitle: Inbox\nsystem_key: inbox\nmodified_at: 2026-09-06T09:00:00Z',
     [
+      `- [ ] Wedge clay for Thursday's class ^s-wedge due:${day(0)} #class`,
       `- [ ] Order more glaze samples ^s-glaze due:${day(2)}`,
       '- [ ] Photograph the new mugs ^s-photo',
+      `- [x] Mix a bucket of celadon ^s-celadon due:${day(0)} done:${day(0)}`,
       '',
     ].join('\n'),
   ),
@@ -212,6 +220,7 @@ const studio: Record<string, string> = {
   'pages/s-firing.md': page(
     'id: s-firing\ntype: list\ntitle: Firing log\ncolor: Blue\nmodified_at: 2026-09-06T09:00:00Z',
     [
+      `- [ ] Unload yesterday's kiln ^s-unload due:${day(-1)}`,
       `- [ ] Bisque load ^s-bisque due:${day(1)}`,
       `- [ ] Glaze load ^s-glazeload due:${day(3)}`,
       '',

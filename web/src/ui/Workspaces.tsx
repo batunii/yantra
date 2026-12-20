@@ -63,3 +63,8 @@ export function useWorkspaces(): Ctx {
   if (!ctx) throw new Error('useWorkspaces outside WorkspacesHost')
   return ctx
 }
+
+/** The host, or null outside one (a view drawn on its own, as in a test). */
+export function useWorkspacesMaybe(): Ctx | null {
+  return useContext(WorkspacesCtx)
+}

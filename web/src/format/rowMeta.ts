@@ -36,6 +36,11 @@ export interface MetaPart {
   kind: MetaKind
   tone: MetaTone
   colour?: number
+  /**
+   * On a list part read in a view that gathers from several workspaces: the workspace it lives in.
+   * Its dot and name then wear the workspace's hue (`WhereMark`), and this names it.
+   */
+  workspace?: string
 }
 
 export interface MetaTag { id: string; name: string; colour?: number }

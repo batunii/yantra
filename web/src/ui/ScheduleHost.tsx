@@ -50,8 +50,13 @@ export function anchorAt(anchor: Element | { x: number; y: number }): PopoverAt 
 
 interface Open { ref: TaskRef; view: ScheduleView; at: PopoverAt }
 
-export function ScheduleHost({ ws, apply, children }: {
+export function ScheduleHost({ ws, wsOf, apply, children }: {
   ws: Workspace | null
+  /**
+   * The workspace a page is in, where rows come from more than one (a smart list gathering across
+   * them): the task, its labels and their colours are read from its own. [ws] when absent.
+   */
+  wsOf?: (pageId: string) => Workspace | null
   /** WorkspaceView's `edit`: change a page on screen now and in its file soon after. */
   apply: Apply
   children: ReactNode
@@ -59,6 +64,8 @@ export function ScheduleHost({ ws, apply, children }: {
   const [open, setOpen] = useState<Open | null>(null)
   const wsRef = useRef(ws)
   wsRef.current = ws
+  const wsOfRef = useRef(wsOf)
+  wsOfRef.current = wsOf
 
   const patch = useCallback((ref: TaskRef, change: (t: TaskBlock) => TaskBlock, message: string) =>
     apply(ref.pageId, (d) => {
@@ -67,7 +74,7 @@ export function ScheduleHost({ ws, apply, children }: {
     }, message).catch(() => {}), [apply])
 
   const schedule = useCallback((ref: TaskRef, when: When) =>
-    scheduleThrough(apply, ref, when, titleAt(wsRef.current, ref)), [apply])
+    scheduleThrough(apply, ref, when, titleAt(wsOfRef.current?.(ref.pageId) ?? wsRef.current, ref)), [apply])
 
   const edit = useCallback((ref: TaskRef, view: ScheduleView, anchor: Element | { x: number; y: number }) => {
     setOpen({ ref, view, at: anchorAt(anchor) })
@@ -75,7 +82,8 @@ export function ScheduleHost({ ws, apply, children }: {
 
   const api = useMemo(() => ({ edit, schedule, patch }), [edit, schedule, patch])
 
-  const task = open && ws ? taskAt(ws, open.ref) : null
+  const home = open ? wsOf?.(open.ref.pageId) ?? ws : null
+  const task = open && home ? taskAt(home, open.ref) : null
   const close = () => setOpen(null)
   const title = task?.title ?? ''
 
@@ -104,11 +112,11 @@ export function ScheduleHost({ ws, apply, children }: {
               onSet={(priority) => { close(); void patch(open.ref, (t) => ({ ...t, priority }), `Priority ${title}`) }}
             />
           )}
-          {open.view === 'label' && ws && (
+          {open.view === 'label' && home && (
             <LabelPicker
-              all={labelNames(ws)}
+              all={labelNames(home)}
               attached={task.labels}
-              colours={ws.labels}
+              colours={home.labels}
               onPick={(name) => { close(); void patch(open.ref, withLabel(name), `Label ${title}`) }}
             />
           )}

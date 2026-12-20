@@ -29,7 +29,11 @@ export type Filter =
       dateRel?: DateRel
     }
   | { kind: 'has_label'; labelId: string }
-  | { kind: 'in_workspace'; workspaceId: string }
+  /**
+   * Everything from one repository. [workspaceId] is the phone's device-local id for it; [slug],
+   * GitHub's `owner/name`, is the portable name a reader elsewhere matches by (`Filter.kt`).
+   */
+  | { kind: 'in_workspace'; workspaceId: string; slug?: string | null }
 
 export type SortBy = 'prop_date' | 'prop_number' | 'prop_text' | 'title' | 'created'
 

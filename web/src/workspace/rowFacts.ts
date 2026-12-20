@@ -138,3 +138,24 @@ function walk(f: Filter, inAny: boolean, negated: boolean, named: Set<string>, p
     default: break
   }
 }
+
+/**
+ * Whether the workspace tells this view's rows apart — `Salience`'s `Field.Workspace` left unpinned.
+ * Never with one workspace open (a mark that always means the same thing means nothing); never when
+ * the rule itself fences every row into one (`in_workspace`, not negated and not one arm of an
+ * any-of). Excluding one, or choosing between some, leaves it varying.
+ */
+export function workspaceVaries(rule: Filter | null, open: number): boolean {
+  if (open <= 1) return false
+  if (!rule) return true
+  const pins = (f: Filter, inAny: boolean, negated: boolean): boolean => {
+    switch (f.kind) {
+      case 'in_workspace': return !inAny && !negated
+      case 'all': return f.filters.some((x) => pins(x, inAny || (negated && f.filters.length > 1), negated))
+      case 'any': return f.filters.some((x) => pins(x, inAny || (!negated && f.filters.length > 1), negated))
+      case 'not': return pins(f.filter, inAny, !negated)
+      default: return false
+    }
+  }
+  return !pins(rule, false, false)
+}

@@ -4,6 +4,7 @@ import { completedVariant, parseSmartList } from '../filter/filter'
 import type { SmartListDef } from '../filter/filter'
 import { clockFor, evaluate, sortMatches } from '../filter/evaluate'
 import type { Candidate } from '../filter/evaluate'
+import type { Filter } from '../filter/filter'
 
 /**
  * A workspace as this client holds it: every page file, indexed by the id in its frontmatter.
@@ -157,27 +158,98 @@ export interface Resolved {
   unsupported: string[]
   /** False when the page is a smart list whose rule is missing or would not parse. */
   ruleFound: boolean
+  /**
+   * Sentences about workspaces the rule names that are not added here (`absenceNotes`). Empty when
+   * every one it names is — including one still being read, which is coming, not missing.
+   */
+  absent: string[]
 }
 
-/** What a smart list currently contains. Computed, never stored — that is the whole idea. */
-export function resolveSmartList(ws: Workspace, nodeId: string, now: Date): Resolved {
+/** One added workspace, as a smart list gathers from it: null while it is still being read. */
+export interface Source {
+  /** This laptop's key for it — `owner/name` for GitHub, which is also its portable slug. */
+  key: string
+  ws: Workspace | null
+}
+
+/**
+ * What a smart list currently contains. Computed, never stored — that is the whole idea.
+ *
+ * **Across every added workspace**, as on the phone, where one database holds every repository and
+ * a view's query is never fenced to the one its file lives in (`SmartListRepository.query`,
+ * `workspaceId = null`): one Today, not one per repo. A rule that wants one repository says so with
+ * `in_workspace`. Without [sources], [ws] alone; a workspace still being read gives nothing yet.
+ *
+ * Each candidate carries its `place`, so whoever draws it can act in the workspace it came from.
+ */
+export function resolveSmartList(ws: Workspace, nodeId: string, now: Date, sources?: Source[]): Resolved {
   const def = ws.smartLists.get(nodeId)
-  if (!def) return { candidates: [], completed: [], unsupported: [], ruleFound: false }
+  if (!def) return { candidates: [], completed: [], unsupported: [], ruleFound: false, absent: [] }
   const clock = clockFor(now)
   const unsupported = new Set<string>()
-  const hits = allTasks(ws).filter((c) => {
+  // Without sources nothing says which repository a line is from, so `in_workspace` is unanswered.
+  const all = sources ? gather(sources) : allTasks(ws)
+  const hits = all.filter((c) => {
     const r = evaluate(def.filter, c, clock)
     r.unsupported.forEach((u) => unsupported.add(u))
     return r.matched
   })
   const flipped = completedVariant(def.filter)
-  const done = flipped ? allTasks(ws).filter((c) => evaluate(flipped, c, clock).matched) : []
+  const done = flipped ? all.filter((c) => evaluate(flipped, c, clock).matched) : []
   return {
     candidates: sortMatches(hits, def.sort, clock),
-    completed: sortMatches(done, def.sort, clock),
+    // The phone asks the finished half with no sort of its own (`queryCompleted`): file order here.
+    completed: sortMatches(done, [], clock),
     unsupported: [...unsupported],
     ruleFound: true,
+    absent: sources ? absentWorkspaces(def.filter, sources) : [],
   }
+}
+
+/** Every task line of every read workspace, in registry order, each with where it came from. */
+function gather(sources: Source[]): Candidate[] {
+  const out: Candidate[] = []
+  for (const s of sources) {
+    if (!s.ws) continue
+    const base = out.length
+    for (const c of allTasks(s.ws)) out.push({ ...c, ordinal: base + c.ordinal, place: { key: s.key, slug: s.key } })
+  }
+  return out
+}
+
+/**
+ * What to tell somebody whose view cannot see everything its rule names (`workspacesAbsent` and
+ * `absenceNotes`, Filter.kt). A workspace known by its slug is simply not added here; one known only
+ * by another device's id cannot be told apart from any other, so the fix is to choose it again.
+ */
+export function absentWorkspaces(filter: Filter, sources: Source[]): string[] {
+  const keys = new Set(sources.map((s) => s.key.toLowerCase()))
+  const named = new Map<string, string>()
+  const ids = new Set<string>()
+  const go = (f: Filter): void => {
+    switch (f.kind) {
+      case 'in_workspace': {
+        const slug = f.slug?.trim()
+        if (slug) { if (!keys.has(slug.toLowerCase())) named.set(slug.toLowerCase(), slug) }
+        else if (!sources.some((s) => s.key === f.workspaceId)) ids.add(f.workspaceId)
+        break
+      }
+      case 'all': case 'any': f.filters.forEach(go); break
+      case 'not': go(f.filter); break
+      default: break
+    }
+  }
+  go(filter)
+  const out: string[] = []
+  const names = [...named.values()]
+  if (names.length === 1) out.push(`${names[0]} isn't on this device — tasks from it aren't shown here.`)
+  else if (names.length > 1) out.push(`${names.join(', ')} aren't on this device — tasks from them aren't shown here.`)
+  if (ids.size === 1) {
+    out.push("This view was made on another device and names a workspace by an id this laptop doesn't use. Pick the workspace again in the view's rules on the phone.")
+  } else if (ids.size > 1) {
+    out.push(`This view was made on another device and names ${ids.size} workspaces by ids this laptop doesn't use. Pick the workspaces again in the view's rules on the phone.`)
+  }
+  return out
 }
 
 /** The pages a workspace opens at: lists and smart lists that are nobody's child. */

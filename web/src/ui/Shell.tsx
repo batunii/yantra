@@ -173,7 +173,7 @@ function Sidebar({ read, route, saving, onOpen, onGlobal, onAdd, errors }: {
       >
         {kind === 'view' ? <ViewMark page={page} dark={dark} /> : <ListGlyph page={page} dark={dark} />}
         <span className="list-title">{listName(w, page)}</span>
-        <span className="list-count">{kind === 'view' ? viewCount(w, page) : listSubtitle(w, page)}</span>
+        <span className="list-count">{kind === 'view' ? viewCount(w, page, read) : listSubtitle(w, page, read)}</span>
       </a>
     )
   }
@@ -283,15 +283,18 @@ function listName(ws: Workspace, page: LoadedPage): string {
   return n === 'Untitled' && page.doc.title?.trim() ? page.doc.title.trim() : n
 }
 
-/** A view's number: what is open in it, nothing when nothing is (`ViewRow`). */
-function viewCount(ws: Workspace, page: LoadedPage): string {
-  const n = countOf(ws, page)
+/**
+ * A view's number: what is open in it, nothing when nothing is (`ViewRow`) — counted across every
+ * workspace read so far, as the view itself gathers; one still being read adds to it when it lands.
+ */
+function viewCount(ws: Workspace, page: LoadedPage, read: Space[]): string {
+  const n = countOf(ws, page, read)
   return n > 0 ? String(n) : ''
 }
 
 /** A list's word at its edge (`HomeRow`'s subtitle): open count, "done", or nothing for an empty one. */
-function listSubtitle(ws: Workspace, page: LoadedPage): string {
-  if (page.doc.type === 'smart_list') return viewCount(ws, page)
+function listSubtitle(ws: Workspace, page: LoadedPage, read: Space[]): string {
+  if (page.doc.type === 'smart_list') return viewCount(ws, page, read)
   const tasks = tasksOf(page)
   if (tasks.length === 0) return ''
   const open = tasks.filter((t) => t.task.status !== 'done').length

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { withTaskStatus, withTaskTitle, withBlockMoved, withIndent, resolveSmartList, tasksOf, topLevel, deviceId } from '../workspace/workspace'
-import type { LoadedPage, Workspace } from '../workspace/workspace'
+import type { LoadedPage, Source, Workspace } from '../workspace/workspace'
+import type { Candidate } from '../filter/evaluate'
+import { useWorkspacesMaybe } from './Workspaces'
+import { ownerOfPage, toggleWhereItLives } from '../workspace/across'
 import type { PageDoc, TaskStatus } from '../format/pageDoc'
 import { Inline, Links } from './Inline'
 import type { LinkWorld } from './Inline'
@@ -18,7 +21,7 @@ import { rowMetaParts } from '../format/rowMeta'
 import type { RowMetaContext } from '../format/rowMeta'
 import { parseEventLine } from '../format/eventLine'
 import { hasEnded, localSecondsOf, parseEvent } from '../calendar/event'
-import { isShared, metaTaskOf, viewContext } from '../workspace/rowFacts'
+import { isShared, metaTaskOf, viewContext, workspaceVaries } from '../workspace/rowFacts'
 import type { TaskBlock } from '../workspace/workspace'
 import { ancestors, lineOf, linkName, nameOf, parentOf, rawTitle, taskPageOf } from '../workspace/names'
 import { isTextBlock, withBlockAdded, withBlockDeleted, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from '../workspace/edits'
@@ -50,6 +53,9 @@ export function WorkspaceView({ live, me, owner }: { live: LiveWorkspace; me?: s
   const openRoute = useCallback((id: string) => openIn(space, id), [openIn, space])
 
   useEffect(() => { void live.ensure() }, [live])
+
+  // Every added workspace, for what gathers across them (a smart list); this one alone without a host.
+  const host = useWorkspacesMaybe()
 
   const edit = live.edit
   const apply = live.apply
@@ -101,6 +107,38 @@ export function WorkspaceView({ live, me, owner }: { live: LiveWorkspace; me?: s
     if (line) openRoute(line.page.id)
   }, [openRoute, apply])
 
+  /** Opens [id] in workspace [key]: this one's way here, the same steps in another (`Shell.goIn`). */
+  const goIn = useCallback((key: string, id: string) => {
+    if (key === space) { go(id); return }
+    const l = host?.live(key)
+    const w = l?.ws
+    if (!l || !w || w.pages.has(id)) { openIn(key, id); return }
+    const fresh = taskPageOf(w, id)
+    if (fresh) { l.apply(fresh); openIn(key, id); return }
+    const line = lineOf(w, id)
+    openIn(key, line ? line.page.id : id)
+  }, [space, go, host, openIn])
+
+  /**
+   * The workspace a page is in: this one's own first, else whichever added workspace holds it. Page
+   * ids are random per page, so between workspaces they do not collide (`worldOf` rests on the
+   * same). Only a gathered view's rows ever name another workspace's page.
+   */
+  const ownerOf = useCallback((pageId: string): string | null => {
+    if (!host) return space
+    return ownerOfPage(host.spaces.map((s) => ({ key: s.key, ws: s.key === space ? wsRef.current : host.live(s.key)?.ws ?? null })), space, pageId)
+  }, [space, host])
+  /** An edit to [pageId], in the workspace that holds it — so a row from another acts there. */
+  const editAnywhere = useCallback((pageId: string, change: (doc: PageDoc) => PageDoc, message: string): Promise<void> => {
+    const key = ownerOf(pageId)
+    if (!key || key === space) return edit(pageId, change, message)
+    return host?.live(key)?.edit(pageId, change, message) ?? Promise.resolve()
+  }, [ownerOf, space, edit, host])
+  const wsOfPage = useCallback((pageId: string): Workspace | null => {
+    const key = ownerOf(pageId)
+    return !key || key === space ? wsRef.current : host?.live(key)?.ws ?? null
+  }, [ownerOf, space, host])
+
   const routeId = route.ws === space ? route.id : null
   const links: LinkWorld = useMemo(() => ({
     name: (id) => (ws ? linkName(ws, id) : null),
@@ -137,10 +175,22 @@ export function WorkspaceView({ live, me, owner }: { live: LiveWorkspace; me?: s
   if (!ws) return <main className="empty"><p className="mono">Reading {space}…</p></main>
 
   const reading: Reading = { me, workspaceId: isShared(ws, me, owner) ? space : '' }
+  const across: Across = host
+    ? {
+        sources: host.spaces.map((s) => ({ key: s.key, ws: s.key === space ? ws : host.live(s.key)?.ws ?? null })),
+        info: (key) => {
+          const s = host.spaces.find((x) => x.key === key)
+          const w = key === space ? ws : host.live(key)?.ws
+          return { name: s?.name || w?.name || key.split('/').pop() || key, color: s?.color, owner: s?.owner }
+        },
+        live: (key) => host.live(key),
+        open: goIn,
+      }
+    : { sources: [{ key: space, ws }], info: () => ({ name: ws.name, owner }), live: (key) => (key === space ? live : null), open: goIn }
 
   return (
     <Links.Provider value={links}>
-      <ScheduleHost ws={ws} apply={edit}>
+      <ScheduleHost ws={ws} wsOf={wsOfPage} apply={editAnywhere}>
         <main className="page" key={open?.id ?? 'none'}>
           <div className={reducedMotion() ? 'page-body' : 'page-body page-in'}>
             {error && <p className="error banner">{error}</p>}
@@ -155,12 +205,12 @@ export function WorkspaceView({ live, me, owner }: { live: LiveWorkspace; me?: s
                 onRename={(t) => { void rename(open, t) }}
                 glyph={glyphOf(ws, open, actions)}
               >
-                <Progress ws={ws} page={open} />
+                <Progress ws={ws} page={open} sources={across.sources} />
                 <TaskPills ws={ws} page={open} />
               </PageHeader>
             )}
             {open && open.doc.type === 'smart_list' ? (
-              <SmartListBody ws={ws} page={open} actions={actions} onOpen={go} reading={reading} />
+              <SmartListBody ws={ws} page={open} across={across} me={me} />
             ) : open ? (
               <PageBody ws={ws} page={open} actions={actions} onOpen={go} reading={reading} />
             ) : null}
@@ -211,9 +261,9 @@ function glyphOf(ws: Workspace, page: LoadedPage, actions: Actions) {
   }
 }
 
-function Progress({ ws, page }: { ws: Workspace; page: LoadedPage }) {
+function Progress({ ws, page, sources }: { ws: Workspace; page: LoadedPage; sources: Source[] }) {
   if (page.doc.type === 'smart_list') {
-    return <p className="mono">{resolveSmartList(ws, page.id, new Date()).candidates.length} matching</p>
+    return <p className="mono">{resolveSmartList(ws, page.id, new Date(), sources).candidates.length} matching</p>
   }
   const tasks = tasksOf(page)
   if (tasks.length === 0 || page.doc.type !== 'list') return null
@@ -229,6 +279,16 @@ function Progress({ ws, page }: { ws: Workspace; page: LoadedPage }) {
 /** Who is reading, and whether others could have had a task here. */
 interface Reading { me: string | undefined; workspaceId: string }
 
+/** Every added workspace, as a view that gathers across them reads and writes them. */
+interface Across {
+  sources: Source[]
+  /** A workspace's name, hue (a palette name) and repository owner. */
+  info: (key: string) => { name: string; color?: string; owner?: string }
+  live: (key: string) => LiveWorkspace | null
+  /** Opens a page or task in its own workspace. */
+  open: (key: string, id: string) => void
+}
+
 /** The list a page belongs to: itself if it is one, else the nearest list above it. */
 export function listOf(ws: Workspace, pageId: string): LoadedPage | undefined {
   let p = ws.pages.get(pageId)
@@ -239,14 +299,20 @@ export function listOf(ws: Workspace, pageId: string): LoadedPage | undefined {
   return undefined
 }
 
-/** A task line's meta line, read in `context`. */
-function metaOf(ws: Workspace, task: TaskBlock, pageId: string, reading: Reading, context: RowMetaContext) {
+/**
+ * A task line's meta line, read in `context`, from the workspace the task is in ([ws]: its lists,
+ * its labels' colours). Given [where], the row is read among several workspaces' and says which is
+ * its own: the list's dot and name wear that workspace's hue (`WhereMark`), and the part names it.
+ */
+function metaOf(ws: Workspace, task: TaskBlock, pageId: string, reading: Reading, context: RowMetaContext, where?: { name: string; color?: string }) {
   const list = listOf(ws, pageId)
-  return rowMetaParts(metaTaskOf(task, {
+  const tinted = !!where?.color
+  const parts = rowMetaParts(metaTaskOf(task, {
     list: list ? nameOf(ws, list) : undefined,
-    listColour: list?.doc.unknownKeys.color,
+    listColour: tinted ? where!.color : list?.doc.unknownKeys.color,
     workspaceId: reading.workspaceId,
   }, ws.labels), context)
+  return where ? parts.map((p) => (p.role === 'list' ? { ...p, workspace: where.name } : p)) : parts
 }
 
 /** A task line has a page worth opening when its child page holds anything. */
@@ -654,64 +720,119 @@ function EditableTitle({ taskId, text, done, onCommit }: {
 }
 
 /**
- * A smart list, which has no contents of its own — it has a rule, and these are what match it now.
+ * A smart list, which has no contents of its own — it has a rule, and these are what match it now,
+ * gathered from **every added workspace** (`resolveSmartList`), as the phone's one Today is.
  *
- * Ticking one writes to the page the task actually lives on, not to this one. A ticked task stops
- * matching a "not done" rule at once; it is held where it was, struck, for the same linger a list
- * gives it, then leaves — rather than vanishing from under the pointer that ticked it.
+ * Every row acts where it lives: ticking one, opening it, scheduling it, labelling it or starting a
+ * focus on it writes to the page the task actually sits on, in that task's own workspace — not to
+ * this page, and not to the workspace this list's file is in. Its chips and tags are its own
+ * workspace's, and when the workspace tells rows apart, its list wears that workspace's hue.
+ *
+ * A ticked task stops matching a "not done" rule at once; it is held where it was, struck, for the
+ * same linger a list gives it, then leaves — rather than vanishing from under the pointer that
+ * ticked it.
  */
-function SmartListBody({ ws, page, actions, onOpen, reading }: {
-  reading: Reading
+function SmartListBody({ ws, page, across, me }: {
   ws: Workspace
   page: LoadedPage
-  actions: Actions
-  onOpen: (id: string) => void
+  across: Across
+  me: string | undefined
 }) {
   const now = new Date()
-  const { candidates, completed, unsupported, ruleFound } = resolveSmartList(ws, page.id, now)
-  const context = viewContext(ws.smartLists.get(page.id)?.filter ?? null, { now, me: reading.me })
-  /** Rows ticked here, by task id, with where they stood. */
-  const [held, setHeld] = useState<Map<string, { pageId: string; at: number; leaving: boolean }>>(new Map())
-  const order = useRef<string[]>([])
-  useLayoutEffect(() => { order.current = shown.map((c) => c.task.id) })
+  const { sources } = across
+  const { candidates, completed, unsupported, ruleFound, absent } = resolveSmartList(ws, page.id, now, sources)
+  const rule = ws.smartLists.get(page.id)?.filter ?? null
+  const context = viewContext(rule, { now, me })
+  // The phone's gate: more than one workspace open, and the rule not fencing every row into one.
+  const varies = workspaceVaries(rule, sources.length)
+  const wsIn = (key: string): Workspace | null => sources.find((s) => s.key === key)?.ws ?? null
+  const spaceOf = (c: Candidate) => c.place?.key ?? across.sources[0]?.key ?? ''
+  const rowKey = (space: string, id: string) => `${space}\u0000${id}`
 
-  const rows = candidates.map((c) => ({ ...c }))
-  for (const [id, h] of held) {
-    if (rows.some((r) => r.task.id === id)) continue
-    const home = ws.pages.get(h.pageId)
+  /** Rows ticked here, by workspace and task id, with where they stood. */
+  const [held, setHeld] = useState<Map<string, { space: string; pageId: string; at: number; leaving: boolean }>>(new Map())
+  const order = useRef<string[]>([])
+  useLayoutEffect(() => { order.current = shown.map((c) => rowKey(spaceOf(c), c.task.id)) })
+
+  const rows: Candidate[] = candidates.map((c) => ({ ...c }))
+  for (const [key, h] of held) {
+    if (rows.some((r) => rowKey(spaceOf(r), r.task.id) === key)) continue
+    const id = key.slice(h.space.length + 1)
+    const home = wsIn(h.space)?.pages.get(h.pageId)
     const task = home?.doc.blocks.find((b): b is TaskBlock => b.kind === 'task' && b.id === id)
-    if (task) rows.splice(Math.min(h.at, rows.length), 0, { task, pageId: h.pageId, ordinal: -1 })
+    if (task) rows.splice(Math.min(h.at, rows.length), 0, { task, pageId: h.pageId, ordinal: -1, place: { key: h.space, slug: h.space } })
   }
+  const isHeld = (c: Candidate) => held.has(rowKey(spaceOf(c), c.task.id))
   // Open first, then what is finished, folded under DONE as a list folds it (`SmartListScreen`): a
   // row ticked here is held where it was for the linger, then goes down.
-  const shown = rows.filter((r) => r.task.status !== 'done' || held.has(r.task.id))
+  const shown = rows.filter((r) => r.task.status !== 'done' || isHeld(r))
   const finished = [
-    ...rows.filter((r) => r.task.status === 'done' && !held.has(r.task.id)),
-    ...completed.filter((c) => !held.has(c.task.id) && !rows.some((r) => r.task.id === c.task.id)),
+    ...rows.filter((r) => r.task.status === 'done' && !isHeld(r)),
+    ...completed.filter((c) => !isHeld(c) && !rows.some((r) => spaceOf(r) === spaceOf(c) && r.task.id === c.task.id)),
   ]
   const [doneOpen, setDoneOpen] = useState(false)
-  const sched = useSchedule()
 
-  const tick = (task: TaskBlock, pageId: string) => {
-    const home = ws.pages.get(pageId)
-    const index = home?.doc.blocks.indexOf(task) ?? -1
-    if (!home || index < 0) return
-    const to = task.status === 'done' ? 'open' : 'done'
-    if (to === 'done') {
-      const at = order.current.indexOf(task.id)
-      setHeld((h) => new Map(h).set(task.id, { pageId, at: at < 0 ? 0 : at, leaving: false }))
-      const away = reducedMotion() ? 0 : LEAVE_MS
-      window.setTimeout(() => setHeld((h) => {
-        const e = h.get(task.id); if (!e) return h
-        return new Map(h).set(task.id, { ...e, leaving: true })
-      }), LINGER_MS)
-      window.setTimeout(() => setHeld((h) => { const n = new Map(h); n.delete(task.id); return n }), LINGER_MS + away)
-    } else {
-      setHeld((h) => { const n = new Map(h); n.delete(task.id); return n })
+  // "You" is said only where others could have had the task: asked of each row's own workspace.
+  const sharedIn = new Map<string, string>()
+  const readingFor = (key: string): Reading => {
+    if (!sharedIn.has(key)) {
+      const w = wsIn(key)
+      sharedIn.set(key, w && isShared(w, me, across.info(key).owner) ? key : '')
     }
-    void actions.toggle(pageId, index, to)
+    return { me, workspaceId: sharedIn.get(key)! }
   }
 
+  const tick = (task: TaskBlock, space: string, pageId: string) => {
+    const to = task.status === 'done' ? 'open' : 'done'
+    const write = toggleWhereItLives(across.live, space, pageId, task, to, new Date(), deviceId())
+    if (!write) return
+    void write.catch(() => {})
+    const key = rowKey(space, task.id)
+    if (to === 'done') {
+      const at = order.current.indexOf(key)
+      setHeld((h) => new Map(h).set(key, { space, pageId, at: at < 0 ? 0 : at, leaving: false }))
+      const away = reducedMotion() ? 0 : LEAVE_MS
+      window.setTimeout(() => setHeld((h) => {
+        const e = h.get(key); if (!e) return h
+        return new Map(h).set(key, { ...e, leaving: true })
+      }), LINGER_MS)
+      window.setTimeout(() => setHeld((h) => { const n = new Map(h); n.delete(key); return n }), LINGER_MS + away)
+    } else {
+      setHeld((h) => { const n = new Map(h); n.delete(key); return n })
+    }
+  }
+
+  const sched = useSchedule()
+  const row = (c: Candidate, i: number) => {
+    const { task, pageId } = c
+    const space = spaceOf(c)
+    const home = wsIn(space) ?? ws
+    const info = across.info(space)
+    const meta = metaOf(home, task, pageId, readingFor(space), context, varies ? info : undefined)
+    return (
+      <TaskRow
+        key={rowKey(space, task.id || String(i))}
+        taskId={task.id}
+        rowProps={{
+          ...scheduleRowHandlers(sched, { pageId, index: home.pages.get(pageId)?.doc.blocks.indexOf(task) ?? -1, taskId: task.id }),
+          ...(held.get(rowKey(space, task.id))?.leaving ? { className: 'leaving' } : {}),
+        }}
+        status={task.status}
+        priority={task.priority}
+        toggleLabel={task.status === 'done' ? `Reopen ${task.title}` : `Complete ${task.title}`}
+        onToggle={() => tick(task, space, pageId)}
+        title={
+          <span className={task.status === 'done' ? 'title struck' : 'title'}>
+            {task.title ? <Inline text={task.title} emphasis={false} /> : <span className="untitled">Untitled</span>}
+          </span>
+        }
+        meta={meta}
+        opens={!!task.id}
+        quietOpen={!opens(home, task)}
+        onOpen={task.id ? () => across.open(space, task.id) : undefined}
+      />
+    )
+  }
   return (
     <>
       {!ruleFound && (
@@ -726,9 +847,10 @@ function SmartListBody({ ws, page, actions, onOpen, reading }: {
           be missing tasks the phone would show. Shown short rather than shown wrong.
         </p>
       )}
+      {absent.map((note) => <p key={note} className="warn banner">{note}</p>)}
 
       <div className="blocks">
-        {shown.map(({ task, pageId }, i) => row(task, pageId, i))}
+        {shown.map(row)}
         {ruleFound && shown.length === 0 && finished.length === 0 && (
           <p className="prose">Nothing matches this rule right now.</p>
         )}
@@ -736,37 +858,11 @@ function SmartListBody({ ws, page, actions, onOpen, reading }: {
       </div>
       {finished.length > 0 && (
         <DoneSection count={finished.length} open={doneOpen} onToggle={() => setDoneOpen((o) => !o)}>
-          {finished.map(({ task, pageId }, i) => row(task, pageId, i))}
+          {finished.map(row)}
         </DoneSection>
       )}
     </>
   )
-
-  function row(task: TaskBlock, pageId: string, i: number) {
-    return (
-          <TaskRow
-            key={task.id || i}
-            taskId={task.id}
-            rowProps={{
-              ...scheduleRowHandlers(sched, { pageId, index: ws.pages.get(pageId)?.doc.blocks.indexOf(task) ?? -1, taskId: task.id }),
-              ...(held.get(task.id)?.leaving ? { className: 'leaving' } : {}),
-            }}
-            status={task.status}
-            priority={task.priority}
-            toggleLabel={task.status === 'done' ? `Reopen ${task.title}` : `Complete ${task.title}`}
-            onToggle={() => tick(task, pageId)}
-            title={
-              <span className={task.status === 'done' ? 'title struck' : 'title'}>
-                {task.title ? <Inline text={task.title} emphasis={false} /> : <span className="untitled">Untitled</span>}
-              </span>
-            }
-            meta={metaOf(ws, task, pageId, reading, context)}
-            opens={!!task.id}
-            quietOpen={!opens(ws, task)}
-            onOpen={task.id ? () => onOpen(task.id) : undefined}
-          />
-    )
-  }
 }
 
 /** The settled half of a list: "Done · N", collapsed until asked for (`DoneSectionHeader`). */
@@ -784,10 +880,10 @@ function DoneSection({ count, open, onToggle, children }: { count: number; open:
   )
 }
 
-/** Open tasks in a list; matches in a smart list. */
-export function countOf(ws: Workspace, p: LoadedPage): number {
+/** Open tasks in a list; matches in a smart list, across [sources] when given (every workspace). */
+export function countOf(ws: Workspace, p: LoadedPage, sources?: Source[]): number {
   if (p.doc.type === 'smart_list') {
-    return resolveSmartList(ws, p.id, new Date()).candidates.filter((c) => c.task.status !== 'done').length
+    return resolveSmartList(ws, p.id, new Date(), sources).candidates.filter((c) => c.task.status !== 'done').length
   }
   return tasksOf(p).filter((t) => t.task.status !== 'done').length
 }

@@ -26,7 +26,16 @@ export interface Candidate {
   pageId: string
   /** Position in the whole workspace, for the stable order `created` falls back to. */
   ordinal: number
+  /**
+   * The workspace the line was read from, when the caller gathers across several: its key here
+   * and its portable name, GitHub's `owner/name`. Absent, an `in_workspace` clause cannot be
+   * answered and is reported as such.
+   */
+  place?: Place
 }
+
+/** Where a candidate came from: this laptop's key for the workspace, and its portable slug. */
+export interface Place { key: string; slug?: string }
 
 export interface Match {
   matched: boolean
@@ -62,12 +71,24 @@ function run(f: Filter, c: Candidate, clock: Clock, un: string[]): boolean {
     case 'type': return f.value === 'task'
     case 'has_label': return c.task.labels.some((l) => labelIdFor(l) === f.labelId)
     case 'in_workspace':
-      // Answerable, but only by a caller that knows which repository this page came from. The view
-      // loads one workspace at a time, so a rule that names one is a rule about somewhere else.
-      un.push('in_workspace')
-      return false
+      // Answerable only by a caller that knows which repository this line came from.
+      if (!c.place) { un.push('in_workspace'); return false }
+      return inWorkspace(f, c.place)
     case 'prop': return prop(f, c, clock, un)
   }
+}
+
+/**
+ * `Filter.inPlaces` and the column, in one: the clause's id is the phone's own name for the repo,
+ * random per device, so it is never this laptop's — the slug (`owner/name`) is the name that is the
+ * same everywhere, and is what is matched, case aside, as GitHub does. A clause with no slug can
+ * only match a workspace this laptop happens to key by that id; otherwise it matches nothing,
+ * which `absentWorkspaces` says out loud.
+ */
+export function inWorkspace(f: { workspaceId: string; slug?: string | null }, place: Place): boolean {
+  const here = (place.slug ?? place.key).toLowerCase()
+  if (f.slug && f.slug.trim()) return f.slug.trim().toLowerCase() === here
+  return f.workspaceId !== '' && f.workspaceId === place.key
 }
 
 function prop(
@@ -162,9 +183,12 @@ function numeric(a: number, b: number, op: Op, un: string[]): boolean {
  * therefore the same answer most of the time. Said out loud here rather than silently approximated.
  */
 export function sortMatches(list: Candidate[], sort: SortSpec[], clock: Clock): Candidate[] {
-  if (sort.length === 0) return list
   const out = [...list]
   out.sort((x, y) => {
+    // Started first, always, before whatever the list sorts by (`FilterCompiler`'s
+    // `in_progress DESC`): a task you are in the middle of outranks one you have not opened.
+    const started = Number(y.task.status === 'in_progress') - Number(x.task.status === 'in_progress')
+    if (started !== 0) return started
     for (const s of sort) {
       const cmp = compareBy(x, y, s, clock)
       if (cmp !== 0) return s.desc ? -cmp : cmp

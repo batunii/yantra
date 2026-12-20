@@ -124,6 +124,11 @@
 .meta-sep, .meta-more { color: color-mix(in srgb, var(--text-dim) 55%, transparent); }
 .meta-more { color: var(--text-dim); }
 .meta-list { color: var(--text-secondary); }
+/* A list read in a view over several workspaces: its name in its workspace's ink, W600 (whereInk). */
+.meta-list.where[style] {
+  font-weight: 600;
+  color: light-dark(color-mix(in srgb, var(--hue-l) 65%, #000), color-mix(in srgb, var(--hue-d) 55%, #fff));
+}
 .meta-dot {
   display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 1px 0;
   vertical-align: middle; background: var(--text-dim);
@@ -398,3 +403,9 @@ button.event-row:hover { background: var(--surface); }
   .progress-bar span, .tick .glyph { transition: none; }
 }
 .page-tail { min-height: 56px; cursor: text; }
+
+/* Read aloud, not drawn. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
