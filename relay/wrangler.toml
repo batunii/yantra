@@ -1,9 +1,9 @@
 # The Yantra relay: a pairing mailbox and a CORS shim for GitHub's sign-in endpoints.
 # See docs/laptop-strategy.md, "The relay", for what it does and what it deliberately never does.
 #
-# Deploys to https://yantra-relay.<your-subdomain>.workers.dev on Cloudflare's free plan.
+# Deploys to https://yantra.<your-subdomain>.workers.dev on Cloudflare's free plan.
 
-name = "yantra-relay"
+name = "yantra"
 main = "src/index.ts"
 compatibility_date = "2025-12-01"
 

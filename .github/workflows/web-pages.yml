@@ -3,7 +3,7 @@
 # One-time setup, by hand (docs/laptop-strategy.md, "Deploying"):
 #   1. Settings → Pages → Source: "GitHub Actions".
 #   2. Settings → Secrets and variables → Actions → Variables → New repository variable:
-#        YANTRA_RELAY_URL = https://yantra-relay.<your-subdomain>.workers.dev
+#        YANTRA_RELAY_URL = https://yantra.<your-subdomain>.workers.dev
 #      Without it the site builds with no relay, and offers only the pasted-token sign-in.
 #
 # Nothing secret is used here: the relay URL is public, and the app holds no keys.

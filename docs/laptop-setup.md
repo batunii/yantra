@@ -7,7 +7,7 @@ Nothing has been deployed. Why each piece exists: `docs/laptop-strategy.md`.
 What you end up with:
 
 - **The site** at `https://batunii.github.io/yantra/`, served by GitHub Pages for free.
-- **The relay** at `https://yantra-relay.<your-subdomain>.workers.dev`, on Cloudflare Workers' free
+- **The relay** at `https://yantra.<your-subdomain>.workers.dev`, on Cloudflare Workers' free
   plan. It only passes the pairing hand-off between laptop and phone, plus GitHub's sign-in calls,
   which browsers can't make directly. It stores nothing and logs nothing.
 
@@ -35,7 +35,7 @@ skip this step.
 
 1. Sign up at <https://dash.cloudflare.com/sign-up> (free).
 2. Open **Workers & Pages** once and choose your `workers.dev` subdomain, for example `batunii`. That
-   makes the relay `https://yantra-relay.batunii.workers.dev`.
+   makes the relay `https://yantra.batunii.workers.dev`.
 3. Turn on two-factor sign-in (**My Profile → Authentication**). Whoever controls this account
    controls the relay, and sign-in tokens pass through the relay.
 
@@ -64,10 +64,17 @@ CLOUDFLARE_API_TOKEN=<the token> npx wrangler deploy
 
 Delete the token afterwards if you won't deploy from there again.
 
+*Or from Cloudflare's dashboard, building straight from GitHub* (**Workers & Pages → Create →
+Import a repository → batunii/yantra**): project name **`yantra`** (it must match `name` in
+`relay/wrangler.toml`), build command empty, deploy command `npx wrangler deploy`, and under
+**Advanced settings** the path **`relay`**. It builds from `main` unless you pick
+`feature/week-on-a-page` there (or later under the Worker's **Settings → Build → Branch control**).
+This route redeploys the relay whenever its code changes on that branch.
+
 ## 4. Check the relay
 
 ```bash
-RELAY=https://yantra-relay.<your-subdomain>.workers.dev
+RELAY=https://yantra.<your-subdomain>.workers.dev
 curl -si -X OPTIONS -H "Origin: https://batunii.github.io" \
   -H "Access-Control-Request-Method: GET" "$RELAY/v1/pair/AAAAAAAAAAAAAAAAAAAAAA" | head -5
 ```

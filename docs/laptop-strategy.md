@@ -126,15 +126,15 @@ The step-by-step checklist, with exact commands, is `docs/laptop-setup.md`.
    cd relay
    npm ci
    npx wrangler login        # opens the browser once
-   npx wrangler deploy       # prints https://yantra-relay.<subdomain>.workers.dev
+   npx wrangler deploy       # prints https://yantra.<subdomain>.workers.dev
    ```
    If the web app will live on another origin (a custom domain), put it in `ALLOWED_ORIGINS` in
    `wrangler.toml` first. Check it:
-   `curl -i -X OPTIONS -H "Origin: https://batunii.github.io" https://yantra-relay.<subdomain>.workers.dev/v1/pair/AAAAAAAAAAAAAAAAAAAAAA`
+   `curl -i -X OPTIONS -H "Origin: https://batunii.github.io" https://yantra.<subdomain>.workers.dev/v1/pair/AAAAAAAAAAAAAAAAAAAAAA`
    should answer `204` with `access-control-allow-origin: https://batunii.github.io`.
 3. **Tell the web build where the relay is.** On GitHub: the repository → *Settings → Secrets and
    variables → Actions → Variables → New repository variable*: `YANTRA_RELAY_URL` =
-   `https://yantra-relay.<subdomain>.workers.dev`.
+   `https://yantra.<subdomain>.workers.dev`.
 4. **Enable Pages.** *Settings → Pages → Build and deployment → Source: GitHub Actions.*
 5. **The address.** Pages serves a repository at `https://batunii.github.io/<repo name>/`, and this
    repository is `YANTRA`, so it would be `/YANTRA/`. For `batunii.github.io/yantra`, rename the
