@@ -239,3 +239,10 @@
   border-radius: 1px; background: var(--text-muted); opacity: 0; transition: opacity 120ms ease;
 }
 .cal-block:hover .cal-block-foot::after { opacity: 0.8; }
+
+/* A block's menu (CalendarView's BlockMenu): what it is, then what you can do to it. */
+.cal-menu { min-width: 220px; max-width: 300px; }
+.cal-menu-title {
+  margin: 0 10px 6px; font-size: 15px; font-weight: 700; letter-spacing: -0.2px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

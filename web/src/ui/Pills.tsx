@@ -6,6 +6,10 @@ import { deadlineWords, dueWords } from '../schedule/words'
 import type { PillTone } from '../schedule/words'
 import { useSchedule } from './ScheduleHost'
 import type { ScheduleView } from './ScheduleHost'
+import { withoutLabel } from '../schedule/labels'
+import { defaultLabelColour } from '../workspace/rowFacts'
+import type { Workspace } from '../workspace/workspace'
+import { hue } from './TaskRow'
 import './schedule.css'
 
 /**
@@ -16,9 +20,11 @@ import './schedule.css'
  * one gone past in crimson, a deadline on its day in amber, High priority crimson, Medium amber.
  * Unset, it is an offer — "+ Due" — in the quiet ink on the raised fill, findable without competing.
  */
-export function Pill({ mark, tone = 'plain', ghost = false, onClick, children, label, title }: {
+export function Pill({ mark, tone = 'plain', ghost = false, hue: tint, onClick, children, label, title }: {
   mark?: MarkName
   tone?: PillTone | 'high' | 'medium'
+  /** A label's stored colour: the pill wears that label's wash, words and mark (`chipStyleFor`). */
+  hue?: number
   /** An offer rather than a fact: "+ Deadline". */
   ghost?: boolean
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
@@ -26,9 +32,9 @@ export function Pill({ mark, tone = 'plain', ghost = false, onClick, children, l
   label?: string
   title?: string
 }) {
-  const cls = ['pill', ghost ? 'ghost' : `tone-${tone}`].join(' ')
+  const cls = ['pill', ghost ? 'ghost' : tint !== undefined ? 'tone-label' : `tone-${tone}`].join(' ')
   return (
-    <button type="button" className={cls} onClick={onClick} aria-label={label} title={title}>
+    <button type="button" className={cls} style={tint !== undefined ? hue(tint) : undefined} onClick={onClick} aria-label={label} title={title}>
       {mark && <Mark name={mark} />}
       <span>{children}</span>
     </button>
@@ -39,7 +45,7 @@ export function Pill({ mark, tone = 'plain', ghost = false, onClick, children, l
  * A task page's properties, in the phone's order (`PropertyRow`): what the task has first — Priority,
  * Due, Deadline, its assignee — then the offers for what it could have.
  */
-export function PropertyPills({ task, taskRef }: { task: TaskBlock; taskRef: TaskRef }) {
+export function PropertyPills({ task, taskRef, ws }: { task: TaskBlock; taskRef: TaskRef; ws?: Workspace }) {
   const api = useSchedule()
   if (!api) return null
   const { today } = captureClock()
@@ -74,6 +80,20 @@ export function PropertyPills({ task, taskRef }: { task: TaskBlock; taskRef: Tas
     )
   } else unset.push(<Pill key="deadline" ghost onClick={open('deadline')}>+ Deadline</Pill>)
 
+  // A label is a fact about the task exactly as a due date is, so it follows what is set and comes
+  // before the offers (`PropertyRow`). A click takes it off, as a tap does on the phone.
+  task.labels.forEach((name) => {
+    set.push(
+      <Pill
+        key={'label:' + name} mark="label" hue={ws?.labels?.get(name.trim().toLowerCase()) ?? defaultLabelColour(name)}
+        onClick={() => { void api.patch(taskRef, withoutLabel(name), `Unlabel ${task.title}`) }}
+        title={`Remove #${name}`} label={`${name}, remove label`}
+      >
+        {name}
+      </Pill>,
+    )
+  })
+
   // Shown, not edited here: the phone assigns from the repository's roster, which the laptop does
   // not fetch yet. Clicking it does nothing rather than offering a list that would be guessed.
   if (task.assignee) {
@@ -84,6 +104,8 @@ export function PropertyPills({ task, taskRef }: { task: TaskBlock; taskRef: Tas
       </span>,
     )
   }
+
+  unset.push(<Pill key="label" ghost onClick={open('label')} title="Add a label">+ Label</Pill>)
 
   return <div className="pills" aria-label="Properties">{set}{unset}</div>
 }
@@ -99,7 +121,7 @@ export function priorityDot(name: string): string {
 
 export type MarkName =
   | 'calendar' | 'alarm' | 'clock' | 'deadline' | 'priority' | 'person' | 'close' | 'back' | 'forward'
-  | 'tick' | 'length'
+  | 'tick' | 'length' | 'label'
 
 /** The small marks the pills and editors carry, drawn in the row's own stroke (1.3 on 12). */
 export function Mark({ name }: { name: MarkName }) {
@@ -135,6 +157,10 @@ export function Mark({ name }: { name: MarkName }) {
       break
     case 'tick':
       body = <path d="M2.5 6.2 L5 8.6 L9.5 3.4" {...p} />
+      break
+    case 'label':
+      // YantraMark.Label, from its 28 grid: a tag with its hole.
+      body = <><path d="M6 2.15 H9.85 V6 L5.15 10.7 L1.3 6.85 Z" {...p} /><circle cx="8.15" cy="3.85" r="0.65" fill="currentColor" /></>
       break
     case 'length':
       body = <path d="M1.5 6 H10.5 M1.5 3.5 V8.5 M10.5 3.5 V8.5" {...p} />

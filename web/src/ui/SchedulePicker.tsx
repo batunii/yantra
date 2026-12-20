@@ -13,6 +13,8 @@ import type { TaskBlock, When } from '../schedule/schedule'
 import { lengthWord, reminderWord, uses24h } from '../schedule/words'
 import { Mark, priorityDot } from './Pills'
 import type { ScheduleView } from './ScheduleHost'
+import { labelKey, labelWord } from '../schedule/labels'
+import { SWATCHES, defaultLabelColour } from '../workspace/rowFacts'
 
 /**
  * The editors behind the pills — the phone's Due sheet, Deadline sheet and priority menu, made for a
@@ -467,4 +469,64 @@ export function RowMenu({ task, onDue, onPriority, onMore }: {
       </div>
     </div>
   )
+}
+
+/**
+ * Adding a label — `LabelPickerDialog`: search the labels there are, or type a new name and make it.
+ * A label already on the task is not offered; typing its name says so rather than showing nothing.
+ * Enter takes the first thing offered. The label's colour is the registry's, or the palette's seed
+ * for its name, as the phone gives a new one; recolouring and deleting labels stay on the phone.
+ */
+export function LabelPicker({ all, attached, colours, onPick }: {
+  all: string[]
+  attached: string[]
+  colours?: Map<string, number>
+  onPick: (name: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const word = labelWord(query)
+  const on = new Set(attached.map(labelKey))
+  const matches = all.filter((n) => !on.has(labelKey(n)) && n.toLowerCase().includes(word.toLowerCase()))
+  const exact = word !== '' && all.some((n) => labelKey(n) === labelKey(word))
+  const alreadyOn = exact && on.has(labelKey(word))
+  const create = word !== '' && !exact
+  const first = matches[0] ?? (create ? word : undefined)
+  return (
+    <div className="sched-editor sched-labels">
+      <p className="sched-title">Add label</p>
+      <label className="sched-type">
+        <input
+          data-autofocus
+          value={query}
+          placeholder="Search or create…"
+          aria-label="Search or create a label"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && first) { e.preventDefault(); onPick(first) } }}
+        />
+      </label>
+      <div className="sched-menu flat" role="menu" aria-label="Labels">
+        {matches.map((n) => (
+          <button type="button" key={n} role="menuitem" className="sched-item" onClick={() => onPick(n)}>
+            <span className="sched-dot" style={{ background: dotOf(n, colours) }} />
+            <span>{n}</span>
+          </button>
+        ))}
+        {alreadyOn && <p className="sched-note">"{word}" is already on this task</p>}
+        {create && (
+          <button type="button" role="menuitem" className="sched-item strong" onClick={() => onPick(word)}>
+            <span className="sched-dot" style={{ background: dotOf(word, colours) }} />
+            <span>Create "{word}"</span>
+          </button>
+        )}
+        {all.length === 0 && word === '' && <p className="sched-note">No labels yet. Type a name to make one.</p>}
+      </div>
+    </div>
+  )
+}
+
+function dotOf(name: string, colours?: Map<string, number>): string {
+  const stored = colours?.get(labelKey(name)) ?? defaultLabelColour(name)
+  const s = SWATCHES.find((x) => x.light === stored || x.dark === stored)
+  const css = (v: number) => '#' + (v & 0xFFFFFF).toString(16).padStart(6, '0')
+  return `light-dark(${css(s ? s.light : stored)}, ${css(s ? s.dark : stored)})`
 }

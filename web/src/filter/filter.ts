@@ -79,3 +79,41 @@ export function parseSmartList(text: string): SmartListDef {
 export function labelIdFor(name: string): string {
   return ':label:' + name
 }
+
+/**
+ * A rule's finished half — `completedVariant` (Filter.kt): the rule with its "not done" clause
+ * flipped, so a view like Today ("due today and not done") can show under DONE what was done of it.
+ * Null when the rule has no such clause (it already admits finished tasks, which then fold under
+ * DONE by themselves) or asks for started tasks (finishing one stops it being started, so the set
+ * could never hold anything).
+ */
+export function completedVariant(filter: Filter): Filter | null {
+  return !hasDoneClause(filter) || asksForStarted(filter) ? null : flipDone(filter)
+}
+
+function asksForStarted(f: Filter): boolean {
+  switch (f.kind) {
+    case 'in_progress': return f.value
+    case 'all': case 'any': return f.filters.some(asksForStarted)
+    default: return false
+  }
+}
+
+function hasDoneClause(f: Filter): boolean {
+  switch (f.kind) {
+    case 'done': return !f.value
+    case 'all': case 'any': return f.filters.some(hasDoneClause)
+    case 'not': return hasDoneClause(f.filter)
+    default: return false
+  }
+}
+
+function flipDone(f: Filter): Filter {
+  switch (f.kind) {
+    case 'done': return { kind: 'done', value: !f.value }
+    case 'all': return { kind: 'all', filters: f.filters.map(flipDone) }
+    case 'any': return { kind: 'any', filters: f.filters.map(flipDone) }
+    case 'not': return { kind: 'not', filter: flipDone(f.filter) }
+    default: return f
+  }
+}

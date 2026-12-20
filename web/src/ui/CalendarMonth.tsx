@@ -4,6 +4,8 @@ import { clock } from '../format/rowMeta'
 import type { DayItem, TaskItem, TaskRef } from '../calendar/model'
 import { monthGrid } from '../calendar/model'
 import { minuteOf } from '../calendar/event'
+import type { BlockRef, CalendarHooks } from '../calendar/hooks'
+import { blockKeys, blockRefOf } from './CalendarTimeline'
 import { longDay, weekdayLetter } from '../calendar/dates'
 import { TaskRow } from './TaskRow'
 
@@ -68,10 +70,15 @@ export function MonthGrid({ month, selected, today, days, onSelect, onOpenDay }:
  * list has nothing (the day goes unsaid; a timed task's hour is already the slot). An event is a
  * line with its hour, in full ink — the thing with a fixed place in the day.
  */
-export function DayList({ items, metaOf, onOpen, onToggle }: {
+export function DayList({ items, day, metaOf, onOpen, onMenu, hooks, onToggle }: {
   items: DayItem[]
+  /** The day listed, for addressing a line taken off it. */
+  day: string
   metaOf: (t: TaskItem) => MetaPart[]
   onOpen: (item: DayItem) => void
+  /** An event's menu (right-click; a click on a sitting) — as on the timeline. */
+  onMenu?: (item: DayItem, ref: BlockRef, at: Element | { x: number; y: number }) => void
+  hooks?: CalendarHooks
   onToggle?: (ref: TaskRef, to: TaskStatus) => void
 }) {
   if (items.length === 0) return <p className="cal-note">Nothing on this day.</p>
@@ -102,7 +109,9 @@ export function DayList({ items, metaOf, onOpen, onToggle }: {
           !item.allDay && item.end !== item.start && !item.forTask ? `until ${clock(minuteOf(item.end))}` : undefined,
         ].filter(Boolean).join(' · ')
         return (
-          <button key={item.key} className={['row', 'cal-event-row', item.forTask && 'is-sitting', item.done && 'is-done'].filter(Boolean).join(' ')} onClick={() => onOpen(item)}>
+          <button key={item.key} className={['row', 'cal-event-row', item.forTask && 'is-sitting', item.done && 'is-done'].filter(Boolean).join(' ')}
+            onClick={(e) => { if (item.forTask && onMenu) onMenu(item, refOf(item, day), e.currentTarget); else onOpen(item) }}
+            {...blockKeys(item, refOf(item, day), onMenu, hooks)}>
             <span className="cal-hour">{item.allDay ? 'all day' : clock(minuteOf(item.start))}</span>
             <span className="cal-event-body">
               <span className="cal-event-title">{item.title}</span>
@@ -114,6 +123,10 @@ export function DayList({ items, metaOf, onOpen, onToggle }: {
       })}
     </div>
   )
+}
+
+function refOf(item: DayItem & { kind: 'event' }, day: string): BlockRef {
+  return blockRefOf(item, day, item.allDay ? 0 : minuteOf(item.start), item.allDay ? 24 * 60 : minuteOf(item.end))
 }
 
 function RepeatMark() {

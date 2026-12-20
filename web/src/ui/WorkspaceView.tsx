@@ -22,9 +22,10 @@ import { useFocusWorkspace } from './Focus'
 import { rowMetaParts } from '../format/rowMeta'
 import type { RowMetaContext } from '../format/rowMeta'
 import { parseEventLine } from '../format/eventLine'
+import { hasEnded, localSecondsOf, parseEvent } from '../calendar/event'
 import { isShared, metaTaskOf, viewContext } from '../workspace/rowFacts'
 import type { TaskBlock } from '../workspace/workspace'
-import { ancestors, lineOf, linkName, nameOf, parentOf, rawTitle } from '../workspace/names'
+import { ancestors, lineOf, linkName, nameOf, parentOf, rawTitle, taskPageOf } from '../workspace/names'
 import { isTextBlock, withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withPageTitle } from '../workspace/edits'
 import { ScheduleHost, calendarScheduleHooks, scheduleRowHandlers, useSchedule } from './ScheduleHost'
 import { PropertyPills } from './Pills'
@@ -190,9 +191,14 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
   const go = useCallback((id: string) => {
     const w = wsRef.current
     if (!w) return
-    if (w.pages.has(id)) openRoute(id)
-    else { const line = lineOf(w, id); if (line) openRoute(line.page.id) }
-  }, [openRoute])
+    if (w.pages.has(id)) { openRoute(id); return }
+    // A task opens as its page even before it has one, as on the phone; the file comes with the
+    // first thing written into it.
+    const fresh = taskPageOf(w, id)
+    if (fresh) { apply(fresh); openRoute(id); return }
+    const line = lineOf(w, id)
+    if (line) openRoute(line.page.id)
+  }, [openRoute, apply])
 
   const links: LinkWorld = useMemo(() => ({
     name: (id) => (ws ? linkName(ws, id) : null),
@@ -203,10 +209,13 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
   useEffect(() => {
     if (!ws || route.id === CALENDAR_ROUTE) return
     if (!route.id || !ws.pages.has(route.id)) {
+      // A task page not written yet (opened, then reloaded) is still that task's page.
+      const fresh = route.id ? taskPageOf(ws, route.id) : undefined
+      if (fresh) { apply(fresh); return }
       const first = topLevel(ws)[0]
       if (first && route.id !== first.id) settle(first.id)
     }
-  }, [ws, route.id, settle])
+  }, [ws, route.id, settle, apply])
 
   const open = ws && route.id ? ws.pages.get(route.id) ?? null : null
   const parent = ws && open ? parentOf(ws, open) : undefined
@@ -332,7 +341,7 @@ function trailOf(ws: Workspace, page: LoadedPage): Crumb[] {
 function TaskPills({ ws, page }: { ws: Workspace; page: LoadedPage }) {
   const line = lineOf(ws, page.id)
   if (!line) return null
-  return <PropertyPills task={line.task} taskRef={{ pageId: line.page.id, index: line.index, taskId: page.id }} />
+  return <PropertyPills ws={ws} task={line.task} taskRef={{ pageId: line.page.id, index: line.index, taskId: page.id }} />
 }
 
 /** A task page's glyph is its line's: ticking it ticks the line in the page that lists it. */
@@ -548,9 +557,9 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
             />
           }
           meta={metaOf(ws, b, page.id, reading, context)}
-          opens={opens(ws, b) || ws.pages.has(b.id)}
+          opens={!!b.id}
           quietOpen={!opens(ws, b)}
-          onOpen={() => onOpen(b.id)}
+          onOpen={b.id ? () => onOpen(b.id) : undefined}
         />
       )
     }
@@ -585,12 +594,24 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
     )
   }
 
-  // Sight every task before splitting, so a row's half is decided the first time it is drawn.
-  blocks.forEach((b) => { if (b.kind === 'task') settling.sight(b.id, b.status === 'done') })
+  // Sight every row before splitting, so a row's half is decided the first time it is drawn. A
+  // task is done when it is ticked; an appointment on a list when it is over — read once, when the
+  // row first appears, so a meeting ending while you look stays put until the list is next opened.
+  const endedBy = localSecondsOf(new Date())
+  const settles = (b: (typeof blocks)[number], i: number): { key: string; done: boolean } | null => {
+    if (b.kind === 'task') return { key: b.id, done: b.status === 'done' }
+    if (b.kind !== 'prose') return null
+    const e = parseEvent(b.text)
+    if (!e || e.forTask) return null
+    return { key: e.id ? '@' + e.id : `@${i}:${b.text}`, done: hasEnded(e, endedBy) }
+  }
+  const halves = blocks.map((b, i) => (isList ? settles(b, i) : null))
+  halves.forEach((h) => { if (h) settling.sight(h.key, h.done) })
   const doneIdx: number[] = []
   const todo: number[] = []
-  blocks.forEach((b, i) => {
-    if (isList && b.kind === 'task' && settling.isSettled(b.id, b.status === 'done')) doneIdx.push(i)
+  blocks.forEach((_, i) => {
+    const h = halves[i]
+    if (h && settling.isSettled(h.key, h.done)) doneIdx.push(i)
     else todo.push(i)
   })
 
@@ -619,15 +640,9 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
       </div>
 
       {doneIdx.length > 0 && (
-        <section className="done-section">
-          <button className="done-head mono" aria-expanded={doneOpen} onClick={() => setDoneOpen((o) => !o)}>
-            Done · {doneIdx.length}
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden focusable="false" className={doneOpen ? 'up' : ''}>
-              <path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          {doneOpen && <div className="blocks">{doneIdx.map((i) => render(blocks[i]!, i))}</div>}
-        </section>
+        <DoneSection count={doneIdx.length} open={doneOpen} onToggle={() => setDoneOpen((o) => !o)}>
+          {doneIdx.map((i) => render(blocks[i]!, i))}
+        </DoneSection>
       )}
 
       <Capture onAdd={(typed) => actions.add(page.id, typed)} busy={false} options={captureOptions(ws)} labelColours={ws.labels} />
@@ -743,7 +758,7 @@ function SmartListBody({ ws, page, actions, onOpen, reading }: {
   onOpen: (id: string) => void
 }) {
   const now = new Date()
-  const { candidates, unsupported, ruleFound } = resolveSmartList(ws, page.id, now)
+  const { candidates, completed, unsupported, ruleFound } = resolveSmartList(ws, page.id, now)
   const context = viewContext(ws.smartLists.get(page.id)?.filter ?? null, { now, me: reading.me })
   /** Rows ticked here, by task id, with where they stood. */
   const [held, setHeld] = useState<Map<string, { pageId: string; at: number; leaving: boolean }>>(new Map())
@@ -757,7 +772,14 @@ function SmartListBody({ ws, page, actions, onOpen, reading }: {
     const task = home?.doc.blocks.find((b): b is TaskBlock => b.kind === 'task' && b.id === id)
     if (task) rows.splice(Math.min(h.at, rows.length), 0, { task, pageId: h.pageId, ordinal: -1 })
   }
-  const shown = rows
+  // Open first, then what is finished, folded under DONE as a list folds it (`SmartListScreen`): a
+  // row ticked here is held where it was for the linger, then goes down.
+  const shown = rows.filter((r) => r.task.status !== 'done' || held.has(r.task.id))
+  const finished = [
+    ...rows.filter((r) => r.task.status === 'done' && !held.has(r.task.id)),
+    ...completed.filter((c) => !held.has(c.task.id) && !rows.some((r) => r.task.id === c.task.id)),
+  ]
+  const [doneOpen, setDoneOpen] = useState(false)
   const sched = useSchedule()
 
   const tick = (task: TaskBlock, pageId: string) => {
@@ -796,7 +818,22 @@ function SmartListBody({ ws, page, actions, onOpen, reading }: {
       )}
 
       <div className="blocks">
-        {shown.map(({ task, pageId }, i) => (
+        {shown.map(({ task, pageId }, i) => row(task, pageId, i))}
+        {ruleFound && shown.length === 0 && finished.length === 0 && (
+          <p className="prose">Nothing matches this rule right now.</p>
+        )}
+        {ruleFound && shown.length === 0 && finished.length > 0 && <p className="prose">All done here.</p>}
+      </div>
+      {finished.length > 0 && (
+        <DoneSection count={finished.length} open={doneOpen} onToggle={() => setDoneOpen((o) => !o)}>
+          {finished.map(({ task, pageId }, i) => row(task, pageId, i))}
+        </DoneSection>
+      )}
+    </>
+  )
+
+  function row(task: TaskBlock, pageId: string, i: number) {
+    return (
           <TaskRow
             key={task.id || i}
             taskId={task.id}
@@ -814,16 +851,26 @@ function SmartListBody({ ws, page, actions, onOpen, reading }: {
               </span>
             }
             meta={metaOf(ws, task, pageId, reading, context)}
-            opens={opens(ws, task) || ws.pages.has(task.id)}
+            opens={!!task.id}
             quietOpen={!opens(ws, task)}
-            onOpen={() => onOpen(task.id)}
+            onOpen={task.id ? () => onOpen(task.id) : undefined}
           />
-        ))}
-        {ruleFound && shown.length === 0 && (
-          <p className="prose">Nothing matches this rule right now.</p>
-        )}
-      </div>
-    </>
+    )
+  }
+}
+
+/** The settled half of a list: "Done · N", collapsed until asked for (`DoneSectionHeader`). */
+function DoneSection({ count, open, onToggle, children }: { count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <section className="done-section">
+      <button className="done-head mono" aria-expanded={open} onClick={onToggle}>
+        Done · {count}
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden focusable="false" className={open ? 'up' : ''}>
+          <path d="M4 6 L8 10 L12 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && <div className="blocks">{children}</div>}
+    </section>
   )
 }
 

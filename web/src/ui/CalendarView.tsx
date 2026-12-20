@@ -10,7 +10,11 @@ import { bucket, calendarSource, layoutDay, monthGrid, railShelves, railTasks, s
 import { minuteOf } from '../calendar/event'
 import type { CalendarHooks } from '../calendar/hooks'
 import { addMonths, besideName, dayName, monthName, weekSpan } from '../calendar/dates'
-import { Timeline, useNow } from './CalendarTimeline'
+import { Timeline, removable, useNow } from './CalendarTimeline'
+import type { BlockRef } from '../calendar/hooks'
+import { Popover, anchorAt } from './ScheduleHost'
+import type { PopoverAt } from './ScheduleHost'
+import { Mark } from './Pills'
 import { Tray } from './CalendarTray'
 import { DayList, MonthGrid } from './CalendarMonth'
 import './calendar.css'
@@ -117,6 +121,12 @@ export function CalendarView({ ws, me, workspaceId, onOpenPage, onToggle, hooks 
     else onOpenPage(item.id && ws.pages.has(item.id) ? item.id : item.pageId)
   }, [onOpenPage, ws])
 
+  // A block's menu: the phone's event sheet for a sitting, and on a laptop the right-click of any.
+  const [menu, setMenu] = useState<{ item: DayItem; ref: BlockRef; at: PopoverAt } | null>(null)
+  const onMenu = useCallback((item: DayItem, ref: BlockRef, at: Element | { x: number; y: number }) => {
+    setMenu({ item, ref, at: anchorAt(at) })
+  }, [])
+
   const where = useCallback((pageId: string) => {
     const list = listOf(ws, pageId)
     return { list: list ? nameOf(ws, list) : undefined, listColour: list?.doc.unknownKeys.color, workspaceId }
@@ -165,7 +175,7 @@ export function CalendarView({ ws, me, workspaceId, onOpenPage, onToggle, hooks 
               <h2 className={selected === today ? 'is-today' : ''}>{dayName(selected, today)}</h2>
               <span className="cal-daypane-date">{besideName(selected, today)}</span>
             </div>
-            <DayList items={withoutSatTasks(days.get(selected) ?? [])} metaOf={dayMeta} onOpen={open} onToggle={onToggle} />
+            <DayList items={withoutSatTasks(days.get(selected) ?? [])} day={selected} metaOf={dayMeta} onOpen={open} onMenu={onMenu} hooks={hooks} onToggle={onToggle} />
           </aside>
         </div>
       ) : (
@@ -180,6 +190,7 @@ export function CalendarView({ ws, me, workspaceId, onOpenPage, onToggle, hooks 
               compact={span.length > 1}
               selected={selected}
               onOpen={open}
+              onMenu={onMenu}
               onSelectDay={(d) => { setSelected(d); if (span.length > 1 && d === selected) setMode('day') }}
               hooks={hooks}
               armed={armed?.ref ?? null}
@@ -193,13 +204,53 @@ export function CalendarView({ ws, me, workspaceId, onOpenPage, onToggle, hooks 
             day={selected}
             today={today}
             metaOf={railMeta}
-            onOpen={(t) => onOpenPage(t.ref.taskId && ws.pages.has(t.ref.taskId) ? t.ref.taskId : t.ref.pageId)}
+            onOpen={(t) => onOpenPage(t.ref.taskId || t.ref.pageId)}
             onToggle={onToggle}
             armed={armed?.key ?? null}
             onArm={hooks?.onDropTask ? setArmed : undefined}
             draggable={!!hooks?.onDropTask}
           />
         </div>
+      )}
+      {menu && (
+        <Popover at={menu.at} onClose={() => setMenu(null)} key={menu.item.key + menu.ref.day}>
+          <BlockMenu
+            item={menu.item}
+            canRemove={removable(menu.item, hooks)}
+            onOpen={() => { setMenu(null); open(menu.item) }}
+            onRemove={() => { setMenu(null); hooks?.onRemoveBlock?.(menu.ref) }}
+          />
+        </Popover>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A block's menu, in the phone's words. A sitting is the event sheet's "Time for" — the task named,
+ * "Open the task", and "Remove time", which gives the time back and leaves the task alone. An event
+ * opens or is deleted; one off a calendar this app only reads opens and nothing more. A task due at
+ * an hour gives the hour back and keeps its day, so it goes back to the tray.
+ */
+function BlockMenu({ item, canRemove, onOpen, onRemove }: {
+  item: DayItem
+  canRemove: boolean
+  onOpen: () => void
+  onRemove: () => void
+}) {
+  const sitting = item.kind === 'event' && !!item.forTask
+  const head = sitting ? 'Time for' : item.kind === 'task' ? 'Due' : 'Event'
+  return (
+    <div className="sched-menu cal-menu" role="menu" aria-label={`${head} ${item.title}`}>
+      <p className="sched-menu-head">{head}</p>
+      <p className="cal-menu-title">{item.title}</p>
+      <button type="button" role="menuitem" className="sched-item" onClick={onOpen} data-autofocus>
+        <Mark name="forward" /><span>{item.kind === 'event' && !sitting ? 'Open the event' : 'Open the task'}</span>
+      </button>
+      {canRemove && (
+        <button type="button" role="menuitem" className="sched-item" onClick={onRemove}>
+          <Mark name="close" /><span>{item.kind === 'event' && !sitting ? 'Delete' : 'Remove time'}</span><kbd>Del</kbd>
+        </button>
       )}
     </div>
   )

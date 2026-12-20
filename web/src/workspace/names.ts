@@ -95,3 +95,23 @@ export function ancestors(ws: Workspace, page: LoadedPage): LoadedPage[] {
   }
   return out
 }
+
+/**
+ * A task's page, to open: its file when it has one, else a page not yet written — the phone opens
+ * every task as a page (`Routes.node`) whether or not anything has been written into it, and the
+ * file appears with the first thing written there. Nothing is written by opening.
+ *
+ * The new page's frontmatter is what the phone gives a task page: its id, `type: task`, and the
+ * page its line is on as `parent:`. Undefined when no task line carries [id].
+ */
+export function taskPageOf(ws: Workspace, id: string, now: Date = new Date()): LoadedPage | undefined {
+  const held = ws.pages.get(id)
+  if (held) return held
+  const line = lineOf(ws, id)
+  const path = `pages/${id}.md`
+  if (!line || !/^[A-Za-z0-9-]+$/.test(id) || ws.byPath.has(path)) return undefined
+  return {
+    id, path, sha: '',
+    doc: { id, type: 'task', parent: line.page.id, modifiedAt: now.toISOString(), unknownKeys: {}, blocks: [] },
+  }
+}

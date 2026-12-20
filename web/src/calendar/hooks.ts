@@ -28,6 +28,12 @@ export interface CalendarHooks {
   /** A block's foot dragged to [endMinute] on its own day (quarter-hour snapped): its new length. */
   onResizeBlock?: (block: BlockRef, endMinute: number) => void
   /**
+   * A block taken off the calendar (its menu, or Delete on it). A sitting's time is given back and
+   * an event deleted — their own lines removed; a task due at an hour keeps its day and loses the
+   * hour. Absent, blocks offer no removal.
+   */
+  onRemoveBlock?: (block: BlockRef) => void
+  /**
    * Whether a task may be dropped on a day with no hour (its heading, the all-day bar), which
    * `onDropTask` then receives as `minute: null`. Default true; the phone has no such drop, so the
    * laptop's scheduling turns it off.

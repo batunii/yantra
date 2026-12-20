@@ -17,7 +17,7 @@ import { SWATCHES } from '../workspace/rowFacts'
  */
 export function Timeline({
   days, laid, today, nowMinute, hourPx, compact, selected,
-  onOpen, onSelectDay, hooks, armed, onPlaced,
+  onOpen, onMenu, onSelectDay, hooks, armed, onPlaced,
 }: {
   days: string[]
   laid: TimelineDay[]
@@ -28,6 +28,11 @@ export function Timeline({
   compact: boolean
   selected: string
   onOpen: (item: DayItem) => void
+  /**
+   * A block's own menu — right-click, or a click on a sitting (whose tap on the phone opens its
+   * sheet: "Time for", "Open the task", "Remove time").
+   */
+  onMenu?: (item: DayItem, ref: BlockRef, at: Element | { x: number; y: number }) => void
   onSelectDay: (day: string) => void
   hooks?: CalendarHooks
   /** A task lifted from the tray, waiting for a click on an hour. */
@@ -134,11 +139,15 @@ export function Timeline({
           <span />
           {laid.map((l, i) => (
             <div key={days[i]} className={overDay === days[i] ? 'cal-allday-day is-over' : 'cal-allday-day'} {...dayDrop(days[i]!)}>
-              {l.allDay.map((item) => (
-                <button key={item.key} className="cal-allday-chip" onClick={() => onOpen(item)} title={item.title}>
-                  {item.title}
-                </button>
-              ))}
+              {l.allDay.map((item) => {
+                const ref = blockRefOf(item, days[i]!, 0, MINUTES_IN_DAY)
+                return (
+                  <button key={item.key} className="cal-allday-chip" onClick={() => onOpen(item)} title={item.title}
+                    {...blockKeys(item, ref, onMenu, hooks)}>
+                    {item.title}
+                  </button>
+                )
+              })}
             </div>
           ))}
         </div>
@@ -156,7 +165,8 @@ export function Timeline({
             >
               {laid[i]!.blocks.map((b) => (
                 <Block key={b.item.key} block={b} day={d} compact={compact} hourPx={hourPx}
-                  onOpen={() => onOpen(b.item)} draggable={!!hooks?.onDropBlock} onResize={hooks?.onResizeBlock} />
+                  onOpen={() => onOpen(b.item)} draggable={!!hooks?.onDropBlock} onResize={hooks?.onResizeBlock}
+                  onMenu={onMenu} hooks={hooks} />
               ))}
               {ghost?.day === d && <Ghost minute={ghost.minute} />}
               {d === today && <NowLine minute={nowMinute} />}
@@ -166,6 +176,47 @@ export function Timeline({
       </div>
     </div>
   )
+}
+
+/** The line behind a drawn item, as a drag or a removal addresses it. */
+export function blockRefOf(item: DayItem, day: string, startMinute: number, endMinute: number): BlockRef {
+  const sitting = item.kind === 'event' && !!item.forTask
+  return {
+    kind: item.kind === 'task' ? 'task' : sitting ? 'sitting' : 'event',
+    day, startMinute, endMinute,
+    ...(item.kind === 'task'
+      ? { pageId: item.ref.pageId, index: item.ref.index, id: item.ref.taskId }
+      : { pageId: item.pageId, index: item.index, id: item.id }),
+  }
+}
+
+/** Whether an item can be taken off the calendar here: not somebody else's meeting. */
+export function removable(item: DayItem, hooks?: CalendarHooks): boolean {
+  if (!hooks?.onRemoveBlock) return false
+  if (item.kind === 'event') return !item.external
+  return item.hasTime
+}
+
+/**
+ * What a block answers besides a click: right-click (or the context-menu key) opens its menu, and
+ * Delete or Backspace on it takes it off the calendar — a sitting's time given back, an event
+ * deleted, a due task's hour taken off.
+ */
+export function blockKeys(item: DayItem, ref: BlockRef, onMenu: ((item: DayItem, ref: BlockRef, at: Element | { x: number; y: number }) => void) | undefined, hooks?: CalendarHooks) {
+  return {
+    onContextMenu: onMenu ? (e: React.MouseEvent<HTMLElement>) => {
+      e.preventDefault()
+      // The keyboard's menu key arrives at 0,0: hang the menu from the block instead.
+      onMenu(item, ref, e.clientX === 0 && e.clientY === 0 ? e.currentTarget : { x: e.clientX, y: e.clientY })
+    } : undefined,
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      if ((e.key === 'Delete' || e.key === 'Backspace') && removable(item, hooks)) {
+        e.preventDefault()
+        hooks!.onRemoveBlock!(ref)
+      }
+    },
+  }
 }
 
 function read<T>(e: DragEvent, type: string): T | null {
@@ -203,7 +254,7 @@ function Ghost({ minute }: { minute: number }) {
  * so it is neutral with frame ink on its edge; a sitting — time given to your own work — keeps the
  * accent; a task merely due at an hour is quiet. A colour tints the wash, never floods it.
  */
-function Block({ block, day, compact, hourPx, onOpen, draggable, onResize }: {
+function Block({ block, day, compact, hourPx, onOpen, draggable, onResize, onMenu, hooks }: {
   block: TimedBlock
   day: string
   compact: boolean
@@ -212,6 +263,8 @@ function Block({ block, day, compact, hourPx, onOpen, draggable, onResize }: {
   draggable: boolean
   /** Stretching from the foot: the new end, snapped. Absent, the block has no foot to take. */
   onResize?: (block: BlockRef, endMinute: number) => void
+  onMenu?: (item: DayItem, ref: BlockRef, at: Element | { x: number; y: number }) => void
+  hooks?: CalendarHooks
 }) {
   const [stretch, setStretch] = useState<number | null>(null)
   const stretching = useRef(false)
@@ -229,12 +282,7 @@ function Block({ block, day, compact, hourPx, onOpen, draggable, onResize }: {
     width: `${100 / block.columns}%`,
     ...tint,
   } as CSSProperties
-  const ref: BlockRef = {
-    kind, day, startMinute: block.startMinute, endMinute: block.endMinute,
-    ...(item.kind === 'task'
-      ? { pageId: item.ref.pageId, index: item.ref.index, id: item.ref.taskId }
-      : { pageId: item.pageId, index: item.index, id: item.id }),
-  }
+  const ref = blockRefOf(item, day, block.startMinute, block.endMinute)
   const time = blockTime(block.startMinute)
   // The foot (`TimelineView`'s bottom grab): a pointer drag that changes the end, a quarter hour at
   // a time, never shorter than one and never past midnight. Its own pointer, so it is not a move.
@@ -267,7 +315,12 @@ function Block({ block, day, compact, hourPx, onOpen, draggable, onResize }: {
     <button
       className={['cal-block', `is-${kind}`, tint && 'is-tinted', done && 'is-done', height < 30 && 'is-short'].filter(Boolean).join(' ')}
       style={style}
-      onClick={() => { if (!stretching.current) onOpen() }}
+      onClick={(e) => {
+        if (stretching.current) return
+        if (sitting && onMenu) onMenu(item, ref, e.currentTarget)
+        else onOpen()
+      }}
+      {...blockKeys(item, ref, onMenu, hooks)}
       title={`${item.title} · ${time}–${blockTime(endMinute % MINUTES_IN_DAY)}`}
       draggable={draggable && stretch === null}
       onDragStart={draggable ? (e) => {

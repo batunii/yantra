@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react'
+import type { CSSProperties, HTMLAttributes, MouseEvent, ReactNode } from 'react'
 import type { MetaPart } from '../format/rowMeta'
 import type { TaskStatus } from '../format/pageDoc'
 import { Bhupura } from './Bhupura'
@@ -35,8 +35,12 @@ export function TaskRow({ taskId = '', quietOpen = false, status, priority, titl
   lead?: ReactNode
   rowProps?: HTMLAttributes<HTMLDivElement>
 }) {
-  const { className, ...rest } = rowProps ?? {}
+  const { className, onClick: rowClick, onKeyDown: rowKeys, onDragStartCapture: rowDragCapture, ...rest } = rowProps ?? {}
   const done = status === 'done'
+  // A drag that began on this row (the grip, or the row itself carried to the calendar) must not
+  // end in an open: a browser does not send the click after a drag, but a pointer that never left
+  // the row can still let go on it.
+  const dragged = useRef(false)
   // Draw the strike in only when the task was finished while this row was on screen.
   const seen = useRef(status)
   const [fresh, setFresh] = useState(false)
@@ -45,7 +49,22 @@ export function TaskRow({ taskId = '', quietOpen = false, status, priority, titl
     seen.current = status
   }, [status])
   return (
-    <div {...rest} className={['row', 'task-row', className].filter(Boolean).join(' ')}>
+    <div
+      {...rest}
+      className={['row', 'task-row', onOpen && 'opens-on-click', className].filter(Boolean).join(' ')}
+      tabIndex={onOpen ? (rest.tabIndex ?? 0) : rest.tabIndex}
+      onMouseDown={(e) => { dragged.current = false; rest.onMouseDown?.(e) }}
+      onDragStartCapture={(e) => { dragged.current = true; rowDragCapture?.(e) }}
+      onClick={(e) => {
+        if (rowClick) { rowClick(e); return }
+        if (onOpen && !dragged.current && opensFrom(e)) onOpen()
+      }}
+      onKeyDown={(e) => {
+        rowKeys?.(e)
+        // Enter on the row itself, not on a control inside it: those have their own Enter.
+        if (!e.defaultPrevented && onOpen && e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); onOpen() }
+      }}
+    >
       {lead}
       <button className="tick" disabled={busy} aria-label={toggleLabel} onClick={onToggle}>
         <Bhupura state={status} size={26} frame={status === 'done' ? undefined : priorityInk(priority)} />
@@ -66,6 +85,20 @@ export function TaskRow({ taskId = '', quietOpen = false, status, priority, titl
       )}
     </div>
   )
+}
+
+/**
+ * Whether a click on a row means "open the task" (`TextualBlockRow`'s row tap): anywhere on the row
+ * except the things with a job of their own — the glyph that ticks, the title's words where they are
+ * click-to-rename (a list page's `role=button` title), a chip, a link, the grip, the play key, the chevron. A click that ends a
+ * text selection is reading, not opening.
+ */
+export function opensFrom(e: MouseEvent<HTMLElement>): boolean {
+  if (e.button !== 0 || e.defaultPrevented) return false
+  const t = e.target as Element
+  if (t.closest('button, a, input, textarea, select, label, [role="button"], [contenteditable="true"], .chip, .pill, .grip')) return false
+  const sel = typeof getSelection === 'function' ? getSelection() : null
+  return !sel || sel.isCollapsed
 }
 
 /** The one priority rule (`priorityInk`, RowContext.kt): by the option's name, any case. */
@@ -150,7 +183,7 @@ function Chip({ part }: { part: MetaPart }) {
 }
 
 /** A stored colour as the two CSS variables the stylesheet picks between by theme. */
-function hue(stored: number | undefined): CSSProperties | undefined {
+export function hue(stored: number | undefined): CSSProperties | undefined {
   if (stored === undefined) return undefined
   const s = SWATCHES.find((x) => x.light === stored || x.dark === stored)
   const css = (v: number) => '#' + (v & 0xFFFFFF).toString(16).padStart(6, '0')

@@ -6,9 +6,9 @@ import type { TaskRef } from '../calendar/model'
 import type { LoadedPage, Workspace } from '../workspace/workspace'
 import { deviceId } from '../workspace/workspace'
 import { parentOf } from '../workspace/names'
-import { scheduledDue, withTaskPatched } from './schedule'
+import { scheduledDue, withTaskPatched, withoutDueTime } from './schedule'
 import { indexOf } from './drag'
-import { sittingLine, withEventAdded, withEventShifted } from './eventWrite'
+import { sittingLine, withEventAdded, withEventRemoved, withEventShifted } from './eventWrite'
 
 /**
  * What the laptop calendar writes — the phone's calendar, gesture for gesture (`CalendarViewModel`).
@@ -49,6 +49,18 @@ export function calendarWrites(apply: Apply, ws: () => Workspace | null): Calend
       } else {
         run(block.pageId, (d) => withEventShifted(d, block.index, block.id, by, by, new Date(), deviceId()), 'Move')
       }
+    },
+    onRemoveBlock: (block) => {
+      const w = ws()
+      if (block.kind === 'task') {
+        const ref = { pageId: block.pageId, index: block.index, taskId: block.id }
+        run(block.pageId, (d) => {
+          const i = indexOf(d, ref)
+          return i < 0 ? d : withTaskPatched(d, i, withoutDueTime, new Date(), deviceId())
+        }, `Remove time ${w ? titleOf(w, ref) : 'task'}`)
+        return
+      }
+      run(block.pageId, (d) => withEventRemoved(d, block.index, block.id, new Date(), deviceId()), block.kind === 'sitting' ? 'Remove time' : 'Delete event')
     },
     onResizeBlock: (block, endMinute) => {
       const by = (endMinute - block.endMinute) * 60

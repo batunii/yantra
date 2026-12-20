@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fixture from '../../../conformance/pages/lines.json'
-import { dayOf, minuteOf, parseDuration, parseEvent, startOfDay } from './event'
+import { dayOf, hasEnded, minuteOf, parseDuration, parseEvent, parseLocal, startOfDay } from './event'
 
 /** `conformance/pages/lines.json`: what Android's own `decodeBlock` made of each line. */
 const lines = fixture as Array<{ source: string; kind: string }>
@@ -77,5 +77,21 @@ describe('parseEvent reads the line', () => {
   it('the naive clock', () => {
     expect(dayOf(at('2026-12-31', 23, 59))).toBe('2026-12-31')
     expect(minuteOf(at('2026-12-31', 23, 59))).toBe(23 * 60 + 59)
+  })
+})
+
+describe('whether an event is over', () => {
+  const at = (s: string) => parseLocal(s)!
+  it('is over once its end has passed, an all-day one at the next midnight', () => {
+    const meeting = parseEvent('@ 2026-12-20T10:00/PT1H Standup ^a')!
+    expect(hasEnded(meeting, at('2026-12-20T10:59'))).toBe(false)
+    expect(hasEnded(meeting, at('2026-12-20T11:00'))).toBe(true)
+    const day = parseEvent('@ 2026-12-20 Holiday ^b')!
+    expect(hasEnded(day, at('2026-12-20T23:59'))).toBe(false)
+    expect(hasEnded(day, at('2026-12-21T00:00'))).toBe(true)
+  })
+  it('a repeating one never is: its line is the whole series', () => {
+    const weekly = parseEvent('@ 2026-01-05T09:00/PT30M Review ^c rrule:FREQ=WEEKLY')!
+    expect(hasEnded(weekly, at('2026-12-20T12:00'))).toBe(false)
   })
 })

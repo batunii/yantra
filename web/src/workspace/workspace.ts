@@ -1,6 +1,6 @@
 import { decode, encode, parseBlock } from '../format/pageCodec'
 import type { Block, PageDoc, TaskStatus } from '../format/pageDoc'
-import { parseSmartList } from '../filter/filter'
+import { completedVariant, parseSmartList } from '../filter/filter'
 import type { SmartListDef } from '../filter/filter'
 import { clockFor, evaluate, sortMatches } from '../filter/evaluate'
 import type { Candidate } from '../filter/evaluate'
@@ -147,6 +147,12 @@ export function allTasks(ws: Workspace): Candidate[] {
 
 export interface Resolved {
   candidates: Candidate[]
+  /**
+   * What is finished of it, when the rule leaves finished tasks out (`queryCompleted`): the rule
+   * with its done clause flipped. Empty when the rule has none — finished tasks are then among
+   * [candidates] already.
+   */
+  completed: Candidate[]
   /** Clause kinds this client could not evaluate. Non-empty means the list is not the whole answer. */
   unsupported: string[]
   /** False when the page is a smart list whose rule is missing or would not parse. */
@@ -156,7 +162,7 @@ export interface Resolved {
 /** What a smart list currently contains. Computed, never stored — that is the whole idea. */
 export function resolveSmartList(ws: Workspace, nodeId: string, now: Date): Resolved {
   const def = ws.smartLists.get(nodeId)
-  if (!def) return { candidates: [], unsupported: [], ruleFound: false }
+  if (!def) return { candidates: [], completed: [], unsupported: [], ruleFound: false }
   const clock = clockFor(now)
   const unsupported = new Set<string>()
   const hits = allTasks(ws).filter((c) => {
@@ -164,8 +170,11 @@ export function resolveSmartList(ws: Workspace, nodeId: string, now: Date): Reso
     r.unsupported.forEach((u) => unsupported.add(u))
     return r.matched
   })
+  const flipped = completedVariant(def.filter)
+  const done = flipped ? allTasks(ws).filter((c) => evaluate(flipped, c, clock).matched) : []
   return {
     candidates: sortMatches(hits, def.sort, clock),
+    completed: sortMatches(done, def.sort, clock),
     unsupported: [...unsupported],
     ruleFound: true,
   }

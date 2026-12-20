@@ -161,3 +161,16 @@ export function withEventShifted(
   blocks[i] = { kind: 'prose', text: renderEvent(moved), indent: b.indent }
   return stamp(doc, blocks, now, device)
 }
+
+/**
+ * The event at [index] taken off its page — a sitting's "Remove time", an event's "Delete"
+ * (`removeBlock`). Only that line goes: every other line, and the task a sitting was for, is
+ * written back as it was. A line that is no longer that event (the file moved on) is left alone.
+ */
+export function withEventRemoved(doc: PageDoc, index: number, id: string, now: Date, device: string): PageDoc {
+  const i = eventIndex(doc, index, id)
+  if (i < 0) return doc
+  const blocks = [...doc.blocks]
+  blocks.splice(i, 1)
+  return stamp(doc, blocks, now, device)
+}

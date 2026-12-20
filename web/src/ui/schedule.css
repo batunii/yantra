@@ -188,3 +188,17 @@
 
 /* A row being carried to the calendar */
 .task-row.sched-carry { opacity: 0.55; }
+
+/* A label's pill: its wash, its words in the label's text tint, its mark in the hue (chipStyleFor). */
+.pill.tone-label {
+  background: light-dark(color-mix(in srgb, var(--hue-l) 14%, transparent), color-mix(in srgb, var(--hue-d) 20%, transparent));
+  color: light-dark(color-mix(in srgb, var(--hue-l) 65%, #000), color-mix(in srgb, var(--hue-d) 55%, #fff));
+}
+.pill.tone-label .mark { color: light-dark(var(--hue-l), var(--hue-d)); }
+.pill.tone-label:hover { background: light-dark(color-mix(in srgb, var(--hue-l) 22%, transparent), color-mix(in srgb, var(--hue-d) 28%, transparent)); }
+
+/* The label picker */
+.sched-labels { width: 280px; }
+.sched-menu.flat { margin: 0 -6px -6px; max-height: 280px; overflow-y: auto; }
+.sched-item.strong { font-weight: 600; }
+.sched-note { margin: 6px 10px; font-size: 12.5px; color: var(--text-muted); }

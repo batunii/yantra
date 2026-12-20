@@ -45,6 +45,8 @@ export interface EventItem {
   repeating: boolean
   /** A sitting: the task this time is for. */
   forTask?: string
+  /** Off a calendar this app only reads (`ext:`): somebody else's to change, so never deleted here. */
+  external?: boolean
   /** For a sitting, whether its task is finished — it draws as spent. */
   done: boolean
   /** The block's colour, a stored palette value: its `col:`, or a sitting's list colour. */
@@ -173,6 +175,7 @@ export function bucket(src: CalendarSource, from: string, toExclusive: string): 
         ...(e.location ? { location: e.location } : {}),
         repeating: e.rrule !== undefined,
         ...(e.forTask ? { forTask: e.forTask } : {}),
+        ...(e.external ? { external: true } : {}),
         done: sat?.task.status === 'done',
         ...(tint !== undefined ? { tint } : {}),
         sortKey: e.allDay ? -Infinity : e.start % 86_400,

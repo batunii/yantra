@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { loadWorkspace } from './workspace'
 import type { PageSource } from './workspace'
-import { ancestors, linkName, nameOf } from './names'
+import { ancestors, linkName, nameOf, taskPageOf } from './names'
+import { encode } from '../format/pageCodec'
 
 const page = (front: string, body = '') => `---\n${front}\n---\n${body}`
 const files: Record<string, string> = {
@@ -38,5 +39,25 @@ describe('naming pages', () => {
   it('walks the ancestors root first', async () => {
     const ws = await loadWorkspace(source)
     expect(ancestors(ws, ws.pages.get('s')!).map((p) => p.id)).toEqual(['l', 't'])
+  })
+})
+
+describe('opening a task that has no page yet', () => {
+  it('is a new, unwritten task page under the page its line is on', async () => {
+    const ws = await loadWorkspace(source)
+    // `s` has a page already; `^ghost` is a task line nobody has opened.
+    const withLine = { ...ws }
+    const l = ws.pages.get('l')!
+    const doc = { ...l.doc, blocks: [...l.doc.blocks, { kind: 'task' as const, status: 'open' as const, title: 'Ghost', id: 'ghost', indent: 0, labels: [] }] }
+    const l2 = { ...l, doc }
+    withLine.pages = new Map(ws.pages).set('l', l2)
+    withLine.byPath = new Map(ws.byPath).set(l.path, l2)
+    expect(taskPageOf(withLine, 's')).toBe(ws.pages.get('s'))
+    const fresh = taskPageOf(withLine, 'ghost', new Date('2026-12-20T10:00:00Z'))!
+    expect(fresh.path).toBe('pages/ghost.md')
+    expect(fresh.sha).toBe('')
+    expect(fresh.doc.blocks).toEqual([])
+    expect(encode(fresh.doc)).toBe('---\nid: ghost\ntype: task\nparent: l\nmodified_at: 2026-12-20T10:00:00.000Z\n---\n')
+    expect(taskPageOf(withLine, 'nobody')).toBeUndefined()
   })
 })

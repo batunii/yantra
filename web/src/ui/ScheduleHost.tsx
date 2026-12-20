@@ -7,7 +7,8 @@ import { scheduleTask, withTaskPatched } from '../schedule/schedule'
 import type { TaskBlock, When } from '../schedule/schedule'
 import { indexOf } from '../schedule/drag'
 import type { TaskRef } from '../schedule/drag'
-import { DeadlineEditor, DueEditor, PriorityMenu, RowMenu } from './SchedulePicker'
+import { DeadlineEditor, DueEditor, LabelPicker, PriorityMenu, RowMenu } from './SchedulePicker'
+import { labelNames, withLabel } from '../schedule/labels'
 import type { CalendarHooks } from '../calendar/hooks'
 import { calendarWrites } from '../schedule/calendarWrites'
 import './schedule.css'
@@ -20,7 +21,7 @@ import './schedule.css'
  * does not belong to the thing that opened it — and it is also what lets the calendar schedule a
  * task without knowing anything about pages: it calls `useSchedule().schedule(ref, when)`.
  */
-export type ScheduleView = 'due' | 'deadline' | 'priority' | 'menu'
+export type ScheduleView = 'due' | 'deadline' | 'priority' | 'menu' | 'label'
 
 export interface ScheduleApi {
   /** Open an editor for a task, under [anchor] (an element or a point). */
@@ -38,7 +39,15 @@ export function useSchedule(): ScheduleApi | null {
   return useContext(Ctx)
 }
 
-interface Open { ref: TaskRef; view: ScheduleView; at: { left: number; top: number; bottom: number } }
+/** Where a floating surface hangs from: under an element, or at a point (a right-click). */
+export interface PopoverAt { left: number; top: number; bottom: number }
+export function anchorAt(anchor: Element | { x: number; y: number }): PopoverAt {
+  if (!(anchor instanceof Element)) return { left: anchor.x, top: anchor.y, bottom: anchor.y }
+  const r = anchor.getBoundingClientRect()
+  return { left: r.left, top: r.top, bottom: r.bottom }
+}
+
+interface Open { ref: TaskRef; view: ScheduleView; at: PopoverAt }
 
 export function ScheduleHost({ ws, apply, children }: {
   ws: Workspace | null
@@ -60,10 +69,7 @@ export function ScheduleHost({ ws, apply, children }: {
     scheduleThrough(apply, ref, when, titleAt(wsRef.current, ref)), [apply])
 
   const edit = useCallback((ref: TaskRef, view: ScheduleView, anchor: Element | { x: number; y: number }) => {
-    const at = anchor instanceof Element
-      ? (() => { const r = anchor.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom } })()
-      : { left: anchor.x, top: anchor.y, bottom: anchor.y }
-    setOpen({ ref, view, at })
+    setOpen({ ref, view, at: anchorAt(anchor) })
   }, [])
 
   const api = useMemo(() => ({ edit, schedule, patch }), [edit, schedule, patch])
@@ -95,6 +101,14 @@ export function ScheduleHost({ ws, apply, children }: {
             <PriorityMenu
               priority={task.priority}
               onSet={(priority) => { close(); void patch(open.ref, (t) => ({ ...t, priority }), `Priority ${title}`) }}
+            />
+          )}
+          {open.view === 'label' && ws && (
+            <LabelPicker
+              all={labelNames(ws)}
+              attached={task.labels}
+              colours={ws.labels}
+              onPick={(name) => { close(); void patch(open.ref, withLabel(name), `Label ${title}`) }}
             />
           )}
           {open.view === 'menu' && (
@@ -146,7 +160,7 @@ function titleAt(ws: Workspace | null, ref: TaskRef): string {
  * flipped above when there is no room; held inside the window. Escape or a click elsewhere closes
  * it; focus goes in and comes back to wherever it was.
  */
-function Popover({ at, onClose, children }: { at: Open['at']; onClose: () => void; children: ReactNode }) {
+export function Popover({ at, onClose, children }: { at: PopoverAt; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const returnTo = useRef<Element | null>(null)
@@ -165,8 +179,6 @@ function Popover({ at, onClose, children }: { at: Open['at']; onClose: () => voi
     const below = at.bottom + 6
     const top = below + h + m <= window.innerHeight ? below : Math.max(m, at.top - h - 6)
     setPos({ left, top })
-    const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button, input')
-    first?.focus()
     const away = (e: MouseEvent) => { if (!el.contains(e.target as Node)) onClose() }
     const keys = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }
     document.addEventListener('mousedown', away, true)
@@ -183,6 +195,16 @@ function Popover({ at, onClose, children }: { at: Open['at']; onClose: () => voi
     // Once per opening: the host remounts this for every new editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Focus goes in once the surface is placed: until then it is `visibility: hidden`, and a hidden
+  // field refuses focus — typing went to whatever opened the editor instead.
+  const placed = pos !== null
+  useLayoutEffect(() => {
+    if (!placed) return
+    const el = box.current
+    const first = el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('button, input')
+    first?.focus()
+  }, [placed])
 
   return (
     <div

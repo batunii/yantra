@@ -144,6 +144,16 @@ export function withTaskPatched(
   return stamp(doc, blocks, now, device)
 }
 
+/**
+ * A due's hour taken away, its day kept — a task off the timeline and onto its day (the Due
+ * sheet's clear-time key). Reminders measured from the hour go with it. Unchanged when it has no hour.
+ */
+export const withoutDueTime = (t: TaskBlock): TaskBlock => {
+  const had = dueParts(t.due)
+  if (!t.due || !had || had.minute === undefined) return t
+  return { ...t, due: dueSpecOf({ day: had.day }, remindersFor(remindersOf(t.due), true, false)) }
+}
+
 /** Due set, or cleared with undefined. */
 export const setDue = (due: DueSpec | undefined) => (t: TaskBlock): TaskBlock => ({ ...t, due })
 /** Deadline set (an ISO day), or cleared. */

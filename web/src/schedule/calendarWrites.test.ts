@@ -93,3 +93,53 @@ describe('a block moved or stretched', () => {
     expect(lines[2]).toBe('@ 2026-12-21T10:00/PT1H30M Call Bob ^e1 loc:Room%201')
   })
 })
+
+describe('a block taken off the calendar', () => {
+  const TEXT = FM('L', 'list') +
+    '- [ ] buy  bread ^T due:2026-12-21T12:00:00Z/PT30M+r0 #shop\n' +
+    '@ 2026-12-21T15:00/PT1H ^s1 for:T remind:0\n' +
+    '@ 2026-12-21T10:00/PT45M Call  Bob ^e1 loc:Room%201\n' +
+    '- [ ] other ^O\n'
+  function withEvents() {
+    const { ws } = world()
+    const L = ws.pages.get('L')!
+    ws.pages.set('L', { ...L, doc: decode(TEXT) })
+    return ws
+  }
+  const full = (ws: Workspace) => encode(ws.pages.get('L')!.doc)
+  /** The file with only the stamp lines and [lines] differing from the original. */
+  const minus = (drop: string) => TEXT.replace(drop + '\n', '')
+
+  it('removing a sitting\'s time takes its line and nothing else; the task keeps its due', () => {
+    const ws = withEvents()
+    const { hooks, writes } = hooked(ws)
+    hooks.onRemoveBlock!({ kind: 'sitting', pageId: 'L', index: 1, id: 's1', startMinute: 900, endMinute: 960, day: '2026-12-21' })
+    const out = full(ws).replace(/modified_at: .*\ndevice: .*\n/, 'modified_at: 2026-01-01T00:00:00Z\n')
+    expect(out).toBe(minus('@ 2026-12-21T15:00/PT1H ^s1 for:T remind:0'))
+    expect(writes).toEqual([{ pageId: 'L', message: 'Remove time' }])
+  })
+
+  it('deleting an event takes its line, found by id even if the file moved under it', () => {
+    const ws = withEvents()
+    const { hooks } = hooked(ws)
+    hooks.onRemoveBlock!({ kind: 'event', pageId: 'L', index: 0, id: 'e1', startMinute: 600, endMinute: 645, day: '2026-12-21' })
+    const out = full(ws).replace(/modified_at: .*\ndevice: .*\n/, 'modified_at: 2026-01-01T00:00:00Z\n')
+    expect(out).toBe(minus('@ 2026-12-21T10:00/PT45M Call  Bob ^e1 loc:Room%201'))
+  })
+
+  it('a task due at an hour keeps its day and loses the hour, length and on-time reminder', () => {
+    const ws = withEvents()
+    const { hooks } = hooked(ws)
+    hooks.onRemoveBlock!({ kind: 'task', pageId: 'L', index: 0, id: 'T', startMinute: 720, endMinute: 750, day: '2026-12-21' })
+    const lines = body(ws, 'L').split('\n')
+    expect(lines[0]).toBe('- [ ] buy  bread ^T due:2026-12-21 #shop')
+    expect(lines.slice(1).join('\n')).toBe(TEXT.split('---\n')[2]!.split('\n').slice(1).join('\n'))
+  })
+
+  it('an event line that is gone is not guessed at', () => {
+    const ws = withEvents()
+    const { hooks } = hooked(ws)
+    hooks.onRemoveBlock!({ kind: 'event', pageId: 'L', index: 2, id: 'nope', startMinute: 0, endMinute: 60, day: '2026-12-21' })
+    expect(full(ws)).toBe(TEXT)
+  })
+})

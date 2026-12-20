@@ -295,3 +295,12 @@ export function startOfDay(day: string): LocalSeconds {
 export function localSecondsOf(at: Date): LocalSeconds {
   return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds()) / 1000
 }
+
+/**
+ * Whether an event is over at [now] — a list folds a finished meeting under DONE as it does a
+ * ticked task (`NodePageScreen`: `event.endUtc <= endedBy`). A repeating one is never over here:
+ * its line is the whole series, and the series has more to come.
+ */
+export function hasEnded(e: EventLine, now: LocalSeconds): boolean {
+  return e.rrule === undefined && e.end <= now
+}
