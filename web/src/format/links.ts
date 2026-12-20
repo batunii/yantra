@@ -52,3 +52,32 @@ export function pieces(text: string, title: (id: string) => string | null | unde
 export function plainLinks(text: string, title?: (id: string) => string | null | undefined): string {
   return pieces(text, title).map((p) => p.text).join('')
 }
+
+// ---- the picker's half ----
+
+export const OPEN = '[['
+export const CLOSE = ']]'
+
+/**
+ * `Links.encode`: a link to [targetId] that reads as [label]. The three characters the syntax
+ * spends (`[`, `]`, `|`) and a newline become spaces rather than being escaped, runs of space close
+ * up, and an empty label is "Untitled".
+ */
+export function encodeLink(label: string, targetId: string): string {
+  const safe = label.replace(/[[\]|\n]/g, ' ').replace(/\s+/g, ' ').trim()
+  return `${OPEN}${safe || 'Untitled'}|^${targetId}${CLOSE}`
+}
+
+/**
+ * `Links.draft`: the `[[…` being typed at [caret] — where it starts and the partial name after it —
+ * or null when the caret is not inside one. The last `[[` at or before the caret; a newline, a
+ * bracket or a finished `]]` after it means there is no link being written.
+ */
+export function linkDraft(text: string, caret: number): { start: number; end: number; query: string } | null {
+  const at = Math.max(0, Math.min(caret, text.length))
+  const open = text.lastIndexOf(OPEN, Math.max(at - 1, 0))
+  if (open < 0 || open + OPEN.length > at) return null
+  const typed = text.slice(open + OPEN.length, at)
+  if (typed.includes(CLOSE) || /[\n[\]]/.test(typed)) return null
+  return { start: open, end: at, query: typed }
+}

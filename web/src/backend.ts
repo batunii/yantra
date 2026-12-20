@@ -21,6 +21,11 @@ export interface Backend {
    * instead of its own.
    */
   write(args: { path: string; sha?: string; text: string; message: string }): Promise<{ sha: string; merged?: string }>
+  /**
+   * Removes one file — the page and sidecars a deleted block owned (`WorkspaceStore.deletePage`).
+   * [sha] is the blob as last read. A file already gone is not an error: gone is what was asked for.
+   */
+  remove(args: { path: string; sha?: string; message: string }): Promise<void>
   readOnly: boolean
 }
 
@@ -90,6 +95,30 @@ export function githubBackend(client: GitHubClient, slug: string, branch: string
         }
       }
     },
+    /**
+     * Deletes one file. Refused because it moved on since it was read (another device wrote it),
+     * the delete is asked again against the file as it is now: the phone removes a deleted block's
+     * page whatever is in it, and so does this. Already gone is done.
+     */
+    remove: async ({ path, sha, message }) => {
+      let precondition = sha
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (!precondition) {
+            const now = await client.getFile(owner, repo, path, branch)
+            if (!now) return
+            precondition = now.sha
+          }
+          await client.deleteFile({ owner, repo, path, branch, sha: precondition, message })
+          return
+        } catch (e) {
+          if (e instanceof GitHubError && e.status === 404) return
+          const conflict = e instanceof GitHubError && (e.status === 409 || e.status === 422)
+          if (!conflict || attempt + 1 >= MERGE_ATTEMPTS) throw e
+          precondition = undefined
+        }
+      }
+    },
   }
 }
 
@@ -100,4 +129,5 @@ export const demoBackend: Backend = {
   // Accepted and discarded. Returning a fresh sha each time keeps the optimistic update honest:
   // the row settles exactly as it would against a real repository.
   write: async () => ({ sha: 'demo-' + Math.random().toString(36).slice(2, 8) }),
+  remove: async () => {},
 }

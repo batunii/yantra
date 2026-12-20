@@ -1,5 +1,6 @@
 import type { PageSource } from './workspace/workspace'
 import { addDays, localDay } from './format/rowMeta'
+import { logPath, sessionLine } from './focus/log'
 
 /**
  * A workspace made of nothing, for looking at the client without a token.
@@ -117,6 +118,39 @@ const files: Record<string, string> = {
 
 for (const id of ['p-ghapp', 'p-privacy', 'p-key', 'p-pencils', 'p-port', 'p-real', 'p-testing', 'p-old', 'p-copy', 'p-note', 'p-pack']) {
   files[`pages/${id}.md`] = page(`id: ${id}\ntype: task\nmodified_at: 2026-09-06T09:00:00Z`)
+}
+
+// A focus history for Stats: a few weeks of invented sessions on the tasks above, all closed (an
+// open one would read as a clock running on another device). Mostly yours; some by @sai, so the
+// People cut appears. Placed relative to now, in the month files the phone would put them in.
+{
+  const HOUR = 3600_000, DAY = 24 * HOUR
+  const t0 = Date.now()
+  const sessions: Array<[string, number, number, string, string | null]> = [
+    // [task, started (ms before now), seconds, outcome, by]
+    ['p-release', 3 * HOUR, 50 * 60, 'ran_out', 'batunii'],
+    ['p-release', 1.5 * HOUR, 25 * 60, 'ran_out', 'batunii'],
+    ['p-beta', 1 * DAY + 2 * HOUR, 90 * 60, 'stopped', 'batunii'],
+    ['p-format', 1 * DAY + 5 * HOUR, 40 * 60, 'interrupted', 'batunii'],
+    ['p-copy', 2 * DAY + 3 * HOUR, 35 * 60, 'stopped', 'sai'],
+    ['p-beta', 3 * DAY + 4 * HOUR, 2 * 3600 + 10 * 60, 'stopped', 'batunii'],
+    ['p-privacy', 3 * DAY + 6 * HOUR, 45 * 60, 'ran_out', 'sai'],
+    ['p-note', 4 * DAY + 2 * HOUR, 20 * 60, 'stopped', 'batunii'],
+    ['p-pencils', 5 * DAY + 1 * HOUR, 25 * 60, 'ran_out', 'batunii'],
+    ['p-release', 5 * DAY + 3 * HOUR, 30, 'discarded', 'batunii'],
+    ['p-format', 9 * DAY + 2 * HOUR, 75 * 60, 'stopped', 'batunii'],
+    ['p-ghapp', 12 * DAY + 4 * HOUR, 55 * 60, 'stopped', 'batunii'],
+    ['p-pack', 20 * DAY + 3 * HOUR, 30 * 60, 'ran_out', null],
+  ]
+  sessions.forEach(([nodeId, before, secs, outcome, by], i) => {
+    const startedMs = Math.round(t0 - before)
+    const line = sessionLine({
+      id: `demo-session-${i}`, nodeId, startedMs, endedMs: startedMs + secs * 1000,
+      plannedSecs: outcome === 'ran_out' ? secs : 0, actualSecs: secs, outcome, by,
+    })
+    const path = logPath(startedMs)
+    files[path] = (files[path] ?? '') + line + '\n'
+  })
 }
 
 export const demoSource: PageSource = {

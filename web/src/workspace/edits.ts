@@ -72,11 +72,26 @@ export function withBlockRemoved(doc: PageDoc, index: number, now: Date, device:
   return stamp(doc, normalizeIndents(blocks), now, device)
 }
 
-/** A new empty paragraph at [at] — the "Write something…" line of an empty page. */
-export function withBlockAdded(doc: PageDoc, at: number, now: Date, device: string): PageDoc {
+/**
+ * A new paragraph at [at] holding [typed] — what a new line becomes once something was written on
+ * it (the "Write something…" line of an empty page, or a click under the last line). Read as any
+ * typed line is: `- ` makes a bullet, `# ` a heading.
+ */
+export function withBlockAdded(doc: PageDoc, at: number, now: Date, device: string, typed = ''): PageDoc {
   const blocks = [...doc.blocks]
-  blocks.splice(Math.max(0, Math.min(at, blocks.length)), 0, { kind: 'prose', text: '', indent: 0 })
+  const fresh: TextBlock = { kind: 'prose', text: '', indent: 0 }
+  blocks.splice(Math.max(0, Math.min(at, blocks.length)), 0, typed ? blockFromTyped(fresh, typed) : fresh)
   return stamp(doc, normalizeIndents(blocks), now, device)
+}
+
+/**
+ * A new line left without a word on it — Escape, a click away, an arrow out — is not written. The
+ * line exists on screen only while it is being typed in; returning [doc] itself is what tells the
+ * caller there is nothing to save, so the file stays byte for byte as it was and no commit is made.
+ */
+export function withDraftCommitted(doc: PageDoc, at: number, typed: string, now: Date, device: string): PageDoc {
+  if (typed.trim() === '') return doc
+  return withBlockAdded(doc, at, now, device, typed)
 }
 
 /** A top-level page's own name, which lives in its frontmatter. A nested page's lives on its line. */

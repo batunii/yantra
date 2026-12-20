@@ -173,6 +173,26 @@ export class GitHubClient {
     const j = await res.json()
     return { sha: j.content.sha }
   }
+
+  /**
+   * Remove one file, refusing to remove what it has not seen: [sha] is the blob as last read, the
+   * same precondition a write carries, and GitHub answers 409 if the file has moved on since.
+   */
+  async deleteFile(args: { owner: string; repo: string; path: string; branch: string; sha: string; message: string }): Promise<void> {
+    await this.call(
+      `/repos/${args.owner}/${args.repo}/contents/${args.path.split('/').map(encodeURIComponent).join('/')}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({
+          message: args.message,
+          sha: args.sha,
+          branch: args.branch,
+          committer: { name: 'Yantra', email: 'yantra@shoonya.ie' },
+          author: { name: 'Yantra', email: 'yantra@shoonya.ie' },
+        }),
+      },
+    )
+  }
 }
 
 function safeMessage(body: string): string | null {

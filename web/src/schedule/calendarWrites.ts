@@ -6,6 +6,7 @@ import type { TaskRef } from '../calendar/model'
 import type { LoadedPage, Workspace } from '../workspace/workspace'
 import { deviceId } from '../workspace/workspace'
 import { parentOf } from '../workspace/names'
+import { filesOwnedBy } from '../workspace/owned'
 import { scheduledDue, withTaskPatched, withoutDueTime } from './schedule'
 import { indexOf } from './drag'
 import { sittingLine, withEventAdded, withEventRemoved, withEventShifted } from './eventWrite'
@@ -28,8 +29,15 @@ import { sittingLine, withEventAdded, withEventRemoved, withEventShifted } from 
  */
 
 type Apply = (pageId: string, change: (doc: PageDoc) => PageDoc, message: string) => Promise<void>
+/** Removes whole files: what a deleted block owned. */
+export type Drop = (paths: string[], message: string) => Promise<void>
 
-export function calendarWrites(apply: Apply, ws: () => Workspace | null): CalendarHooks {
+/**
+ * [drop] takes a deleted event's own files away after its line, as `removeBlock` does: the line
+ * first, then the page and what it owns (`filesOwnedBy`), so a failure between the two leaves an
+ * orphaned page rather than a line pointing at nothing. Without it, only the line goes.
+ */
+export function calendarWrites(apply: Apply, ws: () => Workspace | null, drop?: Drop): CalendarHooks {
   const run = (pageId: string, change: (d: PageDoc) => PageDoc, message: string) => { void apply(pageId, change, message).catch(() => {}) }
   return {
     dayDrops: false,
@@ -60,7 +68,20 @@ export function calendarWrites(apply: Apply, ws: () => Workspace | null): Calend
         }, `Remove time ${w ? titleOf(w, ref) : 'task'}`)
         return
       }
-      run(block.pageId, (d) => withEventRemoved(d, block.index, block.id, new Date(), deviceId()), block.kind === 'sitting' ? 'Remove time' : 'Delete event')
+      // An event's "Delete" and a sitting's "Remove time" are one call on the phone
+      // (`CalendarViewModel.delete` → `removeBlock`), and both take the block's page with it.
+      const message = block.kind === 'sitting' ? 'Remove time' : 'Delete event'
+      const owned = w && block.id ? filesOwnedBy(w, block.id) : []
+      // Only when the line really went: a line that is no longer that event is not guessed at, and
+      // neither are its files.
+      let removed = false
+      void apply(block.pageId, (d) => {
+        const next = withEventRemoved(d, block.index, block.id, new Date(), deviceId())
+        removed = next !== d
+        return next
+      }, message)
+        .then(() => (removed && drop && owned.length > 0 ? drop(owned, message) : undefined))
+        .catch(() => {})
     },
     onResizeBlock: (block, endMinute) => {
       const by = (endMinute - block.endMinute) * 60

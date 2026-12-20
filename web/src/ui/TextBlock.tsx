@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { TextBlock as Block } from '../workspace/edits'
 import { Inline } from './Inline'
 import { Penned } from './Penned'
+import { useLinkPicker } from './LinkPicker'
 
 /**
  * One line of a page's body — a paragraph, a heading, a bullet, a numbered item — read until it is
@@ -66,7 +67,14 @@ function Field({ text, caret, onCommit, onSplit, onRemove, onWalk }: {
   onWalk: (dir: -1 | 1, text: string) => void
 }) {
   const [draft, setDraft] = useState(text)
+  const [at, setAt] = useState(0)
   const el = useRef<HTMLTextAreaElement>(null)
+  const placeCaret = useRef<number | null>(null)
+  const picker = useLinkPicker({
+    text: draft, caret: at,
+    onPick: (t, caretAt) => { placeCaret.current = caretAt; setDraft(t); setAt(caretAt) },
+  })
+  const track = (e: { currentTarget: HTMLTextAreaElement }) => setAt(e.currentTarget.selectionStart ?? 0)
   // Set once the key that ended this edit has already saved, so the blur that follows does not.
   const settled = useRef(false)
 
@@ -83,18 +91,22 @@ function Field({ text, caret, onCommit, onSplit, onRemove, onWalk }: {
     if (!t) return
     t.style.height = '0px'
     t.style.height = t.scrollHeight + 'px'
+    if (placeCaret.current !== null) { t.setSelectionRange(placeCaret.current, placeCaret.current); placeCaret.current = null }
   }, [draft])
 
   return (
+    <>
     <textarea
       ref={el}
       className="block-field"
       rows={1}
       value={draft}
       spellCheck
-      onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
+      onChange={(e) => { setDraft(e.target.value.replace(/\n/g, ' ')); track(e) }}
+      onSelect={track}
       onBlur={() => { if (!settled.current) onCommit(draft) }}
       onKeyDown={(e) => {
+        if (picker.onKeyDown(e)) return
         const t = e.currentTarget
         const start = t.selectionStart, end = t.selectionEnd
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -116,5 +128,7 @@ function Field({ text, caret, onCommit, onSplit, onRemove, onWalk }: {
         }
       }}
     />
+    {picker.list}
+    </>
   )
 }

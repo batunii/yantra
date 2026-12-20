@@ -136,6 +136,37 @@ describe('a block taken off the calendar', () => {
     expect(lines.slice(1).join('\n')).toBe(TEXT.split('---\n')[2]!.split('\n').slice(1).join('\n'))
   })
 
+  it("deleting an event takes its page and what the page owns, after the line (removeBlock)", async () => {
+    const ws = withEvents()
+    const page = { id: 'e1', path: 'pages/e1.md', sha: 'x', doc: decode(FM('e1', 'event') + 'Agenda\n![[ink:k1]]\n') }
+    ws.pages.set('e1', page)
+    ws.byPath = new Map([['pages/e1.md', page]])
+    ws.files = new Map([['pages/e1.md', 'x'], ['pages/k1.ink', 'y'], ['pages/other.ink', 'z']])
+    const order: string[] = []
+    const hooks = calendarWrites(async (pageId, change: (d: PageDoc) => PageDoc, message) => {
+      const p = ws.pages.get(pageId)!
+      ws.pages.set(pageId, { ...p, doc: change(p.doc) })
+      order.push(`write ${pageId}: ${message}`)
+    }, () => ws, async (paths, message) => { order.push(`drop ${paths.join(', ')}: ${message}`) })
+    hooks.onRemoveBlock!({ kind: 'event', pageId: 'L', index: 2, id: 'e1', startMinute: 600, endMinute: 645, day: '2026-12-21' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(order).toEqual(['write L: Delete event', 'drop pages/k1.ink, pages/e1.md: Delete event'])
+  })
+
+  it('a line that is not there deletes no files either', async () => {
+    const ws = withEvents()
+    ws.files = new Map([['pages/nope.md', 'x']])
+    ws.byPath = new Map([['pages/nope.md', { id: 'nope', path: 'pages/nope.md', sha: 'x', doc: decode(FM('nope', 'event')) }]])
+    const dropped: string[][] = []
+    const hooks = calendarWrites(async (pageId, change: (d: PageDoc) => PageDoc) => {
+      const p = ws.pages.get(pageId)!
+      ws.pages.set(pageId, { ...p, doc: change(p.doc) })
+    }, () => ws, async (paths) => { dropped.push(paths) })
+    hooks.onRemoveBlock!({ kind: 'event', pageId: 'L', index: 2, id: 'nope', startMinute: 0, endMinute: 60, day: '2026-12-21' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(dropped).toEqual([])
+  })
+
   it('an event line that is gone is not guessed at', () => {
     const ws = withEvents()
     const { hooks } = hooked(ws)

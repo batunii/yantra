@@ -32,5 +32,10 @@ export function localBackend(): Backend {
       if (!res.ok) throw new Error(`write ${path}: ${res.status}`)
       return { sha: (await res.json()).sha as string }
     },
+    remove: async ({ path }) => {
+      await wait()
+      const res = await fetch('/__ws/delete?path=' + encodeURIComponent(path), { method: 'DELETE' })
+      if (!res.ok) throw new Error(`delete ${path}: ${res.status}`)
+    },
   }
 }

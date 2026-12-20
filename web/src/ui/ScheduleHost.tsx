@@ -11,6 +11,7 @@ import { DeadlineEditor, DueEditor, LabelPicker, PriorityMenu, RowMenu } from '.
 import { labelNames, withLabel } from '../schedule/labels'
 import type { CalendarHooks } from '../calendar/hooks'
 import { calendarWrites } from '../schedule/calendarWrites'
+import type { Drop } from '../schedule/calendarWrites'
 import './schedule.css'
 
 /**
@@ -139,8 +140,8 @@ function scheduleThrough(apply: Apply, ref: TaskRef, when: When, title: string, 
  * The calendar's hooks: a task dropped on an hour becomes a sitting, a block moved or stretched
  * changes its own time — the phone's calendar writes. See `schedule/calendarWrites.ts`.
  */
-export function calendarScheduleHooks(apply: Apply, ws: () => Workspace | null): CalendarHooks {
-  return calendarWrites(apply, ws)
+export function calendarScheduleHooks(apply: Apply, ws: () => Workspace | null, drop?: Drop): CalendarHooks {
+  return calendarWrites(apply, ws, drop)
 }
 
 function taskAt(ws: Workspace, ref: TaskRef): TaskBlock | null {

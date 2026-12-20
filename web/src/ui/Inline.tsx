@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { spans } from '../format/markdown'
 import type { Span } from '../format/markdown'
 import { pieces } from '../format/links'
+import type { LinkTarget } from '../workspace/linkTargets'
 
 /**
  * What a `[[…|^id]]` on this screen points at, and what following one does. A context because the
@@ -13,6 +14,11 @@ import { pieces } from '../format/links'
 export interface LinkWorld {
   name: (id: string) => string | null
   open?: (id: string) => void
+  /**
+   * What a `[[` being typed could point at (`linkTargets`), never the ids in [exclude]. Absent where
+   * nothing is typed into, which keeps the picker off.
+   */
+  targets?: (query: string, exclude: string[]) => LinkTarget[]
 }
 export const Links = createContext<LinkWorld>({ name: () => null })
 

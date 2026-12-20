@@ -26,12 +26,17 @@ import { hasEnded, localSecondsOf, parseEvent } from '../calendar/event'
 import { isShared, metaTaskOf, viewContext } from '../workspace/rowFacts'
 import type { TaskBlock } from '../workspace/workspace'
 import { ancestors, lineOf, linkName, nameOf, parentOf, rawTitle, taskPageOf } from '../workspace/names'
-import { isTextBlock, withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withPageTitle } from '../workspace/edits'
+import { isTextBlock, withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from '../workspace/edits'
 import { ScheduleHost, calendarScheduleHooks, scheduleRowHandlers, useSchedule } from './ScheduleHost'
 import { PropertyPills } from './Pills'
 import { withCapturedTask } from '../schedule/schedule'
 import { captureOptions, captureTarget } from '../schedule/captureInto'
 import { writeTaskDrag } from '../schedule/drag'
+import { linkTargets } from '../workspace/linkTargets'
+import { useLinkPicker } from './LinkPicker'
+import { STATS_ROUTE, StatsView } from './Stats'
+import type { TaskFacts } from '../focus/stats'
+import { localDay } from '../format/rowMeta'
 
 /** Where the caret should land in a body line: its index, and where in it. */
 type Caret = { index: number; at: 'start' | 'end' | number }
@@ -174,10 +179,33 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
     text: (pageId, index, typed) => quiet(edit(pageId, (d) => withBlockText(d, index, typed, now(), deviceId()), 'Edit')),
     split: (pageId, index, before, after) => quiet(edit(pageId, (d) => withBlockSplit(d, index, before, after, now(), deviceId()), 'Edit')),
     remove: (pageId, index) => quiet(edit(pageId, (d) => withBlockRemoved(d, index, now(), deviceId()), 'Edit')),
-    addBlock: (pageId, at) => quiet(edit(pageId, (d) => withBlockAdded(d, at, now(), deviceId()), 'Edit')),
+    addBlock: (pageId, at, typed) => quiet(edit(pageId, (d) => withDraftCommitted(d, at, typed, now(), deviceId()), 'Edit')),
+    addLine: (pageId, at, typed) => quiet(edit(pageId, (d) => withBlockAdded(d, at, now(), deviceId(), typed), 'Edit')),
   }), [edit])
+  /**
+   * Removes whole files — what a deleted event owned (`filesOwnedBy`) — one at a time, each gone
+   * from the screen once it is gone from the branch. A failure stops there and says so; what was
+   * not removed is still listed, so a reload shows the truth.
+   */
+  const dropFiles = useCallback(async (paths: string[], message: string) => {
+    setSaving((n) => n + 1)
+    try {
+      for (const path of paths) {
+        const w = wsRef.current
+        const sha = w?.byPath.get(path)?.sha || w?.files?.get(path)
+        await backend.remove({ path, sha: sha || undefined, message })
+        confirmed.current.delete(path)
+        if (wsRef.current) { wsRef.current = without(wsRef.current, path); setWs(wsRef.current) }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving((n) => n - 1)
+    }
+  }, [backend])
+
   // A task dropped on the calendar is given a day, or a day and an hour (schedule/schedule.ts).
-  const calendarHooks = useMemo(() => calendarScheduleHooks(edit, () => wsRef.current), [edit])
+  const calendarHooks = useMemo(() => calendarScheduleHooks(edit, () => wsRef.current, dropFiles), [edit, dropFiles])
 
   // A page's own name lives on its line when something lists it, in its frontmatter when not.
   const rename = useCallback((page: LoadedPage, typed: string) => {
@@ -203,11 +231,13 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
   const links: LinkWorld = useMemo(() => ({
     name: (id) => (ws ? linkName(ws, id) : null),
     open: go,
-  }), [ws, go])
+    // A page never offers itself (`NodePageViewModel.linkTargets`).
+    targets: (query, exclude) => (ws ? linkTargets(ws, query, [...(route.id ? [route.id] : []), ...exclude]) : []),
+  }), [ws, go, route.id])
 
   // A bare URL, or one naming a page this workspace has no more, lands on the first list.
   useEffect(() => {
-    if (!ws || route.id === CALENDAR_ROUTE) return
+    if (!ws || route.id === CALENDAR_ROUTE || route.id === STATS_ROUTE) return
     if (!route.id || !ws.pages.has(route.id)) {
       // A task page not written yet (opened, then reloaded) is still that task's page.
       const fresh = route.id ? taskPageOf(ws, route.id) : undefined
@@ -223,6 +253,34 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
   useEffect(() => {
     if (ws && open) document.title = `${nameOf(ws, open)} · Yantra`
   }, [ws, open])
+
+  // What Stats knows of a focused task: only this workspace's are loaded, so another's is unnamed.
+  const statsFacts = useCallback((wsKey: string, id: string): TaskFacts | null => {
+    const w = wsRef.current
+    if (!w || wsKey !== backend.label) return null
+    const line = lineOf(w, id)
+    if (!line) return null
+    const list = listOf(w, line.page.id)
+    return {
+      title: line.task.title,
+      done: line.task.status === 'done',
+      inProgress: line.task.status === 'in_progress',
+      list: list ? { id: list.id, title: nameOf(w, list) } : null,
+    }
+  }, [backend.label, ws]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A focused task's line read as history: where it lives and its tags (RowMetaContext.history).
+  const statsMeta = useCallback((wsKey: string, id: string) => {
+    const w = wsRef.current
+    if (!w || wsKey !== backend.label) return null
+    const line = lineOf(w, id)
+    if (!line) return null
+    const list = listOf(w, line.page.id)
+    return rowMetaParts(metaTaskOf(line.task, {
+      list: list ? nameOf(w, list) : undefined,
+      listColour: list?.doc.unknownKeys.color,
+      workspaceId: isShared(w, me, owner) ? backend.label : '',
+    }, w.labels), { today: localDay(new Date()), history: true })
+  }, [backend.label, me, owner, ws]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The focus timer names this workspace's tasks and opens their pages (Focus.tsx).
   const focusNamer = useCallback((id: string) => (wsRef.current ? linkName(wsRef.current, id) : null), [])
@@ -252,6 +310,13 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
           >
             <span className="list-title"><CalendarMark />Calendar</span>
           </a>
+          <a
+            href={'#' + STATS_ROUTE}
+            className={route.id === STATS_ROUTE ? 'list cal-link on' : 'list cal-link'}
+            onClick={(e) => { e.preventDefault(); openRoute(STATS_ROUTE) }}
+          >
+            <span className="list-title"><StatsMark />Focus stats</span>
+          </a>
           {lists.map((p) => (
             <a
               key={p.id}
@@ -265,7 +330,13 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
           ))}
         </nav>
 
-        {route.id === CALENDAR_ROUTE ? (
+        {route.id === STATS_ROUTE ? (
+          <main className="page stats-page">
+            <div className={reducedMotion() ? 'page-body' : 'page-body page-in'}>
+              <StatsView facts={statsFacts} metaFor={statsMeta} />
+            </div>
+          </main>
+        ) : route.id === CALENDAR_ROUTE ? (
           <main className="cal-main">
             <CalendarView
               ws={ws}
@@ -309,6 +380,15 @@ export function WorkspaceView({ backend, me, owner }: { backend: Backend; me?: s
   )
 }
 
+/** The Stats mark in the sidebar: three bars of time given. */
+function StatsMark() {
+  return (
+    <svg className="cal-link-mark" width="15" height="15" viewBox="0 0 12 12" aria-hidden focusable="false">
+      <path d="M2.5 10.5 V6.5 M6 10.5 V2 M9.5 10.5 V4.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /** The calendar's mark in the sidebar. */
 function CalendarMark() {
   return (
@@ -329,7 +409,10 @@ interface Actions {
   text: (pageId: string, index: number, typed: string) => Promise<void>
   split: (pageId: string, index: number, before: string, after: string) => Promise<void>
   remove: (pageId: string, index: number) => Promise<void>
-  addBlock: (pageId: string, at: number) => Promise<void>
+  /** A new line at [at], written only if something was typed on it (`withDraftCommitted`). */
+  addBlock: (pageId: string, at: number, typed: string) => Promise<void>
+  /** A new line at [at] even when empty: Enter pressed on a new line is a blank line asked for. */
+  addLine: (pageId: string, at: number, typed: string) => Promise<void>
 }
 
 /** The workspace, then the page's ancestors — the trail the phone's page bar reads. */
@@ -455,6 +538,13 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
   const [dragging, setDragging] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const [caret, setCaret] = useState<Caret | null>(null)
+  /**
+   * A new line being typed that is not in the file yet. It is written when it is left with words on
+   * it, and simply goes when it is left empty — Escape on "Write something…" must not put a blank
+   * line (and a commit) into the page.
+   */
+  const [draft, setDraft] = useState<{ at: number; text: string } | null>(null)
+  const startDraft = (at: number) => { setCaret(null); setDraft({ at, text: '' }) }
   const [doneOpen, setDoneOpen] = useState(false)
   const [, bump] = useState(0)
   const settling = useSettling(() => bump((n) => n + 1))
@@ -551,6 +641,7 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
           onToggle={() => toggle(i, b.status === 'done' ? 'open' : 'done')}
           title={
             <EditableTitle
+              taskId={b.id}
               text={b.title}
               done={b.status === 'done'}
               onCommit={(t) => { void actions.retitle(page.id, i, t) }}
@@ -577,7 +668,7 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
         block={b}
         ordinal={ordinalOf(blocks, i)}
         editing={caret?.index === i ? caret.at : null}
-        onEdit={() => setCaret({ index: i, at: 'end' })}
+        onEdit={() => { setDraft(null); setCaret({ index: i, at: 'end' }) }}
         onCommit={(t) => { setCaret((c) => (c?.index === i ? null : c)); void actions.text(page.id, i, t) }}
         onSplit={(before, after) => { void actions.split(page.id, i, before, after); setCaret({ index: i + 1, at: 'start' }) }}
         onRemove={() => {
@@ -619,8 +710,34 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
     <>
       <div className="blocks">
         {todo.map((i) => render(blocks[i]!, i))}
-        {!isList && blocks.length === 0 && (
-          <button className="write-line" onClick={() => { void actions.addBlock(page.id, 0); setCaret({ index: 0, at: 'start' }) }}>
+        {draft && !isList && (
+          <TextBlock
+            key={`draft-${draft.at}-${draft.text.length}`}
+            block={{ kind: 'prose', text: draft.text, indent: 0 }}
+            ordinal={1}
+            editing="start"
+            onEdit={() => {}}
+            onCommit={(t) => { setDraft(null); void actions.addBlock(page.id, draft.at, t) }}
+            onSplit={(before, after) => {
+              // Enter on a new line is a line given: it is written, and the next one opens below.
+              void actions.addLine(page.id, draft.at, before)
+              setDraft({ at: draft.at + 1, text: after })
+            }}
+            onRemove={() => {
+              setDraft(null)
+              const prev = nextText(draft.at, -1)
+              setCaret(prev === null ? null : { index: prev, at: 'end' })
+            }}
+            onWalk={(dir, t) => {
+              setDraft(null)
+              void actions.addBlock(page.id, draft.at, t)
+              const prev = dir < 0 ? nextText(draft.at, -1) : null
+              setCaret(prev === null ? null : { index: prev, at: 'end' })
+            }}
+          />
+        )}
+        {!isList && blocks.length === 0 && !draft && (
+          <button className="write-line" onClick={() => startDraft(0)}>
             Write something…
           </button>
         )}
@@ -632,8 +749,8 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
             onClick={() => {
               const last = blocks.length - 1
               const b = blocks[last]
-              if (isTextBlock(b) && b.text.trim() === '') setCaret({ index: last, at: 'end' })
-              else { void actions.addBlock(page.id, blocks.length); setCaret({ index: blocks.length, at: 'start' }) }
+              if (isTextBlock(b) && b.text.trim() === '') { setDraft(null); setCaret({ index: last, at: 'end' }) }
+              else if (!draft) startDraft(blocks.length)
             }}
           />
         )}
@@ -697,13 +814,27 @@ function ordinalOf(blocks: PageDoc['blocks'], index: number): number {
  * abandons, Enter and blur commit, and an unchanged title writes nothing at all: a stray click
  * should not put a commit in someone's history.
  */
-function EditableTitle({ text, done, onCommit }: {
+function EditableTitle({ taskId, text, done, onCommit }: {
+  taskId: string
   text: string
   done: boolean
   onCommit: (text: string) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(text)
+  const [caret, setCaret] = useState(0)
+  const field = useRef<HTMLInputElement>(null)
+  const placeCaret = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (placeCaret.current === null || !field.current) return
+    field.current.setSelectionRange(placeCaret.current, placeCaret.current)
+    placeCaret.current = null
+  }, [draft])
+  // A title links like a block does, but never to its own task.
+  const picker = useLinkPicker({
+    text: draft, caret, exclude: [taskId],
+    onPick: (t, at) => { placeCaret.current = at; setDraft(t); setCaret(at) },
+  })
 
   if (!editing) {
     return (
@@ -728,18 +859,25 @@ function EditableTitle({ text, done, onCommit }: {
     if (next && next !== text) onCommit(next)
   }
 
+  const track = (e: { currentTarget: HTMLInputElement }) => setCaret(e.currentTarget.selectionStart ?? 0)
   return (
-    <input
-      className="title editing"
-      autoFocus
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={done_}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') done_()
-        if (e.key === 'Escape') setEditing(false)
-      }}
-    />
+    <span className="title-field">
+      <input
+        ref={field}
+        className="title editing"
+        autoFocus
+        value={draft}
+        onChange={(e) => { setDraft(e.target.value); track(e) }}
+        onSelect={track}
+        onBlur={done_}
+        onKeyDown={(e) => {
+          if (picker.onKeyDown(e)) return
+          if (e.key === 'Enter') done_()
+          if (e.key === 'Escape') setEditing(false)
+        }}
+      />
+      {picker.list}
+    </span>
   )
 }
 
@@ -888,6 +1026,18 @@ function patch(ws: Workspace, page: LoadedPage): Workspace {
   if (page.id) pages.set(page.id, page)
   byPath.set(page.path, page)
   return { ...ws, pages, byPath }
+}
+
+/** [ws] without the file at [path]: its page, if it was one, and its entry in the listing. */
+function without(ws: Workspace, path: string): Workspace {
+  const page = ws.byPath.get(path)
+  const byPath = new Map(ws.byPath)
+  byPath.delete(path)
+  const pages = new Map(ws.pages)
+  if (page?.id && pages.get(page.id)?.path === path) pages.delete(page.id)
+  const files = ws.files && new Map(ws.files)
+  files?.delete(path)
+  return { ...ws, pages, byPath, files }
 }
 
 function titleOf(b: unknown): string {

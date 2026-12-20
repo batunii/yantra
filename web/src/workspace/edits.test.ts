@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decode, encode } from '../format/pageCodec'
-import { withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withPageTitle } from './edits'
+import { withBlockAdded, withBlockRemoved, withBlockSplit, withBlockText, withDraftCommitted, withPageTitle } from './edits'
 
 const now = new Date('2026-09-06T10:00:00Z')
 const file = '---\nid: p\ntype: task\nparent: l\nmodified_at: 2026-09-01T00:00:00Z\n---\n# Notes\n\nSome  *spaced*  prose\n\n- a bullet\n- [ ] keep ^k due:2026-09-09\n'
@@ -41,6 +41,26 @@ describe('editing a page body', () => {
   it('adds an empty paragraph that survives the round trip', () => {
     const doc = withBlockAdded(decode('---\nid: p\ntype: task\nmodified_at: x\n---\n'), 0, now, 'd')
     expect(decode(encode(doc)).blocks).toMatchObject([{ kind: 'prose', text: '' }])
+  })
+
+  it('writes nothing for a new line left empty (Escape on "Write something…")', () => {
+    const empty = '---\nid: p\ntype: task\nmodified_at: x\n---\n'
+    for (const text of [empty, file]) {
+      const doc = decode(text)
+      const at = doc.blocks.length
+      for (const typed of ['', '   ']) {
+        const next = withDraftCommitted(doc, at, typed, now, 'd')
+        // The same object is what makes the view skip the write; the bytes are the proof.
+        expect(next).toBe(doc)
+        expect(encode(next)).toBe(text)
+      }
+    }
+  })
+
+  it('writes a new line once something is typed on it, read as typed', () => {
+    const doc = decode('---\nid: p\ntype: task\nmodified_at: x\n---\n')
+    expect(withDraftCommitted(doc, 0, 'First words', now, 'd').blocks).toMatchObject([{ kind: 'prose', text: 'First words' }])
+    expect(withDraftCommitted(doc, 0, '- a point', now, 'd').blocks).toMatchObject([{ kind: 'bullet', text: 'a point' }])
   })
 
   it('renames a top-level page in its frontmatter', () => {

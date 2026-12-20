@@ -24,6 +24,10 @@ type View = { kind: 'setup'; ws: string; nodeId: string; title: string } | { kin
 interface Ctx {
   store: FocusStore
   state: FocusState
+  /** The workspaces whose logs are read, with their names. */
+  spaces: Space[]
+  /** The login sessions are timed as; a session naming nobody is yours too. */
+  me: string | undefined
   /** The workspace on screen, which a row's start belongs to. */
   active: string | null
   nameOf: (ws: string, nodeId: string) => string | null
@@ -37,7 +41,7 @@ interface Ctx {
 const FocusCtx = createContext<Ctx | null>(null)
 
 /** A second's tick while something is counting; the reading is computed from the clock, not summed. */
-function useNow(live: boolean): number {
+export function useNow(live: boolean): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!live) return
@@ -65,7 +69,7 @@ export function FocusHost({ spaces, me, children }: { spaces: Space[]; me?: stri
     setGoTo: (fn: ((ws: string, nodeId: string) => void) | null) => { goTo.current = fn },
   }), [])
 
-  const ctx: Ctx = { store, state, active, open: setView, ...fixed }
+  const ctx: Ctx = { store, state, spaces, me, active, open: setView, ...fixed }
 
   // A run-out arrives on its own: show the completion even if the panel was closed.
   useEffect(() => { if (state.finished) setView({ kind: 'live' }) }, [state.finished])
@@ -79,6 +83,11 @@ export function FocusHost({ spaces, me, children }: { spaces: Space[]; me?: stri
       <Notice />
     </FocusCtx.Provider>
   )
+}
+
+/** The focus host, for a screen that reads the whole log (Stats); null without one. */
+export function useFocusHost() {
+  return useContext(FocusCtx)
 }
 
 /**

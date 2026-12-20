@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 
 /**
@@ -50,6 +50,11 @@ function devWorkspace(dir: string | undefined): Plugin {
               res.setHeader('content-type', 'application/json')
               res.end(JSON.stringify({ sha: sha(body) }))
             })
+          } else if (url.pathname === '/delete' && req.method === 'DELETE') {
+            // Already gone is done, as GitHub's 404 is to the real backend.
+            const full = inside(url.searchParams.get('path') ?? '')
+            if (existsSync(full)) rmSync(full)
+            res.end()
           } else {
             res.statusCode = 404
             res.end()
