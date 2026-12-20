@@ -26,15 +26,15 @@ import android.graphics.Path
  */
 object SessionMark {
 
-    /** The design space the mark is drawn in — the same 28 units as `bhupuraPath` and the tray icon. */
-    private const val UNITS = 28f
+    /** The design space the mark is drawn in — [MarkGate]'s 28 units. */
+    private const val UNITS = MarkGate.UNITS
 
     /**
      * The mark, [px] square.
      *
      * Inset to 66% of the bitmap, which is not a taste decision: the platform crops a large icon to
-     * a circle, and the bhupura's gates and rounded corners sit at the far edge of its own box —
-     * about 14.1 units from centre against a half-width of 14. Drawn to fill the square, the crop
+     * a circle, and the bhupura's gates and square corners sit at the far edge of its own box —
+     * the corners are 14.1 units from centre against a half-width of 14. Drawn to fill the square, the crop
      * would take the corners off the one shape in the app that is all corners.
      */
     fun bhupura(px: Int, accent: Int, filledBindu: Boolean): Bitmap {
@@ -58,15 +58,15 @@ object SessionMark {
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = accent
-            // 1.5 units, which is the launcher mark's weight — the mark should not thin out as it
-            // grows, nor wear a heavier frame here than the icon it sits under.
-            strokeWidth = 1.5f * unit
+            // The launcher icon's own ratio of stroke to wall (2.8 on 39), so the mark here is
+            // the icon's mark and not a heavier or lighter drawing of it.
+            strokeWidth = MarkGate.STROKE * unit
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
         canvas.save()
         canvas.translate(offset, offset)
-        canvas.drawPath(bhupuraPath(unit), stroke)
+        canvas.drawPath(gatePath(unit), stroke)
 
         // The bindu. Filled is "counting"; hollow is "stopped, and still yours" — the enclosure is
         // untouched either way, because pausing a session does not put the task down.
@@ -83,30 +83,10 @@ object SessionMark {
     }
 
     /**
-     * The enclosure, in `android.graphics` terms.
-     *
-     * A transcription of `ui.components.bhupuraPath`, which is a Compose path and cannot be handed
-     * to a `Canvas` here. The geometry is copied deliberately rather than generalised: these are two
-     * different graphics stacks, and the shared thing is the 28-unit drawing, not a type.
+     * The enclosure, in `android.graphics` terms: [MarkGate], the launcher icon's gate, emitted into
+     * an `android.graphics.Path`.
      */
-    private fun bhupuraPath(u: Float): Path = Path().apply {
-        moveTo(8 * u, 4 * u)
-        lineTo(11 * u, 4 * u); lineTo(11 * u, 2 * u)
-        lineTo(17 * u, 2 * u); lineTo(17 * u, 4 * u)
-        lineTo(20 * u, 4 * u)
-        quadTo(24 * u, 4 * u, 24 * u, 8 * u)
-        lineTo(24 * u, 11 * u); lineTo(26 * u, 11 * u)
-        lineTo(26 * u, 17 * u); lineTo(24 * u, 17 * u)
-        lineTo(24 * u, 20 * u)
-        quadTo(24 * u, 24 * u, 20 * u, 24 * u)
-        lineTo(17 * u, 24 * u); lineTo(17 * u, 26 * u)
-        lineTo(11 * u, 26 * u); lineTo(11 * u, 24 * u)
-        lineTo(8 * u, 24 * u)
-        quadTo(4 * u, 24 * u, 4 * u, 20 * u)
-        lineTo(4 * u, 17 * u); lineTo(2 * u, 17 * u)
-        lineTo(2 * u, 11 * u); lineTo(4 * u, 11 * u)
-        lineTo(4 * u, 8 * u)
-        quadTo(4 * u, 4 * u, 8 * u, 4 * u)
-        close()
+    private fun gatePath(u: Float): Path = Path().apply {
+        MarkGate.build(u, this::moveTo, this::lineTo, this::quadTo, this::close)
     }
 }

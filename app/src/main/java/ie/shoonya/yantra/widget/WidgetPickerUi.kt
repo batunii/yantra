@@ -64,8 +64,10 @@ fun WidgetListRow(
         Modifier
             .fillMaxWidth()
             .background(
-                if (selected) y.accent.copy(alpha = 0.14f) else y.cardBg,
-                RoundedCornerShape(YantraRadius.card),
+                // The chosen row wears the accent's wash (state); the rest are lines on the page,
+                // not cards (design-system C26).
+                if (selected) y.accentFill else androidx.compose.ui.graphics.Color.Transparent,
+                RoundedCornerShape(YantraRadius.surface),
             )
             .clickable { onPick(node) }
             .padding(horizontal = 14.dp, vertical = 13.dp),

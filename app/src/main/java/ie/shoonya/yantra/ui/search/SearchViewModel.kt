@@ -53,6 +53,10 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
     // nothing between screens — the corpus lives only while somebody is searching — so one per
     // screen costs nothing a shared one would save.
     private val repo = SearchRepository(container.db, container.workspaces)
+
+    /** Each task's row facts (the shared feed), for a task hit's line — looked up, never queried. */
+    val rowMeta = ie.shoonya.yantra.ui.components.rowMetaFeed(container)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
     private val recents = RecentSearches(container.app)
 
     var text by mutableStateOf("")

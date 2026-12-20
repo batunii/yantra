@@ -1,5 +1,24 @@
 package ie.shoonya.yantra.ui.focus
 
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import ie.shoonya.yantra.ui.components.ARRIVE_MS
+import ie.shoonya.yantra.ui.components.LEAVE_MS
+import ie.shoonya.yantra.ui.components.SelectChip
+import ie.shoonya.yantra.ui.components.revealIn
+import ie.shoonya.yantra.ui.components.revealOut
+import ie.shoonya.yantra.ui.components.swapThrough
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -54,7 +73,8 @@ import ie.shoonya.yantra.ui.components.rememberNotificationPermissionRequest
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.SwitchHereDialog
-import ie.shoonya.yantra.ui.components.durationLabel
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.format.Durations
 import ie.shoonya.yantra.ui.Routes
 import ie.shoonya.yantra.ui.container
 import ie.shoonya.yantra.ui.theme.MonoLarge
@@ -72,6 +92,7 @@ import ie.shoonya.yantra.ui.theme.Yantra
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.ZoneId
@@ -89,6 +110,8 @@ import ie.shoonya.yantra.ui.components.YantraIcons
 import ie.shoonya.yantra.ui.theme.YantraType
 import ie.shoonya.yantra.ui.theme.YantraRadius
 
+data class Loaded<T>(val value: T)
+
 class FocusViewModel(
     container: AppContainer,
     val requestedNodeId: String?,
@@ -96,9 +119,17 @@ class FocusViewModel(
     val timer = container.timer
     private val nodes = container.nodes
 
-    val requestedNode: StateFlow<NodeEntity?> =
+    /**
+     * The requested task, wrapped so that "not read yet" and "not there" are different answers:
+     * the outer null is the first, the inner null the second. The screen holds a blank for the
+     * first, rather than flashing "Nothing in focus" for the frames before the task arrives — a
+     * flash that the swap between phases would otherwise have turned into a visible fade.
+     */
+    private val requested: StateFlow<Loaded<NodeEntity?>?> =
         (requestedNodeId?.let { nodes.observe(it) } ?: flowOf(null))
+            .map { Loaded(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val requestedNode: StateFlow<Loaded<NodeEntity?>?> get() = requested
 
     fun sessionsFor(nodeId: String) = timerSessions(nodeId)
     private val focus = container.focus
@@ -112,7 +143,8 @@ fun FocusScreen(nav: NavHostController, nodeIdArg: String?) {
         FocusViewModel(container(), nodeIdArg)
     }
     val timerState by vm.timer.state.collectAsStateWithLifecycle()
-    val requestedNode by vm.requestedNode.collectAsStateWithLifecycle()
+    val requestedLoad by vm.requestedNode.collectAsStateWithLifecycle()
+    val requestedNode = requestedLoad?.value
     val y = Yantra.colors
 
     val historyNodeId = timerState?.nodeId ?: nodeIdArg
@@ -182,30 +214,49 @@ fun FocusScreen(nav: NavHostController, nodeIdArg: String?) {
                 // this adds only the keyboard's extra height.
                 .imePadding(),
         ) {
-            NavCircle(
-                mark = YantraMark.Back,
-                contentDescription = "Back",
-                onClick = { nav.popBackStack() },
-                // Where PageHeader puts it, so the back key does not step sideways on the way
-                // here from Focus stats.
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+            // The one top bar, so the back key does not step sideways on the way here from
+            // Focus stats.
+            ie.shoonya.yantra.ui.components.TopBar(onBack = { nav.popBackStack() }, showTitle = false) {}
 
-            when {
-                active != null && active.isFinished -> DoneContent(
-                    state = active,
+            // Which of the screen's four states this is. Keyed by phase alone, so the clock's
+            // every tick updates the content in place and only a change of phase moves anything.
+            val phase = when {
+                active != null && active.isFinished -> FocusPhase.Done
+                // The live session, whenever this screen is about it — or about nothing in
+                // particular, which is what the deck's running card and the widget both open.
+                active != null && (requestedNode == null || active.nodeId == requestedNode.id) ->
+                    FocusPhase.Running
+                requestedNode != null -> FocusPhase.Setup
+                // Asked about a task that has not been read yet: hold a blank for those frames.
+                nodeIdArg != null && requestedLoad == null && active == null -> FocusPhase.Loading
+                else -> FocusPhase.Empty
+            }
+            AnimatedContent(
+                targetState = FocusView(phase, active, requestedNode),
+                contentKey = { it.phase },
+                transitionSpec = {
+                    // Out, then in. The finished state rises a little further: it is an arrival,
+                    // the thing the whole session was walking towards.
+                    swapThrough(rise = if (targetState.phase == FocusPhase.Done) 48 else 18, sizeAnimated = false)
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                label = "focusPhase",
+            ) { view ->
+                val shown = view.active
+                val node = view.node
+                when (view.phase) {
+                FocusPhase.Done -> if (shown != null) DoneContent(
+                    state = shown,
                     onStartAnother = vm.timer::dismissFinished,
                     onDone = { vm.timer.dismissFinished(); nav.popBackStack() },
                 )
-                // The live session, whenever this screen is about it — or about nothing in
-                // particular, which is what the deck's running card and the widget both open.
-                active != null && (requestedNode == null || active.nodeId == requestedNode!!.id) ->
+                FocusPhase.Running -> if (shown != null)
                     ActiveTimer(
-                        state = active,
+                        state = shown,
                         dayCounts = dayCounts,
                         // Pushed, not replaced: the session is still running and this screen is
                         // still where you came from, so back belongs here.
-                        onOpenTask = { nav.navigate(Routes.node(active.nodeId)) },
+                        onOpenTask = { nav.navigate(Routes.node(shown.nodeId)) },
                         onPause = vm.timer::pause,
                         onResume = vm.timer::resume,
                         onComplete = vm.timer::finish,
@@ -214,11 +265,11 @@ fun FocusScreen(nav: NavHostController, nodeIdArg: String?) {
                 // Arrived here for a *different* task while something is running. The setup is
                 // still offered — you should be choosing the length before being asked to give up
                 // the clock, not after — and the ask comes when start is actually pressed.
-                requestedNode != null -> IdleScroll(sessions) {
+                FocusPhase.Setup -> if (node != null) IdleScroll(sessions) {
                     TimerSetup(
-                        node = requestedNode!!,
+                        node = node,
                         dayCounts = ownDayCounts,
-                        onOpenTask = { nav.navigate(Routes.node(requestedNode!!.id)) },
+                        onOpenTask = { nav.navigate(Routes.node(node.id)) },
                         onStart = { secs ->
                             // Pressing start is the moment the running notification stops being
                             // hypothetical, so it is the moment to ask for it. Before this, the
@@ -227,33 +278,42 @@ fun FocusScreen(nav: NavHostController, nodeIdArg: String?) {
                             // nothing on the lock screen at all.
                             askNotifications()
                             if (active != null) switchTo = secs
-                            else vm.timer.start(requestedNode!!.id, requestedNode!!.title.orEmpty(), secs)
+                            else vm.timer.start(node.id, node.title.orEmpty(), secs)
                         },
                     )
                 }
-                else -> IdleScroll(sessions) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 44.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        AppMark(
-                            Modifier.size(60.dp),
-                            tint = y.checkOutline,
-                            checkTint = y.accent.copy(alpha = 0.55f),
-                        )
-                        Text(
-                            "Nothing in focus.\nStart a session from any task.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = y.textMuted,
-                            textAlign = TextAlign.Center,
-                        )
+                FocusPhase.Loading -> Box(Modifier.fillMaxSize())
+                FocusPhase.Empty -> IdleScroll(sessions) {
+                    // The app's one empty state, with Focus's larger mark in its slot (design-system C17).
+                    ie.shoonya.yantra.ui.components.ComposedEmpty(
+                        "Nothing in focus.\nStart a session from any task.",
+                        modifier = Modifier.padding(top = YantraSpace.xs),
+                        mark = {
+                            AppMark(
+                                Modifier.size(60.dp),
+                                tint = y.checkOutline,
+                                checkTint = y.accent.copy(alpha = 0.55f),
+                            )
+                        },
+                    )
                     }
                 }
             }
         }
     }
 }
+
+private enum class FocusPhase { Loading, Empty, Setup, Running, Done }
+
+/**
+ * What the screen is showing, with what it was showing it about. The outgoing phase keeps its own
+ * copy while it fades, so a finished session can leave after the timer has already let go of it.
+ */
+private data class FocusView(
+    val phase: FocusPhase,
+    val active: FocusTimer.State?,
+    val node: NodeEntity?,
+)
 
 @Composable
 private fun IdleScroll(sessions: List<FocusSessionEntity>, top: @Composable () -> Unit) {
@@ -274,7 +334,11 @@ private fun IdleScroll(sessions: List<FocusSessionEntity>, top: @Composable () -
     }
 }
 
-/** One duration option. Its own function now that there are four of them and one is a door. */
+/**
+ * One duration option: the app's one chip ([SelectChip]), stretched to a quarter of the row and
+ * told apart by fill alone. It used to be its own card-cornered box with an accent outline when
+ * chosen — the last outlined chip in the app.
+ */
 @Composable
 private fun DurationChip(
     label: String,
@@ -282,23 +346,7 @@ private fun DurationChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val y = Yantra.colors
-    Box(
-        modifier
-            .clip(RoundedCornerShape(YantraRadius.card))
-            .background(if (selected) y.accent.copy(alpha = 0.16f) else y.cardBg)
-            .then(if (selected) Modifier.border(1.5.dp, y.accent, RoundedCornerShape(YantraRadius.card)) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            fontSize = YantraType.sheetTitle,
-            fontWeight = if (selected) FontWeight.W800 else FontWeight.W700,
-            color = if (selected) y.accentText else y.textSecondary,
-        )
-    }
+    SelectChip(label = label, selected = selected, modifier = modifier, stretch = true, onClick = onClick)
 }
 
 private val PRESETS = listOf(15, 25, 50)
@@ -330,11 +378,8 @@ private fun TimerSetup(
         ) {
             Text(
                 Links.plain(node.title.orEmpty()).ifBlank { "Untitled task" },
-                fontFamily = YantraDisplay,
-                fontSize = YantraType.hero,
-                lineHeight = 39.sp,
-                fontWeight = FontWeight.W700,
-                letterSpacing = (-0.4).sp,
+                // The 32 word, so W800 and tight, as the type law has it (design-system C18).
+                style = YantraTextStyles.hero,
                 color = y.textPrimary,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -404,7 +449,10 @@ private fun TimerSetup(
                 onClick = { picking = true },
             )
         }
-        if (picking) {
+        // Opens beneath the chips rather than appearing between them and the start key: the height
+        // springs open, then the field fades up into the room it made.
+        AnimatedVisibility(visible = picking, enter = revealIn, exit = revealOut) {
+          Column {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YantraField(
@@ -430,6 +478,7 @@ private fun TimerSetup(
                 style = MaterialTheme.typography.bodySmall,
                 color = y.textMuted,
             )
+          }
         }
         Spacer(Modifier.height(24.dp))
         YantraButton(
@@ -522,20 +571,10 @@ private fun ActiveTimer(
         val elapsed = if (state.isOpen) (state.elapsedSecs / 3600f)
         else if (state.plannedSecs == 0) 0f
         else (state.plannedSecs - state.remainingSecs).toFloat() / state.plannedSecs
-        val progress by animateFloatAsState(elapsed.coerceIn(0f, 1f), tween(400), label = "sessionArc")
-        val haptics = LocalYantraHaptics.current
-        val context = LocalContext.current
-        val reduced = remember { isReducedMotion(context) }
-        YantraFocusGlyph(
-            dayCounts = dayCounts,
-            sessionProgress = progress,
-            onBreak = false,
-            darkTheme = y.isDark,
-            reducedMotion = reduced,
-            // The reward is the deposit, not a bell: the thud lands when the ring parks.
-            onDeposit = { haptics?.thud() },
-            modifier = Modifier.padding(top = 22.dp).size(272.dp),
-        )
+        // The arc eases for 400 ms after every tick; read here, each frame of that ease recomposed
+        // the whole timer — title, clock, keys — 2–3 frames in 5 at 120 Hz for the length of a
+        // session. The ease lives in SessionGlyph, so only the mark redraws per frame.
+        SessionGlyph(elapsed, dayCounts)
         // Digits go BELOW the glyph, never over the ring band — a numeral across the strata fights
         // the marks it is supposed to be summarising.
         // A countdown shows what is left; a stopwatch shows what has been given. Reading a
@@ -558,14 +597,12 @@ private fun ActiveTimer(
                     append(dayCounts.size)
                 }
             },
-            fontFamily = YantraMono,
-            fontSize = YantraType.caption,
-            letterSpacing = 1.sp,
+            style = YantraTextStyles.instrument,
             color = y.textDim,
             modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.weight(1f))
-        // Pause / resume — outlined-tint circle.
+        // Pause / resume — a filled round key, no outline: fill alone, like every other key.
         Box(
             Modifier
                 .size(76.dp)
@@ -573,15 +610,25 @@ private fun ActiveTimer(
                 // flashing a square behind it.
                 .clip(CircleShape)
                 .background(y.accentFill, CircleShape)
-                .border(1.dp, y.accentBorder, CircleShape)
                 .clickable { if (state.isRunning) onPause() else onResume() },
             contentAlignment = Alignment.Center,
         ) {
-            YantraIcon(if (state.isRunning) YantraMark.Pause else YantraMark.Play,
-                contentDescription = if (state.isRunning) "Pause" else "Resume",
-                tint = y.accent,
-                size = YantraIcons.Large,
-            )
+            // The mark turns over rather than swapping on a frame: the old one goes, the new one
+            // comes up from a little smaller.
+            AnimatedContent(
+                targetState = state.isRunning,
+                transitionSpec = {
+                    (fadeIn(tween(ARRIVE_MS, delayMillis = 60)) + scaleIn(tween(ARRIVE_MS, delayMillis = 60), initialScale = 0.8f)) togetherWith
+                        fadeOut(tween(LEAVE_MS / 2))
+                },
+                label = "pausePlay",
+            ) { running ->
+                YantraIcon(if (running) YantraMark.Pause else YantraMark.Play,
+                    contentDescription = if (running) "Pause" else "Resume",
+                    tint = y.accent,
+                    size = YantraIcons.Large,
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
 
@@ -636,15 +683,34 @@ private fun DoneContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
+        // The arrival: the wash opens out from the disc and the disc settles into it, once. The
+        // session's last ring has just parked on the screen before this one; this is that ring
+        // coming to rest, not a celebration.
+        val settle = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            settle.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow))
+        }
         Box(
             Modifier
                 .size(74.dp)
+                .graphicsLayer {
+                    val p = settle.value
+                    scaleX = 0.55f + 0.45f * p
+                    scaleY = 0.55f + 0.45f * p
+                    alpha = p.coerceIn(0f, 1f)
+                }
                 .background(y.accent.copy(alpha = 0.16f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 Modifier
                     .size(46.dp)
+                    .graphicsLayer {
+                        // A beat behind the wash, so the disc lands inside a room already made.
+                        val p = settle.value
+                        scaleX = 0.8f + 0.2f * p
+                        scaleY = 0.8f + 0.2f * p
+                    }
                     .background(y.accent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -653,10 +719,8 @@ private fun DoneContent(
         }
         Text(
             "Session complete",
-            fontFamily = YantraDisplay,
-            fontSize = YantraType.screen,
-            fontWeight = FontWeight.W700,
-            letterSpacing = (-0.4).sp,
+            // The 24 word: W800, as the type law has it (design-system C18).
+            style = YantraTextStyles.screen,
             color = y.textPrimary,
             modifier = Modifier.padding(top = 16.dp),
         )
@@ -690,7 +754,6 @@ private fun DoneContent(
     }
 }
 
-private val sessionTimeFmt = DateTimeFormatter.ofPattern("MMM d, HH:mm")
 
 @Composable
 private fun SessionRow(s: FocusSessionEntity) {
@@ -711,7 +774,7 @@ private fun SessionRow(s: FocusSessionEntity) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                Instant.ofEpochMilli(s.startedAt).atZone(ZoneId.systemDefault()).format(sessionTimeFmt),
+                Dates.labelWithTime(s.startedAt),
                 style = MaterialTheme.typography.bodyLarge,
                 color = y.textPrimary,
             )
@@ -726,13 +789,34 @@ private fun SessionRow(s: FocusSessionEntity) {
                             ie.shoonya.yantra.data.db.FocusOutcome.LOST -> "Ended by itself"
                             else -> "Interrupted"
                         }
-                        "$how · ${durationLabel(s.actualSecs ?: 0)}"
+                        "$how · ${Durations.ofSeconds(s.actualSecs ?: 0)}"
                     }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = y.textMuted,
             )
         }
-        Text("${s.plannedSecs / 60}m planned", fontSize = YantraType.caption, fontWeight = FontWeight.W600, color = y.textDim)
+        // A clock started without a length had no plan: "0m planned" said it had planned nothing.
+        Text(if (s.plannedSecs > 0) "${s.plannedSecs / 60}m planned" else "Open clock", fontSize = YantraType.caption, fontWeight = FontWeight.W600, color = y.textDim)
     }
+}
+
+/** The focus glyph with the live session's arc easing to [elapsed] — see ActiveTimer. */
+@Composable
+private fun SessionGlyph(elapsed: Float, dayCounts: List<Int>) {
+    val y = Yantra.colors
+    val progress by animateFloatAsState(elapsed.coerceIn(0f, 1f), tween(400), label = "sessionArc")
+    val haptics = LocalYantraHaptics.current
+    val context = LocalContext.current
+    val reduced = remember { isReducedMotion(context) }
+    YantraFocusGlyph(
+        dayCounts = dayCounts,
+        sessionProgress = progress,
+        onBreak = false,
+        darkTheme = y.isDark,
+        reducedMotion = reduced,
+        // The reward is the deposit, not a bell: the thud lands when the ring parks.
+        onDeposit = { haptics?.thud() },
+        modifier = Modifier.padding(top = 22.dp).size(272.dp),
+    )
 }

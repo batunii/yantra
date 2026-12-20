@@ -1,5 +1,10 @@
 package ie.shoonya.yantra.ui.calendar
 
+import ie.shoonya.yantra.ui.components.partsUnder
+import ie.shoonya.yantra.ui.components.IconKey
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import ie.shoonya.yantra.ui.components.sharedTitle
+import ie.shoonya.yantra.ui.components.titleKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -29,6 +34,7 @@ import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.SelectChip
 import ie.shoonya.yantra.ui.components.Note
+import ie.shoonya.yantra.ui.components.arrives
 import ie.shoonya.yantra.ui.components.ChipSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
@@ -77,6 +83,13 @@ fun TaskRail(
     onShelf: (RailBucket) -> Unit,
     onArm: (RailTask?) -> Unit,
     onOpen: (String) -> Unit,
+    /**
+     * Whether a row's name travels to the task's page when opened. Off where the rail sits in a
+     * sheet that opens nothing — a sheet is its own window, and a name can't fly out of it.
+     */
+    shareTitles: Boolean = true,
+    /** The day being planned: a task due on it is that day's to say, as under a Week heading. */
+    day: java.time.LocalDate? = null,
     /** A row has been held and is now being pulled onto the day. */
     onDragStart: (RailTask) -> Unit = {},
     /** Where the finger is, in root coordinates — the only space both surfaces share. */
@@ -84,11 +97,21 @@ fun TaskRail(
     /** Let go. Whether that lands anywhere is the day's business, not the rail's. */
     onDrop: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /**
+     * False until the tasks have been read once. Until then the tray is drawn bare: shelves with no
+     * counts and "Nothing due today" were what showed for the first frames of every open, and an
+     * empty state that is not true is worse than nothing.
+     */
+    loaded: Boolean = true,
 ) {
     val y = Yantra.colors
-    val tasks = shelves[shelf].orEmpty()
+    // Rows already there when the rail first draws are simply there; only later changes move.
+    val settled = ie.shoonya.yantra.ui.components.rememberSettled(loaded)
 
+    // The day's own shelf goes when you page back to today; what you were looking at becomes Today.
+    val shelf = if (shelf == RailBucket.DAY && RailBucket.DAY !in shelves) RailBucket.TODAY else shelf
     Column(modifier.testTag("rail")) {
+        if (!loaded) return@Column
         // The four shelves, always all four — see railShelves. Scrollable because four words do not
         // fit a quarter of a phone, and wrapping them would move the day.
         Row(
@@ -100,10 +123,11 @@ fun TaskRail(
         ) {
             // The app's own chip, at the size the app's chips are. These were a row of 10sp words
             // about 22dp tall — a thing to squint at and then miss with a thumb.
-            RailBucket.entries.forEach { b ->
+            RailBucket.entries.filter { it != RailBucket.DAY || it in shelves }.forEach { b ->
                 val count = shelves[b].orEmpty().size
+                val name = shelfName(b, day)
                 SelectChip(
-                    label = if (count > 0) "${b.label}  $count" else b.label,
+                    label = if (count > 0) "$name  $count" else name,
                     selected = b == shelf,
                     size = ChipSize.Small,
                     onClick = { onShelf(b) },
@@ -111,8 +135,13 @@ fun TaskRail(
             }
         }
 
-        if (armed != null) {
-            // The instruction only exists while it is true. A standing hint is furniture.
+        // The instruction only exists while it is true. A standing hint is furniture. It opens and
+        // closes rather than shoving the list down a line in one frame.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = armed != null,
+            enter = ie.shoonya.yantra.ui.components.revealIn,
+            exit = ie.shoonya.yantra.ui.components.revealOut,
+        ) {
             Text(
                 "Tap a time on the day",
                 fontSize = YantraType.meta,
@@ -122,17 +151,35 @@ fun TaskRail(
             )
         }
 
+        // A different shelf is a different list: the old one goes, the new one comes up. Within a
+        // shelf, rows come and go one at a time (a task placed on the day leaves its shelf).
+        androidx.compose.animation.AnimatedContent(
+            targetState = shelf,
+            transitionSpec = { ie.shoonya.yantra.ui.components.swapThrough(rise = 12, sizeAnimated = false) },
+            modifier = Modifier.fillMaxSize(),
+            label = "railShelf",
+        ) { shown ->
+        val tasks = shelves[shown].orEmpty()
         if (tasks.isEmpty()) {
-            Note(emptyWord(shelf), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
+            Note(emptyWord(shown, day), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 12.dp),
             ) {
                 items(tasks, key = { it.nodeId }) { task ->
+                    val entry = ie.shoonya.yantra.ui.components.LocalRowMeta.current[task.nodeId]
+                    val meta = androidx.compose.runtime.remember(entry, day) {
+                        // Under the Today shelf the rows are today's, whatever day is on screen: the shelf
+                        // already says "Today", so the rows don't repeat it as a chip each.
+                        entry?.partsUnder(if (shown == RailBucket.TODAY) java.time.LocalDate.now() else day).orEmpty()
+                    }
                     RailRow(
+                        meta = meta,
+                        modifier = arrives(fadeIn = settled),
                         task = task,
                         armed = task.nodeId == armed,
+                        shareTitle = shareTitles,
                         onTap = { onArm(if (task.nodeId == armed) null else task) },
                         onOpen = { onOpen(task.nodeId) },
                         onDragStart = { onDragStart(task) },
@@ -142,12 +189,15 @@ fun TaskRail(
                 }
             }
         }
+        }
     }
 }
 
 /** What an empty shelf says. Each one means something different, so none of them says "No items". */
-private fun emptyWord(shelf: RailBucket): String = when (shelf) {
+private fun emptyWord(shelf: RailBucket, day: java.time.LocalDate?): String = when (shelf) {
     RailBucket.TODAY -> "Nothing due today."
+    RailBucket.DAY ->
+        "Nothing due ${shelfName(shelf, day).lowercase().takeIf { it == "tomorrow" || it == "yesterday" } ?: "that day"}."
     RailBucket.SOON -> "No deadlines coming up."
     RailBucket.UNDATED -> "Everything has a date."
     RailBucket.OTHER -> "Nothing else waiting."
@@ -172,8 +222,12 @@ private fun emptyWord(shelf: RailBucket): String = when (shelf) {
  */
 @Composable
 private fun RailRow(
+    modifier: Modifier = Modifier,
     task: RailTask,
     armed: Boolean,
+    shareTitle: Boolean = true,
+    /** The task's row line — the one every task row has (`rowMetaParts`). */
+    meta: List<ie.shoonya.yantra.ui.format.MetaPart> = emptyList(),
     onTap: () -> Unit,
     onOpen: () -> Unit,
     onDragStart: () -> Unit = {},
@@ -184,14 +238,14 @@ private fun RailRow(
     // Its own position, so a drag can be reported in a space the day also understands. The row is
     // inside a scrolling list inside a pane; nothing else in the chain knows where it ended up.
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
     val roomForOpen = maxWidth >= ROOM_FOR_OPEN
     Row(
         Modifier
             .fillMaxWidth()
             // A line on the tray. Picked up, it wears the accent's wash — state, the one fill a row
             // has — and no outline; put down, it is words.
-            .clip(RoundedCornerShape(YantraRadius.control))
+            .clip(RoundedCornerShape(YantraRadius.block))
             .then(if (armed) Modifier.background(y.accentFill) else Modifier)
             .clickable(onClick = onTap)
             .onGloballyPositioned { coords = it }
@@ -211,50 +265,43 @@ private fun RailRow(
                     onDragCancel = { onDrop() },
                 )
             }
-            .heightIn(min = 44.dp)
-            .padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
+            .heightIn(min = 48.dp)
+            .padding(start = YantraSpace.m, end = 0.dp, top = 6.dp, bottom = 6.dp)
             .testTag("rail:${task.nodeId}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                // Collapsed, like everywhere else a title is shown away from the page it is typed
-                // on — see CalendarBucketer.shown. A rail chip is two lines of a phone's width, and
-                // `[[Call Bob|^9f1e…]]` spends both of them on punctuation.
-                Links.plain(task.title.orEmpty()).ifEmpty { "Untitled" },
-                fontSize = YantraType.body,
-                fontWeight = FontWeight.W500,
+        // The one task row's words, with no glyph: the rail arms a task rather than ticking it.
+        ie.shoonya.yantra.ui.components.TaskRowBody(
+            taskId = task.nodeId,
+            // Collapsed, like everywhere else a title is shown away from the page it is typed
+            // on — see CalendarBucketer.shown. A rail chip is two lines of a phone's width, and
+            // `[[Call Bob|^9f1e…]]` spends both of them on punctuation.
+            title = androidx.compose.ui.text.AnnotatedString(Links.plain(task.title.orEmpty()).ifEmpty { "Untitled" }),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyLarge.copy(
                 color = if (armed) y.accentText else y.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // Only shown once there is more than one, because "1" beside every planned task is a
-            // column of ones telling you nothing.
-            if (task.sittings > 1) {
+            ),
+            done = false,
+            travels = shareTitle,
+            meta = meta,
+            modifier = Modifier.weight(1f),
+            below = if (task.sittings > 1) ({
+                // Only shown once there is more than one, because "1" beside every planned task is
+                // a column of ones telling you nothing.
                 Text(
                     "planned ${task.sittings}×",
                     fontSize = YantraType.caption,
                     color = if (armed) y.accentText.copy(alpha = 0.75f) else y.textDim,
                 )
-            }
-        }
+            }) else null,
+        )
         // The task itself, for when what you want is to read it rather than to schedule it.
         if (roomForOpen) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = "Open the task", onClick = onOpen)
-                    .testTag("open:${task.nodeId}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                YantraIcon(
-                    YantraMark.Forward,
-                    tint = if (armed) y.accentText else y.textDim,
-                    contentDescription = "Open",
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            IconKey(
+                YantraMark.Forward, "Open", onClick = onOpen,
+                modifier = Modifier.testTag("open:${task.nodeId}"),
+                tint = if (armed) y.accentText else y.textDim,
+                onClickLabel = "Open the task",
+            )
         }
     }
     }
@@ -267,3 +314,14 @@ private fun RailRow(
  * one it keeps is the one the rail exists for.
  */
 private val ROOM_FOR_OPEN = 120.dp
+
+/**
+ * A shelf's name. The day's own shelf is named for the day being planned — "Tomorrow", "Wed 23" —
+ * beside Today, which keeps its name: planning tomorrow is often moving today's things onto it.
+ */
+internal fun shelfName(shelf: RailBucket, day: java.time.LocalDate?): String {
+    if (shelf != RailBucket.DAY || day == null) return shelf.label
+    val today = java.time.LocalDate.now()
+    return ie.shoonya.yantra.ui.format.Dates.relativeDay(day, today)
+        ?: "${day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())} ${day.dayOfMonth}"
+}

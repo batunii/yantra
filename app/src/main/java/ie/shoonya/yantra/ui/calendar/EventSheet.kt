@@ -1,6 +1,11 @@
 package ie.shoonya.yantra.ui.calendar
 
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.format.Clock
+import ie.shoonya.yantra.ui.format.Durations
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
 import androidx.compose.foundation.background
+import ie.shoonya.yantra.ui.theme.label
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -20,18 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +43,36 @@ import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.data.format.EventRef
 import ie.shoonya.yantra.data.format.EventTime
 import ie.shoonya.yantra.ui.components.YantraIcon
+import ie.shoonya.yantra.ui.components.ARRIVE_MS
+import ie.shoonya.yantra.ui.components.ButtonTone
+import ie.shoonya.yantra.ui.components.LEAVE_MS
+import ie.shoonya.yantra.ui.components.Line
+import ie.shoonya.yantra.ui.components.SectionLabel
+import ie.shoonya.yantra.ui.components.SheetActions
+import ie.shoonya.yantra.ui.components.SheetTitle
+import ie.shoonya.yantra.ui.components.SwatchRow
+import ie.shoonya.yantra.ui.components.SwitchLine
+import ie.shoonya.yantra.ui.components.YantraButton
+import ie.shoonya.yantra.ui.components.WordKey
+import ie.shoonya.yantra.ui.components.YantraDatePicker
+import ie.shoonya.yantra.ui.components.YantraMenu
+import ie.shoonya.yantra.ui.components.YantraMenuItem
+import ie.shoonya.yantra.ui.components.YantraSheet
+import ie.shoonya.yantra.ui.components.YantraTimePicker
+import ie.shoonya.yantra.data.label.LabelPalette
+import ie.shoonya.yantra.ui.theme.YantraDisplay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.theme.Yantra
 import ie.shoonya.yantra.ui.theme.YantraMono
@@ -61,13 +85,9 @@ import ie.shoonya.yantra.ui.theme.YantraType
 import ie.shoonya.yantra.ui.theme.YantraRadius
 
 /** Durations offered by name, because "an hour" is what people mean rather than 60. */
-private val LENGTHS = listOf(
-    "15 min" to Duration.ofMinutes(15),
-    "30 min" to Duration.ofMinutes(30),
-    "1 hour" to Duration.ofHours(1),
-    "2 hours" to Duration.ofHours(2),
-    "4 hours" to Duration.ofHours(4),
-)
+private val LENGTHS = listOf(15L, 30L, 60L, 120L, 240L)
+    .map { Duration.ofMinutes(it) }
+    .map { Durations.of(it) to it }
 
 /** Minutes before the start. Null is none. */
 private val REMINDERS: List<Pair<String, Int?>> = listOf(
@@ -92,7 +112,6 @@ private val REMINDERS: List<Pair<String, Int?>> = listOf(
  * event that already carries an `rrule:` from a hand-edited file keeps it untouched through a save,
  * because the sheet copies the original rather than rebuilding it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventSheet(
     initial: EventRef?,
@@ -137,311 +156,207 @@ fun EventSheet(
     }
     var location by remember { mutableStateOf(initial?.location.orEmpty()) }
     var color by remember { mutableStateOf(initial?.color) }
-    var reminder by remember { mutableStateOf(initial?.reminderMin) }
+    // A new event starts with "At the time": an appointment you put in the app is one you want
+    // to hear about when it starts. An existing one keeps exactly what it was saved with, None
+    // included. All-day is the exception — its "time" is midnight — see the save below.
+    var reminder by remember { mutableStateOf(if (initial == null) 0 else initial.reminderMin) }
+    val askReminderPermission = ie.shoonya.yantra.ui.components.rememberReminderPermissionRequest()
 
     var showDate by remember { mutableStateOf(false) }
     var showTime by remember { mutableStateOf(false) }
     var lengthMenu by remember { mutableStateOf(false) }
     var reminderMenu by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = y.page,
-        // Opened all the way, never half.
-        //
-        // A partially expanded sheet is laid out at its full intrinsic height and then translated
-        // off the bottom of the screen, so the fields below the fold are not merely hidden — they
-        // are outside the window, and no amount of scrolling *inside* the sheet reaches them. That
-        // is what put Save out of reach: the sheet had grown a row at a time, and the last addition
-        // pushed the one control that ends the job past the edge. Expanded, the sheet is bounded by
-        // the screen, which is what lets the list below scroll and the buttons stay put.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    // **Save is pinned; the fields scroll.**
+    //
+    // The sheet grew a row at a time — a length, a reminder, a colour — and each one pushed the
+    // buttons further down until they were off the bottom of the screen. There is no error in
+    // that state and nothing looks broken: you pick a colour, you cannot find Save, you tap
+    // outside, and the sheet closes having done nothing. So the row that ends the job is the
+    // sheet's footer, and the list above it gives instead. Opened all the way, never half — a
+    // half-open sheet lays its lower fields outside the window, where no scrolling reaches them.
+    YantraSheet(
+        onDismiss = onDismiss,
+        scrollable = true,
+        spacing = 0.dp,
+        footer = {
+            SheetActions(
+                confirmLabel = "Save",
+                onConfirm = {
+                    onSave(
+                        build(
+                            initial = initial,
+                            title = title.trim(),
+                            allDay = allDay,
+                            date = date,
+                            time = time,
+                            length = length,
+                            location = location.trim(),
+                            color = color,
+                            reminder = if (initial == null && allDay && reminder == 0) null else reminder,
+                        )
+                    )
+                    if (reminder != null) askReminderPermission()
+                    onDismiss()
+                },
+                onDismiss = onDismiss,
+                extra = if (onDelete != null) ({
+                    // Removing a sitting gives the time back; it does not touch the task. A bare
+                    // "Delete" over somebody's work is a sentence they would read the wrong way,
+                    // and only once. The word is the warning: no crimson, which belongs to task rows.
+                    // A word, not a button: Save is the one filled thing in the row, and a long
+                    // quiet pill here once squeezed it to an empty blob.
+                    WordKey(
+                        if (sitting) "Remove time" else "Delete",
+                        onClick = { onDelete(); onDismiss() },
+                    )
+                }) else null,
+            )
+        },
     ) {
-        // **Save is pinned; the fields scroll.**
-        //
-        // The sheet grew a row at a time — a length, a reminder, a colour — and each one pushed the
-        // buttons further down until they were off the bottom of the screen. There is no error in
-        // that state and nothing looks broken: you pick a colour, you cannot find Save, you tap
-        // outside, and the sheet closes having done nothing. Every addition from here would have
-        // cost somebody the same half-minute, so the row that ends the job stays where it can be
-        // seen and the list above it gives instead.
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().imePadding(),
-        ) {
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (sitting) {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-                    Text(
-                        "TIME FOR",
-                        fontFamily = YantraMono,
-                        fontSize = YantraType.section,
-                        fontWeight = FontWeight.W700,
-                        letterSpacing = 1.2.sp,
-                        color = y.textMuted,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        forTitle?.ifBlank { null } ?: title.ifBlank { "a task" },
-                        fontSize = YantraType.sheetTitle,
-                        fontWeight = FontWeight.W700,
-                        color = y.textPrimary,
-                    )
-                }
-                if (onOpenTask != null) {
-                    SheetRow("Open the task", onClick = { onOpenTask(); onDismiss() }) {
-                        YantraIcon(YantraMark.Forward, tint = y.accent, contentDescription = null)
-                    }
-                }
-            } else {
-                BasicTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = YantraType.sheetTitle, fontWeight = FontWeight.W700, color = y.textPrimary),
-                    cursorBrush = SolidColor(y.accent),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    decorationBox = { inner ->
-                        Box {
-                            if (title.isEmpty()) {
-                                Text("New event", fontSize = YantraType.sheetTitle, fontWeight = FontWeight.W700, color = y.textMuted)
-                            }
-                            inner()
-                        }
-                    },
+        if (sitting) {
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
+                SectionLabel("Time for")
+                Spacer(Modifier.height(3.dp))
+                SheetTitle(forTitle?.ifBlank { null } ?: title.ifBlank { "a task" })
+            }
+            if (onOpenTask != null) {
+                Line(
+                    title = "Open the task",
+                    onClick = { onOpenTask(); onDismiss() },
+                    inset = 0.dp,
+                    trailing = { YantraIcon(YantraMark.Forward, tint = y.textMuted, contentDescription = null) },
                 )
             }
+        } else {
+            BasicTextField(
+                value = title,
+                onValueChange = { title = it },
+                singleLine = true,
+                textStyle = YantraTextStyles.sheetTitle.copy(color = y.textPrimary),
+                cursorBrush = SolidColor(y.accent),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (title.isEmpty()) {
+                            Text(
+                                "New event",
+                                style = YantraTextStyles.sheetTitle,
+                                color = y.textDim,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
 
-            // The one way to write about it — CALENDAR_PLAN.md §21. Its hours come along as the
-            // task's own, because a due date carries a duration.
-            if (!sitting && onTurnIntoTask != null) {
-                SheetRow("Turn into a task", onClick = { onTurnIntoTask(); onDismiss() }) {
-                    YantraIcon(YantraMark.Forward, tint = y.accent, contentDescription = null)
-                }
-            }
-            // An all-day sitting is a claim to the whole day rather than time set aside in it, and
-            // a place is a property of an appointment. Neither is what a sitting is for.
-            if (!sitting) SheetRow("All day") {
-                Switch(checked = allDay, onCheckedChange = { allDay = it })
-            }
-            SheetRow("Date", onClick = { showDate = true }) {
-                Text(date.toString(), fontFamily = YantraMono, fontSize = YantraType.meta, color = y.textMuted)
-            }
-            if (!allDay) {
-                SheetRow("Starts", onClick = { showTime = true }) {
-                    Text(time.toString(), fontFamily = YantraMono, fontSize = YantraType.meta, color = y.textMuted)
+        // The one way to write about it — CALENDAR_PLAN.md §21. Its hours come along as the
+        // task's own, because a due date carries a duration.
+        if (!sitting && onTurnIntoTask != null) {
+            Line(
+                title = "Turn into a task",
+                onClick = { onTurnIntoTask(); onDismiss() },
+                inset = 0.dp,
+                trailing = { YantraIcon(YantraMark.Forward, tint = y.textMuted, contentDescription = null) },
+            )
+        }
+        // An all-day sitting is a claim to the whole day rather than time set aside in it, and
+        // a place is a property of an appointment. Neither is what a sitting is for.
+        if (!sitting) SwitchLine(title = "All day", checked = allDay, onCheckedChange = { allDay = it }, inset = 0.dp)
+        Line(
+            title = "Date",
+            meta = Dates.withWeekdayAndYear(date),
+            onClick = { showDate = !showDate; if (showDate) showTime = false },
+            inset = 0.dp,
+        )
+        AnimatedVisibility(visible = showDate, enter = OPEN, exit = CLOSE) {
+            YantraDatePicker(selected = date, onSelect = { date = it }, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        // The hours fold away with All day rather than vanishing, so the rows under them slide
+        // up instead of jumping.
+        AnimatedVisibility(visible = !allDay, enter = OPEN, exit = CLOSE) {
+            Column {
+                Line(
+                    title = "Starts",
+                    meta = Clock.format(time),
+                    onClick = { showTime = !showTime; if (showTime) showDate = false },
+                    inset = 0.dp,
+                )
+                AnimatedVisibility(visible = showTime, enter = OPEN, exit = CLOSE) {
+                    YantraTimePicker(time = time, onTime = { time = it }, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 Box {
-                    SheetRow("Length", onClick = { lengthMenu = true }) {
-                        Text(lengthLabel(length), fontSize = YantraType.meta, color = y.textMuted)
-                    }
-                    DropdownMenu(expanded = lengthMenu, onDismissRequest = { lengthMenu = false }) {
+                    Line(title = "Length", meta = lengthLabel(length), onClick = { lengthMenu = true }, inset = 0.dp)
+                    YantraMenu(expanded = lengthMenu, onDismiss = { lengthMenu = false }) {
                         LENGTHS.forEach { (label, d) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { length = d; lengthMenu = false })
+                            YantraMenuItem(text = label, selected = d == length, onClick = { length = d; lengthMenu = false })
                         }
                     }
                 }
             }
-            Box {
-                SheetRow("Reminder", onClick = { reminderMenu = true }) {
-                    Text(
-                        REMINDERS.firstOrNull { it.second == reminder }?.first ?: "None",
-                        fontSize = YantraType.meta,
-                        color = y.textMuted,
+        }
+        Box {
+            Line(
+                title = "Reminder",
+                meta = REMINDERS.firstOrNull { it.second == reminder }?.first ?: "None",
+                onClick = { reminderMenu = true },
+                inset = 0.dp,
+            )
+            YantraMenu(expanded = reminderMenu, onDismiss = { reminderMenu = false }) {
+                REMINDERS.forEach { (label, mins) ->
+                    YantraMenuItem(
+                        text = label,
+                        selected = mins == reminder,
+                        quiet = mins == null,
+                        onClick = { reminder = mins; reminderMenu = false },
                     )
                 }
-                DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
-                    REMINDERS.forEach { (label, mins) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { reminder = mins; reminderMenu = false })
-                    }
-                }
             }
-            // Offered on a sitting as much as on an appointment: a block of your own time is
-            // exactly the kind of thing somebody wants to find at a glance in a full day.
-            SheetRow("Colour") {
-                Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Inherit first, and it is a swatch like the rest rather than a word, because
-                    // "what this looks like when I do not choose" is a colour you should be able to
-                    // see beside the ones you could choose instead.
-                    Swatch(
-                        fill = null,
-                        chosen = color == null,
-                        onClick = { color = null },
-                    )
-                    EventTint.names.forEach { name ->
-                        Swatch(
-                            fill = EventTint.storedOf(name)?.let {
-                                Color(ie.shoonya.yantra.data.label.LabelPalette.display(it, y.isDark))
-                            },
-                            chosen = color.equals(name, ignoreCase = true),
-                            onClick = { color = name },
-                        )
-                    }
-                }
-            }
-            if (!sitting) SheetRow("Where") {
+        }
+        // Offered on a sitting as much as on an appointment: a block of your own time is
+        // exactly the kind of thing somebody wants to find at a glance in a full day.
+        Line(title = "Colour", inset = 0.dp)
+        // Inherit first, and it is a swatch like the rest rather than a word, because "what this
+        // looks like when I do not choose" is a colour you should be able to see beside the ones
+        // you could choose instead.
+        SwatchRow(
+            options = listOf<String?>(null) + EventTint.names,
+            // A stored name this build does not know matches nothing, rather than reading as
+            // "inherit".
+            selected = color?.let { c -> EventTint.names.firstOrNull { it.equals(c, ignoreCase = true) } ?: "\u0000" },
+            colorOf = { name ->
+                name?.let { EventTint.storedOf(it) }?.let { y.label(it) } ?: y.textDim
+            },
+            nameOf = { it ?: "Its workspace's colour" },
+            onPick = { color = it },
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+        if (!sitting) Line(
+            title = "Where",
+            inset = 0.dp,
+            trailing = {
                 BasicTextField(
                     value = location,
                     onValueChange = { location = it },
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = YantraType.meta, color = y.textPrimary),
+                    textStyle = TextStyle(fontSize = YantraType.meta, color = y.textPrimary, textAlign = TextAlign.End),
                     cursorBrush = SolidColor(y.accent),
+                    modifier = Modifier.widthIn(min = 64.dp, max = 220.dp),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterEnd) {
-                            if (location.isEmpty()) Text("None", fontSize = YantraType.meta, color = y.textMuted)
+                            if (location.isEmpty()) Text("None", fontSize = YantraType.meta, color = y.textDim)
                             inner()
                         }
                     },
                 )
-            }
-
-        }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 0.dp).padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onDelete != null) {
-                    TextButton(onClick = { onDelete(); onDismiss() }) {
-                        Text(
-                            // Removing a sitting gives the time back; it does not touch the task.
-                            // A bare "Delete" over somebody's work is a sentence they would read
-                            // the wrong way, and only once.
-                            if (sitting) "Remove from calendar" else "Delete",
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(0.dp))
-                TextButton(onClick = onDismiss) { Text("Cancel", color = y.textMuted) }
-                TextButton(
-                    onClick = {
-                        onSave(
-                            build(
-                                initial = initial,
-                                title = title.trim(),
-                                allDay = allDay,
-                                date = date,
-                                time = time,
-                                length = length,
-                                location = location.trim(),
-                                color = color,
-                                reminder = reminder,
-                            )
-                        )
-                        onDismiss()
-                    },
-                ) { Text("Save", color = y.accent, fontWeight = FontWeight.W700) }
-            }
-        }
-    }
-
-    if (showDate) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            },
         )
-        PickerDialog(onDismiss = { showDate = false }, onConfirm = {
-            state.selectedDateMillis?.let {
-                // The picker works in UTC midnights; reading it back in the device's zone would
-                // shift the day by one either side of the meridian.
-                date = LocalDateTime.ofEpochSecond(it / 1000, 0, ZoneOffset.UTC).toLocalDate()
-            }
-            showDate = false
-        }) { DatePicker(state = state, showModeToggle = false, title = null, headline = null) }
-    }
-
-    if (showTime) {
-        val state = rememberTimePickerState(initialHour = time.hour, initialMinute = time.minute, is24Hour = true)
-        PickerDialog(onDismiss = { showTime = false }, onConfirm = {
-            time = LocalTime.of(state.hour, state.minute)
-            showTime = false
-        }) { TimePicker(state = state) }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PickerDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val y = Yantra.colors
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(YantraRadius.sheet))
-                .background(y.cardBg)
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            content()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(onClick = onDismiss) { Text("Cancel", color = y.textMuted) }
-                TextButton(onClick = onConfirm) { Text("OK", color = y.accent) }
-            }
-        }
-    }
-}
-
-/**
- * One colour to pick, or the absence of one.
- *
- * A hollow ring for "inherit" rather than a crossed-out circle: nothing is being disabled, the block
- * simply takes whatever its workspace wears, and a strike-through would read as "no colour ever".
- */
-@Composable
-private fun Swatch(fill: Color?, chosen: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    // The target is larger than the drawing. Six small circles in a row are easy to miss, and a
-    // miss here picks a neighbour's colour rather than nothing, so each takes a thumb's width and
-    // the gap between them becomes part of the target.
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(26.dp)
-                .then(if (chosen) Modifier.border(2.dp, y.textPrimary, CircleShape) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .size(if (chosen) 14.dp else 18.dp)
-                    .clip(CircleShape)
-                    .then(
-                        if (fill != null) Modifier.background(fill)
-                        else Modifier.border(1.5.dp, y.textDim, CircleShape)
-                    ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SheetRow(label: String, onClick: (() -> Unit)? = null, value: @Composable () -> Unit) {
-    val y = Yantra.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = YantraType.body, color = y.textPrimary, modifier = Modifier.weight(1f))
-        value()
-    }
-}
+private val OPEN = expandVertically(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(ARRIVE_MS))
+private val CLOSE = shrinkVertically(tween(LEAVE_MS)) + fadeOut(tween(LEAVE_MS))
 
 /**
  * The event the sheet's fields describe, keeping everything the sheet does not show.
@@ -475,9 +390,7 @@ private fun build(
     )
 }
 
-private fun lengthLabel(d: Duration): String =
-    LENGTHS.firstOrNull { it.second == d }?.first
-        ?: if (d.toMinutes() % 60 == 0L) "${d.toHours()} hours" else "${d.toMinutes()} min"
+private fun lengthLabel(d: Duration): String = Durations.of(d)
 
 /** The next whole hour, which is when a thing made now is most often for. */
 private fun defaultHour(): Int = (LocalTime.now().hour + 1).coerceAtMost(23)

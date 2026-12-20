@@ -128,9 +128,10 @@ class TimelineLayoutTest {
     }
 
     @Test
-    fun `a task with no time goes in the bar`() {
+    fun `a task with no time is not in the bar - the tray holds it`() {
         val d = lay(task("t", at = null))
-        assertEquals(listOf("t"), d.allDay.map { it.nodeId })
+        assertTrue(d.allDay.isEmpty())
+        assertTrue(d.blocks.isEmpty())
     }
 
     @Test

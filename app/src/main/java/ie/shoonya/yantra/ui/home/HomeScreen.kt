@@ -1,5 +1,17 @@
 package ie.shoonya.yantra.ui.home
 
+import ie.shoonya.yantra.ui.components.NodeActionsMenu
+import ie.shoonya.yantra.ui.components.RenameDialog
+import ie.shoonya.yantra.ui.components.IconKey
+import ie.shoonya.yantra.ui.components.KeyFill
+import ie.shoonya.yantra.ui.format.Clock
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.format.Progress
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import androidx.compose.foundation.layout.wrapContentWidth
+import ie.shoonya.yantra.ui.theme.label
+import ie.shoonya.yantra.ui.components.sharedTitle
+import ie.shoonya.yantra.ui.components.titleKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
@@ -23,16 +35,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +78,19 @@ import ie.shoonya.yantra.ui.components.ComposedEmpty
 import ie.shoonya.yantra.ui.components.PullToSync
 import ie.shoonya.yantra.ui.components.NowPlayer
 import ie.shoonya.yantra.ui.components.SwitchHereDialog
+import ie.shoonya.yantra.ui.components.SheetActions
+import ie.shoonya.yantra.ui.components.WordKey
+import ie.shoonya.yantra.ui.components.SectionHead
+import ie.shoonya.yantra.ui.components.Note
+import ie.shoonya.yantra.ui.components.SwatchRow
+import ie.shoonya.yantra.ui.components.SwitchLine
+import ie.shoonya.yantra.ui.components.YantraMenu
+import ie.shoonya.yantra.ui.components.YantraMenuItem
+import ie.shoonya.yantra.ui.components.YantraSheet
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import ie.shoonya.yantra.ui.components.LocalNow
 import ie.shoonya.yantra.ui.components.pressable
 import androidx.compose.ui.text.input.VisualTransformation
@@ -105,13 +126,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.material3.Switch
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import ie.shoonya.yantra.data.db.SystemKey
 import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.components.YantraIcon
@@ -345,6 +363,10 @@ fun HomeScreen(nav: NavHostController) {
             key = { it },
         ) { page ->
         val shown = HomeSide.entries[page]
+        // Only the page on screen may send a name to the page it opens — see LocalTitlesTravel.
+        androidx.compose.runtime.CompositionLocalProvider(
+            ie.shoonya.yantra.ui.components.LocalTitlesTravel provides (page == pager.settledPage),
+        ) {
         if (shown == HomeSide.WEEK) {
             WeekHome(
                 nav = nav,
@@ -512,7 +534,7 @@ fun HomeScreen(nav: NavHostController) {
                             // The heading is the legend the spine is read against — DESIGN.md §4.7.
                             // A hue is a glance and its name is right here, once.
                             ink = LabelPalette.byName(spaceHues[id])
-                                ?.let { Color(LabelPalette.display(it.light, y.isDark)) },
+                                ?.let { y.label(it.light) },
                         )
                     }
                     entries.forEach { node ->
@@ -545,15 +567,11 @@ fun HomeScreen(nav: NavHostController) {
             }
         }
         }
+        }
     }
 
     if (showCreate) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
-            onDismissRequest = { showCreate = false },
-            sheetState = sheetState,
-            containerColor = y.cardBg,
-        ) {
+        YantraSheet(onDismiss = { showCreate = false }, spacing = 0.dp) {
             CreatePanel(
                 allLabels = labels,
                 listNames = allRegularLists.mapNotNull { it.title },
@@ -637,12 +655,10 @@ fun HomeScreen(nav: NavHostController) {
         )
     }
     renaming?.let { node ->
-        TextFieldDialog(
-            title = "Rename",
-            confirmLabel = "Save",
+        RenameDialog(
             initial = node.title.orEmpty(),
             onDismiss = { renaming = null },
-            onConfirm = { vm.rename(node.id, it); renaming = null },
+            onRename = { vm.rename(node.id, it); renaming = null },
         )
     }
     deleting?.let { node ->
@@ -662,8 +678,6 @@ fun HomeScreen(nav: NavHostController) {
     }
 }
 
-/** The date as Home's first line says it, on both of its sides: "Saturday 19 Dec". */
-internal val HOME_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMM")
 
 /**
  * Choosing the colour a list wears.
@@ -714,124 +728,89 @@ private fun ListLookDialog(
     val y = Yantra.colors
     var typed by remember { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Icon & colour") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                SectionLabel("Icon")
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    // The list's own mark, offered as a choice rather than left as the state you
-                    // are in when you have not made one.
-                    IconCell(selected = icon == null, onClick = { onIcon(null) }) {
-                        ListGlyph(icon = null, color = color, smart = smart, size = 30.dp)
-                    }
-                    ListIcon.suggested.forEach { emoji ->
-                        IconCell(selected = icon == emoji, onClick = { onIcon(emoji) }) {
-                            Text(emoji, fontSize = 20.sp)
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                // The escape hatch from a curated set. Forty is enough for almost everybody and is
-                // wrong for somebody, and the somebody is the person whose list is about a thing
-                // nobody anticipated.
-                Text(
-                    "Or type one — your keyboard's emoji tab, or any character",
-                    color = y.textMuted,
-                    fontSize = YantraType.meta,
-                )
-                Spacer(Modifier.height(8.dp))
-                YantraField(
-                    value = typed,
-                    onValue = { entered ->
-                        typed = entered
-                        // Applied as it is typed, so the grid selection and the row behind the
-                        // sheet both answer immediately. Cleaned to one character on the way in —
-                        // see ListIcon.
-                        ListIcon.clean(entered)?.let(onIcon)
-                    },
-                    placeholder = "🙂",
-                )
-
-                Spacer(Modifier.height(20.dp))
-                SectionLabel("Colour")
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    if (icon != null) "Sits behind the emoji" else "Colours the mark",
-                    color = y.textMuted,
-                    fontSize = YantraType.meta,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Frame ink, shown as a swatch so "no colour" is a choice on the same row as
-                    // the colours rather than a link underneath them.
-                    ColourDot(
-                        colour = y.checkOutline,
-                        selected = color == null,
-                        onClick = { onColour(null) },
-                    )
-                    LabelPalette.swatches.forEach { swatch ->
-                        ColourDot(
-                            colour = Color(LabelPalette.display(swatch.light, y.isDark)),
-                            selected = color.equals(swatch.name, ignoreCase = true),
-                            onClick = { onColour(swatch.name) },
-                        )
-                    }
+    YantraSheet(
+        onDismiss = onDismiss,
+        title = "Icon & colour",
+        scrollable = true,
+        spacing = 0.dp,
+        footer = {
+            SheetActions(
+                confirmLabel = "Done",
+                onConfirm = onDismiss,
+                dismissLabel = null,
+                extra = { WordKey("Reset", onClick = { typed = ""; onIcon(null); onColour(null) }) },
+            )
+        },
+    ) {
+        SectionHead("Icon", spaced = false)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // The list's own mark, offered as a choice rather than left as the state you are in
+            // when you have not made one.
+            IconCell(selected = icon == null, onClick = { onIcon(null) }) {
+                ListGlyph(icon = null, color = color, smart = smart, size = 30.dp)
+            }
+            ListIcon.suggested.forEach { emoji ->
+                IconCell(selected = icon == emoji, onClick = { onIcon(emoji) }) {
+                    Text(emoji, fontSize = 20.sp)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-        dismissButton = {
-            TextButton(
-                onClick = { typed = ""; onIcon(null); onColour(null) },
-            ) { Text("Reset") }
-        },
-    )
+        }
+
+        Spacer(Modifier.height(YantraSpace.l))
+        // The escape hatch from a curated set. Forty is enough for almost everybody and is wrong
+        // for somebody, and the somebody is the person whose list is about a thing nobody
+        // anticipated.
+        Note("Or type one — your keyboard's emoji tab, or any character")
+        Spacer(Modifier.height(YantraSpace.s))
+        YantraField(
+            value = typed,
+            onValue = { entered ->
+                typed = entered
+                // Applied as it is typed, so the grid selection and the row behind the sheet both
+                // answer immediately. Cleaned to one character on the way in — see ListIcon.
+                ListIcon.clean(entered)?.let(onIcon)
+            },
+            placeholder = "🙂",
+        )
+
+        SectionHead("Colour")
+        Note(if (icon != null) "Sits behind the emoji" else "Colours the mark")
+        Spacer(Modifier.height(YantraSpace.s))
+        // Frame ink, shown as a swatch so "no colour" is a choice on the same row as the colours
+        // rather than a link underneath them.
+        SwatchRow(
+            options = listOf<LabelPalette.Swatch?>(null) + LabelPalette.swatches,
+            selected = LabelPalette.swatches.firstOrNull { color.equals(it.name, ignoreCase = true) },
+            colorOf = { sw -> sw?.let { y.label(it.light) } ?: y.checkOutline },
+            nameOf = { it?.name ?: "No colour" },
+            onPick = { onColour(it?.name) },
+        )
+    }
 }
 
-/** One cell of the icon grid. The ring says which is on, exactly as [ColourDot]'s does. */
+/**
+ * One cell of the icon grid. The chosen one sits on the accent's wash — the fill a chosen chip
+ * wears — with nothing drawn round it.
+ */
 @Composable
 private fun IconCell(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
     val y = Yantra.colors
+    val ground by androidx.compose.animation.animateColorAsState(
+        if (selected) y.accentFill else Color.Transparent,
+        androidx.compose.animation.core.tween(ie.shoonya.yantra.ui.components.ARRIVE_MS),
+        label = "iconCell",
+    )
     Box(
         Modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .border(
-                if (selected) 2.dp else 0.dp,
-                if (selected) y.textPrimary else Color.Transparent,
-                CircleShape,
-            )
-            .clickable(onClick = onClick),
+            .background(ground)
+            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
         content = { content() },
-    )
-}
-
-@Composable
-private fun ColourDot(colour: Color, selected: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    Box(
-        Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            // The ring says which one is on. It is drawn outside the fill rather than over it, so
-            // the swatch is still the colour you are judging.
-            .border(if (selected) 2.dp else 0.dp, if (selected) y.textPrimary else Color.Transparent, CircleShape)
-            .padding(if (selected) 4.dp else 0.dp)
-            .clip(CircleShape)
-            .background(colour)
-            .clickable(onClick = onClick),
     )
 }
 
@@ -849,7 +828,9 @@ private fun NextRow(
     onClick: () -> Unit,
 ) {
     val y = Yantra.colors
-    val ink = if (accented) y.accent else y.checkOutline
+    // Frame ink, a step stronger when it is close. Not the accent: an appointment is the world's
+    // time, and the accent is the person's own effort (design-system C1).
+    val ink = if (accented) y.textSecondary else y.checkOutline
     val start = runCatching { LocalDateTime.parse(event.event.startLocal) }.getOrNull()
     val end = runCatching { LocalDateTime.parse(event.event.endLocal) }.getOrNull()
     val minutesAway = start?.let {
@@ -882,9 +863,7 @@ private fun NextRow(
                 Text(
                     buildString {
                         if (start != null && end != null) {
-                            append(start.format(CLOCK_FMT))
-                            append("–")
-                            append(end.format(CLOCK_FMT))
+                            append(Clock.range(start.toLocalTime(), end.toLocalTime()))
                         }
                         // How long until it starts, inside the same window that promotes a Join
                         // control. Further out than that it is noise: you are not about to leave.
@@ -892,7 +871,7 @@ private fun NextRow(
                         else if (minutesAway <= 0L) append("  ·  now")
                     },
                     fontFamily = YantraMono, fontSize = YantraType.caption,
-                    color = if (accented) y.accent else y.textMuted,
+                    color = if (accented) y.textSecondary else y.textMuted,
                 )
             }
         }
@@ -901,13 +880,6 @@ private fun NextRow(
 
 /** The window inside which "in 12m" is worth saying — the same one that promotes a Join control. */
 private const val MINUTES_BEFORE = 30L
-
-private val CLOCK_FMT: java.time.format.DateTimeFormatter =
-    java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-
-/** "2h 20m", "45m" — how much of the day is already spoken for. */
-internal fun bookedWords(minutes: Int): String =
-    if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${minutes % 60}m".removeSuffix(" 0m")
 
 /** The word for the hour you opened the app in. Yantra's one line of small talk. */
 internal fun timeOfDayWord(hour: Int = LocalTime.now().hour): String = when (hour) {
@@ -930,16 +902,12 @@ internal fun Greeting(
     headline: String,
 ) {
     val y = Yantra.colors
-    val date = remember { LocalDate.now().format(HOME_DATE) }
+    val date = remember { Dates.weekdayLong(LocalDate.now()) }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp)) {
         HomeTopLine(lead = date, openCount = openCount, bookedMinutes = bookedMinutes, onSettings = onSettings)
         Text(
             headline,
-            fontFamily = YantraDisplay,
-            fontSize = YantraType.hero,
-            lineHeight = 38.sp,
-            fontWeight = FontWeight.W800,
-            letterSpacing = (-0.8).sp,
+            style = YantraTextStyles.hero,
             color = y.textPrimary,
         )
     }
@@ -975,7 +943,12 @@ internal fun HomeTopLine(
     // What the app is doing with GitHub, when it is doing anything. It takes the count's place in
     // the line for as long as it lasts: a line says one thing at a time. It was a pill laid over
     // the end of this row, and on a long date the two were printed on top of each other.
-    val network = ie.shoonya.yantra.ui.components.rememberNetworkNote()
+    val networkNote = ie.shoonya.yantra.ui.components.rememberNetworkNoteWithAsk()
+    val network = networkNote?.first
+    // Whether the person asked for this work (a pull, "Sync now"): held with the word, like it.
+    val networkAskHeld = remember { booleanArrayOf(false) }
+    if (networkNote != null) networkAskHeld[0] = networkNote.second
+    val networkAsk = networkNote?.second ?: networkAskHeld[0]
     Box(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             // What the day costs, not how it is filed — HOME_UI.md §5.
@@ -1015,11 +988,13 @@ internal fun HomeTopLine(
                         buildAnnotatedString {
                             when {
                                 // The first word is the whole of it here: "syncing", "connecting".
-                                shown is String -> withStyle(SpanStyle(color = y.accent, fontWeight = FontWeight.W600)) { append(shown) }
-                                shown == 0 -> append("nothing open")
+                                // The accent when the person asked for it, else the secondary ink (C22).
+                                shown is String -> withStyle(ie.shoonya.yantra.ui.components.networkWordStyle(networkAsk)) { append(shown) }
+                                shown == 0 -> append(Progress.short(0))
                                 else -> {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.W800, color = y.textSecondary)) { append("$shown") }
-                                    append(" open")
+                                    withStyle(SpanStyle(fontWeight = FontWeight.W700, color = y.textSecondary)) { append("$shown") }
+                                    // Progress.short's verb, with the number in the stronger ink.
+                                    append(Progress.short(shown as Int).removePrefix("$shown"))
                                 }
                             }
                         },
@@ -1033,12 +1008,7 @@ internal fun HomeTopLine(
             Spacer(Modifier.width(8.dp))
             // The disc is the size every other screen draws it; the thing you press is 48dp. A
             // 48dp disc was the heaviest object at the top of a page that is otherwise words.
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Settings", onClick = onSettings),
-                contentAlignment = Alignment.Center,
-            ) {
-                NavCircle(mark = YantraMark.Settings, contentDescription = "Settings")
-            }
+            IconKey(YantraMark.Settings, "Settings", onClick = onSettings, fill = KeyFill.Quiet, onClickLabel = "Settings")
         }
     }
 }
@@ -1080,31 +1050,36 @@ private fun ViewRow(
         else -> YantraMark.SmartList
     }
     val tint = node.color?.let { LabelPalette.byName(it) }
-        ?.let { Color(LabelPalette.display(it.light, y.isDark)) }
-        ?: y.accent
+        ?.let { y.label(it.light) }
+        // Uncoloured views are in the secondary ink, like an uncoloured list (design-system C22).
+        ?: y.textSecondary
     Column {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(YantraRadius.control))
             .pressable(onClick = onClick, onLongClick = { menu = true })
-            .padding(vertical = 11.dp),
+            // 14 round a 20dp mark: a 48dp row (design-system C15, C31).
+            .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // A view somebody made wears the icon they gave it, as a list does. Today and Inbox keep
         // their marks: those are how the two are recognised, on every phone.
         if (node.icon != null && node.systemKey == null) {
-            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(YantraIcons.Medium), contentAlignment = Alignment.Center) {
                 ListGlyph(node.icon, node.color, smart = true, modifier = Modifier.requiredSize(28.dp), size = 28.dp)
             }
         } else
-        YantraIcon(mark, tint = tint, contentDescription = null, modifier = Modifier.size(22.dp))
+        YantraIcon(mark, tint = tint, contentDescription = null, size = YantraIcons.Medium)
         Spacer(Modifier.width(16.dp))
         Text(
             node.title.orEmpty().ifBlank { "Untitled" },
             fontFamily = YantraDisplay, fontSize = YantraType.row, fontWeight = FontWeight.W500,
             color = y.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            // The weight's slot, then the words' own width inside it: the name that travels to
+            // the list's page is the text, not the stretch of row after it.
+            modifier = Modifier.weight(1f).wrapContentWidth(Alignment.Start)
+                .sharedTitle(titleKey(node.id), text = node.title),
         )
         // A number at the far edge, in the quiet ink every line keeps there. It was in a pill,
         // and a column of pills down the side of a list is a column of small boxes.
@@ -1112,15 +1087,11 @@ private fun ViewRow(
             Text("$open", fontSize = YantraType.meta, fontWeight = FontWeight.W500, color = y.textDim)
         }
         Box {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (onRename != null) {
-                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
-                }
-                DropdownMenuItem(text = { Text(if (node.systemKey == null) "Icon and colour…" else "Colour…") }, onClick = { menu = false; onColour() })
-                if (onDelete != null) {
-                    DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
-                }
-            }
+            NodeActionsMenu(
+                expanded = menu, onDismiss = { menu = false },
+                onRename = onRename, onDelete = onDelete,
+                onColour = onColour, colourLabel = if (node.systemKey == null) "Icon and colour…" else "Colour…",
+            )
         }
     }
     }
@@ -1170,28 +1141,20 @@ private fun HomeRow(
                 node.title.orEmpty().ifBlank { "Untitled" },
                 fontFamily = YantraDisplay, fontSize = YantraType.row, fontWeight = FontWeight.W500,
                 color = y.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).wrapContentWidth(Alignment.Start)
+                    .sharedTitle(titleKey(node.id), text = node.title),
             )
             if (subtitle.isNotEmpty()) {
                 Text(subtitle, fontSize = YantraType.meta, fontWeight = FontWeight.W500, color = y.textDim)
             }
             Box {
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (pinned) "Unpin from top" else "Pin to top") },
-                        onClick = { menu = false; onTogglePin() },
-                    )
-                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(
-                        text = { Text("Icon & colour…") },
-                        onClick = { menu = false; onColour() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(if (grouped) "Move to another group…" else "Move to group…") },
-                        onClick = { menu = false; onMove() },
-                    )
-                    DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
-                }
+                NodeActionsMenu(
+                    expanded = menu, onDismiss = { menu = false },
+                    onPin = onTogglePin, pinned = pinned,
+                    onRename = onRename, onColour = onColour,
+                    onMove = onMove, moveLabel = if (grouped) "Move to another group…" else "Move to group…",
+                    onDelete = onDelete,
+                )
             }
         }
     }
@@ -1231,6 +1194,8 @@ private fun GroupBanner(
             Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onToggle, onLongClick = { menu = true })
+                // At least a row's height, the air above it included (design-system C15, C31).
+                .heightIn(min = 48.dp)
                 .padding(top = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1257,10 +1222,10 @@ private fun GroupBanner(
             // The count is what a folded group still has to say: it is the only thing left of it.
             Text("$count", fontFamily = YantraMono, fontSize = YantraType.dense, color = y.textDim)
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
-            DropdownMenuItem(text = { Text("Delete group") }, onClick = { menu = false; onDelete() })
-        }
+        NodeActionsMenu(
+            expanded = menu, onDismiss = { menu = false },
+            onRename = onRename, onDelete = onDelete, deleteLabel = "Delete group",
+        )
     }
 }
 
@@ -1300,7 +1265,7 @@ private fun CreatePanel(
     val valid = text.text.isNotBlank()
     val actionLabel = if (type == CreateType.LIST && makeSmart) "Continue" else type.action
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = YantraSpace.s)) {
         BasicTextField(
             value = text,
             onValueChange = { text = it },
@@ -1367,19 +1332,16 @@ private fun CreatePanel(
             }
         }
         if (type == CreateType.LIST) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .clickable { makeSmart = !makeSmart },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Make this a smart list", color = y.textPrimary, fontFamily = YantraText, fontWeight = FontWeight.W600, fontSize = YantraType.body)
-                    Text("Auto-updates from conditions you set, instead of a fixed set of tasks", color = y.textMuted, fontSize = YantraType.caption)
-                }
-                Switch(checked = makeSmart, onCheckedChange = { makeSmart = it })
-            }
+            // On or off, so a switch at the end of its line (the kit's rule: a choice between
+            // named things is chips; a thing that is simply on or off is this).
+            SwitchLine(
+                title = "Make this a smart list",
+                note = "Auto-updates from conditions you set, instead of a fixed set of tasks",
+                checked = makeSmart,
+                onCheckedChange = { makeSmart = it },
+                inset = 0.dp,
+                modifier = Modifier.padding(top = YantraSpace.s),
+            )
         }
         Spacer(Modifier.height(16.dp))
         YantraButton(
@@ -1454,50 +1416,33 @@ private fun MoveToGroupDialog(
     onNewGroup: () -> Unit,
 ) {
     val y = Yantra.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Move to group") },
-        text = {
-            Column {
-                MoveRow("Top level (no group)", selected = currentGroupId == null) { onPick(null) }
-                groups.forEach { g ->
-                    MoveRow(g.title.orEmpty().ifBlank { "Untitled group" }, selected = currentGroupId == g.id) { onPick(g.id) }
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onNewGroup).padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    YantraIcon(YantraMark.Add, tint = y.accent, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("New group…", color = y.accentText, fontWeight = FontWeight.W700)
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    YantraSheet(onDismiss = onDismiss, title = "Move to group", inset = 0.dp, spacing = 0.dp, scrollable = true) {
+        MoveRow("Top level (no group)", selected = currentGroupId == null) { onPick(null) }
+        groups.forEach { g ->
+            MoveRow(g.title.orEmpty().ifBlank { "Untitled group" }, selected = currentGroupId == g.id) { onPick(g.id) }
+        }
+        ie.shoonya.yantra.ui.components.Line(
+            title = "New group…",
+            strong = true,
+            onClick = onNewGroup,
+            lead = { YantraIcon(YantraMark.Add, tint = y.textSecondary, contentDescription = null) },
+        )
+    }
 }
 
+/**
+ * One place a list could go. The one it is in now carries the tick at the far edge — the same mark
+ * a chosen row in a menu wears — and says so to TalkBack.
+ */
 @Composable
 private fun MoveRow(label: String, selected: Boolean, onClick: () -> Unit) {
     val y = Yantra.colors
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(18.dp).background(
-                if (selected) y.accent else Color.Transparent,
-                RoundedCornerShape(YantraRadius.tiny),
-            ).border(2.dp, if (selected) y.accent else y.checkOutline, RoundedCornerShape(YantraRadius.tiny)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) YantraIcon(YantraMark.Check, tint = y.onAccent)
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(label, color = y.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    ie.shoonya.yantra.ui.components.Line(
+        title = label,
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected },
+        trailing = if (selected) ({ YantraIcon(YantraMark.Check, tint = y.accent, contentDescription = null) }) else null,
+    )
 }
 
 
@@ -1516,11 +1461,11 @@ private fun SearchEntry(onClick: () -> Unit) {
             .clip(RoundedCornerShape(YantraRadius.pill))
             .background(y.tileWarm)
             .clickable(onClickLabel = "Search", onClick = onClick)
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YantraIcon(YantraMark.Search, size = 18.dp, tint = y.textDim, contentDescription = null)
+        YantraIcon(YantraMark.Search, size = YantraIcons.Medium, tint = y.textDim, contentDescription = null)
         Spacer(Modifier.width(10.dp))
         Text("Search tasks and notes", fontSize = YantraType.body, color = y.textDim, maxLines = 1)
     }

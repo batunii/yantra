@@ -72,6 +72,8 @@ data class RowGrammar(
      * fact, not an ink one: the matched tag leads the tag run and is drawn like every other tag.
      */
     val branched: Set<Field>,
+    /** Every field the rule mentions at all, whatever its weight — what the view already speaks to. */
+    val named: Set<Field> = emptySet(),
 )
 
 object Salience {
@@ -127,7 +129,7 @@ object Salience {
         val spine = Field.Workspace.takeIf { w(Field.Workspace) != Weight.Pinned }
         val subLine = ranked.filter { it != titleSlot && it != spine }
         val branched = weights.filterValues { it == Weight.Branched }.keys
-        return RowGrammar(titleSlot, subLine, spine, pinned, branched)
+        return RowGrammar(titleSlot, subLine, spine, pinned, branched, named = weights.keys)
     }
 
     private fun rank(w: Weight) = when (w) {

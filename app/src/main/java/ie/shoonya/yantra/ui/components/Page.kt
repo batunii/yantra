@@ -1,5 +1,7 @@
 package ie.shoonya.yantra.ui.components
 
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -27,6 +29,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -74,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.ui.theme.TABULAR
 import ie.shoonya.yantra.ui.theme.Yantra
+import ie.shoonya.yantra.ui.theme.labelText
+import ie.shoonya.yantra.ui.theme.label
 import ie.shoonya.yantra.ui.theme.YantraDisplay
 import ie.shoonya.yantra.ui.theme.YantraRadius
 import ie.shoonya.yantra.ui.theme.YantraSpace
@@ -131,11 +138,7 @@ fun ScreenTitle(
     Row(modifier.semantics { heading() }, verticalAlignment = Alignment.CenterVertically) {
         Text(
             text,
-            fontFamily = YantraDisplay,
-            fontSize = YantraType.hero,
-            lineHeight = 38.sp,
-            fontWeight = FontWeight.W800,
-            letterSpacing = (-0.8).sp,
+            style = YantraTextStyles.hero,
             color = ink,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
@@ -185,7 +188,8 @@ fun Heading(
     ) {
         // Strong enough to read as a mark and not as a tint: the same blue at a third of this
         // disappears on the dark page, and at full strength it is a label and not a highlight.
-        val mark = if (highlighted) y.accent.copy(alpha = if (y.isDark) 0.55f else 0.30f) else Color.Transparent
+        // Shared with the highlight a note can carry (InlineMarks), which is this band on any words.
+        val mark = if (highlighted) highlighterInk(y) else Color.Transparent
         // The highlighter is drawn through the word once, left to right, the first time the word
         // is marked — and then it is simply there. Saveable, so a lazy list scrolling Today off
         // and back keeps it drawn rather than swiping it again on every return. Read in the draw
@@ -199,31 +203,30 @@ fun Heading(
             sweep.animateTo(1f, tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing))
             stroked = true
         }
+        // The title takes all the width the note leaves, and is only cut when it truly runs out.
+        // It used to share that width with a spacer, each weighted 1, so it got half of what was
+        // free — "Yesterday" became "Yester…" beside a short date with room to spare.
+        Box(Modifier.weight(1f).alignByBaseline()) {
         Text(
             text,
-            fontFamily = YantraDisplay,
-            fontSize = if (large) YantraType.screen else YantraType.card,
-            fontWeight = if (large) FontWeight.W800 else FontWeight.W700,
-            letterSpacing = if (large) (-0.6).sp else 0.sp,
+            style = if (large) YantraTextStyles.screen else YantraTextStyles.card,
             color = ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .weight(1f, fill = false)
-                .alignByBaseline()
                 .drawBehind {
                     if (!highlighted) return@drawBehind
                     val reach = sweep.value
                     if (reach <= 0f) return@drawBehind
                     drawRoundRect(
                         color = mark,
-                        topLeft = Offset(-3.dp.toPx(), size.height * 0.50f),
-                        size = Size((size.width + 9.dp.toPx()) * reach, size.height * 0.40f),
-                        cornerRadius = CornerRadius(3.dp.toPx()),
+                        topLeft = Offset(-HighlighterBand.lead.toPx(), size.height * HighlighterBand.TOP),
+                        size = Size((size.width + HighlighterBand.extra.toPx()) * reach, size.height * HighlighterBand.HEIGHT),
+                        cornerRadius = CornerRadius(HighlighterBand.corner.toPx()),
                     )
                 },
         )
-        Spacer(Modifier.weight(1f))
+        }
         if (note != null) {
             Text(
                 note,
@@ -313,6 +316,8 @@ fun Line(
     inset: Dp = PAGE_MARGIN,
     leadWidth: Dp = LEAD_WIDTH,
     titleLines: Int = 1,
+    /** The node this line opens, when it opens a page: its name then travels there — see sharedTitle. */
+    opens: String? = null,
     lead: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -336,19 +341,31 @@ fun Line(
             Box(Modifier.width(leadWidth), contentAlignment = Alignment.CenterStart) { lead() }
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                fontSize = YantraType.row,
-                fontWeight = if (strong) FontWeight.W600 else FontWeight.W500,
-                color = ink ?: when {
-                    struck -> y.textDim
-                    quiet -> y.textMuted
-                    else -> y.textPrimary
-                },
-                textDecoration = if (struck) TextDecoration.LineThrough else null,
-                maxLines = titleLines,
-                overflow = TextOverflow.Ellipsis,
+            // A finished line is struck with the task row's pen (TitleStrike), never the font's
+            // ruler line: one strike everywhere a finished thing is shown.
+            val strike by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (struck) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(if (struck) INK_STRIKE_MS else 160),
+                label = "lineStrike",
             )
+            var titleLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+            Box {
+                Text(
+                    title,
+                    fontSize = YantraType.row,
+                    fontWeight = if (strong) FontWeight.W600 else FontWeight.W500,
+                    color = ink ?: when {
+                        struck -> y.textDim
+                        quiet -> y.textMuted
+                        else -> y.textPrimary
+                    },
+                    maxLines = titleLines,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { titleLayout = it },
+                    modifier = Modifier.sharedTitle(titleKey(opens.orEmpty()), enabled = opens != null, text = title.takeIf { opens != null }),
+                )
+                TitleStrike(opens ?: title, titleLayout, strike)
+            }
             if (note != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -386,6 +403,14 @@ val TALL_LINE_HEIGHT = 56.dp
 
 /** The column a row's lead sits in, so every row's words start at the same place. */
 val LEAD_WIDTH = 36.dp
+
+/**
+ * **The way back to today** (R19): the one accent [WordKey], "Today" on its `accentFill` ground.
+ * Drawn only when there is somewhere to come back from; the Week and the calendar both use it.
+ */
+@Composable
+fun TodayKey(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    WordKey("Today", onClick = onClick, modifier = modifier, ink = Yantra.colors.accentText, ground = Yantra.colors.accentFill)
 
 /**
  * An action that is a word.
@@ -530,7 +555,7 @@ fun DayCell(
     Column(
         modifier
             .heightIn(min = minHeight)
-            .alpha(if (enabled) 1f else 0.4f)
+            .alpha(if (enabled) 1f else ie.shoonya.yantra.ui.theme.DISABLED_ALPHA)
             .clip(RoundedCornerShape(YantraRadius.panel))
             .clickable(enabled = enabled, onClick = onClick)
             .semantics(mergeDescendants = true) {
@@ -607,11 +632,7 @@ fun Stat(
     Column(modifier.semantics(mergeDescendants = true) {}) {
         Text(
             value,
-            fontFamily = YantraDisplay,
-            fontSize = YantraType.screen,
-            fontWeight = FontWeight.W800,
-            letterSpacing = (-0.6).sp,
-            style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR),
+            style = YantraTextStyles.screen,
             color = ink,
             maxLines = 1,
         )
@@ -634,9 +655,15 @@ fun Stat(
  * is the *same* surface every time: one colour, one corner, one handle, its name in one size at one
  * place. Eight sheets had been built one at a time and no two of them agreed on those.
  *
- * [title] is optional because some sheets are a single control that names itself. The content is
- * inset the page margin; a child that has to run edge to edge (a month grid that will not shrink)
- * can undo that with its own negative space, or pass [inset] = 0 and inset the rest itself.
+ * [title] is optional because some sheets are a single control that names itself; [action] rides at
+ * the far end of the title's line (a refresh, a word key). The content is inset the page margin and
+ * spaced [spacing] apart; a child that has to run edge to edge can pass [inset] = 0 and inset the
+ * rest itself. The title always keeps the margin.
+ *
+ * The content rises into place a beat after the sheet arrives, so the sheet reads as one movement
+ * that settles rather than a slab that slams in. It is lifted clear of the keyboard and the
+ * navigation bar. [scrollable] scrolls the content between a title and a [footer] that stay put,
+ * for a sheet that can outgrow a short phone; leave it off for one that holds its own lazy list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -647,6 +674,14 @@ fun YantraSheet(
     /** Half height first, for a sheet that is a long list. Most are not. */
     partial: Boolean = false,
     inset: Dp = PAGE_MARGIN,
+    spacing: Dp = YantraSpace.m,
+    scrollable: Boolean = false,
+    action: (@Composable RowScope.() -> Unit)? = null,
+    /**
+     * What stays put under scrolling content: the row that ends the job. A sheet that grew a row at
+     * a time once pushed its Save off the bottom of the screen, with nothing to say so.
+     */
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val y = Yantra.colors
@@ -655,7 +690,7 @@ fun YantraSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !partial),
         containerColor = y.cardBg,
         contentColor = y.textPrimary,
-        shape = RoundedCornerShape(topStart = YantraRadius.hero, topEnd = YantraRadius.hero),
+        shape = RoundedCornerShape(topStart = YantraRadius.sheet, topEnd = YantraRadius.sheet),
         tonalElevation = 0.dp,
         dragHandle = {
             Box(
@@ -667,19 +702,39 @@ fun YantraSheet(
         },
         modifier = modifier,
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = inset).padding(bottom = 16.dp)) {
-            if (title != null) {
-                Text(
-                    title,
-                    fontFamily = YantraDisplay,
-                    fontSize = YantraType.sheetTitle,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = (-0.3).sp,
-                    color = y.textPrimary,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 14.dp).semantics { heading() },
-                )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(bottom = YantraSpace.l),
+        ) {
+            if (title != null || action != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = PAGE_MARGIN)
+                        .padding(top = YantraSpace.xs, bottom = YantraSpace.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (title != null) SheetTitle(title, Modifier.weight(1f))
+                    else Spacer(Modifier.weight(1f))
+                    if (action != null) action()
+                }
             }
-            content()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (scrollable) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = inset)
+                    .risesIn(),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = content,
+            )
+            if (footer != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN), content = footer)
+            }
         }
     }
 }
@@ -759,6 +814,21 @@ fun Modifier.risesIn(key: Any? = Unit): Modifier {
 }
 
 /**
+ * Something carried under the finger: a row picked up and dragged. The raised card colour and a soft
+ * shadow — nothing outlined (design-system C11). Lifting is height, not a border; the one ring the
+ * system allows is the chosen one.
+ */
+@Composable
+fun Modifier.carried(radius: androidx.compose.ui.unit.Dp = ie.shoonya.yantra.ui.theme.YantraRadius.surface): Modifier {
+    val y = ie.shoonya.yantra.ui.theme.Yantra.colors
+    val shape = RoundedCornerShape(radius)
+    return this
+        .shadow(12.dp, shape, clip = false)
+        .clip(shape)
+        .background(y.cardBg)
+}
+
+/**
  * A row's press: click and long-press, with the row giving a little under the thumb (0.98) and
  * springing back — the same answer [AddKey] gives, at a row's scale. The press shows only once the
  * gesture is a tap, so a scroll does not shrink the rows it starts on.
@@ -823,16 +893,8 @@ fun BarKey(
         animationSpec = androidx.compose.animation.core.tween(ARRIVE_MS),
         label = "barKey",
     )
-    Box(
-        modifier
-            .size(TRACK)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { if (on) this.selected = true },
-        contentAlignment = Alignment.Center,
-    ) {
-        YantraIcon(mark, size = 23.dp, tint = tint, contentDescription = contentDescription)
-    }
+    // An IconKey at the key size (Large, 24): it was 23dp, off the three sizes.
+    IconKey(mark, contentDescription, onClick = onClick, modifier = modifier, target = TRACK, markSize = YantraIcons.Large, tint = tint, on = on)
 }
 
 
@@ -882,16 +944,16 @@ fun WorkspaceDot(colour: Color, modifier: Modifier = Modifier, size: androidx.co
 }
 
 /**
- * The list's name in its workspace's colour, held back toward the quiet ink so a row's title stays
- * the loudest thing on it. The name and the dot then say one thing — "this list, in that
+ * The list's name in its workspace's colour, with the same text recipe a label chip uses
+ * ([ie.shoonya.yantra.ui.theme.labelText]) — one colour wears one text tint everywhere. The name and the dot then say one thing — "this list, in that
  * workspace" — rather than a coloured speck beside a grey word that could belong to anything.
  */
 @Composable
 fun whereInk(workspace: Color?, quiet: Color): Color =
-    if (workspace == null) quiet else androidx.compose.ui.graphics.lerp(quiet, workspace, 0.62f)
+    if (workspace == null) quiet else Yantra.colors.labelText(workspace)
 
 /** [WhereMark] inside a line of text: the same dot, as a glyph, and the same quiet name. */
-fun androidx.compose.ui.text.AnnotatedString.Builder.appendWhere(list: String, workspace: Color?, ink: Color) {
+fun androidx.compose.ui.text.AnnotatedString.Builder.appendWhere(list: String, workspace: Color?, ink: Color, colors: ie.shoonya.yantra.ui.theme.YantraColors) {
     if (workspace != null) {
         // The same mark as [WorkspaceDot], drawn as a placeholder; the caller's Text must pass
         // [WHERE_INLINE] as inlineContent, which [whereInline] builds.
@@ -899,7 +961,7 @@ fun androidx.compose.ui.text.AnnotatedString.Builder.appendWhere(list: String, w
         append("\u2009")
         withStyle(
             androidx.compose.ui.text.SpanStyle(
-                color = androidx.compose.ui.graphics.lerp(ink, workspace, 0.62f),
+                color = colors.labelText(workspace),
                 fontWeight = FontWeight.W600,
             )
         ) { append(list) }

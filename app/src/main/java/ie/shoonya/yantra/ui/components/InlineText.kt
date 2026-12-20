@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -36,10 +37,23 @@ import ie.shoonya.yantra.data.format.Markdown
  *
  * ## The rule, and where it comes from
  *
- * [markdownSpans] settled this for emphasis: markers stay visible and are merely dimmed, so the
- * styled string is exactly as long as the stored one and [OffsetMapping.Identity] is correct by
- * construction. Hiding them would mean hand-writing a mapping between two strings of different
- * lengths, which is where caret drift and backspace-eats-the-wrong-character come from.
+ **Markers show only at the caret.** In a field, every emphasis and mark marker (`*`, `**`, `` ` ``,
+ * `==`, `<u>…</u>`) is hidden and its formatting drawn — except the markers of the run the caret is
+ * in or touching at either edge, which show, dimmed by [markdownSpans]. Live preview, the way
+ * Obsidian does it. Off the caret a block reads like the finished page; at the caret you can see
+ * exactly what you are editing.
+ *
+ * This replaced "markers stay put and are merely dimmed", which kept the shown string as long as the
+ * stored one so [OffsetMapping.Identity] held by construction. The user found `==` and `<u>` too
+ * loud to leave on every line. The cost is a hand-written mapping ([HideMapping]), and it is safe for
+ * one reason: **a caret can never sit beside a hidden marker.** Touching a run is what reveals it, so
+ * whatever offset a tap or an arrow key maps back to, the run it lands on is shown on the next
+ * frame — the caret is never inside something invisible, and Backspace always eats a character the
+ * person can see. The stored text is never stripped; only the drawing is.
+ *
+ * Which side of a hidden marker a tap lands on is settled once: just after the previous visible
+ * character. Tapping after a bold word puts the caret inside the bold, so typing carries it on — the
+ * way every editor carries the style of the character before the caret.
  *
  * A link cannot take that deal. Its markers are a UUID, and a paragraph reading
  * `See [[Call Bob|^9f1e2c3d-4a5b-6c7d-8e9f-0a1b2c3d4e5f]] before Friday` is not a document anyone
@@ -182,36 +196,38 @@ fun inlinePlain(text: String, resolve: (String) -> String? = { null }): String =
  * computed against the collapsed string, and stripping markers moves them again. Two rewrites in a
  * row need one set of books.
  *
- * Only the outermost run of each nesting is unwrapped: emphasis inside emphasis keeps its inner
- * markers rather than risking an offset this cannot verify.
+ * Only the outermost run of each emphasis nesting is unwrapped: emphasis inside emphasis keeps its
+ * inner markers rather than risking an offset this cannot verify. Marks (highlight, underline)
+ * always unwrap and carry a [MARK_TAG] annotation over their words for `inlineMarks` to draw; the
+ * walk deletes characters one at a time against [Markdown.removedMarkers], so marks and emphasis
+ * nesting either way round still land on exact offsets.
  */
 private fun stripEmphasis(text: String): Pair<AnnotatedString, IntArray> {
-    val runs = Markdown.runs(text).filter { true }
+    val runs = Markdown.runs(text)
     val map = IntArray(text.length + 1)
-    val out = StringBuilder(text.length)
-    val styles = ArrayList<Triple<SpanStyle, Int, Int>>()
-
-    var at = 0
-    var lastEnd = -1
-    runs.forEach { run ->
-        if (run.outer.first < lastEnd) return@forEach   // nested inside one already unwrapped
-        while (at < run.outer.first) { map[at] = out.length; out.append(text[at]); at++ }
-        // The opening markers vanish: every offset they occupied lands where the inner text starts.
-        while (at < run.inner.first) { map[at] = out.length; at++ }
-        val from = out.length
-        while (at <= run.inner.last) { map[at] = out.length; out.append(text[at]); at++ }
-        styles += Triple(styleFor(run.kind), from, out.length)
-        while (at <= run.outer.last) { map[at] = out.length; at++ }
-        lastEnd = run.outer.last + 1
+    if (runs.isEmpty()) {
+        for (i in map.indices) map[i] = i
+        return AnnotatedString(text) to map
     }
-    while (at < text.length) { map[at] = out.length; out.append(text[at]); at++ }
+    val gone = Markdown.removedMarkers(text, runs)
+    val out = StringBuilder(text.length)
+    for (i in text.indices) {
+        map[i] = out.length
+        if (!gone[i]) out.append(text[i])
+    }
     map[text.length] = out.length
 
     val body = out.toString()
-    return AnnotatedString(
-        body,
-        styles.map { (s, a, b) -> AnnotatedString.Range(s, a, b) },
-    ) to map
+    return buildAnnotatedString {
+        append(body)
+        Markdown.unwrapped(runs).forEach { run ->
+            val from = map[run.inner.first]
+            val to = map[run.inner.last + 1]
+            if (to <= from) return@forEach
+            if (run.kind.isMark) addStringAnnotation(MARK_TAG, markName(run.kind), from, to)
+            else addStyle(styleFor(run.kind), from, to)
+        }
+    } to map
 }
 
 private fun styleFor(kind: Markdown.Kind): SpanStyle = when (kind) {
@@ -219,13 +235,15 @@ private fun styleFor(kind: Markdown.Kind): SpanStyle = when (kind) {
     Markdown.Kind.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
     Markdown.Kind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
     Markdown.Kind.BOLD_ITALIC -> SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
+    // Marks change nothing about the letters; they are drawn beside them. See InlineMarks.
+    Markdown.Kind.HIGHLIGHT, Markdown.Kind.UNDERLINE -> SpanStyle()
 }
 
 /**
- * What an editable field shows: emphasis dimmed in place, links collapsed to the name they carry.
+ * What an editable field shows: emphasis and marks rendered with their markers hidden except at the
+ * caret, links collapsed to the name they carry.
  *
- * See the note at the top of this file for why a link collapses even under a caret when an
- * asterisk does not.
+ * See the note at the top of this file for the rule and why the mapping is safe.
  */
 class InlineTransformation(
     private val style: InlineStyle,
@@ -242,9 +260,21 @@ class InlineTransformation(
      * caret leaves it: dates and times anywhere in it ("friday", "6pm") are tinted as tokens are.
      */
     private val spoken: Boolean = false,
+    /**
+     * The caret or selection, in the stored text, or null when the field is not focused — then every
+     * marker is hidden. Part of the identity: moving the caret is what reveals and hides markers.
+     */
+    private val caret: TextRange? = null,
 ) : VisualTransformation {
 
-    override fun filter(text: AnnotatedString): TransformedText = collapsed(text.text)
+    override fun filter(text: AnnotatedString): TransformedText = render(text.text).let {
+        TransformedText(it.text, it.mapping)
+    }
+
+    /** The links as drawn — in the shown string's offsets, which is what a tap is hit-tested in. */
+    fun shownLinks(source: String): List<Links.Shown> = render(source).links
+
+    private class Rendered(val text: AnnotatedString, val mapping: OffsetMapping, val links: List<Links.Shown>)
 
     /**
      * The trailing tokens, tinted where the parser says they start.
@@ -275,40 +305,63 @@ class InlineTransformation(
     }
 
     /**
-     * No links, so nothing changes length: emphasis markers stay put and are merely dimmed, and the
-     * mapping is the identity — the property the rest of this app's inline rendering is built on.
+     * Two rewrites in a row, each with exact books: links collapse (stored → collapsed), then
+     * markers off the caret are hidden (collapsed → shown). Every span is computed in the collapsed
+     * string, where the markdown parser runs, and carried through the second table.
      */
-    private fun plain(source: String): TransformedText {
-        val spans = (if (emphasis) markdownSpans(source, style.marker) else emptyList()) +
-            tokenSpans(source)
-        return TransformedText(AnnotatedString(source, spans), OffsetMapping.Identity)
-    }
+    private fun render(source: String): Rendered {
+        val c: Links.Collapsed? = if (Links.hasLink(source)) Links.collapse(source, resolve) else null
+        val body = c?.text ?: source
+        fun toBody(i: Int): Int = c?.map?.get(i.coerceIn(0, c.map.size - 1)) ?: i.coerceIn(0, source.length)
 
-    private fun collapsed(source: String): TransformedText {
-        if (!Links.hasLink(source)) return plain(source)
-        val c = Links.collapse(source, resolve)
+        val runs = if (emphasis) Markdown.runs(body) else emptyList()
+        val hide = HideMapping.of(body, runs, caret?.let { toBody(it.min) to toBody(it.max) })
+
         val spans = ArrayList<AnnotatedString.Range<SpanStyle>>()
-        if (emphasis) spans += markdownSpans(c.text, style.marker)
+        if (emphasis) spans += markdownSpans(body, style.marker)
         // Mapped into the collapsed string's coordinates, like the link spans below. A token is
         // always past the last link — it is what *follows* the title — so the mapping never lands
         // inside one.
-        tokenSpans(source).forEach { r ->
-            val a = c.map[r.start.coerceIn(0, c.map.size - 1)]
-            val b = c.map[r.end.coerceIn(0, c.map.size - 1)]
-            if (b > a) spans += AnnotatedString.Range(r.item, a, b)
-        }
-        c.shown.forEach { link ->
+        tokenSpans(source).forEach { r -> spans += AnnotatedString.Range(r.item, toBody(r.start), toBody(r.end)) }
+        val links = c?.shown.orEmpty()
+        links.forEach { link ->
             if (link.range.isEmpty()) return@forEach
             spans += AnnotatedString.Range(
-                SpanStyle(
-                    color = if (link.resolved) style.link else style.brokenLink,
-                    fontWeight = FontWeight.W600,
-                ),
+                SpanStyle(color = if (link.resolved) style.link else style.brokenLink, fontWeight = FontWeight.W600),
                 link.range.first,
                 link.range.last + 1,
             )
         }
-        return TransformedText(AnnotatedString(c.text, spans), CollapseMapping(c.map, c.back))
+        val shown = buildAnnotatedString {
+            append(hide.shown)
+            spans.forEach { r ->
+                val a = hide.forward(r.start)
+                val b = hide.forward(r.end)
+                if (b > a) addStyle(r.item, a, b)
+            }
+            if (emphasis) markRanges(body).forEach { r ->
+                val a = hide.forward(r.start)
+                val b = hide.forward(r.end)
+                if (b > a) addStringAnnotation(MARK_TAG, r.item, a, b)
+            }
+        }
+        val shownLinks = links.mapNotNull { l ->
+            val a = hide.forward(l.range.first)
+            val b = hide.forward(l.range.last + 1)
+            if (b > a) l.copy(range = a until b) else null
+        }
+        val mapping: OffsetMapping = when {
+            c == null && hide.isIdentity -> OffsetMapping.Identity
+            c == null -> hide
+            hide.isIdentity -> CollapseMapping(c.map, c.back)
+            else -> object : OffsetMapping {
+                override fun originalToTransformed(offset: Int): Int =
+                    hide.originalToTransformed(c.map[offset.coerceIn(0, c.map.size - 1)])
+                override fun transformedToOriginal(offset: Int): Int =
+                    c.back[hide.transformedToOriginal(offset).coerceIn(0, c.back.size - 1)]
+            }
+        }
+        return Rendered(shown, mapping, shownLinks)
     }
 
     /**
@@ -322,11 +375,64 @@ class InlineTransformation(
      */
     override fun equals(other: Any?): Boolean =
         other is InlineTransformation && other.style == style && other.emphasis == emphasis &&
-            other.taskTokens == taskTokens && other.spoken == spoken && other.resolve === resolve
+            other.taskTokens == taskTokens && other.spoken == spoken && other.resolve === resolve &&
+            other.caret == caret
 
     override fun hashCode(): Int =
-        ((style.hashCode() * 31 + emphasis.hashCode()) * 31 + taskTokens.hashCode()) * 31 +
-            System.identityHashCode(resolve)
+        (((style.hashCode() * 31 + emphasis.hashCode()) * 31 + taskTokens.hashCode()) * 31 +
+            System.identityHashCode(resolve)) * 31 + caret.hashCode()
+}
+
+/**
+ * Hides the markers of every run the caret is not touching, with the offset table both ways.
+ *
+ * Forward, a stored offset lands where its character is shown, or — for a hidden marker — where the
+ * next shown character is. Backward, a shown offset lands **just after the previous shown
+ * character**: one rule for every tap and arrow key, and it can only ever land beside a marker of
+ * a run it is then touching, which reveals it (see the note at the top of this file).
+ *
+ * Which runs can hide is [Markdown.unwrapped]'s answer, the same one a read-only row strips by, so a
+ * line reads the same with and without a caret in it. A run is *touched* by a caret at any offset
+ * from just before its opening marker to just after its closing one; a selection touches every run
+ * it overlaps.
+ */
+internal class HideMapping private constructor(
+    val shown: String,
+    private val fwd: IntArray,
+    private val back: IntArray,
+    val isIdentity: Boolean,
+) : OffsetMapping {
+
+    fun forward(offset: Int): Int = fwd[offset.coerceIn(0, fwd.size - 1)]
+
+    override fun originalToTransformed(offset: Int): Int = forward(offset)
+
+    override fun transformedToOriginal(offset: Int): Int = back[offset.coerceIn(0, back.size - 1)]
+
+    companion object {
+        /** [caret] is a (min, max) pair in [text]'s offsets, or null to hide everything hideable. */
+        fun of(text: String, runs: List<Markdown.Run>, caret: Pair<Int, Int>?): HideMapping {
+            val hideable = Markdown.unwrapped(runs).filterNot { run ->
+                caret != null && run.outer.first <= caret.second && caret.first <= run.outer.last + 1
+            }
+            if (hideable.isEmpty()) {
+                val same = IntArray(text.length + 1) { it }
+                return HideMapping(text, same, same, isIdentity = true)
+            }
+            val gone = Markdown.markerChars(text, hideable)
+            val out = StringBuilder(text.length)
+            val fwd = IntArray(text.length + 1)
+            val kept = ArrayList<Int>(text.length)
+            for (i in text.indices) {
+                fwd[i] = out.length
+                if (!gone[i]) { out.append(text[i]); kept += i }
+            }
+            fwd[text.length] = out.length
+            val back = IntArray(out.length + 1)
+            for (t in 1..out.length) back[t] = kept[t - 1] + 1
+            return HideMapping(out.toString(), fwd, back, isIdentity = false)
+        }
+    }
 }
 
 /**

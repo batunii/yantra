@@ -1,5 +1,14 @@
 package ie.shoonya.yantra.ui.home
 
+import ie.shoonya.yantra.ui.components.startedWash
+import ie.shoonya.yantra.ui.components.swipeToStart
+import ie.shoonya.yantra.ui.components.TodayKey
+import ie.shoonya.yantra.ui.format.Clock
+import ie.shoonya.yantra.ui.format.Durations
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import ie.shoonya.yantra.ui.components.carried
+import ie.shoonya.yantra.ui.components.sharedTitle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -123,16 +132,13 @@ import ie.shoonya.yantra.ui.calendar.mondayOf
 import ie.shoonya.yantra.ui.calendar.placeInView
 import ie.shoonya.yantra.ui.calendar.weekIndex
 import ie.shoonya.yantra.ui.calendar.leftToday
-import ie.shoonya.yantra.ui.calendar.dayDate
 import ie.shoonya.yantra.ui.calendar.dayLines
-import ie.shoonya.yantra.ui.calendar.dayName
 import ie.shoonya.yantra.ui.calendar.hasOpen
 import ie.shoonya.yantra.ui.calendar.headIndex
 import ie.shoonya.yantra.ui.calendar.monthTitle
 import ie.shoonya.yantra.ui.calendar.somedayLines
 import ie.shoonya.yantra.ui.calendar.weekOf
 import ie.shoonya.yantra.ui.calendar.weekName
-import ie.shoonya.yantra.ui.calendar.weekSpan
 import ie.shoonya.yantra.ui.components.ElapsedSlot
 import ie.shoonya.yantra.ui.components.INK_STRIKE_MS
 import ie.shoonya.yantra.ui.components.InkStrike
@@ -217,6 +223,7 @@ internal fun WeekHome(
     val items by vm.week.collectAsStateWithLifecycle()
     val settled = ie.shoonya.yantra.ui.components.rememberSettled(items.isNotEmpty())
     val dress by vm.dress.collectAsStateWithLifecycle()
+    val weekMeta by vm.weekMeta.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val rail by vm.rail.collectAsStateWithLifecycle()
     val knownLabels by vm.knownLabels.collectAsStateWithLifecycle()
@@ -463,7 +470,7 @@ internal fun WeekHome(
                 .widthIn(max = PAGE_MEASURE),
         ) {
             HomeTopLine(
-                lead = remember(today) { today.format(HOME_DATE) },
+                lead = remember(today) { Dates.weekdayLong(today) },
                 openCount = openCount,
                 bookedMinutes = bookedMinutes,
                 onSettings = { nav.navigate(Routes.SETTINGS) },
@@ -480,11 +487,7 @@ internal fun WeekHome(
             ) {
                 Text(
                     remember { timeOfDayWord() },
-                    fontFamily = YantraDisplay,
-                    fontSize = YantraType.hero,
-                    lineHeight = 38.sp,
-                    fontWeight = FontWeight.W800,
-                    letterSpacing = (-0.8).sp,
+                    style = YantraTextStyles.hero,
                     color = y.textPrimary,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -549,6 +552,7 @@ internal fun WeekHome(
                         state = somedayState,
                         today = today,
                         dress = dress,
+                        chips = weekMeta,
                         timing = timing,
                         lifted = lifted,
                         landing = landing,
@@ -563,6 +567,7 @@ internal fun WeekHome(
                         state = listState,
                         today = today,
                         dress = dress,
+                        chips = weekMeta,
                         timing = timing,
                         lifted = lifted,
                         landing = landing,
@@ -575,7 +580,7 @@ internal fun WeekHome(
                         todayNote = remember(items, today, bookedMinutes) {
                             listOfNotNull(
                                 leftToday(items[today].orEmpty()),
-                                bookedMinutes.takeIf { it > 0 }?.let { bookedWords(it) + " booked" },
+                                bookedMinutes.takeIf { it > 0 }?.let { Durations.short(it) + " booked" },
                             ).joinToString(" · ").ifEmpty { null }
                         },
                     )
@@ -597,9 +602,8 @@ internal fun WeekHome(
                         IntOffset((at.x - 40.dp.toPx()).roundToInt().coerceAtLeast(8.dp.roundToPx()), (at.y - 64.dp.toPx()).roundToInt())
                     }
                     .widthIn(max = 260.dp)
-                    .clip(RoundedCornerShape(YantraRadius.card))
-                    .background(y.cardBg)
-                    .border(1.dp, y.accentBorder, RoundedCornerShape(YantraRadius.card))
+                    // Lifted by a shadow, not outlined in the accent (design-system C11).
+                    .carried()
                     .padding(horizontal = 16.dp, vertical = 11.dp),
             )
         }
@@ -627,8 +631,6 @@ private val LINE_HEIGHT = 54.dp
 /** The glyph's column, and so the edge every title on the page starts from. */
 private val GLYPH_COLUMN = 36.dp
 
-private val LONG_DAY = DateTimeFormatter.ofPattern("EEEE d MMMM")
-private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Everything a line can ask to have done. One object, so a line does not take five lambdas. */
 private class RowActions(
@@ -674,7 +676,7 @@ private fun MonthBar(
         SectionLabel(title, modifier = Modifier.weight(1f).semantics { heading() })
         // A way back is only drawn when there is somewhere to come back from.
         if (showToday) {
-            WordKey("Today", onClick = onToday, ink = y.accentText, ground = y.accentFill)
+            TodayKey(onClick = onToday)
             Spacer(Modifier.width(4.dp))
         }
         WordKey(
@@ -765,7 +767,7 @@ private fun WeekStrip(
                 androidx.compose.runtime.DisposableEffect(day) { onDispose { onGone(day) } }
                 DayCell(
                     number = day.dayOfMonth,
-                    spoken = day.format(LONG_DAY),
+                    spoken = Dates.long(day),
                     letter = day.dayOfWeek.getDisplayName(DateTextStyle.NARROW, locale),
                     isToday = day == today,
                     faded = day < today,
@@ -791,6 +793,7 @@ private fun Lines(
     state: LazyListState,
     today: LocalDate,
     dress: Map<String, RowDress>,
+    chips: Map<String, ie.shoonya.yantra.ui.components.RowMetaEntry>,
     timing: String?,
     lifted: Lifted?,
     landing: Any?,
@@ -815,10 +818,10 @@ private fun Lines(
                         Head(name = "Someday", date = "no date", large = true, landing = isLanding, first = true)
                     } else {
                         Head(
-                            name = dayName(day, today),
+                            name = Dates.dayName(day, today),
                             // The top of the page has already said today's date, so today's
                             // heading says what is left of it instead, when there is anything.
-                            date = todayNote.takeIf { day == today } ?: dayDate(day, today),
+                            date = todayNote.takeIf { day == today } ?: Dates.besideName(day, today),
                             large = day == today,
                             highlighted = day == today,
                             landing = isLanding,
@@ -831,16 +834,18 @@ private fun Lines(
 
                 is PageLine.Week -> {
                     val week = remember(line.start) { weekOf(line.start) }
-                    WeekLine(name = weekName(week, today), span = weekSpan(week), first = index == 0)
+                    WeekLine(name = weekName(week, today), span = Dates.weekSpan(week), first = index == 0)
                 }
 
                 is PageLine.Dated -> when (val item = line.item) {
                     is DayItem.Task -> TaskLine(
                         id = item.nodeId,
                         title = item.title,
-                        time = if (item.hasTime) item.at.format(CLOCK) else null,
+                        time = if (item.hasTime) Clock.format(item.at.toLocalTime()) else null,
                         done = item.done,
                         dress = dress[item.nodeId],
+                        chips = chips[item.nodeId],
+                        section = line.section,
                         timing = timing == item.nodeId,
                         carried = lifted?.nodeId == item.nodeId,
                         onOpen = { actions.onOpenTask(item.nodeId) },
@@ -850,14 +855,14 @@ private fun Lines(
 
                     is DayItem.Event -> HappeningLine(
                         title = item.title.ifBlank { "Untitled" },
-                        time = if (item.allDay) null else item.start.format(CLOCK),
+                        time = if (item.allDay) null else Clock.format(item.start.toLocalTime()),
                         ours = true,
                         onOpen = { actions.onOpenDay(line.section) },
                     )
 
                     is DayItem.Device -> HappeningLine(
                         title = item.title.ifBlank { "Untitled" },
-                        time = if (item.allDay) null else item.start.format(CLOCK),
+                        time = if (item.allDay) null else Clock.format(item.start.toLocalTime()),
                         ours = false,
                         onOpen = { actions.onOpenDay(line.section) },
                     )
@@ -869,6 +874,8 @@ private fun Lines(
                     time = null,
                     done = false,
                     dress = dress[line.task.nodeId],
+                    chips = chips[line.task.nodeId],
+                    section = line.section,
                     timing = timing == line.task.nodeId,
                     carried = lifted?.nodeId == line.task.nodeId,
                     onOpen = { actions.onOpenTask(line.task.nodeId) },
@@ -884,6 +891,8 @@ private fun Lines(
                     time = null,
                     done = false,
                     dress = null,
+                    chips = null,
+                    section = line.section,
                     timing = false,
                     carried = false,
                     onOpen = null,
@@ -1011,23 +1020,23 @@ private fun Lead(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 /** The hour a thing is at: a number to be read off, set a little apart from the words. */
 @Composable
-private fun Hour(time: String, color: Color) {
+private fun Hour(time: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         time,
         fontSize = YantraType.label,
         fontWeight = FontWeight.W600,
         color = color,
         maxLines = 1,
-        modifier = Modifier.padding(end = 8.dp),
+        modifier = modifier.padding(end = 8.dp),
     )
 }
 
 /**
- * A task on its line: the glyph, the hour if it has one, its words, and where it lives.
+ * A task on its line: the glyph, then the shared task row body (`TaskRowBody`) — the hour on the
+ * title's first baseline, the title in up to two lines, and one line of chips led by the list.
  *
- * One line, whatever it holds. Labels and the rest are a tap away on the task; what stays on the
- * line is what you need to decide *when*: what it is, whether it has a time, and which list it
- * belongs to.
+ * The glyph's margin-wide target, the band and the swipe stay here: a leftward drag must reach the
+ * pager (it turns to the Lists side), which a list row's swipe would swallow.
  */
 @Composable
 private fun TaskLine(
@@ -1036,6 +1045,10 @@ private fun TaskLine(
     time: String?,
     done: Boolean,
     dress: RowDress?,
+    /** Precomputed off the main thread by the view model; filtered here only by [section]. */
+    chips: ie.shoonya.yantra.ui.components.RowMetaEntry?,
+    /** The day heading this line sits under, or null for Someday. */
+    section: LocalDate?,
     timing: Boolean,
     carried: Boolean,
     onOpen: (() -> Unit)?,
@@ -1044,75 +1057,22 @@ private fun TaskLine(
     onInProgress: ((Boolean) -> Unit)? = null,
 ) {
     val y = Yantra.colors
-    // The list page's swipe, the same in every respect: rightward only, past 72dp to commit, the
-    // ring of the glyph traced by the finger as it goes, one tick of haptics when it would commit.
-    // The row itself does not move — the gesture fills in the mark. It only claims the pointer
-    // after horizontal slop, so scrolling the week and tapping the line both still work.
-    val swipeScope = rememberCoroutineScope()
-    val swipeX = remember(id) { androidx.compose.animation.core.Animatable(0f) }
-    val commitAt = with(LocalDensity.current) { 72.dp.toPx() }
-    val swipeHaptics = LocalYantraHaptics.current
-    var armed by remember(id) { mutableStateOf(false) }
-    val nowInProgress by rememberUpdatedState(dress?.inProgress == true)
-    // Claims a sideways drag only once it is plainly rightward. A leftward one is left alone, so
-    // it reaches the page, where it turns to the Lists side.
-    val swipe = if (onInProgress == null || done) Modifier else Modifier.pointerInput(id) {
-        val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.7f)
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-                if (over > 0f) change.consume()
-            } ?: return@awaitEachGesture
-            var cancelled = false
-            val finished = horizontalDrag(start.id) { change ->
-                val amount = change.positionChange().x
-                change.consume()
-                val next = (swipeX.value + amount).coerceIn(0f, commitAt * 1.25f)
-                if (!armed && next >= commitAt) { armed = true; swipeHaptics?.tick() }
-                else if (armed && next < commitAt) armed = false
-                swipeScope.launch { swipeX.snapTo(next) }
-            }
-            if (!finished) cancelled = true
-            val commit = !cancelled && swipeX.value >= commitAt
-            armed = false
-            swipeScope.launch {
-                if (commit) onInProgress(!nowInProgress)
-                swipeX.animateTo(0f, spring)
-            }
-        }
-    }
-    val strike by animateFloatAsState(
-        targetValue = if (done) 1f else 0f,
-        animationSpec = tween(if (done) INK_STRIKE_MS else 160),
-        label = "inkStrike",
+    // The one swipe-to-start (components/SwipeToStart.kt): rightward only — a leftward drag
+    // reaches the page, where it turns to the Lists side — past 72dp to commit, the ring of the
+    // glyph traced by the finger, handed over on commit. The row itself does not move.
+    val swipeState = ie.shoonya.yantra.ui.components.rememberSwipeToStart(
+        id, dress?.inProgress == true, { onInProgress?.invoke(it) },
     )
-    // The band an in-progress task sits on, as on a list page: wide, the page margin's own inset on
-    // both sides, so "this is the one I'm on" is said by the whole line and not only by its glyph.
-    // It grows in under a swipe to start, which is what makes the gesture read as picking the task
-    // up, and eases away under a swipe to stop. Read in draw, so a swipe repaints and never
-    // recomposes the line.
+    val swipe = Modifier.swipeToStart(swipeState, enabled = onInProgress != null && !done)
     val going = dress?.inProgress == true && !done
-    val held = androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (going) 1f else 0f,
-        animationSpec = tween(if (going) 220 else 160),
-        label = "inProgressBand",
+    // The one in-progress wash, inset to the page margin less 10dp on both sides, following the
+    // swipe as it grows in.
+    val band = Modifier.startedWash(
+        going,
+        swipe = swipeState.progress,
+        insetStart = PAGE_MARGIN - 10.dp,
+        insetEnd = PAGE_MARGIN - 10.dp,
     )
-    val wash = y.startedWash
-    val bandInset = with(LocalDensity.current) { (PAGE_MARGIN - 10.dp).toPx() }
-    // The row's full height, as on a list page: a band inset top and bottom read as thinner.
-    val bandRise = 0f
-    val bandCorner = with(LocalDensity.current) { YantraRadius.surface.toPx() }
-    val band = Modifier.drawBehind {
-        val swiped = (swipeX.value / commitAt).coerceIn(0f, 1f)
-        val shown = if (nowInProgress) held.value * (1f - 0.7f * swiped) else maxOf(held.value, swiped * 0.85f)
-        if (shown <= 0.01f) return@drawBehind
-        drawRoundRect(
-            color = wash.copy(alpha = wash.alpha * shown),
-            topLeft = Offset(bandInset, bandRise),
-            size = androidx.compose.ui.geometry.Size(size.width - bandInset * 2f, size.height - bandRise * 2f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(bandCorner, bandCorner),
-        )
-    }
     // A started task stands as tall as one on a list page, where its row carries a second line:
     // the band is the same size in both places, and the line opens up as the task is picked up.
     val tall by androidx.compose.animation.core.animateDpAsState(
@@ -1147,75 +1107,65 @@ private fun TaskLine(
                         (priority?.let { ", $it priority" } ?: "")
                 },
         ) {
-            YantraCheckbox(
-                state = when {
-                    done -> TaskState.DONE
-                    dress?.inProgress == true -> TaskState.IN_PROGRESS
-                    else -> TaskState.OPEN
-                },
+            // Priority draws the enclosure and nothing else; a done task has none left.
+            ie.shoonya.yantra.ui.components.TaskGlyph(
                 taskId = id,
-                onComplete = { onDone(true) },
-                onUndo = { onDone(false) },
-                tempo = LocalCompletionTempo.current,
-                haptics = LocalYantraHaptics.current,
-                darkTheme = y.isDark,
-                size = 26.dp,
-                swipeProgress = { (swipeX.value / commitAt).coerceIn(0f, 1f) },
-                // Priority draws the enclosure and nothing else; a done task has none left.
-                frameTint = if (done) null else when (dress?.priority?.lowercase()) {
-                    "high" -> y.overdue
-                    "medium" -> y.warning
-                    else -> null
-                },
+                done = done,
+                inProgress = dress?.inProgress == true,
+                onDone = onDone,
+                swipeProgress = swipeState.progress,
+                priority = dress?.priority,
             )
         }
         // A running clock takes the hour's place: while you are on a task, how long you have been
         // on it is the time that matters.
-        if (timing && !done) {
-            ElapsedSlot(id, Modifier.padding(end = 8.dp))
-        } else if (time != null) {
-            Hour(time, if (done) y.textDim else y.textMuted)
-        }
-        // Where the task lives sits under its title, small, as labels do on a list page: the title
-        // gets the whole width. It was at the line's end, and the title paid for it in letters.
-        Column(Modifier.weight(1f)) {
-            Box {
-                Text(
-                    title,
-                    fontSize = YantraType.row,
-                    color = if (done) y.textDim else y.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        // Two lines. The first is the hour and the name, on one baseline: "20:00 things don't stay
+        // in place". The second is where the task lives, starting right after the tick for every
+        // task, timed or not, so the second lines make one edge down the day and the hour reads as
+        // the start of the name rather than a column of its own.
+        // Today's hour is something that needs you, so it is the line's square chip; the title
+        // line then leaves it out rather than say it twice.
+        val hourInChip = time != null && !done && section == LocalDate.now() && chips != null && !timing
+        // The one line every task row has (rowMetaParts), read under this day's heading: a
+        // date-only due on this day is the heading's to say, and a timed one says its time.
+        val meta = remember(chips, section, done, timing) {
+            chips?.let {
+                ie.shoonya.yantra.ui.format.rowMetaParts(
+                    it.task.copy(done = done),
+                    ie.shoonya.yantra.ui.format.RowMetaContext(
+                        today = LocalDate.now(),
+                        now = java.time.LocalTime.now(),
+                        listedUnder = section,
+                        showDate = !timing,
+                        me = it.me,
+                    ),
                 )
-                // The same pen mark a finished task gets on its own page, across the words.
-                if (strike > 0f) {
-                    InkStrike(taskId = id, progress = strike, darkTheme = y.isDark, modifier = Modifier.matchParentSize())
-                }
-            }
-            Where(dress, dim = done)
+            }.orEmpty()
         }
+        ie.shoonya.yantra.ui.components.TaskRowBody(
+            taskId = id,
+            title = androidx.compose.ui.text.AnnotatedString(title),
+            style = androidx.compose.material3.LocalTextStyle.current.copy(
+                fontSize = YantraType.row,
+                color = if (done) y.textDim else y.textPrimary,
+            ),
+            done = done,
+            meta = meta,
+            // The name travels to the task's own page. Not from the faint copy a carried task
+            // leaves behind: one task, one name in flight.
+            travels = !carried,
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            // A running clock takes the hour's place: while you are on a task, how long you have
+            // been on it is the time that matters. Both on the title's first baseline.
+            lead = {
+                if (timing && !done) {
+                    ElapsedSlot(id, Modifier.alignByBaseline().padding(end = 8.dp))
+                } else if (time != null && !hourInChip) {
+                    Hour(time, if (done) y.textDim else y.textMuted, Modifier.alignByBaseline())
+                }
+            },
+        )
     }
-}
-
-/**
- * Where a task lives: its list in words, and its repository as one dot.
- *
- * The dot only exists when more than one repository is open — with one there is nothing to tell
- * apart, and a mark that always means the same thing is decoration. Its colour is named on the
- * Lists side, under each repository's heading, which is where it is learned.
- */
-@Composable
-private fun Where(dress: RowDress?, dim: Boolean) {
-    val y = Yantra.colors
-    val list = dress?.list ?: return
-    // Capped well short of half the line. A long list name gives way before the task's own
-    // words do: the title is what the line is for.
-    ie.shoonya.yantra.ui.components.WhereMark(
-        list = list,
-        workspace = dress.workspace?.let { Color(LabelPalette.display(it, y.isDark)) },
-        dim = dim,
-        modifier = Modifier.padding(top = 2.dp),
-    )
 }
 
 /**

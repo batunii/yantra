@@ -13,6 +13,13 @@ import java.time.ZoneId
  * already thinking of", which is a different need and one the app already has elsewhere.
  */
 enum class RailBucket(val label: String) {
+    /**
+     * Due on the day being planned, when that isn't today — what you said you'd do on Tuesday,
+     * while you plan Tuesday. Only there when such a day is on screen; Today stays beside it,
+     * because planning tomorrow is often moving today's things onto it.
+     */
+    DAY("Day"),
+
     /** Due today. What you already said you would do. */
     TODAY("Today"),
 
@@ -45,11 +52,12 @@ const val SOON_DAYS = 3L
  * Tuesday" is not a claim about today, and quietly relabelling it as today's work is how a planner
  * starts deciding things on your behalf.
  */
-fun bucketOf(task: RailTask, today: LocalDate, zone: ZoneId): RailBucket {
+fun bucketOf(task: RailTask, today: LocalDate, zone: ZoneId, planning: LocalDate? = null): RailBucket {
     val due = task.dueMillis?.toLocalDate(zone)
     val deadline = task.deadlineMillis?.toLocalDate(zone)
     return when {
         due == today -> RailBucket.TODAY
+        planning != null && planning != today && due == planning -> RailBucket.DAY
         deadline != null && !deadline.isBefore(today) &&
             deadline <= today.plusDays(SOON_DAYS) -> RailBucket.SOON
         due == null && deadline == null -> RailBucket.UNDATED
@@ -67,9 +75,12 @@ fun railShelves(
     tasks: List<RailTask>,
     today: LocalDate,
     zone: ZoneId,
+    /** The day on screen. Another day than today adds its own shelf, [RailBucket.DAY], first. */
+    planning: LocalDate? = null,
 ): Map<RailBucket, List<RailTask>> {
-    val byBucket = tasks.groupBy { bucketOf(it, today, zone) }
-    return RailBucket.entries.associateWith { bucket ->
+    val byBucket = tasks.groupBy { bucketOf(it, today, zone, planning) }
+    val shown = RailBucket.entries.filter { it != RailBucket.DAY || (planning != null && planning != today) }
+    return shown.associateWith { bucket ->
         byBucket[bucket].orEmpty().sortedWith(
             // Soonest first where there is a date to sort by, then alphabetically, so the order is
             // stable between openings rather than following whatever was last edited.

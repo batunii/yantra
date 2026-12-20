@@ -63,7 +63,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import ie.shoonya.yantra.ui.components.YantraInk
-import ie.shoonya.yantra.ui.components.bhupuraPath
+import ie.shoonya.yantra.domain.MarkGate
+import ie.shoonya.yantra.ui.components.markGatePath
 import ie.shoonya.yantra.ui.components.drawPartialPath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -251,8 +252,10 @@ fun YantraFocusGlyph(
     Canvas(modifier.aspectRatio(1f)) {
         val u = size.minDimension / 28f
 
-        // Frame: ALWAYS neutral in the focus view.
-        drawPartialPath(bhupuraPath(size.minDimension), 1f, neutral, 1.4.dp.toPx())
+        // Frame: ALWAYS neutral in the focus view. The app mark's gate — the launcher icon's
+        // square-cornered, light bhupura — at the icon's own stroke ratio, so this is the icon's
+        // mark grown to the page rather than a separate hairline drawing of it.
+        drawPartialPath(markGatePath(size.minDimension), 1f, neutral, MarkGate.STROKE_PAGE * u)
 
         // Track: where sessions happen.
         drawCircle(

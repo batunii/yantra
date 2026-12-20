@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview, drawn the way the live widget is: the Week page's heading, the list page's
+     rows and chips, the footer. Static: the picker shows it before the app has run. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_preview_panel"
+    android:padding="16dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:paddingStart="2dp" android:paddingEnd="3dp" android:text="Groceries"
+                android:textSize="24sp" android:fontFamily="@font/jakarta_extrabold"
+                android:letterSpacing="-0.025" android:includeFontPadding="false"
+                android:textColor="@color/widget_preview_text" />
+        </FrameLayout>
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:gravity="end" android:text="4 to go" android:textSize="12.5sp"
+            android:fontFamily="@font/jakarta_medium" android:textColor="@color/widget_preview_dim" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="8dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            android:layout_marginEnd="11dp" android:src="@drawable/ic_widget_check_idle"
+            android:tint="@color/widget_preview_frame" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:paddingTop="2dp"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Oat milk" android:textSize="15sp" android:fontFamily="@font/jakarta_medium"
+                android:textColor="@color/widget_preview_text" android:maxLines="2" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            android:layout_marginEnd="11dp" android:src="@drawable/ic_widget_check_idle"
+            android:tint="@color/widget_preview_frame" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:paddingTop="2dp"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Basmati rice" android:textSize="15sp" android:fontFamily="@font/jakarta_medium"
+                android:textColor="@color/widget_preview_text" android:maxLines="2" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:orientation="horizontal">
+                <TextView android:layout_width="wrap_content" android:layout_height="20dp"
+                    android:layout_marginEnd="6dp" android:gravity="center_vertical"
+                    android:paddingStart="8dp" android:paddingEnd="8dp" android:background="@drawable/widget_preview_chip"
+                    android:text="weekly" android:textSize="11sp" android:fontFamily="@font/jakarta_semibold"
+                    android:textColor="@color/widget_preview_chip_text" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingTop="6dp" android:paddingBottom="6dp">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            android:layout_marginEnd="11dp" android:src="@drawable/ic_widget_check_idle"
+            android:tint="@color/widget_preview_frame" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:paddingTop="2dp"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Lemons" android:textSize="15sp" android:fontFamily="@font/jakarta_medium"
+                android:textColor="@color/widget_preview_text" android:maxLines="2" />
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="36dp"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="28dp" android:layout_height="28dp" android:padding="6dp"
+            android:src="@drawable/ic_widget_add" android:tint="@color/widget_preview_dim" />
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:gravity="end" android:text="1 more · 2 done" android:textSize="12.5sp"
+            android:fontFamily="@font/jakarta_medium" android:textColor="@color/widget_preview_dim" />
+    </LinearLayout>
+</LinearLayout>

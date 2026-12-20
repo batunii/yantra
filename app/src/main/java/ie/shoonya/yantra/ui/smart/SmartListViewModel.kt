@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.smart
 
+import ie.shoonya.yantra.ui.format.Dates
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ie.shoonya.yantra.AppContainer
@@ -20,12 +21,13 @@ import ie.shoonya.yantra.ui.components.ChipData
 import ie.shoonya.yantra.ui.components.buildChips
 import ie.shoonya.yantra.ui.components.buildLabelChips
 import ie.shoonya.yantra.ui.components.strangerAgainst
-import ie.shoonya.yantra.ui.components.dateLabel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -166,17 +168,6 @@ class SmartListViewModel(
             else smartLists.queryCompleted(d) ?: flowOf(emptyList())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** Who added each task in this view, by id — only where it was somebody other than you. */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val addedBy: StateFlow<Map<String, String>> =
-        combine(tasks, completed) { a, b -> (a + b).map { it.id } }
-            .distinctUntilChanged()
-            .flatMapLatest { ids ->
-                if (ids.isEmpty()) flowOf(emptyList()) else container.db.originDao().authorsOf(ids)
-            }
-            .map { rows -> ie.shoonya.yantra.data.people.addedByOthers(rows, container.credentials::login) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
     /**
      * Where each task actually lives — `PERSONAL · INBOX` — by task id.
      *
@@ -216,7 +207,10 @@ class SmartListViewModel(
                     workspaceHue = hue[task.workspaceId],
                 )
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+        }
+            // Off the main thread: a parent read and a title cleaned for every row of the view.
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** Matching tasks can live anywhere, so chips come from the full value/label set. */
     /**
@@ -258,10 +252,18 @@ class SmartListViewModel(
                 merged[nodeId] = merged[nodeId].orEmpty() + chips
             }
             merged
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+        }
+        // Built off the main thread: every value and label attachment in scope turned into a chip,
+        // dates formatted, on every change to any of them — on the main thread that was a stall each
+        // time a property or label changed anywhere in the database — a smart list reads all of them, mid-animation included.
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    /** Subtask counts for whatever is currently matching, so the chevron reads the same here. */
-    val childCounts: StateFlow<Map<String, Int>> =
+    /**
+     * Per matching task: open subtasks (the chevron's count) and whether anything at all is inside
+     * it (whether the chevron is drawn) — the same two answers a task's own list page gives.
+     */
+    val childCounts: StateFlow<Map<String, Pair<Int, Boolean>>> =
         combine(tasks, completed) { open, done -> open + done }
             .flatMapLatest { list ->
                 if (list.isEmpty()) flowOf(emptyMap())
@@ -269,7 +271,7 @@ class SmartListViewModel(
                     // Open subtasks — the same thing the badge means on a task's own page.
                     .map { rows ->
                         rows.associate {
-                            it.rootId to (it.taskCount - it.doneCount).coerceAtLeast(0)
+                            it.rootId to ((it.taskCount - it.doneCount).coerceAtLeast(0) to (it.total > 0))
                         }
                     }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
@@ -475,7 +477,7 @@ class SmartListViewModel(
                     f.dateRel != null -> "today"
                     f.text != null -> f.text
                     f.number != null -> f.number.toString()
-                    f.date != null -> dateLabel(f.date)
+                    f.date != null -> Dates.label(f.date)
                     f.bool != null -> f.bool.toString()
                     else -> ""
                 }

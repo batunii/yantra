@@ -103,6 +103,8 @@ private class SettleHolder {
     val doneIds = HashSet<String>()
 }
 
+
+
 /**
  * The header that opens and closes the finished half.
  *
@@ -119,7 +121,11 @@ fun DoneSectionHeader(
     Row(
         modifier = modifier
             .clickable(onClick = onToggle)
-            .padding(start = 4.dp, top = 22.dp, bottom = 8.dp, end = 4.dp),
+            // No inset of its own. Each screen puts it on the page margin — the big title's left edge
+            // — because their lists are padded differently: an inset here landed 18dp in on a list
+            // and 38dp in on Today. On the margin it is clear of the edge and clear of the names,
+            // a heading of the page rather than a part of a task.
+            .padding(top = 22.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

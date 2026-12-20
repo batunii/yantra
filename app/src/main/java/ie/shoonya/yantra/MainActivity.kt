@@ -128,6 +128,8 @@ class MainActivity : ComponentActivity() {
      * Idempotent — a service already in the foreground simply gets another `onStartCommand`.
      */
     override fun onStart() {
+        // The 12/24-hour setting can change while the app is away; every clock follows it.
+        ie.shoonya.yantra.ui.format.Clock.phone24 = android.text.format.DateFormat.is24HourFormat(this)
         super.onStart()
         val container = (application as App).container
         container.appScope.launch {
@@ -177,6 +179,23 @@ class MainActivity : ComponentActivity() {
         // on GitHub's "all set" page and the user has to find their way back and tap again.
         if (intent?.action == Intent.ACTION_VIEW && intent.data?.let(::isInstallReturn) == true) {
             return OpenTarget(nodeId = null, isSmart = false, github = true)
+        }
+        // A notification's action: take the notification down, since following it is answering it.
+        intent?.getStringExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_DISMISS_TAG)?.let { tag ->
+            androidx.core.app.NotificationManagerCompat.from(this)
+                .cancel(tag, intent.getIntExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_DISMISS_ID, 0))
+            intent.removeExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_DISMISS_TAG)
+        }
+        // "Start focus" from a notification: the focus timer, on that task — the same route the
+        // app's own play buttons open. Consumed like the others, so a rebuild cannot replay it.
+        intent?.getStringExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_OPEN_FOCUS_NODE)?.let { taskId ->
+            intent.removeExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_OPEN_FOCUS_NODE)
+            return OpenTarget(nodeId = null, isSmart = false, focusNodeId = taskId)
+        }
+        // "Planned for today": Home, which is the week.
+        if (intent?.getBooleanExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_OPEN_HOME, false) == true) {
+            intent.removeExtra(ie.shoonya.yantra.reminders.Reminders.EXTRA_OPEN_HOME)
+            return OpenTarget(nodeId = null, isSmart = false, home = true)
         }
         if (intent?.getBooleanExtra(WidgetIntents.EXTRA_OPEN_FOCUS, false) == true) {
             return OpenTarget(nodeId = null, isSmart = false, focus = true)

@@ -1,5 +1,8 @@
 package ie.shoonya.yantra.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import ie.shoonya.yantra.domain.MarkGate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -34,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.ui.theme.Yantra
-import ie.shoonya.yantra.ui.theme.YantraMotion
 import androidx.compose.ui.text.font.FontWeight
 import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.theme.YantraType
@@ -42,48 +44,6 @@ import ie.shoonya.yantra.ui.theme.YantraRadius
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
-
-/**
- * Yantra's signature action affordance: a translucent accent fill + 1px accent border + accent
- * label/glyph. No shadow, no solid fill — used for FAB, add-bar "+ Task", focus controls,
- * "New list", quick-add send.
- */
-@Composable
-fun AccentPillButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** The mark — ICONS.md §1. See the note on YantraButton. */
-    mark: YantraMark? = null,
-    shape: RoundedCornerShape = RoundedCornerShape(YantraRadius.key),
-    horizontalPadding: Dp = 16.dp,
-    verticalPadding: Dp = 9.dp,
-) {
-    val y = Yantra.colors
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = YantraMotion.fastSpatial(),
-        label = "pillPress",
-    )
-    Row(
-        modifier = modifier
-            .scale(pressScale)
-            .background(y.accentFill, shape)
-            .border(1.dp, y.accentBorder, shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (mark != null) {
-            YantraIcon(mark, size = YantraIcons.Small, tint = y.accent)
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text, color = y.accentText, fontSize = YantraType.label, fontWeight = FontWeight.W700)
-    }
-}
 
 /** Secondary, quiet chip — the raised surface, no outline. Add-bar Text/Heading/Ink/Image. */
 @Composable
@@ -93,21 +53,40 @@ fun NeutralChip(
     modifier: Modifier = Modifier,
     /** The mark — ICONS.md §1. See the note on YantraButton. */
     mark: YantraMark? = null,
+    /** At the size of a property pill, for an offer that sits in a row of them. */
+    compact: Boolean = false,
+    /** An offer rather than an act: the quieter ink. */
+    quiet: Boolean = false,
+    /** Off: dimmed to [ie.shoonya.yantra.ui.theme.DISABLED_ALPHA] (eased), unpressable, said to be unavailable. */
+    enabled: Boolean = true,
 ) {
     val y = Yantra.colors
     val shape = RoundedCornerShape(YantraRadius.key)
+    val ink = if (quiet) y.textMuted else y.textSecondary
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        if (enabled) 1f else ie.shoonya.yantra.ui.theme.DISABLED_ALPHA,
+        ie.shoonya.yantra.ui.theme.YantraMotion.effects(),
+        label = "chipOn",
+    )
     Row(
         modifier = modifier
+            .graphicsLayer { this.alpha = alpha }
+            .clip(shape)
             .background(y.tileWarm, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = if (compact) 10.dp else 15.dp, vertical = if (compact) 5.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (mark != null) {
-            YantraIcon(mark, size = YantraIcons.Small, tint = y.textSecondary)
+            YantraIcon(mark, size = YantraIcons.Small, tint = ink)
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, color = y.textSecondary, fontSize = YantraType.label, fontWeight = FontWeight.W600)
+        Text(
+            text,
+            color = ink,
+            fontSize = if (compact) YantraType.caption else YantraType.label,
+            fontWeight = FontWeight.W600,
+        )
     }
 }
 
@@ -174,9 +153,10 @@ fun Modifier.spine(
 val SPINE_WIDTH = 3.dp
 
 /**
- * The Yantra app mark: the bhupura with the bindu at its centre — the same path the launcher icon,
- * the task glyph and the focus glyph draw, so the identity is one shape everywhere it appears
- * rather than four drawings of an idea.
+ * The Yantra app mark: the bhupura with the bindu at its centre — the launcher icon's own gate
+ * (square-cornered, drawn light; [MarkGate]) at the icon's stroke ratio, so the identity is one
+ * shape everywhere it appears rather than four drawings of an idea. The task tick draws the same
+ * gate ([markGatePath]) with states of its own.
  *
  * The frame takes [tint] (structure) and the bindu takes [checkTint] (coral, the user's own effort).
  * It replaces a compass-rose with a tick at its centre: that mark belonged to the palette this app
@@ -190,18 +170,18 @@ fun AppMark(
 ) {
     Canvas(modifier) {
         val s = size.minDimension
-        drawPartialPath(bhupuraPath(s), 1f, tint, s * 1.6f / 28f)
+        drawPartialPath(markGatePath(s), 1f, tint, s * MarkGate.STROKE_PAGE / MarkGate.UNITS)
         drawCircle(color = checkTint, radius = s * 3.6f / 28f, center = center)
     }
 }
 
 /**
- * The app icon, drawn: the tile, the soft gate, the circle and the bindu.
+ * The app icon, drawn: the tile, the light gate, the circle and the bindu.
  *
- * This is the launcher icon's own geometry — `design_handoff_app_icon/icons`, a 72-unit tile — and
- * not the task glyph's. The two are deliberately different drawings of one idea: the glyph is a
- * hairline you tick, with the bhupura's squared gates; the icon is a mark you find on a home
- * screen, with soft walls and a filled centre. Settings draws this so that choosing an icon shows
+ * This is the launcher icon's own geometry — `ic_launcher_fg_*`, a 72-unit tile — and not the task
+ * glyph's. The two are deliberately different drawings of one idea: the glyph is a hairline you
+ * tick, with rounded walls and squared gates; the icon is a mark you find on a home screen, with
+ * square walls, softly bent gates and a filled centre. Settings draws this so that choosing an icon shows
  * the icon, rather than a description of it.
  *
  * Day is a colour tile with a white circle; Night is the black tile with the circle in the colour's
@@ -221,7 +201,7 @@ fun AppIconMark(
         val u = size.minDimension / 72f
         drawRect(tile)
         scale(u, u, pivot = Offset.Zero) {
-            drawPath(gate, Color.White, style = Stroke(width = 5.2f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawPath(gate, Color.White, style = Stroke(width = 2.8f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             drawCircle(circle, radius = 13.5f, center = Offset(36f, 36f))
             drawCircle(tile, radius = 4.2f, center = Offset(36f, 36f))
         }
@@ -236,15 +216,12 @@ fun AppIconMark(
  */
 const val APP_ICON_CORNER = 34
 
-/** The gate, in the icon's 72-unit space. The same path the six launcher drawables carry. */
+/** The gate, in the icon's 72-unit space. The same path the launcher drawables carry, stroked 2.8. */
 private const val APP_ICON_GATE =
-    "M16.5 22.74Q16.5 16.5 22.74 16.5L27.27 16.5Q28.98 16.5 28.98 14.79Q28.98 13.09 30.69 13.09" +
-        "L41.31 13.09Q43.02 13.09 43.02 14.79Q43.02 16.5 44.73 16.5L49.26 16.5Q55.5 16.5 55.5 22.74" +
-        "L55.5 27.27Q55.5 28.98 57.21 28.98Q58.91 28.98 58.91 30.69L58.91 41.31Q58.91 43.02 57.21 43.02" +
-        "Q55.5 43.02 55.5 44.73L55.5 49.26Q55.5 55.5 49.26 55.5L44.73 55.5Q43.02 55.5 43.02 57.21" +
-        "Q43.02 58.91 41.31 58.91L30.69 58.91Q28.98 58.91 28.98 57.21Q28.98 55.5 27.27 55.5L22.74 55.5" +
-        "Q16.5 55.5 16.5 49.26L16.5 44.73Q16.5 43.02 14.79 43.02Q13.09 43.02 13.09 41.31L13.09 30.69" +
-        "Q13.09 28.98 14.79 28.98Q16.5 28.98 16.5 27.27Z"
+    "M16.50 16.50L28.60 16.50Q30.15 16.50 30.15 14.95Q30.15 13.40 31.70 13.40L40.30 13.40Q41.85 13.40 41.85 14.95Q41.85 16.50 43.40 16.50L55.50 16.50" +
+        "L55.50 16.50L55.50 28.60Q55.50 30.15 57.05 30.15Q58.60 30.15 58.60 31.70L58.60 40.30Q58.60 41.85 57.05 41.85Q55.50 41.85 55.50 43.40L55.50 55.50" +
+        "L55.50 55.50L43.40 55.50Q41.85 55.50 41.85 57.05Q41.85 58.60 40.30 58.60L31.70 58.60Q30.15 58.60 30.15 57.05Q30.15 55.50 28.60 55.50L16.50 55.50" +
+        "L16.50 55.50L16.50 43.40Q16.50 41.85 14.95 41.85Q13.40 41.85 13.40 40.30L13.40 31.70Q13.40 30.15 14.95 30.15Q16.50 30.15 16.50 28.60L16.50 16.50Z"
 
 
 /**

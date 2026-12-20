@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.share
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -176,7 +177,8 @@ private fun Landed(
             // clear of the system bar rather than reach under it with an empty strip of its own.
             .navigationBarsPadding()
             .padding(12.dp)
-            .background(y.band, RoundedCornerShape(YantraRadius.sheet))
+            // A floating surface, not a sheet from the edge: the surface corner (design-system C21).
+            .background(y.band, RoundedCornerShape(YantraRadius.surface))
             .padding(16.dp),
     ) {
         if (choosing) {
@@ -192,6 +194,8 @@ private fun Landed(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onPick(list) }
+                            .heightIn(min = 48.dp)
+                            .wrapContentHeight(Alignment.CenterVertically)
                             .padding(vertical = 12.dp),
                     )
                 }
@@ -216,12 +220,15 @@ private fun Landed(
                 }
                 Text(
                     "Change list",
-                    color = if (enabled) y.accentText else y.textDim,
+                    // The secondary ink, at a row's height: navigation, not effort (design-system C15, C22).
+                    color = if (enabled) y.textSecondary else y.textDim,
                     fontSize = YantraType.label,
                     fontWeight = FontWeight.W700,
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clickable(enabled = enabled, onClick = onChange)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .wrapContentHeight(Alignment.CenterVertically)
+                        .padding(horizontal = 8.dp),
                 )
             }
         }

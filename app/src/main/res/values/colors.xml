@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Widget colors now come from the Glance theme bridge (GlanceWidgetTheme.kt). -->
+    <!--
+      Live widget colours come from the Glance theme bridge (GlanceWidgetTheme.kt), which follows the
+      app's own theme setting. These are only for the static picker previews (layout/widget_preview_*),
+      which the launcher draws before the app has run: the default palette (Neel accent), light here
+      and dark in values-night.
+    -->
+    <color name="widget_preview_ground">#F5F6F8</color>
+    <color name="widget_preview_text">#15171C</color>
+    <color name="widget_preview_dim">#6E7480</color>
+    <color name="widget_preview_frame">#5B616C</color>
+    <color name="widget_preview_accent">#2456E6</color>
+    <color name="widget_preview_on_accent">#FFFFFF</color>
+    <color name="widget_preview_key">#1C2456E6</color>
+    <color name="widget_preview_crimson">#A32D2D</color>
+    <color name="widget_preview_wash">#4D2456E6</color>
+    <color name="widget_preview_chip">#0F15171C</color>
+    <color name="widget_preview_chip_text">#3D424B</color>
+    <color name="widget_preview_crimson_chip">#21A32D2D</color>
 </resources>

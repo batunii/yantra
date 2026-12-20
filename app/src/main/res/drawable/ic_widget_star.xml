@@ -7,9 +7,9 @@
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
     <group android:scaleX="0.857" android:scaleY="0.857">
-        <path android:fillColor="#00000000" android:strokeColor="#FFE8865F" android:strokeWidth="1.7"
+        <path android:fillColor="#00000000" android:strokeColor="#FFE8865F" android:strokeWidth="1.6"
             android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M8,4 L11,4 L11,2 L17,2 L17,4 L20,4 Q24,4 24,8 L24,11 L26,11 L26,17 L24,17 L24,20 Q24,24 20,24 L17,24 L17,26 L11,26 L11,24 L8,24 Q4,24 4,20 L4,17 L2,17 L2,11 L4,11 L4,8 Q4,4 8,4 Z" />
+            android:pathData="M4,4 L10.205,4 Q11,4 11,3.205 Q11,2.41 11.795,2.41 L16.205,2.41 Q17,2.41 17,3.205 Q17,4 17.795,4 L24,4 L24,10.205 Q24,11 24.795,11 Q25.59,11 25.59,11.795 L25.59,16.205 Q25.59,17 24.795,17 Q24,17 24,17.795 L24,24 L17.795,24 Q17,24 17,24.795 Q17,25.59 16.205,25.59 L11.795,25.59 Q11,25.59 11,24.795 Q11,24 10.205,24 L4,24 L4,17.795 Q4,17 3.205,17 Q2.41,17 2.41,16.205 L2.41,11.795 Q2.41,11 3.205,11 Q4,11 4,10.205 L4,4 Z" />
         <path android:fillColor="#FFE8865F" android:pathData="M14,10.4 A3.6,3.6 0 1 1 14,17.6 A3.6,3.6 0 1 1 14,10.4 Z" />
     </group>
 </vector>

@@ -25,7 +25,7 @@ import ie.shoonya.yantra.ui.components.YantraMark
 /**
  * The functional icon set.
  *
- * Every mark is drawn in the same 28-unit space as [bhupuraPath] at the same 1.6-unit stroke, so a
+ * Every mark is drawn in the same 28-unit space as [markGatePath] at the same 1.6-unit stroke, so a
  * row of icons and a task glyph beside them are demonstrably one family. This file is the single
  * source of truth: nothing else in the app may redefine one of these marks locally, and nothing
  * here carries a colour.
@@ -234,7 +234,7 @@ fun DrawScope.drawMark(mark: YantraMark, color: Color) {
     fun Path.to(x: Float, y: Float) = lineTo(x * u, y * u)
 
     when (mark) {
-        YantraMark.Task -> drawPath(bhupuraPath(size.minDimension), color, style = stroke)
+        YantraMark.Task -> drawPath(markGatePath(size.minDimension), color, style = stroke)
 
         YantraMark.Focus -> {
             ring(14f, 14f, 9f)

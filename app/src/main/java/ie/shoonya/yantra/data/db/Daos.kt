@@ -518,6 +518,46 @@ interface PropertyDao {
     suspend fun activeRemindersOnce(defId: String): List<DueReminderRow>
 
     /**
+     * Open tasks carrying a deadline — what the deadline notifications are armed from. Done and
+     * deleted tasks drop out, which is what cancels their alarms.
+     */
+    @Query(
+        """
+        SELECT pv.node_id AS nodeId, pv.v_date AS deadlineMillis
+          FROM property_value pv JOIN node n ON n.id = pv.node_id
+         WHERE pv.def_id = :defId AND pv.v_date IS NOT NULL
+           AND n.deleted_at IS NULL AND n.done = 0
+        """
+    )
+    fun observeDeadlines(defId: String): Flow<List<ie.shoonya.yantra.reminders.DeadlineRow>>
+
+    @Query(
+        """
+        SELECT pv.node_id AS nodeId, pv.v_date AS deadlineMillis
+          FROM property_value pv JOIN node n ON n.id = pv.node_id
+         WHERE pv.def_id = :defId AND pv.v_date IS NOT NULL
+           AND n.deleted_at IS NULL AND n.done = 0
+        """
+    )
+    suspend fun deadlinesOnce(defId: String): List<ie.shoonya.yantra.reminders.DeadlineRow>
+
+    /** [observeDueInRange], once — for the morning summary, which reads the day when it fires. */
+    @Query(
+        """
+        SELECT pv.node_id AS nodeId, n.title AS title, n.done AS done,
+               pv.v_date AS dueMillis, COALESCE(pv.v_bool, 0) AS hasTime,
+               pv.v_duration_min AS durationMin,
+               n.ext_uid AS extUid, n.ext_start AS extStart
+          FROM property_value pv JOIN node n ON n.id = pv.node_id
+         WHERE pv.def_id = :defId AND pv.v_date IS NOT NULL
+           AND pv.v_date >= :fromUtc AND pv.v_date < :toUtc
+           AND n.deleted_at IS NULL
+         ORDER BY pv.v_date
+        """
+    )
+    suspend fun dueInRangeOnce(defId: String, fromUtc: Long, toUtc: Long): List<DueRow>
+
+    /**
      * Tasks due inside `[fromUtc, toUtc)` — the other half of what a calendar day holds.
      *
      * Done tasks are kept, unlike [observeActiveReminders], which drops them: a reminder for
@@ -930,6 +970,21 @@ interface EventDao {
         """
     )
     fun inRange(fromUtc: Long, toUtc: Long): Flow<List<EventWithTitle>>
+
+    /** [inRange] once, without the recurring candidates — the morning summary's events. */
+    @Query(
+        """
+        SELECT e.*, n.title AS ownTitle, t.title AS forTitle, COALESCE(t.done, 0) AS forDone,
+               n.ext_uid AS nodeExtUid, n.ext_start AS nodeExtStart
+          FROM event e
+          JOIN node n ON n.id = e.node_id
+          LEFT JOIN node t ON t.id = e.for_node_id AND t.deleted_at IS NULL
+         WHERE n.deleted_at IS NULL
+           AND start_utc >= :fromUtc AND start_utc < :toUtc
+         ORDER BY start_utc
+        """
+    )
+    suspend fun startingInRangeOnce(fromUtc: Long, toUtc: Long): List<EventWithTitle>
 
     /**
      * A sitting that has not finished yet, with the task it is for — CALENDAR_PLAN.md §13.

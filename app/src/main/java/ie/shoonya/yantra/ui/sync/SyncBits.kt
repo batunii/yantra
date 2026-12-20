@@ -2,6 +2,15 @@ package ie.shoonya.yantra.ui.sync
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import ie.shoonya.yantra.ui.components.YantraIcon
+import ie.shoonya.yantra.ui.components.YantraIcons
+import ie.shoonya.yantra.ui.components.YantraMark
+import ie.shoonya.yantra.ui.theme.YantraSpace
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,36 +36,42 @@ internal data class Said(val ok: Boolean, val message: String, val slug: String?
  * *is* the interface here in a way it is not anywhere else in this app.
  */
 @Composable
-internal fun Note(text: String, bad: Boolean = false, good: Boolean = false) {
+internal fun Note(text: String, bad: Boolean = false, @Suppress("UNUSED_PARAMETER") good: Boolean = false) {
     val y = Yantra.colors
+    // Words on the page, with no pill behind them and no crimson (design-system C3, C6): crimson
+    // is priority on a task row and nothing else, and a fill under a sentence is a card. A refusal
+    // is said in the full ink, a little heavier, so it still reads first; anything else is quiet.
     Text(
         text,
-        color = if (bad) y.overdue else y.textSecondary,
+        color = if (bad) y.textPrimary else y.textSecondary,
         fontSize = YantraType.meta,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                when {
-                    bad -> y.overdueChipBg
-                    good -> y.successChipBg
-                    else -> y.neutralChipBg
-                },
-                RoundedCornerShape(YantraRadius.key),
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+        fontWeight = if (bad) FontWeight.W600 else FontWeight.W400,
+        lineHeight = 18.sp,
+        modifier = Modifier.fillMaxWidth().padding(vertical = YantraSpace.xs),
     )
 }
 
-/** Leaves the app. Underlined because that is the one convention every user already knows. */
+/**
+ * A way somewhere else, as a word: the secondary ink, a forward mark after it, and a press the
+ * height of a row. It was an underlined accent link about 26dp tall — the accent is the person's
+ * effort, not navigation, and a target that small was hard to hit (design-system C6, C15, C22).
+ */
 @Composable
 internal fun Link(label: String, onClick: () -> Unit) {
     val y = Yantra.colors
-    Text(
-        label,
-        color = y.accentText,
-        fontSize = YantraType.meta,
-        fontWeight = FontWeight.W600,
-        textDecoration = TextDecoration.Underline,
-        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
-    )
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            color = y.textSecondary,
+            fontSize = YantraType.meta,
+            fontWeight = FontWeight.W600,
+        )
+        Spacer(Modifier.width(YantraSpace.xs))
+        YantraIcon(YantraMark.Forward, size = YantraIcons.Small, tint = y.textDim)
+    }
 }

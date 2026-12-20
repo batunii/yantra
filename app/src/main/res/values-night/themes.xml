@@ -4,5 +4,9 @@
         <!-- Must match the Yantra dark page colour or navigation transitions flash: the
              blue-black dark page from yantraColors. -->
         <item name="android:windowBackground">#101216</item>
+        <!-- The system splash is the same paper with nothing on it, so the app's own splash is
+             the only one seen (design-system C27). -->
+        <item name="android:windowSplashScreenBackground">#101216</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
     </style>
 </resources>

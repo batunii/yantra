@@ -78,7 +78,7 @@ import androidx.compose.ui.semantics.stateDescription
 
 enum class TaskState { OPEN, IN_PROGRESS, DONE }
 
-// YantraInk, bhupuraPath, and drawPartialPath live in YantraGlyph.kt
+// YantraInk, markGatePath, and drawPartialPath live in YantraGlyph.kt
 // (same package) — the single source of the design language.
 
 // ---------------------------------------------------------------------------
@@ -443,7 +443,7 @@ fun YantraCheckbox(
             scale(squash.value) {
                 // Layer 1: bhupura frame (neutral; un-draws on completion)
                 drawPartialPath(
-                    bhupuraPath(s), frame.value, neutral, 2.dp.toPx()
+                    markGatePath(s), frame.value, neutral, 2.dp.toPx()
                 )
                 // Layer 2: circle — in-progress fill + trace/collapse. A live swipe drives the
                 // same two values, so the gesture and the state transition are the one animation

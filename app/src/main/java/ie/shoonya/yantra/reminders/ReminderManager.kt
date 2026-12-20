@@ -5,26 +5,38 @@ import ie.shoonya.yantra.data.db.BuiltIns
 import ie.shoonya.yantra.data.db.DueReminderRow
 import ie.shoonya.yantra.data.db.ReminderRow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 /**
  * Keeps AlarmManager in sync with the database by observation, not hooks: the reminders Flow
  * (a property_value ⋈ node query) invalidates on any relevant write — set/change/clear,
- * complete, delete, widget or notification action — so every mutation path is covered without
- * touching the repositories. The in-memory [scheduled] map resets on process death; that's
- * harmless because armed alarms live in the OS, the first emission re-arms idempotently
- * (equal PendingIntents replace), and [ReminderReceiver] re-validates at delivery anyway.
+ * complete, delete, widget or notification action, **and a sync pull**, which lands as a reindex
+ * into the same tables — so every mutation path is covered without touching the repositories. The
+ * in-memory [scheduled] map resets on process death; that's harmless because armed alarms live in
+ * the OS, the first emission re-arms idempotently (equal PendingIntents replace), and
+ * [ReminderReceiver] re-validates at delivery anyway.
+ *
+ * Runs on the app scope, which is `Dispatchers.Default` — never the main thread.
+ *
+ * Four sources, one plan: task reminders, event/sitting reminders, deadlines, and the morning
+ * summary (from [NotifySettingsStore], and [replan]ned after it fires so the next one is armed).
  */
 class ReminderManager(
     private val db: AppDatabase,
     private val scheduler: ReminderScheduler,
+    private val settings: NotifySettingsStore,
     scope: CoroutineScope,
 ) {
-    private var scheduled = mapOf<String, ReminderRow>()   // ReminderRow.key -> what is armed
+    private var scheduled = mapOf<String, Alarm>()   // Alarm.key -> what is armed
+
+    /** Bumped to make the plan re-read the clock — after the summary fires, or the date moves. */
+    private val tick = MutableStateFlow(0L)
 
     init {
         scope.launch {
@@ -32,23 +44,31 @@ class ReminderManager(
             // lookup) also covers the fresh-install case where seeding hasn't finished.
             val defId = db.propertyDao().observeBuiltInDefIdByName(BuiltIns.DUE_NAME)
                 .filterNotNull().first()
-            // Two sources, one scheduler. A task's reminder lives in property_value and an event's
-            // in the event table, but an alarm is an alarm — combining here rather than running two
-            // managers is what keeps [sync]'s "cancel whatever left the set" honest, since a
-            // manager that could only see half the rows would cancel the other half's alarms every
-            // time it ran.
+            // One manager seeing every source is what keeps [sync]'s "cancel whatever left the
+            // set" honest: a manager that could only see half the rows would cancel the other
+            // half's alarms every time it ran.
             combine(
                 db.propertyDao().observeActiveReminders(defId),
                 db.eventDao().observeEventReminders(),
-            ) { tasks, events -> expand(tasks) + events }
+                db.propertyDao().observeDeadlines(BuiltIns.DEADLINE_DEF_ID),
+                settings.state,
+                tick,
+            ) { tasks, events, deadlines, s, _ ->
+                NotificationPlanner.alarms(expand(tasks) + events, deadlines, s, System.currentTimeMillis(), ZoneId.systemDefault())
+            }
                 .distinctUntilChanged()
                 .collect { sync(it) }
         }
     }
 
+    /** Plan again against the current clock. Cheap: only what changed is touched. */
+    fun replan() {
+        tick.value = tick.value + 1
+    }
+
     @Synchronized
-    private fun sync(rows: List<ReminderRow>) {
-        apply(Plan.from(scheduled, rows, System.currentTimeMillis()))
+    private fun sync(alarms: List<Alarm>) {
+        apply(Plan.fromAlarms(scheduled, alarms, System.currentTimeMillis()))
     }
 
     /**
@@ -60,19 +80,21 @@ class ReminderManager(
      * underneath us — revoking exact-alarm access does precisely that — so syncing then would
      * compare the rows against a map that still says "armed", change nothing, and leave the person
      * with no reminders at all and no way to tell.
-     *
-     * Harmless when the belief was right: arming the same instant again replaces an equal
-     * PendingIntent, which is the same no-op it would have been to skip.
      */
     @Synchronized
-    private fun rearm(rows: List<ReminderRow>) {
+    private fun rearm(alarms: List<Alarm>) {
         scheduled = emptyMap()
-        apply(Plan.from(emptyMap(), rows, System.currentTimeMillis()))
+        apply(Plan.fromAlarms(emptyMap(), alarms, System.currentTimeMillis()))
     }
 
     private fun apply(plan: Plan) {
-        plan.cancel.forEach { scheduler.cancel(it.nodeId, it.offsetMin) }
-        plan.arm.forEach { scheduler.schedule(it.nodeId, it.offsetMin, it.atMillis) }
+        plan.cancel.forEach { scheduler.cancel(it) }
+        plan.arm.forEach { scheduler.schedule(it) }
+        // A thing that has left every alarm — finished, deleted, reminder cleared, here or on
+        // another device by way of a sync — should not leave its notification sitting in the shade
+        // asking about it either.
+        val still = plan.armed.values.mapTo(HashSet()) { it.nodeId }
+        plan.cancel.map { it.nodeId }.distinct().filter { it !in still }.forEach { scheduler.withdraw(it) }
         scheduled = plan.armed
     }
 
@@ -100,27 +122,34 @@ class ReminderManager(
         // Events do not depend on the property registry having been seeded, so they are rearmed even
         // when the Due def is somehow missing — a boot that lost the registry should not also lose
         // every meeting alarm.
-        rearm(expand(tasks) + db.eventDao().eventRemindersOnce())
+        val rows = expand(tasks) + db.eventDao().eventRemindersOnce()
+        val deadlines = db.propertyDao().deadlinesOnce(BuiltIns.DEADLINE_DEF_ID)
+        rearm(
+            NotificationPlanner.alarms(rows, deadlines, settings.current, System.currentTimeMillis(), ZoneId.systemDefault())
+        )
     }
 
     /**
      * What to cancel and what to arm — the whole decision, with no AlarmManager in it.
      *
      * Separated so it can be tested. Everything this class does that could be wrong is in these
-     * eight lines, and reaching them through Room, a Flow and the alarm service meant none of it
+     * few lines, and reaching them through Room, a Flow and the alarm service meant none of it
      * had ever been tested at all.
      */
     internal data class Plan(
-        val cancel: List<ReminderRow>,
-        val arm: List<ReminderRow>,
+        val cancel: List<Alarm>,
+        val arm: List<Alarm>,
         /** What is armed once this plan is applied — the caller's new memory. */
-        val armed: Map<String, ReminderRow>,
+        val armed: Map<String, Alarm>,
     ) {
         companion object {
-            fun from(scheduled: Map<String, ReminderRow>, rows: List<ReminderRow>, now: Long): Plan {
-                // Keyed by node *and* offset: two reminders on one task are two alarms, and the
-                // node alone stopped being enough to name one the moment a task could carry more
-                // than a single reminder.
+            /** The reminder-only form the tests were written against. */
+            fun from(scheduled: Map<String, ReminderRow>, rows: List<ReminderRow>, now: Long): Plan =
+                fromAlarms(scheduled.mapValues { Alarm.of(it.value) }, rows.map(Alarm::of), now)
+
+            fun fromAlarms(scheduled: Map<String, Alarm>, rows: List<Alarm>, now: Long): Plan {
+                // Keyed by kind, node *and* offset: two reminders on one task are two alarms, and a
+                // deadline's day-before is not a reminder's day-before.
                 val current = rows.associateBy { it.key }
                 return Plan(
                     // Cancel only what left the row set (cleared/done/deleted). A row whose instant

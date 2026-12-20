@@ -1,5 +1,10 @@
 package ie.shoonya.yantra.ui.smart
 
+import ie.shoonya.yantra.ui.components.IconKey
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
+import ie.shoonya.yantra.ui.components.revealIn
+import ie.shoonya.yantra.ui.components.revealOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -91,7 +95,8 @@ import ie.shoonya.yantra.ui.components.YantraField
 import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.YantraIcons
 import ie.shoonya.yantra.ui.components.YantraMark
-import ie.shoonya.yantra.ui.components.rememberHeaderFold
+import ie.shoonya.yantra.ui.components.rememberTitleScroll
+import ie.shoonya.yantra.ui.components.LargeTitle
 import ie.shoonya.yantra.ui.components.selectConfig
 import ie.shoonya.yantra.ui.theme.Yantra
 import ie.shoonya.yantra.ui.theme.YantraRadius
@@ -189,7 +194,9 @@ fun SmartListBuilderSheet(
         onCreate(name.trim(), filter(), order, homeId)
     }
 
-    val fold = rememberHeaderFold()
+    val scroll = rememberScrollState()
+    val titleScroll = rememberTitleScroll(scroll)
+    val heading = if (editing != null) "Edit smart list" else "New smart list"
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -201,9 +208,10 @@ fun SmartListBuilderSheet(
     ) {
         Column(Modifier.fillMaxSize()) {
             PageHeader(
-                title = if (editing != null) "Edit smart list" else "New smart list",
+                title = heading,
                 onBack = onDismiss,
-                collapsed = fold.collapsed,
+                collapsed = titleScroll.past,
+                largeTitle = false,
             ) {
                 // Within reach however far down the page has been scrolled.
                 YantraButton("Save", onClick = ::save, tone = ButtonTone.Quiet, enabled = name.isNotBlank())
@@ -212,12 +220,13 @@ fun SmartListBuilderSheet(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .nestedScroll(fold.connection)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = PAGE_MARGIN)
-                    .padding(top = 6.dp, bottom = 36.dp),
+                    .padding(bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(26.dp),
             ) {
+                // The column's own 26dp spacing is the gap under it (the band's 20dp + 6dp before).
+                LargeTitle(heading, titleScroll, bottom = 0.dp)
                 YantraField(value = name, onValue = { name = it }, placeholder = "Name — e.g. This week", modifier = Modifier.fillMaxWidth())
 
                 // Only for a new list. On a saved one, "start from" is one tap that replaces a
@@ -272,7 +281,7 @@ fun SmartListBuilderSheet(
 
                 Group("Conditions") {
                     // Asked only once there is something to combine.
-                    if (form.lines.size > 1) {
+                    androidx.compose.animation.AnimatedVisibility(visible = form.lines.size > 1, enter = revealIn, exit = revealOut) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Match.entries.forEach { m ->
                                 SelectChip(m.label, form.match == m, Modifier.weight(1f), stretch = true) { form = form.copy(match = m) }
@@ -338,7 +347,7 @@ fun SmartListBuilderSheet(
                 }.collectAsState(initial = null)
                 count?.let { n ->
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("$n", fontFamily = YantraText, fontSize = YantraType.title, fontWeight = FontWeight.W800, color = y.textPrimary)
+                        Text("$n", style = ie.shoonya.yantra.ui.theme.YantraTextStyles.title, color = y.textPrimary)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (n == 1) "task matches now" else "tasks match now",
@@ -359,11 +368,13 @@ fun SmartListBuilderSheet(
                     Group("New tasks land in") {
                         Tile(Modifier.clickable(role = Role.Button) { pickingHome = !pickingHome }) {
                             Words(listOf(names.list(homeId.orEmpty()) ?: "Choose a list"))
-                            if (pickingHome) {
-                                Spacer(Modifier.height(12.dp))
-                                Chips {
-                                    lists.forEach { l ->
-                                        SelectChip(names.list(l.id).orEmpty(), homeId == l.id, size = ChipSize.Small) { homeId = l.id; pickingHome = false }
+                            androidx.compose.animation.AnimatedVisibility(visible = pickingHome, enter = revealIn, exit = revealOut) {
+                                Column {
+                                    Spacer(Modifier.height(12.dp))
+                                    Chips {
+                                        lists.forEach { l ->
+                                            SelectChip(names.list(l.id).orEmpty(), homeId == l.id, size = ChipSize.Small) { homeId = l.id; pickingHome = false }
+                                        }
                                     }
                                 }
                             }
@@ -496,10 +507,8 @@ private fun Words(words: List<String>, modifier: Modifier = Modifier) {
 private fun LineHead(line: Line, names: RuleNames, onOpen: () -> Unit, onRemove: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Words(line.words(names), Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen))
-        Box(
-            Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Remove this condition", onClick = onRemove),
-            contentAlignment = Alignment.Center,
-        ) { YantraIcon(YantraMark.Close, size = YantraIcons.Small, tint = Yantra.colors.textMuted, contentDescription = "Remove") }
+        // A thumb's target round a small mark (design-system C15).
+        IconKey(YantraMark.Close, "Remove", onClick = onRemove, markSize = YantraIcons.Small, onClickLabel = "Remove this condition")
     }
 }
 
@@ -515,9 +524,12 @@ private fun LineTile(
     Tile {
         LineHead(line, names, onOpen, onRemove)
         // A clause with no editor has nothing to open into; it can be read and it can be removed.
-        if (isOpen && line !is Line.Raw) {
-            Spacer(Modifier.height(14.dp))
-            editor()
+        // The editor opens under the line rather than appearing in a frame, and closes the same way.
+        androidx.compose.animation.AnimatedVisibility(visible = isOpen && line !is Line.Raw, enter = revealIn, exit = revealOut) {
+            Column {
+                Spacer(Modifier.height(14.dp))
+                editor()
+            }
         }
     }
 }
@@ -539,25 +551,28 @@ private fun GroupTile(
     Tile {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(match.label, Modifier.weight(1f))
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Remove this group") { onRemove(listOf(index)) },
-                contentAlignment = Alignment.Center,
-            ) { YantraIcon(YantraMark.Close, size = YantraIcons.Small, tint = Yantra.colors.textMuted, contentDescription = "Remove group") }
+            IconKey(
+                YantraMark.Close, "Remove group", onClick = { onRemove(listOf(index)) },
+                markSize = YantraIcons.Small, onClickLabel = "Remove this group",
+            )
         }
         group.lines.forEachIndexed { j, line ->
             val path = listOf(index, j)
             Spacer(Modifier.height(6.dp))
             LineHead(line, names, { onOpen(path) }, { onRemove(path) })
-            if (open == path && line !is Line.Raw) {
-                Spacer(Modifier.height(10.dp))
-                editor(path, line)
-                Spacer(Modifier.height(10.dp))
+            androidx.compose.animation.AnimatedVisibility(visible = open == path && line !is Line.Raw, enter = revealIn, exit = revealOut) {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    editor(path, line)
+                    Spacer(Modifier.height(10.dp))
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
         Chips {
             listOf(Adder.DUE, Adder.PRIORITY, Adder.ASSIGNEE, Adder.LABEL, Adder.LIST, Adder.STATUS).forEach { a ->
-                SelectChip(a.label, selected = false, size = ChipSize.Small, mark = YantraMark.Add) { onAdd(a.make(priorities)) }
+                // An offer, not a choice: the same part as the top-level add chips (design-system C5).
+                NeutralChip(a.label, { onAdd(a.make(priorities)) }, mark = YantraMark.Add, compact = true)
             }
         }
     }
@@ -726,68 +741,12 @@ private fun DayPicker(day: DayRef, onPick: (DayRef) -> Unit) {
     if (counted && !calendar) {
         NumberField(kotlin.math.abs(day.n), "Days") { n -> onPick(DayRef.days(if (day.n < 0) -n.coerceAtLeast(2) else n.coerceAtLeast(2))) }
     }
-    if (calendar) {
-        MonthGrid(day.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() }) { onPick(DayRef.on(it)); calendar = false }
-    }
-}
-
-/** One month, Monday first as everywhere in the app; the chosen day filled, today in the accent's ink. */
-@Composable
-private fun MonthGrid(chosen: LocalDate?, onPick: (LocalDate) -> Unit) {
-    val y = Yantra.colors
-    val today = remember { LocalDate.now() }
-    var month by remember { mutableStateOf(YearMonth.from(chosen ?: today)) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
-                Modifier.weight(1f),
-                fontFamily = YantraText, fontSize = YantraType.label, fontWeight = FontWeight.W700, color = y.textPrimary,
-            )
-            listOf(YantraMark.Back to -1L, YantraMark.Forward to 1L).forEach { (mark, step) ->
-                Box(
-                    Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { month = month.plusMonths(step) },
-                    contentAlignment = Alignment.Center,
-                ) { YantraIcon(mark, size = YantraIcons.Small, tint = y.textSecondary, contentDescription = if (step < 0) "Earlier month" else "Later month") }
-            }
-        }
-        Row {
-            DayOfWeek.entries.forEach { w ->
-                Text(
-                    w.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
-                    Modifier.weight(1f), textAlign = TextAlign.Center,
-                    fontFamily = YantraText, fontSize = YantraType.caption, fontWeight = FontWeight.W700, color = y.textDim,
-                )
-            }
-        }
-        val lead = month.atDay(1).dayOfWeek.value - 1
-        val cells = lead + month.lengthOfMonth()
-        for (week in 0 until (cells + 6) / 7) {
-            Row {
-                for (col in 0 until 7) {
-                    val n = week * 7 + col - lead + 1
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
-                        if (n in 1..month.lengthOfMonth()) {
-                            val date = month.atDay(n)
-                            val on = date == chosen
-                            Box(
-                                Modifier.fillMaxSize().clip(CircleShape)
-                                    .background(if (on) y.accent else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable(role = Role.Button) { onPick(date) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    "$n",
-                                    fontFamily = YantraText, fontSize = YantraType.label,
-                                    fontWeight = if (on || date == today) FontWeight.W800 else FontWeight.W500,
-                                    color = when { on -> y.onAccent; date == today -> y.accentText; else -> y.textPrimary },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    androidx.compose.animation.AnimatedVisibility(visible = calendar, enter = revealIn, exit = revealOut) {
+        // The app's one date picker (design-system C5): the same month as every sheet's.
+        ie.shoonya.yantra.ui.components.YantraDatePicker(
+            selected = day.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            onSelect = { onPick(DayRef.on(it)); calendar = false },
+        )
     }
 }
 
@@ -902,11 +861,13 @@ private fun <T> FindAndPick(
             if (all) "Show fewer" else "All ${rest.size} ${noun}s",
             fontSize = YantraType.meta,
             fontWeight = FontWeight.W600,
-            color = y.accentText,
+            // The secondary ink and a row's height: a word you press, not an accent link
+            // (design-system C15, C22).
+            color = y.textSecondary,
             modifier = Modifier
-                .clip(RoundedCornerShape(YantraRadius.control))
+                .heightIn(min = 48.dp)
                 .clickable { all = !all }
-                .padding(vertical = 6.dp),
+                .wrapContentHeight(Alignment.CenterVertically),
         )
     }
 }

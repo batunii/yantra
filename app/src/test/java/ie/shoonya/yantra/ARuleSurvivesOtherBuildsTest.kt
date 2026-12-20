@@ -345,7 +345,7 @@ class ARuleSurvivesOtherBuildsTest {
         assertEquals("Assignee · is not · sai", say(Line.Assignee(Who.PERSON, "sai", not = true)))
         assertEquals("Title · contains · invoice", say(Line.Title("invoice")))
         assertEquals("Subtasks · has no", say(Line.Subtasks(SubtaskOp.HAS_NONE)))
-        assertEquals("Time spent · at least · 1 h 30 min", say(Line.Time(TimeOp.AT_LEAST, 90)))
+        assertEquals("Time spent · at least · 1h 30m", say(Line.Time(TimeOp.AT_LEAST, 90)))
         assertEquals("Status · is · started", say(Line.Started()))
 
         assertEquals("tomorrow", dayWords(DayRef.days(1)))

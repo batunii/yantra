@@ -48,6 +48,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.wrapContentWidth
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -103,9 +104,7 @@ class FocusWidget : GlanceAppWidget() {
                         ?.let { it.nodeId to (container.focus.nodeTitle(it.nodeId) ?: "") }
                 }
             }
-            val custom = yantraGlanceColors(context)
-            if (custom != null) GlanceTheme(colors = custom) { FocusContent(state, if (state == null) last else null) }
-            else GlanceTheme { FocusContent(state, if (state == null) last else null) }
+            YantraWidgetTheme(context) { FocusContent(state, if (state == null) last else null) }
         }
     }
 }
@@ -149,11 +148,11 @@ private data class FocusMetrics(
 
         fun forSize(size: DpSize): FocusMetrics =
             if (size.height < COMPACT) FocusMetrics(
-                header = YantraType.caption, title = 12.sp, clock = 22f, chip = 12.sp,
-                clockHeight = 30.dp, pad = 11.dp, key = 38.dp, mark = 24.dp, compact = true,
+                header = WidgetType.caption, title = WidgetType.rowCompact, clock = 24f, chip = WidgetType.meta,
+                clockHeight = 32.dp, pad = WidgetSpace.edgeCompact, key = 38.dp, mark = 24.dp, compact = true,
             ) else FocusMetrics(
-                header = YantraType.caption, title = 15.sp, clock = 34f, chip = 13.sp,
-                clockHeight = 44.dp, pad = 15.dp, key = 46.dp, mark = 34.dp, compact = false,
+                header = WidgetType.caption, title = WidgetType.row, clock = 40f, chip = WidgetType.rowCompact,
+                clockHeight = 50.dp, pad = WidgetSpace.edge, key = 46.dp, mark = 34.dp, compact = false,
             )
     }
 }
@@ -162,29 +161,11 @@ private data class FocusMetrics(
 private fun FocusContent(state: FocusTimer.State?, last: Pair<String, String>?) {
     val context = LocalContext.current
     val m = FocusMetrics.forSize(LocalSize.current)
-    val openFocus = Intent(context, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        putExtra(WidgetIntents.EXTRA_OPEN_FOCUS, true)
-        data = Uri.parse("yantra://focus")
-    }
-    // A 1dp ring drawn as a background behind an inset surface — Glance has no border. Same
-    // construction as the list widget, so the two read as one family on a home screen.
-    val edge = GlanceTheme.colors.onSurface.getColor(context).copy(alpha = 0.10f)
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(edge)
-            .cornerRadius(R.dimen.widget_radius)
-            .padding(1.dp),
-    ) {
+    val openFocus = WidgetIntents.intent(context, WidgetIntents.Target.Focus)
+    // The family's panel: page ground, the launcher's corner, no ring (C26).
+    WidgetPanel(pad = m.pad, onClick = actionStartActivity(openFocus)) {
         Column(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(GlanceTheme.colors.surface)
-                .cornerRadius(R.dimen.widget_radius)
-                .padding(m.pad)
-                .clickable(actionStartActivity(openFocus)),
+            modifier = GlanceModifier.fillMaxSize(),
             // A strip is one row, centred in whatever height the launcher gave it.
             verticalAlignment = if (m.compact) Alignment.CenterVertically else Alignment.Top,
         ) {
@@ -216,32 +197,21 @@ private fun SessionMarkImage(state: FocusTimer.State, m: FocusMetrics) {
             if (state.isRunning) R.drawable.ic_widget_mark else R.drawable.ic_widget_mark_paused
         ),
         contentDescription = null,
-        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+        colorFilter = ColorFilter.tint(LocalWidgetPalette.current.accent),
         modifier = GlanceModifier.size(m.mark),
     )
 }
 
 @Composable
 private fun HeaderText(text: String, m: FocusMetrics, urgent: Boolean = false) {
-    Text(
-        text,
-        style = TextStyle(
-            color = if (urgent) GlanceTheme.colors.primary else GlanceTheme.colors.onSurfaceVariant,
-            fontSize = m.header,
-            fontWeight = FontWeight.Bold,
-        ),
-        maxLines = 1,
-    )
+    // Accent while the clock runs, the effort; neutral when paused (design-system C26).
+    WText(text, m.header, WWeight.Bold, pick = { if (urgent) it.accent else it.textDim })
 }
 
 @Composable
 private fun TitleText(text: String, m: FocusMetrics) {
-    Text(
-        // Emphasis markers out: a widget draws one weight and would otherwise print the asterisks.
-        Markdown.plain(text).ifBlank { "Focus" },
-        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = m.title, fontWeight = FontWeight.Medium),
-        maxLines = 1,
-    )
+    // Emphasis markers out: a widget draws one weight and would otherwise print the asterisks.
+    WText(Markdown.plain(text).ifBlank { "Focus" }, m.title, WWeight.Medium)
 }
 
 /**
@@ -265,36 +235,19 @@ private fun TransportKey(
     m: FocusMetrics,
     primary: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val ink = GlanceTheme.colors.primary.getColor(context)
-    // The shape is a drawn layer rather than a tinted background. Glance renders a background
-    // ImageProvider through RemoteViews as a background *drawable*, and a colour filter does not
-    // reliably reach one — so the shape either arrived untinted or not at all depending on the
-    // host. Two stacked Images always work, and cost one view.
-    Box(
-        modifier = GlanceModifier
-            .size(m.key)
-            .clickable(
-                actionRunCallback<FocusAction>(actionParametersOf(FocusAction.Command to command))
-            ),
-        contentAlignment = Alignment.Center,
+    val palette = LocalWidgetPalette.current
+    // A round key, the shape law's circle (C21, C26): solid accent for the one obvious next
+    // action, the accent's wash for the rest, so the row reads as one family with one thing lit.
+    KeyBox(
+        size = m.key,
+        onClick = actionRunCallback<FocusAction>(actionParametersOf(FocusAction.Command to command)),
+        solid = primary,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_widget_bhupura_solid),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(
-                if (primary) GlanceTheme.colors.primary
-                else ColorProvider(ink.copy(alpha = 0.16f))
-            ),
-            modifier = GlanceModifier.size(m.key),
-        )
         Image(
             provider = ImageProvider(icon),
             contentDescription = label,
-            colorFilter = ColorFilter.tint(
-                if (primary) GlanceTheme.colors.onPrimary else GlanceTheme.colors.primary
-            ),
-            modifier = GlanceModifier.size(m.key - 20.dp),
+            colorFilter = ColorFilter.tint(if (primary) palette.onAccent else palette.accent),
+            modifier = GlanceModifier.size(m.key - 22.dp),
         )
     }
 }
@@ -302,27 +255,22 @@ private fun TransportKey(
 /** A worded action, for the idle state where there is no transport to key — only an invitation. */
 @Composable
 private fun ActionChip(label: String, command: String, m: FocusMetrics, filled: Boolean = false) {
-    val context = LocalContext.current
-    val bg = if (filled) GlanceTheme.colors.primary.getColor(context)
-    else GlanceTheme.colors.primary.getColor(context).copy(alpha = 0.15f)
+    val palette = LocalWidgetPalette.current
+    val bg = if (filled) palette.accent else palette.keyFill
     Box(
         modifier = GlanceModifier
             .background(bg)
-            .cornerRadius(R.dimen.widget_inner_radius)
+            // A key, so a capsule — the app's shape law (design-system C26).
+            .cornerRadius(KEY_RADIUS)
             .clickable(
                 actionRunCallback<FocusAction>(actionParametersOf(FocusAction.Command to command))
             )
             .padding(horizontal = if (m.compact) 12.dp else 15.dp, vertical = if (m.compact) 6.dp else 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = TextStyle(
-                color = if (filled) GlanceTheme.colors.onPrimary else GlanceTheme.colors.primary,
-                fontSize = m.chip,
-                fontWeight = FontWeight.Bold,
-            ),
-            maxLines = 1,
+        WText(
+            label, m.chip, WWeight.Bold, modifier = GlanceModifier.wrapContentWidth(),
+            pick = { if (filled) it.onAccent else it.accent },
         )
     }
 }
@@ -368,10 +316,14 @@ private fun SessionContent(state: FocusTimer.State, m: FocusMetrics) {
     // paused a Glance Text — which meant the reading changed typeface *and* jumped position every
     // time the transport was pressed, because Glance's TextStyle carries no fontFamily and quietly
     // drops the mono. Both faces now live in widget_focus_clock.xml at a fixed height.
-    val clockInk = GlanceTheme.colors.onSurface.getColor(context).toArgb()
+    // The accent while it runs, as on the Bhupura widget and the summary below: a running clock
+    // is the person's effort (design-system C26). Paused, the plain ink.
+    val palette = LocalWidgetPalette.current
+    val (inkDay, inkNight) = palette.argb { if (state.isRunning) it.accent else it.textPrimary }
     val rv = RemoteViews(context.packageName, R.layout.widget_focus_clock).apply {
-        setTextColor(R.id.focus_clock_running, clockInk)
-        setTextColor(R.id.focus_clock_frozen, clockInk)
+        // A day/night pair, resolved by the launcher, as every other colour on the widget is.
+        setColorInt(R.id.focus_clock_running, "setTextColor", inkDay, inkNight)
+        setColorInt(R.id.focus_clock_frozen, "setTextColor", inkDay, inkNight)
         setTextViewTextSize(R.id.focus_clock_running, TypedValue.COMPLEX_UNIT_SP, m.clock)
         setTextViewTextSize(R.id.focus_clock_frozen, TypedValue.COMPLEX_UNIT_SP, m.clock)
         // Left, not centred: this one sits beside a mark in a panel, and a clock that drifts from
@@ -412,7 +364,7 @@ private fun SessionContent(state: FocusTimer.State, m: FocusMetrics) {
         return
     }
 
-    HeaderText(if (state.isRunning) "FOCUSING" else "PAUSED", m, urgent = !state.isRunning)
+    HeaderText(if (state.isRunning) "FOCUSING" else "PAUSED", m, urgent = state.isRunning)
     Spacer(GlanceModifier.height(2.dp))
     TitleText(state.nodeTitle, m)
     Spacer(GlanceModifier.height(6.dp))
@@ -432,10 +384,8 @@ private fun SessionContent(state: FocusTimer.State, m: FocusMetrics) {
         LinearProgressIndicator(
             progress = (state.elapsedSecs.toFloat() / state.plannedSecs).coerceIn(0f, 1f),
             modifier = GlanceModifier.fillMaxWidth().height(4.dp),
-            color = GlanceTheme.colors.primary,
-            backgroundColor = ColorProvider(
-                GlanceTheme.colors.onSurface.getColor(context).copy(alpha = 0.12f)
-            ),
+            color = palette.accent,
+            backgroundColor = palette.track,
         )
     }
 
@@ -476,21 +426,16 @@ private fun FinishedContent(state: FocusTimer.State, m: FocusMetrics) {
         Image(
             provider = ImageProvider(R.drawable.ic_widget_mark),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+            colorFilter = ColorFilter.tint(LocalWidgetPalette.current.accent),
             modifier = GlanceModifier.size(m.mark),
         )
         Spacer(GlanceModifier.width(10.dp))
-        Text(
-            // What you gave, rather than a tally of sessions: the number the ledger just recorded
-            // is more use than the fact that it recorded one.
-            sessionClock(state.elapsedSecs),
-            style = TextStyle(
-                color = GlanceTheme.colors.primary,
-                fontSize = m.clock.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            maxLines = 1,
-            modifier = if (m.compact) GlanceModifier.defaultWeight() else GlanceModifier,
+        // What you gave, rather than a tally of sessions: the number the ledger just recorded
+        // is more use than the fact that it recorded one.
+        WText(
+            sessionClock(state.elapsedSecs), m.clock.sp, WWeight.Bold,
+            modifier = if (m.compact) GlanceModifier.defaultWeight() else GlanceModifier.wrapContentWidth(),
+            pick = { it.accent },
         )
         if (m.compact) {
             Spacer(GlanceModifier.width(10.dp))

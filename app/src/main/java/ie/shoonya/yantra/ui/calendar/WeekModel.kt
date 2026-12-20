@@ -48,30 +48,9 @@ fun monthTitle(week: List<LocalDate>, today: LocalDate, locale: Locale = Locale.
     else "${named.month.getDisplayName(TextStyle.SHORT, locale)} ${named.year}"
 }
 
-/** What a day is called on the page: the way you would say it out loud. */
-fun dayName(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String = when (day) {
-    today -> "Today"
-    today.plusDays(1) -> "Tomorrow"
-    today.minusDays(1) -> "Yesterday"
-    else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
-}
-
-/**
- * The date beside a day's name.
- *
- * A day called by what it is to today — Today, Tomorrow, Yesterday — has given up its weekday to
- * be called that, so its date gives it back: "Sun 20 Dec". A day already called by its weekday
- * needs only "21 Dec".
- */
-fun dayDate(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String {
-    val date = "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.SHORT, locale)}"
-    val namedForToday = kotlin.math.abs(ChronoUnit.DAYS.between(today, day)) <= 1
-    return if (namedForToday) "${day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)} $date" else date
-}
-
 /**
  * What today's heading says beside its name, in place of a date the top of the page already gives:
- * how much of today is left. "2 left" while there are tasks open, "All done" once the last one is
+ * how much of today is left. "2 to go" while there are tasks open, "All done" once the last one is
  * ticked, and nothing — the caller falls back to the date — on a day with no tasks at all, because
  * "All done" about an empty day is a pat on the back for nothing.
  *
@@ -82,14 +61,13 @@ fun leftToday(items: List<DayItem>): String? {
     val open = tasks.count { !it.done }
     return when {
         tasks.isEmpty() -> null
-        open == 0 -> "All done"
-        else -> "$open left"
+        else -> ie.shoonya.yantra.ui.format.Progress.short(open)
     }
 }
 
 /**
  * What a week is called from where today is — "This week", "Next week", "Last week" — or null for
- * one further off than that, which is known by its dates ([weekSpan]) and nothing else.
+ * one further off than that, which is known by its dates (`Dates.weekSpan`) and nothing else.
  *
  * The three that have a name are the three anybody says. "In 7 weeks" was tried: it has to be
  * turned into a date before it means anything, and the date was already beside it.
@@ -101,15 +79,6 @@ fun weekName(week: List<LocalDate>, today: LocalDate): String? =
         -1 -> "Last week"
         else -> null
     }
-
-/** A week's dates, as short as they can be said: "21 – 27 Dec", or "28 Dec – 3 Jan" across a month's end. */
-fun weekSpan(week: List<LocalDate>, locale: Locale = Locale.getDefault()): String {
-    val from = week.first()
-    val to = week.last()
-    val toMonth = to.month.getDisplayName(TextStyle.SHORT, locale)
-    return if (from.month == to.month) "${from.dayOfMonth} – ${to.dayOfMonth} $toMonth"
-    else "${from.dayOfMonth} ${from.month.getDisplayName(TextStyle.SHORT, locale)} – ${to.dayOfMonth} $toMonth"
-}
 
 /**
  * The days Home can scroll through, around [today].

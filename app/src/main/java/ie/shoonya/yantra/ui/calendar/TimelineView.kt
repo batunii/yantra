@@ -1,6 +1,8 @@
 package ie.shoonya.yantra.ui.calendar
 
+import ie.shoonya.yantra.ui.format.Dates
 import androidx.compose.foundation.background
+import ie.shoonya.yantra.ui.theme.label
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -182,7 +185,6 @@ private fun Modifier.pinchToZoom(
     }
 }
 
-private val SPOKEN_DAY = java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")
 
 private val RULER_WIDTH = 36.dp
 
@@ -454,7 +456,7 @@ fun WeekTimeline(
             week.forEach { d ->
                 DayCell(
                     number = d.dayOfMonth,
-                    spoken = d.format(SPOKEN_DAY),
+                    spoken = Dates.long(d),
                     letter = d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale),
                     isToday = d == LocalDate.now(),
                     chosen = d == selected,
@@ -686,7 +688,7 @@ private fun BlockChip(
     // resolved in [CalendarBucketer]. It tints the **wash** rather than flooding the fill: a day of
     // solid colour blocks is a chart, and the words on them stop being the thing you read.
     val tint = (item as? DayItem.Event)?.tint?.let {
-        androidx.compose.ui.graphics.Color(ie.shoonya.yantra.data.label.LabelPalette.display(it, y.isDark))
+        y.label(it)
     // A device event wears the colour its own calendar gives it, unmapped. That colour is the
     // other app's identity and the whole point of drawing it is that you recognise it.
     } ?: theirs?.color?.let { androidx.compose.ui.graphics.Color(it) }
@@ -699,14 +701,17 @@ private fun BlockChip(
     // kind of thing it is. Null — a single open workspace — falls back to what the spine said
     // before: the accent for something happening, frame ink for a deadline landing.
     val workspaceInk = (item as? DayItem.Event)?.workspaceTint?.let {
-        androidx.compose.ui.graphics.Color(ie.shoonya.yantra.data.label.LabelPalette.display(it, y.isDark))
+        y.label(it)
     }
     val spine = when {
         // Somebody else's keeps its own calendar's colour on the edge: it is not in a repository of
         // yours, so there is nothing of ours for the edge to say about it.
         theirs != null -> (tint ?: y.textDim).copy(alpha = 0.75f)
         workspaceInk != null -> workspaceInk
-        isEvent || sitting -> y.accent
+        // An appointment is the world's, not your effort (DESIGN §2.1): frame ink on its edge.
+        // Only a sitting — time you gave to your own work — keeps the accent.
+        sitting -> y.accent
+        isEvent -> y.checkOutline
         else -> y.textDim.copy(alpha = 0.5f)
     }
     // Always side by side.
@@ -758,7 +763,9 @@ private fun BlockChip(
                     // you can actually do something about.
                     theirs != null -> (tint ?: y.textDim).copy(alpha = 0.10f)
                     tint != null -> tint.copy(alpha = 0.16f)
-                    isEvent && !sitting -> y.accentFill
+                    // The raised surface, not the accent wash: the accent is spent on effort, and a
+                    // day with a wash on every appointment has no way left to say "you are here".
+                    isEvent && !sitting -> y.tileWarm
                     else -> y.cardBg
                 }
             )
@@ -862,7 +869,6 @@ private fun BlockChip(
                         // at full strength rather than as backdrop.
                         theirs?.taskId != null -> y.textPrimary
                         theirs != null -> y.textMuted
-                        isEvent && !sitting && tint == null -> y.accentText
                         else -> y.textPrimary
                     },
                     maxLines = if (height > hourHeight) 2 else 1,
@@ -880,7 +886,7 @@ private fun BlockChip(
                                 if (live != null) "–%d:%02d".format(endMin / 60 % 24, endMin % 60) else ""),
                         fontSize = YantraType.caption,
                         fontWeight = if (live != null) FontWeight.W700 else FontWeight.W400,
-                        color = if (isEvent && !sitting && tint == null) y.accentText.copy(alpha = 0.85f) else y.textMuted,
+                        color = y.textMuted,
                     )
                 }
             }
@@ -1052,11 +1058,18 @@ private fun DragState.snapped(): DragState = when (grab) {
 @Composable
 private fun AllDayBar(items: List<DayItem>, onOpen: (DayItem) -> Unit) {
     if (items.isEmpty()) return
+    // Every one of them, scrolled sideways. It was a fixed row of the first four, cut at the edge,
+    // and a swipe along it — the natural way to see the rest — turned the day instead. A scroll
+    // here takes the swipe first; only at its end does the day pager get the rest of it.
     Row(
-        Modifier.fillMaxWidth().padding(start = RULER_WIDTH, bottom = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp)
+            .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(start = RULER_WIDTH, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items.take(4).forEach { AllDayChip(it) { onOpen(it) } }
+        items.forEach { AllDayChip(it) { onOpen(it) } }
     }
 }
 
@@ -1067,8 +1080,9 @@ private fun AllDayChip(item: DayItem, compact: Boolean = false, onClick: () -> U
     Box(
         Modifier
             .padding(vertical = 1.dp)
-            .clip(RoundedCornerShape(YantraRadius.block))
-            .background(if (isEvent) y.accentFill else y.tileWarm)
+            // A key: pressed, so round (the shape law). Neutral: an appointment is not effort.
+            .clip(RoundedCornerShape(YantraRadius.key))
+            .background(if (isEvent) y.tileWarm else y.neutralChipBg)
             .clickable(onClick = onClick)
             .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
     ) {
@@ -1076,7 +1090,7 @@ private fun AllDayChip(item: DayItem, compact: Boolean = false, onClick: () -> U
             item.title,
             fontSize = if (compact) YantraType.dense else YantraType.section,
             fontWeight = FontWeight.W500,
-            color = if (isEvent) y.accentText else y.textMuted,
+            color = if (isEvent) y.textSecondary else y.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,6 +48,8 @@ fun YantraField(
     keyboard: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Done,
     enabled: Boolean = true,
+    /** What the keyboard's action key does — Done, Go, Search. Null keeps the keyboard's own. */
+    onDone: (() -> Unit)? = null,
 ) {
     val y = Yantra.colors
     // A field is pressed to type in, and is one line: a key, so round.
@@ -85,6 +88,7 @@ fun YantraField(
                 autoCorrectEnabled = false,
                 imeAction = imeAction,
             ),
+            keyboardActions = if (onDone != null) KeyboardActions(onAny = { onDone() }) else KeyboardActions.Default,
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {

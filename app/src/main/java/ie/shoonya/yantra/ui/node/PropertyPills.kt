@@ -21,18 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +47,17 @@ import ie.shoonya.yantra.data.db.PropertyDefEntity
 import ie.shoonya.yantra.data.db.PropertyKind
 import ie.shoonya.yantra.data.db.PropertyValueEntity
 import ie.shoonya.yantra.ui.components.DueSheet
+import ie.shoonya.yantra.ui.components.DateSheet
+import ie.shoonya.yantra.ui.components.LabelSwatchRow
+import ie.shoonya.yantra.ui.components.Line
+import ie.shoonya.yantra.ui.components.NeutralChip
+import ie.shoonya.yantra.ui.components.Note
+import ie.shoonya.yantra.ui.components.WordKey
+import ie.shoonya.yantra.ui.components.YantraDialog
+import ie.shoonya.yantra.ui.components.YantraField
+import ie.shoonya.yantra.ui.components.YantraMenu
+import ie.shoonya.yantra.ui.components.YantraMenuItem
+import androidx.compose.ui.text.input.KeyboardType
 import ie.shoonya.yantra.ui.components.chipFor
 import ie.shoonya.yantra.data.label.LabelCanon
 import ie.shoonya.yantra.data.label.LabelPalette
@@ -140,25 +142,21 @@ internal fun PillDialogHost(
             // tidying up is something you do to several at once.
             onDelete = onDeleteLabel,
         )
-        is PillRequest.Recolour -> AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(request.label.name) },
-            text = {
-                SwatchStrip(
-                    selected = request.label.color,
-                    onPick = { onRecolourLabel(request.label, it); onDismiss() },
-                )
-            },
+        is PillRequest.Recolour -> YantraDialog(
+            onDismiss = onDismiss,
+            title = request.label.name,
             // On the chip's own dialog as well as in the picker, because the picker lists only
             // labels that are *not* on this task — so a label you can see is precisely the one it
             // will not show you, and the one you are most likely to have decided against.
-            confirmButton = {
-                TextButton(onClick = { onDismiss(); onDeleteLabel(request.label) }) {
-                    Text("Delete label", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        )
+            confirmLabel = "Delete label",
+            onConfirm = { onDismiss(); onDeleteLabel(request.label) },
+            destructive = true,
+        ) {
+            LabelSwatchRow(
+                selected = request.label.color,
+                onPick = { onRecolourLabel(request.label, it); onDismiss() },
+            )
+        }
         is PillRequest.Assignee -> {
             val source = LocalPeople.current
             AssigneeSheet(
@@ -183,34 +181,19 @@ internal fun PillDialogHost(
         is PillRequest.Date -> {
             val isDeadline = request.def.kind == PropertyKind.DATE &&
                 request.def.name == BuiltIns.DEADLINE_NAME
-            // Initial value: local date re-encoded as the picker's UTC-midnight convention.
-            val state = rememberDatePickerState(
-                initialSelectedDateMillis = request.value?.vDate?.let {
+            DateSheet(
+                title = request.def.name,
+                initial = request.value?.vDate?.let {
                     Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-                        .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-                }
-            )
-            DatePickerDialog(
-                onDismissRequest = onDismiss,
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            state.selectedDateMillis?.let { picked ->
-                                // Picker yields UTC-midnight; convert to the local-day instant.
-                                val local = Instant.ofEpochMilli(picked).atZone(ZoneOffset.UTC)
-                                    .toLocalDate().atStartOfDay(ZoneId.systemDefault())
-                                    .toInstant().toEpochMilli()
-                                if (isDeadline) onSetDeadline(local)
-                                else onSet(request.def, null, null, local, null)
-                            }
-                            onDismiss()
-                        },
-                    ) { Text("Set") }
                 },
-                dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-            ) {
-                DatePicker(state = state)
-            }
+                onDismiss = onDismiss,
+                onSet = { picked ->
+                    // The local day's midnight, as an instant.
+                    val local = picked.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    if (isDeadline) onSetDeadline(local)
+                    else onSet(request.def, null, null, local, null)
+                },
+            )
         }
         is PillRequest.Text -> {
             val isNumber = request.def.kind == PropertyKind.NUMBER
@@ -222,38 +205,29 @@ internal fun PillDialogHost(
                     else request.value?.vText.orEmpty()
                 )
             }
-            AlertDialog(
-                onDismissRequest = onDismiss,
-                title = { Text(request.def.name) },
-                text = {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        singleLine = true,
-                        placeholder = { Text(if (isNumber) "0" else "Value") },
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            if (isNumber) text.toDoubleOrNull()
-                                ?.let { onSet(request.def, null, it, null, null) }
-                            else if (text.isNotBlank()) onSet(request.def, text.trim(), null, null, null)
-                            onDismiss()
-                        },
-                    ) { Text("Save") }
-                },
-                dismissButton = {
-                    Row {
-                        if (request.value != null) {
-                            TextButton(onClick = { onClear(request.def.id); onDismiss() }) {
-                                Text("Clear", color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
-                    }
-                },
-            )
+            val save = {
+                if (isNumber) text.toDoubleOrNull()
+                    ?.let { onSet(request.def, null, it, null, null) }
+                else if (text.isNotBlank()) onSet(request.def, text.trim(), null, null, null)
+                onDismiss()
+            }
+            YantraDialog(
+                onDismiss = onDismiss,
+                title = request.def.name,
+                confirmLabel = "Save",
+                onConfirm = save,
+                extra = if (request.value != null) ({
+                    WordKey("Clear", onClick = { onClear(request.def.id); onDismiss() })
+                }) else null,
+            ) {
+                YantraField(
+                    value = text,
+                    onValue = { text = it },
+                    placeholder = if (isNumber) "0" else "Value",
+                    keyboard = if (isNumber) KeyboardType.Decimal else KeyboardType.Text,
+                    onDone = save,
+                )
+            }
         }
     }
 }
@@ -335,7 +309,7 @@ internal fun PropertyRow(
             )
         }
         unset.forEach { pill(it) }
-        GhostPill(label = "+ Label", dashed = true, onClick = { onRequest(PillRequest.Label) })
+        GhostPill(label = "+ Label", onClick = { onRequest(PillRequest.Label) })
         Spacer(Modifier.width(12.dp))
     }
 }
@@ -372,7 +346,7 @@ fun LabelChipsRow(
                 onRecolour = { recolouring = label },
             )
         }
-        GhostPill(label = "+ Label", dashed = true, onClick = { picking = true })
+        GhostPill(label = "+ Label", onClick = { picking = true })
     }
 
     if (picking) {
@@ -386,62 +360,13 @@ fun LabelChipsRow(
     }
 
     recolouring?.let { label ->
-        AlertDialog(
-            onDismissRequest = { recolouring = null },
-            title = { Text(label.name) },
-            text = {
-                SwatchStrip(
-                    selected = label.color,
-                    onPick = { onRecolour(label, it); recolouring = null },
-                )
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { recolouring = null }) { Text("Cancel") } },
-        )
-    }
-}
-
-/**
- * The five palette colours, plus the neutral that means "no colour".
- *
- * A closed strip, not a colour wheel: the palette is curated so labels stay legible on warm paper
- * and out of the hues the colour law has already spoken for. Tapping one commits immediately —
- * there is nothing to confirm about a colour you can see.
- */
-@Composable
-private fun SwatchStrip(
-    selected: Long?,
-    onPick: (Long?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val y = Yantra.colors
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LabelPalette.swatches.forEach { sw ->
-            val shown = Color(LabelPalette.display(sw.light, y.isDark))
-            Swatch(color = shown, selected = selected == sw.light) { onPick(sw.light) }
+        YantraDialog(onDismiss = { recolouring = null }, title = label.name) {
+            LabelSwatchRow(
+                selected = label.color,
+                onPick = { onRecolour(label, it); recolouring = null },
+            )
         }
-        Swatch(color = y.textDim, selected = selected == null) { onPick(null) }
     }
-}
-
-/** One colour dot. Selection is a ring around it, so the colour itself is never obscured. */
-@Composable
-private fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    Box(
-        // clickable before the insets, so the target is the whole swatch and not the drawn circle.
-        Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .then(if (selected) Modifier.border(2.dp, y.textPrimary, CircleShape) else Modifier)
-            .padding(if (selected) 6.dp else 4.dp)
-            .background(color, CircleShape),
-    )
 }
 
 /**
@@ -519,84 +444,66 @@ internal fun LabelPickerDialog(
     val alreadyOn = remember(word, allLabels, attachedIds) {
         exactMatch && allLabels.any { it.id in attachedIds && LabelCanon.key(it.name) == LabelCanon.key(word) }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add label") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search or create…") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Column(Modifier.padding(top = 6.dp)) {
-                    matches.forEach { label ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // The floor sets the height, not padding on top of it: with the
-                                // delete key's own 48dp inside, 10dp either side made a 68dp row.
-                                .heightIn(min = 48.dp)
-                                .clickable { onPick(label) },
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(10.dp)
-                                    .background(chipStyleFor(label.color?.let { Color(it) }).dot, CircleShape)
+    YantraDialog(onDismiss = onDismiss, title = "Add label") {
+        YantraField(value = query, onValue = { query = it }, placeholder = "Search or create…")
+        Column {
+            matches.forEach { label ->
+                Line(
+                    title = label.name,
+                    onClick = { onPick(label) },
+                    inset = 0.dp,
+                    leadWidth = 22.dp,
+                    lead = {
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .background(chipStyleFor(label.color?.let { Color(it) }).dot, CircleShape)
+                        )
+                    },
+                    trailing = onDelete?.let { delete ->
+                        {
+                            // Its own target, well away from the name: the row means "use this
+                            // label" and the cross means "there should be no such label", and
+                            // those two must not be a near-miss of each other.
+                            YantraIcon(
+                                YantraMark.Close,
+                                size = YantraIcons.Small,
+                                tint = Yantra.colors.textMuted,
+                                contentDescription = "Delete the label ${label.name}",
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { delete(label) }
+                                    // 16 + 2 × 16 = 48: a full target of its own.
+                                    .padding(16.dp),
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Text(label.name, modifier = Modifier.weight(1f))
-                            onDelete?.let { delete ->
-                                // Its own target, well away from the name: the row means "use this
-                                // label" and the cross means "there should be no such label", and
-                                // those two must not be a near-miss of each other.
-                                YantraIcon(
-                                    YantraMark.Close,
-                                    size = YantraIcons.Small,
-                                    tint = Yantra.colors.textMuted,
-                                    contentDescription = "Delete the label ${label.name}",
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { delete(label) }
-                                        // 16 + 2 × 16 = 48: a full target of its own, not a
-                                        // 28dp one pressed against the row's.
-                                        .padding(16.dp),
-                                )
-                            }
                         }
-                    }
-                    if (alreadyOn) {
-                        Text(
-                            "\"$word\" is already on this task",
-                            color = Yantra.colors.textMuted,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                        )
-                    }
-                    if (word.isNotEmpty() && !exactMatch) {
-                        val colour = if (pinned) picked else LabelPalette.defaultFor(word)
-                        SwatchStrip(
-                            selected = colour,
-                            onPick = { picked = it; pinned = true },
-                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-                        )
-                        Text(
-                            "Create \"$word\"",
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onCreate(word, colour) }
-                                .padding(vertical = 10.dp),
-                        )
-                    }
-                }
+                    },
+                )
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+            if (alreadyOn) {
+                Note(
+                    "\"$word\" is already on this task",
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                )
+            }
+            if (word.isNotEmpty() && !exactMatch) {
+                val colour = if (pinned) picked else LabelPalette.defaultFor(word)
+                LabelSwatchRow(
+                    selected = colour,
+                    onPick = { picked = it; pinned = true },
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                )
+                Line(
+                    title = "Create \"$word\"",
+                    strong = true,
+                    onClick = { onCreate(word, colour) },
+                    inset = 0.dp,
+                    leadWidth = 22.dp,
+                    lead = { YantraIcon(YantraMark.Add, size = YantraIcons.Small, tint = Yantra.colors.textSecondary) },
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -671,30 +578,27 @@ private fun PropertyPill(
                 )
             }
         } else {
-            GhostPill(label = "+ ${def.name}", dashed = true, onClick = onClick)
+            GhostPill(label = "+ ${def.name}", onClick = onClick)
         }
 
         // ---- inline editors ----
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        YantraMenu(expanded = menu, onDismiss = { menu = false }) {
             when {
                 isDue -> {
-                    DropdownMenuItem(
-                        text = { Text("Change…") },
+                    YantraMenuItem(
+                        text = "Change…",
                         onClick = { menu = false; onRequest(PillRequest.Due(def, value)) },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Clear", color = MaterialTheme.colorScheme.error) },
-                        onClick = { menu = false; onClear() },
-                    )
+                    YantraMenuItem(text = "Clear", quiet = true, onClick = { menu = false; onClear() })
                 }
                 else -> when (def.kind) {
                 PropertyKind.SELECT -> {
                     selectConfig(def).options.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option.name) },
-                            leadingIcon = {
-                                val c = selectOptionColor(def, option.name)
-                                    ?: MaterialTheme.colorScheme.onSurfaceVariant
+                        YantraMenuItem(
+                            text = option.name,
+                            selected = value?.vText == option.name,
+                            lead = {
+                                val c = selectOptionColor(def, option.name) ?: Yantra.colors.textDim
                                 Box(
                                     Modifier
                                         .size(9.dp)
@@ -705,21 +609,15 @@ private fun PropertyPill(
                         )
                     }
                     if (value?.vText != null) {
-                        DropdownMenuItem(
-                            text = { Text("Clear", color = MaterialTheme.colorScheme.error) },
-                            onClick = { menu = false; onClear() },
-                        )
+                        YantraMenuItem(text = "Clear", quiet = true, onClick = { menu = false; onClear() })
                     }
                 }
                 PropertyKind.DATE -> {
-                    DropdownMenuItem(
-                        text = { Text("Change date…") },
+                    YantraMenuItem(
+                        text = "Change date…",
                         onClick = { menu = false; onRequest(PillRequest.Date(def, value)) },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Clear", color = MaterialTheme.colorScheme.error) },
-                        onClick = { menu = false; onClear() },
-                    )
+                    YantraMenuItem(text = "Clear", quiet = true, onClick = { menu = false; onClear() })
                 }
                 else -> Unit
                 }
@@ -729,39 +627,11 @@ private fun PropertyPill(
 
 }
 
-/** Ghost pills are offers, not facts — [GHOST_ALPHA] keeps them findable without competing. */
-private const val GHOST_ALPHA = 0.55f
-
+/**
+ * An offer, not a fact: "+ Due", "+ Label". The raised surface at a pill's size, in the quiet ink —
+ * findable without competing with what the task has. It had a dashed outline; nothing has one.
+ */
 @Composable
-private fun GhostPill(label: String, dashed: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    // A key — round, like every chip (YantraRadius.key).
-    val shape = RoundedCornerShape(YantraRadius.key)
-    val borderColor = y.textPrimary.copy(alpha = if (dashed) 0.28f else 0.22f)
-    val base = Modifier
-        .alpha(GHOST_ALPHA)
-        .clip(shape)
-        .clickable(onClick = onClick)
-    val bordered = if (dashed) {
-        base.drawBehind {
-            val stroke = Stroke(
-                width = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f),
-            )
-            drawRoundRect(
-                color = borderColor,
-                style = stroke,
-                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-            )
-        }
-    } else {
-        base.border(1.dp, borderColor, shape)
-    }
-    Text(
-        label,
-        fontSize = YantraType.caption,
-        fontWeight = FontWeight.W600,
-        color = y.textSecondary,
-        modifier = bordered.padding(horizontal = 10.dp, vertical = 5.dp),
-    )
+private fun GhostPill(label: String, onClick: () -> Unit) {
+    NeutralChip(text = label, onClick = onClick, compact = true, quiet = true)
 }

@@ -4,6 +4,7 @@ import { GitHubError } from '../github/client'
 import { pageText, withTaskStatus, withNewTask, withTaskTitle, withBlockMoved, withIndent, loadWorkspace, resolveSmartList, tasksOf, topLevel, deviceId } from '../workspace/workspace'
 import type { LoadedPage, Workspace } from '../workspace/workspace'
 import type { PageDoc, TaskStatus } from '../format/pageDoc'
+import { decode } from '../format/pageCodec'
 import { Bhupura } from './Bhupura'
 import { Inline } from './Inline'
 import { Capture } from './Capture'
@@ -44,10 +45,11 @@ export function WorkspaceView({ backend }: { backend: Backend }) {
     setSaving(key)
     setWs((w) => w && patch(w, { ...page, doc: next }))
     try {
-      const { sha } = await backend.write({
+      const { sha, merged } = await backend.write({
         path: page.path, sha: page.sha, text: pageText(next), message,
       })
-      setWs((w) => w && patch(w, { ...page, doc: next, sha }))
+      // Merged with an edit made elsewhere: show the page as it now is, theirs and ours together.
+      setWs((w) => w && patch(w, { ...page, doc: merged !== undefined ? decode(merged) : next, sha }))
       setError(null)
     } catch (e) {
       setWs((w) => w && patch(w, page))

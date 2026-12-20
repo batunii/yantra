@@ -126,8 +126,13 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * What is on the days around the month, or null before it has been read once. Kept apart from
+     * [days] so the screen can tell "nothing on this day" from "not read yet" — the first used to
+     * be drawn during the second, for the frames of every open.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val days: StateFlow<CalendarDays> = combine(_month, _selected) { month, day ->
+    val daysRead: StateFlow<CalendarDays?> = combine(_month, _selected) { month, day ->
             // The months either side too, so a page coming in under the finger already has what
             // is on it — and the chosen day, which a month paged away from no longer contains.
             val from = minOf(monthGrid(month.minusMonths(1).atDay(1)).first(), day)
@@ -136,6 +141,9 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
         }
         .distinctUntilChanged()
         .flatMapLatest { (from, to) -> window(from, to) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val days: StateFlow<CalendarDays> = daysRead.map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /**
@@ -441,8 +449,6 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
 
 
     /** The day list under the grid. */
-    val selectedItems: StateFlow<List<DayItem>> = combine(days, _selected) { d, day -> d[day].orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /**
      * Which hue each open repository wears, or nothing at all when only one is open.
@@ -481,8 +487,12 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
 
     fun arm(task: RailTask?) { _armed.value = task }
 
+    /**
+     * The rail, or null until it has been read once. The calendar draws nothing in the tray for
+     * null, so "Nothing due today" is never shown for a day that has things due.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val rail: StateFlow<Map<RailBucket, List<RailTask>>> =
+    val railReady: StateFlow<Map<RailBucket, List<RailTask>>?> =
         combine(dueDefId(), deadlineDefId()) { due, deadline -> due to deadline }
             .flatMapLatest { (due, deadline) ->
                 // Both ids are per-install UUIDs and arrive through a Flow, so a fresh install that
@@ -490,10 +500,16 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                 if (due == null || deadline == null) flowOf(emptyList())
                 else container.db.propertyDao().railTasks(due, deadline)
             }
-            // Bucketed against the real today, not the day on screen: the rail answers "what is
-            // waiting", which does not change because you paged forward to November.
-            .map { tasks -> railShelves(tasks, LocalDate.now(), zone) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+            // Bucketed against the real today — the rail answers "what is waiting" — plus, when the
+            // day on screen is another day, a shelf of its own first. Its tasks without an hour
+            // used to be repeated in a strip above the hours; that strip now holds all-day events
+            // only, so this is where a day's tasks without an hour are said.
+            .combine(_selected) { tasks, day -> railShelves(tasks, LocalDate.now(), zone, planning = day) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** [railReady] with "not read yet" read as empty, for readers that do not draw an empty state. */
+    val rail: StateFlow<Map<RailBucket, List<RailTask>>> = railReady.map { it.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /**
      * Blocks out [length] from [start] for a task — one sitting, no sheet.
@@ -606,6 +622,16 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
         // Most writes change nothing a row wears; the map is equal and nothing need redraw.
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /**
+     * Each task's facts for its Week and rail row — the shared feed
+     * ([ie.shoonya.yantra.ui.components.rowMetaFeed]). The row turns them into its line with
+     * [ie.shoonya.yantra.ui.format.rowMetaParts] and the day heading it sits under — a pure call on
+     * plain values, no lookup per row.
+     */
+    val weekMeta: StateFlow<Map<String, ie.shoonya.yantra.ui.components.RowMetaEntry>> =
+        ie.shoonya.yantra.ui.components.rowMetaFeed(container)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** What the write-in line tints as you type: the labels and lists that already exist. */
     val knownLabels: StateFlow<List<ie.shoonya.yantra.data.db.LabelEntity>> = container.labels.all()

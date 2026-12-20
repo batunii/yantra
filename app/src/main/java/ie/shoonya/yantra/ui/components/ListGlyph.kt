@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.components
 
+import ie.shoonya.yantra.ui.theme.label
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -86,8 +87,8 @@ fun ListGlyph(
  */
 @Composable
 fun swatchColour(name: String?): Color? {
-    val dark = Yantra.colors.isDark
+    val y = Yantra.colors
     return name
         ?.let { n -> LabelPalette.swatches.firstOrNull { it.name.equals(n, ignoreCase = true) } }
-        ?.let { Color(LabelPalette.display(it.light, dark)) }
+        ?.let { y.label(it.light) }
 }

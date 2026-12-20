@@ -101,7 +101,7 @@ class RailBucketTest {
     fun `the shelves are always all four, even when empty`() {
         // Tabs that come and go with the data are tabs you cannot learn the position of.
         val shelves = railShelves(emptyList(), today, dublin)
-        assertEquals(RailBucket.entries.toSet(), shelves.keys)
+        assertEquals(RailBucket.entries.toSet() - RailBucket.DAY, shelves.keys)
         assertTrue(shelves.values.all { it.isEmpty() })
     }
 
@@ -125,5 +125,23 @@ class RailBucketTest {
     fun `a task carries how many sittings it already has`() {
         val shelves = railShelves(listOf(task("a", sittings = 2)), today, dublin)
         assertEquals(2, shelves.getValue(RailBucket.UNDATED).single().sittings)
+    }
+
+    @Test
+    fun `planning another day adds its shelf first, and today keeps its own`() {
+        val tomorrow = today.plusDays(1)
+        val shelves = railShelves(
+            listOf(task("t", due = today.toString()), task("m", due = tomorrow.toString())),
+            today, dublin, planning = tomorrow,
+        )
+        assertEquals(RailBucket.DAY, shelves.keys.first())
+        assertEquals(listOf("m"), shelves[RailBucket.DAY]!!.map { it.nodeId })
+        assertEquals(listOf("t"), shelves[RailBucket.TODAY]!!.map { it.nodeId })
+    }
+
+    @Test
+    fun `planning today adds no shelf`() {
+        val shelves = railShelves(emptyList(), today, dublin, planning = today)
+        assertTrue(RailBucket.DAY !in shelves)
     }
 }

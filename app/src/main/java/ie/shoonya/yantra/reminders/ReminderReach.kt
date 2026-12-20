@@ -63,7 +63,7 @@ enum class ReminderReach {
         Fine -> ""
         NotPermitted -> "Not allowed to notify — tap to allow"
         AppOff -> "Notifications are off for Yantra — tap to fix"
-        ChannelOff -> "The Reminders notification is off — tap to fix"
+        ChannelOff -> "The Starting now notification is off — tap to fix"
     }
 
     companion object {
@@ -73,7 +73,7 @@ enum class ReminderReach {
          * All three answers change outside the app — in Settings, or in the permission dialog — and
          * a remembered one is wrong exactly when somebody has just gone and fixed it.
          */
-        fun of(context: Context): ReminderReach {
+        fun of(context: Context, channelId: String = Reminders.CHANNEL_ID): ReminderReach {
             if (Build.VERSION.SDK_INT >= 33 &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
@@ -82,7 +82,7 @@ enum class ReminderReach {
             }
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return AppOff
             val channel = context.getSystemService(NotificationManager::class.java)
-                ?.getNotificationChannel(Reminders.CHANNEL_ID)
+                ?.getNotificationChannel(channelId)
             // A null channel is not "off": on the first launch the check can run before App.onCreate
             // has created it, and saying a reminder will not arrive because we asked too early is a
             // worse answer than saying nothing.

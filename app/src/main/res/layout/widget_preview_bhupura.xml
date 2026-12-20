@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark widget, as the picker shows it: the bhupura with the bindu at rest. Static. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitCenter" android:src="@drawable/ic_widget_bhupura_solid"
+        android:tint="@color/widget_preview_ground" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitCenter" android:src="@drawable/ic_widget_bhupura_outline"
+        android:tint="@color/widget_preview_frame" />
+    <FrameLayout android:layout_width="52dp" android:layout_height="52dp"
+        android:layout_gravity="center" android:background="@drawable/widget_preview_key_solid">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+            android:src="@drawable/ic_widget_play" android:tint="@color/widget_preview_on_accent" />
+    </FrameLayout>
+</FrameLayout>

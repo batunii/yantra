@@ -3,6 +3,7 @@ package ie.shoonya.yantra.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import ie.shoonya.yantra.ui.components.YantraInk
 
 /**
@@ -215,3 +216,37 @@ val YantraOled = yantraColors(ThemeMode.OLED)
 val YantraLight = yantraColors(ThemeMode.LIGHT)
 
 val LocalYantra = staticCompositionLocalOf { YantraDark }
+
+/*
+ * Labels, lists and workspaces: the one lookup from a stored colour to what is drawn (R10).
+ *
+ * A label stores one colour (the light value) and wears two: [LabelPalette.display] swaps in the
+ * twin for this theme, so a tag named on light paper still reads at night. Anything not from the
+ * palette — a select option's colour, something from an older build — comes back untouched. Every
+ * screen resolves a label, list or workspace colour through these, and the chip ([chipStyleFor])
+ * and the list name beside a dot ([WhereMark]) share [labelText], so one colour wears one text tint.
+ */
+
+/** The on-screen colour of a stored label / list / workspace colour, or null for none. */
+fun YantraColors.label(stored: Long?): Color? = stored?.let { label(it) }
+
+/** [label] of a colour that is there. */
+fun YantraColors.label(stored: Long): Color = Color(ie.shoonya.yantra.data.label.LabelPalette.display(stored, isDark))
+
+/** [label] of a colour already held as a [Color] (a chip's colour). */
+fun YantraColors.label(stored: Color?): Color? = stored?.let { label(storedValueOf(it)) }
+
+/** The words written in a label's colour: lightened toward paper on dark, darkened on light. */
+fun YantraColors.labelText(shown: Color): Color =
+    if (isDark) androidx.compose.ui.graphics.lerp(shown, Color.White, 0.45f)
+    else androidx.compose.ui.graphics.lerp(shown, Color.Black, 0.35f)
+
+/** A chip's ground in a label's colour: 14% on light, 20% on dark. */
+fun YantraColors.labelWash(shown: Color): Color = shown.copy(alpha = if (isDark) 0.20f else 0.14f)
+
+/** The packed-ARGB Long a label stores, opaque. */
+fun storedValueOf(c: Color): Long =
+    c.copy(alpha = 1f).toArgb().toLong() and 0xFFFFFFFFL
+
+/** Anything drawn but not available right now: a disabled key, a day you can't pick (R21). */
+const val DISABLED_ALPHA = 0.4f

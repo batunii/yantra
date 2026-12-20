@@ -51,7 +51,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SuperTasks">
+        android:theme="@style/Theme.SuperTasks"
+        android:enableOnBackInvokedCallback="true">
+        <!-- Ask Play services to fetch the QR scanner (ui/pair) at install, not at first scan. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
         <!--
           MainActivity no longer carries LAUNCHER itself: the icon comes from whichever alias below
           is enabled, one per accent. An adaptive icon is a static resource resolved in the
@@ -247,9 +252,15 @@
              placement flow, so it is not an APPWIDGET_CONFIGURE handler. -->
         <activity
             android:name=".widget.WidgetSettingsActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
-            android:label="@string/widget_settings_title" />
+            android:label="@string/widget_settings_title">
+            <!-- The launcher's long-press "Settings" on the Today and calendar widgets
+                 (reconfigurable, configuration_optional: never shown at placement). -->
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".widget.ListWidgetProvider"
@@ -378,6 +389,18 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A user-started focus timer: the session must keep counting, stay visible on the lock screen, and remain pausable while the app is in the background." />
         </service>
+
+        <!-- The clock or the zone moved: every widget's "today" may be wrong. Both are exempt
+             from the implicit-broadcast limits. -->
+        <receiver
+            android:name=".widget.WidgetClockReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Reminders -->
         <receiver

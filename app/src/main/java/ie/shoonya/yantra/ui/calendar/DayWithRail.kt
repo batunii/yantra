@@ -17,6 +17,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
@@ -124,6 +134,11 @@ fun DayWithRail(
      * finger brings them in, from [days].
      */
     onPage: (LocalDate) -> Unit = {},
+    /**
+     * False until the rail's tasks have been read once. The tray is drawn empty until then — no
+     * shelves, no "Nothing due today" — so an empty state is only ever a true one.
+     */
+    railLoaded: Boolean = true,
 ) {
     // ---- dragging a task out of the rail and onto an hour ----
     //
@@ -219,10 +234,15 @@ fun DayWithRail(
             anchor = want.minusDays(((pager.currentPage - PAGE_ORIGIN) * per).toLong())
         }
     }
+    // The day on show *now*, not the one this effect started with: it outlives every change of
+    // span, and comparing against the first one meant paging back to it ("today → tomorrow →
+    // today") looked like no change, so the title stayed on tomorrow over today's hours.
+    val shownStart by androidx.compose.runtime.rememberUpdatedState(span.first())
+    val pageTo by androidx.compose.runtime.rememberUpdatedState(onPage)
     LaunchedEffect(pager, per) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
             val start = startOf(p)
-            if (start != span.first()) onPage(start)
+            if (start != shownStart) pageTo(start)
         }
     }
 
@@ -284,6 +304,8 @@ fun DayWithRail(
     val rail: @Composable (Modifier) -> Unit = { mod ->
         TaskRail(
             shelves = shelves,
+            loaded = railLoaded,
+            day = day,
             shelf = shelf,
             // The row being dragged wears the same mark as an armed one: it is the same state —
             // this task, waiting for an hour — arrived at by a different gesture.
@@ -312,32 +334,77 @@ fun DayWithRail(
     // different thing from the day and you carry tasks out of it. That is what its fill says. It
     // was the same ground as the timeline with a hairline ruled between them.
     val y = Yantra.colors
-    val tray = YantraRadius.hero
+    // The sheet corner: a tray rising from the edge is a sheet (design-system C21).
+    val tray = YantraRadius.sheet
+
+    // The tray slides rather than appearing: how open it is springs from 0 to 1, the day gives up
+    // (or takes back) its share as it goes, and the tray itself keeps its full size the whole way
+    // — clipped, not squeezed — so it reads as one surface coming up from the edge rather than a
+    // list being crushed. Fully open, none of the clipping is there and the layout is the plain
+    // weighted one it always was.
+    val open by androidx.compose.animation.core.animateFloatAsState(
+        if (railOpen) 1f else 0f,
+        androidx.compose.animation.core.spring(
+            dampingRatio = 1f,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+        ),
+        label = "railTray",
+    )
+    var whole by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val share = 1f - if (sideBySide) DAY_SHARE_WIDE else DAY_SHARE_STACKED
+    // Weights must be positive; a hair above zero is the same as none.
+    val railWeight = (share * open).coerceAtLeast(0.0001f)
+    val showsRail = open > 0.001f
 
     if (sideBySide) {
-        Row(modifier) {
-            timeline(Modifier.weight(if (railOpen) DAY_SHARE_WIDE else 1f))
-            if (railOpen) {
-                rail(
-                    Modifier
-                        .weight(1f - DAY_SHARE_WIDE)
-                        .padding(start = 8.dp)
-                        .background(y.cardBg, RoundedCornerShape(topStart = tray, bottomStart = tray))
-                        .padding(start = 10.dp, end = 10.dp, top = 14.dp),
-                )
+        Row(modifier.onSizeChanged { whole = it }) {
+            timeline(Modifier.weight(1f - share * open))
+            if (showsRail) {
+                val trayStyle = Modifier
+                    .padding(start = 8.dp)
+                    .background(y.cardBg, RoundedCornerShape(topStart = tray, bottomStart = tray))
+                    .padding(start = 10.dp, end = 10.dp, top = 14.dp)
+                // One wrapper whether moving or still, so the rail is never re-created (and its
+                // scroll lost) at the moment the tray comes to rest.
+                androidx.compose.foundation.layout.Box(
+                    Modifier.weight(railWeight).fillMaxHeight().clipToBounds()
+                        .graphicsLayer { alpha = (open * 1.5f).coerceAtMost(1f) },
+                ) {
+                    rail(
+                        if (open >= 1f || whole.width == 0) Modifier.fillMaxSize().then(trayStyle)
+                        else Modifier
+                            .wrapContentWidth(Alignment.Start, unbounded = true)
+                            .width(with(density) { (whole.width * share).toDp() })
+                            .fillMaxHeight()
+                            .then(trayStyle),
+                    )
+                }
             }
         }
     } else {
-        Column(modifier) {
-            timeline(Modifier.weight(if (railOpen) DAY_SHARE_STACKED else 1f))
-            if (railOpen) {
-                rail(
-                    Modifier
-                        .weight(1f - DAY_SHARE_STACKED)
-                        .padding(top = 4.dp)
-                        .background(y.cardBg, RoundedCornerShape(topStart = tray, topEnd = tray))
-                        .padding(start = 10.dp, end = 10.dp, top = 14.dp),
-                )
+        Column(modifier.onSizeChanged { whole = it }) {
+            timeline(Modifier.weight(1f - share * open))
+            if (showsRail) {
+                val trayStyle = Modifier
+                    .padding(top = 4.dp)
+                    .background(y.cardBg, RoundedCornerShape(topStart = tray, topEnd = tray))
+                    .padding(start = 10.dp, end = 10.dp, top = 14.dp)
+                // One wrapper whether moving or still, so the rail is never re-created (and its
+                // scroll lost) at the moment the tray comes to rest.
+                androidx.compose.foundation.layout.Box(
+                    Modifier.weight(railWeight).fillMaxWidth().clipToBounds()
+                        .graphicsLayer { alpha = (open * 1.5f).coerceAtMost(1f) },
+                ) {
+                    rail(
+                        if (open >= 1f || whole.height == 0) Modifier.fillMaxSize().then(trayStyle)
+                        else Modifier
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
+                            .height(with(density) { (whole.height * share).toDp() })
+                            .fillMaxWidth()
+                            .then(trayStyle),
+                    )
+                }
             }
         }
     }

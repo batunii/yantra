@@ -132,7 +132,7 @@ object SearchText {
 
     /**
      * [raw] as the app shows it where it cannot style anything: links collapsed to what they say,
-     * emphasis markers gone.
+     * emphasis, highlight and underline markers gone.
      *
      * The same reduction `inlinePlain` performs for a widget or a notification, written here
      * against the format's own parsers because the data layer does not import the UI. [title]
@@ -142,7 +142,10 @@ object SearchText {
     fun shown(raw: String, title: (String) -> String? = { null }): String {
         var text = raw
         if (text.contains(Links.OPEN)) text = Links.plain(text, title)
-        if (text.indexOf('*') >= 0 || text.indexOf('`') >= 0) text = Markdown.plain(text)
+        // `=` and `<` for highlight and underline: `<u>` cut into words would index a stray "u".
+        if (text.indexOf('*') >= 0 || text.indexOf('`') >= 0 || text.indexOf("==") >= 0 || text.indexOf("<u>") >= 0) {
+            text = Markdown.plain(text)
+        }
         return text
     }
 

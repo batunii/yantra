@@ -1,5 +1,14 @@
 package ie.shoonya.yantra.ui.smart
 
+import ie.shoonya.yantra.ui.components.TopBar
+import ie.shoonya.yantra.ui.components.NodeActionsMenu
+import ie.shoonya.yantra.ui.components.RenameDialog
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import ie.shoonya.yantra.ui.theme.label
+import ie.shoonya.yantra.ui.components.YantraIcons
+import ie.shoonya.yantra.ui.components.YantraMenu
+import ie.shoonya.yantra.ui.components.YantraMenuItem
+import ie.shoonya.yantra.ui.components.sharedTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,8 +51,6 @@ import ie.shoonya.yantra.ui.components.PAGE_MARGIN
 import ie.shoonya.yantra.ui.components.arrives
 import ie.shoonya.yantra.ui.components.ScreenTitle
 import ie.shoonya.yantra.ui.components.PullToSync
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import ie.shoonya.yantra.ui.components.TextFieldDialog
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.ComposedEmpty
@@ -87,7 +94,6 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val chips by vm.chips.collectAsStateWithLifecycle()
     val origins by vm.origins.collectAsStateWithLifecycle()
-    val addedBy by vm.addedBy.collectAsStateWithLifecycle()
     val rowContext by vm.rowContext.collectAsStateWithLifecycle()
     val pomoCounts by vm.pomoCounts.collectAsStateWithLifecycle()
     val childCounts by vm.childCounts.collectAsStateWithLifecycle()
@@ -117,17 +123,13 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
             Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp)
-                .padding(top = 6.dp, bottom = 12.dp),
+                .padding(bottom = 12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NavCircle(
-                    mark = YantraMark.Back,
-                    contentDescription = "Back",
-                    onClick = { nav.popBackStack() },
-                    iconSize = 20.dp,
-                )
-                Spacer(Modifier.weight(1f))
+            // The one top bar: back, the pulse, and the view's one key.
+            TopBar(
+                onBack = { nav.popBackStack() },
+                showTitle = false,
+                actions = {
                 // This button existed and did nothing. A smart view is defined entirely by its
                 // rule, so the rule is what its menu has to reach — otherwise the only way to
                 // change a view is to delete it and build another one from scratch.
@@ -136,25 +138,18 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                         mark = YantraMark.More,
                         contentDescription = "Options",
                         onClick = { menu = true },
-                        iconSize = 18.dp,
                     )
-                    DropdownMenu(
-                        expanded = menu,
-                        onDismissRequest = { menu = false },
-                        containerColor = y.cardBg,
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Edit rules", color = y.textPrimary) },
-                            onClick = { menu = false; editingRule = true },
-                        )
+                    NodeActionsMenu(
+                        expanded = menu, onDismiss = { menu = false },
                         // Today's name is fixed — see SystemKey.isProtected.
-                        if (!ie.shoonya.yantra.data.db.SystemKey.isProtected(node?.systemKey)) DropdownMenuItem(
-                            text = { Text("Rename", color = y.textPrimary) },
-                            onClick = { menu = false; renaming = true },
-                        )
-                    }
+                        onRename = { renaming = true }.takeUnless { ie.shoonya.yantra.data.db.SystemKey.isProtected(node?.systemKey) },
+                        onDelete = null,
+                        leading = { YantraMenuItem(text = "Edit rules", onClick = { menu = false; editingRule = true }) },
+                    )
                 }
-            }
+                },
+            ) {}
+            Column(Modifier.padding(horizontal = 12.dp)) {
             // The star moves up into an eyebrow: it says what kind of page this is, which is
             // context, not part of the title.
             Row(
@@ -167,8 +162,10 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
             ) {
                 // The view's own icon where it has been given one; Today and Inbox keep the mark.
                 val own = node?.icon?.takeIf { node?.systemKey == null }
-                if (own != null) Text(own, fontSize = 17.sp) else
-                YantraIcon(YantraMark.SmartList, tint = y.accent, contentDescription = null)
+                // At a row's size, and the mark in the quiet ink: what kind of page this is is
+                // context, not the person's effort (design-system C8, C18, C22).
+                if (own != null) Text(own, fontSize = YantraType.row) else
+                YantraIcon(YantraMark.SmartList, size = YantraIcons.Small, tint = y.textMuted, contentDescription = null)
                 Spacer(Modifier.width(7.dp))
                 // The rule in a few words, where "SMART VIEW" used to say only what kind of page
                 // this is — the mark beside it already says that. The whole rule is on the rules
@@ -183,10 +180,16 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                 )
             }
             ScreenTitle(
-                node?.title.orEmpty(),
+                // The row's words until the view itself is read, so the travelling name lands.
+                node?.title ?: ie.shoonya.yantra.ui.components.TitleHints.of(
+                    ie.shoonya.yantra.ui.components.titleKey(nodeId),
+                ).orEmpty(),
                 // The page margin, less the header's own inset: the name starts where the rows do.
-                modifier = Modifier.padding(start = PAGE_MARGIN - 12.dp, end = PAGE_MARGIN - 12.dp, top = 14.dp),
+                modifier = Modifier.padding(start = PAGE_MARGIN - 12.dp, end = PAGE_MARGIN - 12.dp, top = 14.dp)
+                    // Where the view's row on Home grows into — see sharedTitle.
+                    .sharedTitle(ie.shoonya.yantra.ui.components.titleKey(nodeId)),
             )
+            }
         }
         // The SAME row a list page draws. Not a look-alike: this screen used to carry its own
         // read-only copy, which is how tap-to-edit ended up working on Inbox and not here. A task
@@ -242,7 +245,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
             // alone is how this surface and the list widget each grew their own answer.
             val spineInk = ie.shoonya.yantra.ui.components
                 .spineHue(rowContext.grammar, origins[task.id])
-                ?.let { Color(ie.shoonya.yantra.data.label.LabelPalette.display(it, y.isDark)) }
+                ?.let { y.label(it) }
             ListGroupRow(started = task.inProgress) {
                 // A row here cannot be typed into, so a link in a title is collapsed and tappable —
                 // and tapping it goes where it points rather than opening the task it sits on.
@@ -269,7 +272,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                         onSplit = { _, _ -> },
                         onMergeBack = {},
                         chips = chips[task.id].orEmpty(),
-                        childCount = childCounts[task.id] ?: 0,
+                        childCount = childCounts[task.id]?.first ?: 0,
                         ordinal = 0,
                         pomoCount = pomoCounts[task.id] ?: 0,
                         origin = origins[task.id],
@@ -284,7 +287,7 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                         // A smart list is a list: the row opens the task, it does not become a
                         // text field. Typing happens on the task's own page.
                         editable = false,
-                        addedBy = addedBy[task.id],
+                        hasInside = childCounts[task.id]?.second == true,
                     )
                 }
                 }
@@ -331,6 +334,8 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                 // it.
                 if (sections.done.isNotEmpty()) {
                     item(key = "done-header") {
+                        // The list's padding plus ROW_INSET is the page margin, where a list page
+                        // puts this header too.
                         Box(Modifier.padding(horizontal = ROW_INSET)) {
                             DoneSectionHeader(
                                 count = sections.done.size,
@@ -409,13 +414,10 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
     }
 
     if (renaming) {
-        TextFieldDialog(
-            title = "Rename view",
-            confirmLabel = "Save",
-            placeholder = "Name",
+        RenameDialog(
             initial = node?.title.orEmpty(),
             onDismiss = { renaming = false },
-            onConfirm = { vm.renameList(it); renaming = false },
+            onRename = { vm.renameList(it); renaming = false },
         )
     }
 }
@@ -435,10 +437,10 @@ private fun AbsentWorkspaces(names: List<String>) {
         names.joinToString(" "),
         fontSize = YantraType.section,
         color = y.textSecondary,
+        // A sentence on the page, not a box under it (design-system C8).
+        lineHeight = 18.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .background(y.neutralChipBg, RoundedCornerShape(YantraRadius.control))
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(bottom = YantraSpace.m),
     )
 }

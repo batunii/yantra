@@ -23,13 +23,16 @@ Two layers of test hold that line:
   The unit suite pins the behaviour this port was *written* to have; this pins the behaviour it must
   actually have. It currently passes on all 17 pages of a real two-workspace install.
 
-## Why there is a server at all
+## Signing in: pairing with the phone
 
-There is exactly one thing a browser cannot do, and it decides the architecture: `api.github.com`
-sends `access-control-allow-origin: *`, so a browser can read and write repositories directly with a
-token — but `github.com/login/oauth/access_token` refuses CORS entirely, so a browser can never
-*obtain* one. The sign-in button therefore needs a server-side token exchange; everything after it
-is static.
+A browser can read and write repositories directly (`api.github.com` sends
+`access-control-allow-origin: *`), but it cannot *sign in*: GitHub's device-flow and token endpoints
+send no CORS headers. The small Cloudflare Worker in `../relay/` forwards exactly those two requests,
+and also carries the sealed pairing parcel from the phone. The first screen (`src/ui/Pair.tsx`) shows
+a QR code; the phone scans it (Settings → Pair a laptop), sends the workspace list sealed to this
+tab's key, and the person approves this laptop's own GitHub code. The design, the security notes and
+the deploy steps are in `../docs/laptop-strategy.md`. A pasted fine-grained token still works, under
+"Other ways to sign in".
 
 ## What works so far
 
@@ -62,7 +65,11 @@ and every structural change re-clamps the run so the first line sits flush left 
 than one step deeper than the one above it. That is `WorkspaceWriter.normalizeIndents`, and skipping
 it is how dragging a block to the top leaves an indent with nothing to be indented under.
 
-Not here yet: ink, images, the focus ledger, and the sign-in button.
+A write the phone beat to GitHub is no longer refused: the current file is fetched and merged with
+Android's own `mergePage` rules (`src/sync/merge.ts`), and the result written on top.
+
+Not here yet: an offline working copy, multi-file commits, ink, images and the focus ledger — see
+"What is left" in `../docs/laptop-strategy.md`.
 
 ## Running it
 
@@ -70,6 +77,9 @@ Not here yet: ink, images, the focus ledger, and the sign-in button.
     npm test              # the format, filter and workspace suites
     npm run dev           # then open /?demo to look around without a token
     npm run test:ui       # drag and keyboard, in a real browser, against /?demo
+
+    (cd ../relay && npx wrangler dev --env dev)   # the relay, for pairing and sign-in
+    npx vite-node scripts/pair-e2e.ts             # pairing end to end, the script playing the phone
 
 `?demo` opens a synthetic workspace — no token, no network — which is also how the UI is tested. A
 list is deep-linkable as `#<page-id>`.

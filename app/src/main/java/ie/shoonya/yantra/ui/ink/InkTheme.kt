@@ -67,6 +67,18 @@ object InkTheme {
     // stable, so drawing order is preserved within each layer.
     private fun layerKey(stroke: Stroke): Int = if (StrokeCodec.isHighlighter(stroke)) 0 else 1
 
+    /**
+     * Makes (and remembers) a stroke's recoloured copy for both papers, so that the screen's later
+     * [displayItems] is only lookups. Called off the main thread where strokes are decoded: building
+     * every copy in composition, the frame the editor opened on a page of graphite strokes in dark
+     * mode, was a JNI stroke construction per stroke on the main thread. Each stroke only ever has a
+     * copy for the paper its ink does not suit, so asking for both makes no more copies than one.
+     */
+    fun warm(stroke: Stroke) {
+        remap(stroke, dark = true)
+        remap(stroke, dark = false)
+    }
+
     fun displayStrokes(strokes: List<Stroke>, dark: Boolean): List<Stroke> =
         strokes.sortedBy { layerKey(it) }.map { remap(it, dark) }
 

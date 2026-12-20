@@ -1,6 +1,12 @@
 package ie.shoonya.yantra.ui.calendar
 
+import ie.shoonya.yantra.ui.components.partsUnder
+import ie.shoonya.yantra.ui.components.TodayKey
+import ie.shoonya.yantra.ui.format.Clock
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
 import ie.shoonya.yantra.ui.components.risesIn
+import ie.shoonya.yantra.ui.components.arrives
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,9 +98,6 @@ import androidx.compose.ui.input.pointer.positionChange
  * The full month name wrapped to three lines once the M/W/D switcher joined the bar — a phone is
  * only so wide, and the heading is the part that can give without anything being lost.
  */
-private val MONTH_LABEL = DateTimeFormatter.ofPattern("MMM yyyy")
-private val DAY_HEADING = DateTimeFormatter.ofPattern("EEE d MMM")
-private val WEEK_END = DateTimeFormatter.ofPattern("d MMM")
 
 /**
  * What is on screen, said out loud.
@@ -102,7 +105,7 @@ private val WEEK_END = DateTimeFormatter.ofPattern("d MMM")
  * The month name alone was fine while a month was all there was; in the day view it left nothing on
  * screen saying *which* day you were looking at, which is the one thing a day view has to answer.
  */
-private fun heading(
+internal fun heading(
     mode: CalendarMode,
     month: java.time.YearMonth,
     selected: LocalDate,
@@ -112,15 +115,13 @@ private fun heading(
     // The month is the screen's large word, and the year rides beside it: you know the year.
     CalendarMode.MONTH -> month.month.getDisplayName(TextStyle.FULL, locale) to month.year.toString()
     // Named the way Home names a day — Today, Tomorrow, Saturday — with its date after it.
-    CalendarMode.DAY -> dayName(selected, LocalDate.now(), locale) to selected.format(DAY_HEADING)
+    CalendarMode.DAY -> Dates.dayName(selected, LocalDate.now(), locale) to Dates.withWeekday(selected, locale)
     CalendarMode.WEEK -> {
-        val span = TimelineLayout.span(selected, days)
-        "${span.first().dayOfMonth} – ${span.last().format(WEEK_END)}" to null
+        // Dates.weekSpan names both months across a month's end: "28 Dec – 3 Jan", not "28 – 3 Jan".
+        Dates.weekSpan(TimelineLayout.span(selected, days), locale) to null
     }
 }
 
-private val DAY_LABEL = DateTimeFormatter.ofPattern("EEEE d MMMM")
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * How wide the calendar gets before it stops growing.
@@ -173,10 +174,17 @@ fun CalendarScreen(
     val month by vm.month.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val days by vm.days.collectAsStateWithLifecycle()
-    val allItems by vm.selectedItems.collectAsStateWithLifecycle()
+    // Null until the days are read: the day pane says nothing until it knows. Read straight from
+    // the map on the day selected, not through a second flow, so a tapped day and its rows change
+    // in the same frame — the pane fades through on a new day, and a lag would have it fade in on
+    // the old day's rows first.
+    val daysRead by vm.daysRead.collectAsStateWithLifecycle()
+    val allItems = daysRead?.let { it[selected].orEmpty() }
     // A task with time set aside for it today is listed once, as that time: the day pane showed
     // "20:30 things don't stay in place, until 21:30" and then "due things don't stay in place".
-    val items = remember(allItems) { withoutSatTasks(allItems) }
+    val items = remember(allItems) { withoutSatTasks(allItems.orEmpty()) }
+    val itemsLoaded = allItems != null
+    val itemsSettled = ie.shoonya.yantra.ui.components.rememberSettled(itemsLoaded)
     val mode by vm.mode.collectAsStateWithLifecycle()
     val y = Yantra.colors
 
@@ -192,7 +200,8 @@ fun CalendarScreen(
     var marked by remember { mutableStateOf<ClosedRange<java.time.LocalDateTime>?>(null) }
     val scope = rememberCoroutineScope()
 
-    val rail by vm.rail.collectAsStateWithLifecycle()
+    val railLoad by vm.railReady.collectAsStateWithLifecycle()
+    val rail = railLoad.orEmpty()
     val shelf by vm.shelf.collectAsStateWithLifecycle()
     val armed by vm.armed.collectAsStateWithLifecycle()
     // Open, on every screen. The rail is what the day view is *for* — a calendar can only draw what
@@ -232,7 +241,12 @@ fun CalendarScreen(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalHourHeight provides hourHeight) {
+    // Each task's row line for the rail, from the shared feed — looked up, never queried, per row.
+    val rowMeta by vm.weekMeta.collectAsStateWithLifecycle()
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalHourHeight provides hourHeight,
+        ie.shoonya.yantra.ui.components.LocalRowMeta provides rowMeta,
+    ) {
     Column(
         Modifier
             .fillMaxSize()
@@ -292,9 +306,16 @@ fun CalendarScreen(
             collapsed = mode != CalendarMode.MONTH,
         ) {
             // The same key, in the same place, as Home's: there when you are somewhere else.
-            if (!showsToday) {
-                WordKey("Today", onClick = { vm.today() }, ink = y.accentText, ground = y.accentFill)
-                Spacer(Modifier.width(4.dp))
+            // It comes and goes with a fade rather than in a frame, as you page away from today and back.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !showsToday,
+                enter = ie.shoonya.yantra.ui.components.appearIn + androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End),
+                exit = ie.shoonya.yantra.ui.components.appearOut + androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End),
+            ) {
+                Row {
+                    TodayKey(onClick = { vm.today() })
+                    Spacer(Modifier.width(4.dp))
+                }
             }
         }
 
@@ -374,111 +395,142 @@ fun CalendarScreen(
         // in two places — under the grid on a phone, beside it on a tablet — and the two must be
         // the same list rather than two lists that drift.
         val dayPane: @Composable (Modifier) -> Unit = { paneModifier ->
-            Column(paneModifier) {
+            // Another day is another page of the same diary: what was on the old one goes, then
+            // the new day comes up. Keyed by the day alone, so a row added or taken off the day
+            // you are on moves on its own instead of fading the whole pane.
+            androidx.compose.animation.AnimatedContent(
+                targetState = DayPaneView(selected, items, itemsLoaded),
+                contentKey = { it.day },
+                transitionSpec = { ie.shoonya.yantra.ui.components.swapThrough(rise = 14, sizeAnimated = false) },
+                modifier = paneModifier,
+                label = "dayPane",
+            ) { pane ->
+            Column(Modifier.fillMaxSize()) {
                 // The day you picked, headed the way Home heads a day: its name large, today
                 // highlighted, the date and how much is on it at the far edge.
                 val now = LocalDate.now()
                 Heading(
-                    text = dayName(selected, now),
+                    text = Dates.dayName(pane.day, now),
                     note = listOfNotNull(
-                        dayDate(selected, now),
-                        items.size.takeIf { it > 0 }?.let { "$it on it" },
+                        Dates.besideName(pane.day, now),
+                        pane.items.size.takeIf { it > 0 }?.let { "$it on it" },
                     ).joinToString(" · "),
                     large = true,
-                    highlighted = selected == now,
+                    highlighted = pane.day == now,
                     modifier = Modifier.padding(horizontal = PAGE_MARGIN),
                 )
-                if (items.isEmpty()) {
-                    Note("Nothing on this day.", Modifier.risesIn(selected).padding(horizontal = PAGE_MARGIN, vertical = 12.dp))
+                if (!pane.loaded) {
+                    // Not read yet: keep the room, say nothing.
+                } else if (pane.items.isEmpty()) {
+                    Note("Nothing on this day.", Modifier.padding(horizontal = PAGE_MARGIN, vertical = 12.dp))
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
                     ) {
-                        items(items, key = { it.nodeId + it.sortKey }) { item ->
-                            DayRow(item) { openItem(item, vm, scope, nav, context, { d -> vm.openLocally(d) { id -> nav.navigate(Routes.node(id)) } }) { t -> sheet = t } }
+                        items(pane.items, key = { it.nodeId + it.sortKey }) { item ->
+                            // The first reading is simply there; a row added, moved or gone
+                            // afterwards travels.
+                            DayRow(item, pane.day, arrives(fadeIn = itemsSettled)) { openItem(item, vm, scope, nav, context, { d -> vm.openLocally(d) { id -> nav.navigate(Routes.node(id)) } }) { t -> sheet = t } }
                         }
                     }
                 }
             }
+            }
         }
 
-        when (mode) {
-            // The month, and the day you tapped — stacked on a phone, side by side on a tablet.
-            //
-            // Capping the whole column was the wrong answer to a stretched grid. It left 460dp
-            // marooned in the middle of a thousand, with half the width of the screen holding
-            // nothing at all — and the day list, which *does* want room, squeezed into the same
-            // 460dp as the grid that cannot use any more. The cap belongs on the grid alone. Two
-            // panes is also the shape the day view already has: the thing you are reading, and
-            // what is on it.
-            CalendarMode.MONTH -> if (twoPaneMonth) {
-                Row(Modifier.fillMaxWidth().weight(1f)) {
-                    // The grid takes what a grid needs and no more; the day list takes the rest.
-                    // Weighting them evenly instead put the spare width *between* them — the grid
-                    // capped and centred in an over-wide pane, adrift from the month heading and
-                    // the page title that are hard against the left margin above it.
+        // Month and the hours are two different pictures, so changing between them fades through:
+        // the old one goes, the new one comes up. Day and the multi-day view are one planner at
+        // two spans and stay one piece — keyed so, so the hour scroll and the pager inside it are
+        // kept rather than rebuilt.
+        androidx.compose.animation.AnimatedContent(
+            targetState = mode,
+            contentKey = { it == CalendarMode.MONTH },
+            transitionSpec = { ie.shoonya.yantra.ui.components.swapThrough(rise = 24, sizeAnimated = false) },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            label = "calendarMode",
+        ) { shownMode ->
+        val shownTwoPane = shownMode == CalendarMode.MONTH && widthDp >= MONTH_TWO_PANE
+        Column(Modifier.fillMaxSize()) {
+            when (shownMode) {
+                // The month, and the day you tapped — stacked on a phone, side by side on a tablet.
+                //
+                // Capping the whole column was the wrong answer to a stretched grid. It left 460dp
+                // marooned in the middle of a thousand, with half the width of the screen holding
+                // nothing at all — and the day list, which *does* want room, squeezed into the same
+                // 460dp as the grid that cannot use any more. The cap belongs on the grid alone. Two
+                // panes is also the shape the day view already has: the thing you are reading, and
+                // what is on it.
+                CalendarMode.MONTH -> if (shownTwoPane) {
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        // The grid takes what a grid needs and no more; the day list takes the rest.
+                        // Weighting them evenly instead put the spare width *between* them — the grid
+                        // capped and centred in an over-wide pane, adrift from the month heading and
+                        // the page title that are hard against the left margin above it.
+                        MonthGrid(
+                            month = month,
+                            selected = selected,
+                            days = days,
+                            onSelect = vm::select,
+                            modifier = Modifier
+                                .width(CONTENT_MAX_WIDTH)
+                                .padding(horizontal = 12.dp),
+                        )
+                        // The same hairline the day view puts between the timeline and the rail: two
+                        // panes on one screen have to read as two surfaces.
+                        // Space between the two panes, and nothing drawn in it.
+                        Spacer(Modifier.width(YantraSpace.l))
+                        dayPane(Modifier.weight(1f).fillMaxHeight())
+                    }
+                } else MonthPager(
+                    month = month,
+                    onPage = vm::page,
+                ) { shown ->
                     MonthGrid(
-                        month = month,
+                        month = shown,
                         selected = selected,
                         days = days,
                         onSelect = vm::select,
-                        modifier = Modifier
-                            .width(CONTENT_MAX_WIDTH)
-                            .padding(horizontal = 12.dp),
+                        // Less than the page margin by a cell's own slack, so the first column's
+                        // numbers sit over the margin and not inside it.
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
-                    // The same hairline the day view puts between the timeline and the rail: two
-                    // panes on one screen have to read as two surfaces.
-                    // Space between the two panes, and nothing drawn in it.
-                    Spacer(Modifier.width(YantraSpace.l))
-                    dayPane(Modifier.weight(1f).fillMaxHeight())
                 }
-            } else MonthPager(
-                month = month,
-                onPage = vm::page,
-            ) { shown ->
-                MonthGrid(
-                    month = shown,
-                    selected = selected,
+                // One planner, two spans. The multi-day view used to be a picture — nothing on it
+                // could be dragged, stretched, tapped out or filled from the rail, which meant that to
+                // change anything about Tuesday you first had to go to Tuesday.
+                CalendarMode.WEEK, CalendarMode.DAY -> DayWithRail(
+                    span = if (shownMode == CalendarMode.DAY) listOf(selected) else TimelineLayout.span(selected, daysAcross),
+                    day = selected,
+                    items = items,
                     days = days,
-                    onSelect = vm::select,
-                    // Less than the page margin by a cell's own slack, so the first column's
-                    // numbers sit over the margin and not inside it.
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    shelves = rail,
+                    railLoaded = railLoad != null,
+                    shelf = shelf,
+                    armed = armed,
+                    railOpen = railOpen,
+                    sideBySide = widthDp >= TABLET_WIDTH,
+                    onShelf = vm::setShelf,
+                    onArm = vm::arm,
+                    onOpenTask = { nav.navigate(Routes.node(it)) },
+                    onOpen = { openItem(it, vm, scope, nav, context, { d -> vm.openLocally(d) { id -> nav.navigate(Routes.node(id)) } }) { t -> sheet = t } },
+                    onNewEvent = { onDay, at -> vm.select(onDay); sheet = EventSheetTarget(null, null, at) },
+                    onMark = { from, to -> vm.select(from.toLocalDate()); marked = from..to },
+                    onSit = vm::createSitting,
+                    onSpan = vm::spanTo,
+                    onSelectDay = vm::select,
+                    onHourHeight = { hourHeight = it },
+                    modifier = Modifier.weight(1f),
+                    onPage = vm::select,
                 )
             }
-            // One planner, two spans. The multi-day view used to be a picture — nothing on it
-            // could be dragged, stretched, tapped out or filled from the rail, which meant that to
-            // change anything about Tuesday you first had to go to Tuesday.
-            CalendarMode.WEEK, CalendarMode.DAY -> DayWithRail(
-                span = if (mode == CalendarMode.DAY) listOf(selected) else TimelineLayout.span(selected, daysAcross),
-                day = selected,
-                items = items,
-                days = days,
-                shelves = rail,
-                shelf = shelf,
-                armed = armed,
-                railOpen = railOpen,
-                sideBySide = widthDp >= TABLET_WIDTH,
-                onShelf = vm::setShelf,
-                onArm = vm::arm,
-                onOpenTask = { nav.navigate(Routes.node(it)) },
-                onOpen = { openItem(it, vm, scope, nav, context, { d -> vm.openLocally(d) { id -> nav.navigate(Routes.node(id)) } }) { t -> sheet = t } },
-                onNewEvent = { onDay, at -> vm.select(onDay); sheet = EventSheetTarget(null, null, at) },
-                onMark = { from, to -> vm.select(from.toLocalDate()); marked = from..to },
-                onSit = vm::createSitting,
-                onSpan = vm::spanTo,
-                onSelectDay = vm::select,
-                onHourHeight = { hourHeight = it },
-                modifier = Modifier.weight(1f),
-                onPage = vm::select,
-            )
-        }
 
-        // Stacked under the grid, on the screens where there is no room beside it.
-        if (mode == CalendarMode.MONTH && !twoPaneMonth) {
-            Spacer(Modifier.height(8.dp))
-            dayPane(Modifier.fillMaxSize())
+            // Stacked under the grid, on the screens where there is no room beside it.
+            if (shownMode == CalendarMode.MONTH && !shownTwoPane) {
+                Spacer(Modifier.height(8.dp))
+                dayPane(Modifier.fillMaxSize())
+            }
+        }
         }
         }
 
@@ -522,6 +574,7 @@ fun CalendarScreen(
     marked?.let { range ->
         PickForRange(
             shelves = rail,
+            shelvesLoaded = railLoad != null,
             shelf = shelf,
             onShelf = vm::setShelf,
             from = range.start,
@@ -542,7 +595,6 @@ fun CalendarScreen(
     }
 }
 
-private val MARKED_RANGE = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * Mark the time, then say what it is for — CALENDAR_PLAN.md §13B.
@@ -555,6 +607,7 @@ private val MARKED_RANGE = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 private fun PickForRange(
     shelves: Map<RailBucket, List<ie.shoonya.yantra.data.db.RailTask>>,
+    shelvesLoaded: Boolean,
     shelf: RailBucket,
     onShelf: (RailBucket) -> Unit,
     from: java.time.LocalDateTime,
@@ -564,54 +617,35 @@ private fun PickForRange(
     onDismiss: () -> Unit,
 ) {
     val y = Yantra.colors
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = y.page) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PAGE_MARGIN)
-                .navigationBarsPadding(),
-        ) {
-            Text(
-                "${from.format(MARKED_RANGE)}–${to.format(MARKED_RANGE)}",
-                fontFamily = YantraMono,
-                fontSize = YantraType.caption,
-                fontWeight = FontWeight.W700,
-                letterSpacing = 1.sp,
-                color = y.accent,
-            )
-            Text(
-                "What is this time for?",
-                fontSize = YantraType.sheetTitle,
-                fontWeight = FontWeight.W700,
-                color = y.textPrimary,
-                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-            )
-            // The same control as the rail, so the two ways in are two moods rather than two
-            // interfaces. Armed is null throughout: here a tap *is* the answer, so there is no
-            // intermediate state to hold and nothing to un-arm.
-            TaskRail(
-                shelves = shelves,
-                shelf = shelf,
-                armed = null,
-                onShelf = onShelf,
-                onArm = { it?.let(onTask) },
-                onOpen = { },
-                modifier = Modifier.weight(1f, fill = false).padding(bottom = 4.dp),
-            )
-            Spacer(Modifier.height(YantraSpace.m))
-            Text(
-                "Something else — make an event",
-                fontSize = YantraType.meta,
-                fontWeight = FontWeight.W600,
-                color = y.accent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onEvent)
-                    .padding(vertical = 16.dp),
-            )
-        }
+    // The app's own sheet (C13): one surface, one handle, one title size for every sheet.
+    ie.shoonya.yantra.ui.components.YantraSheet(onDismiss = onDismiss, title = "What is this time for?", spacing = YantraSpace.s) {
+        Text(
+            Clock.range(from.toLocalTime(), to.toLocalTime()),
+            style = YantraTextStyles.instrument,
+            color = y.textMuted,
+        )
+        // The same control as the rail, so the two ways in are two moods rather than two
+        // interfaces. Armed is null throughout: here a tap *is* the answer, so there is no
+        // intermediate state to hold and nothing to un-arm.
+        TaskRail(
+            shelves = shelves,
+            shelf = shelf,
+            loaded = shelvesLoaded,
+            day = from.toLocalDate(),
+            armed = null,
+            onShelf = onShelf,
+            onArm = { it?.let(onTask) },
+            onOpen = { },
+            shareTitles = false,
+            modifier = Modifier.weight(1f, fill = false).padding(bottom = YantraSpace.xs),
+        )
+        // A secondary act is a word, not an accent link.
+        ie.shoonya.yantra.ui.components.WordKey("Something else — make an event", onClick = onEvent)
     }
 }
+
+/** The day pane's content: the day, what is on it, and whether that has been read yet. */
+private data class DayPaneView(val day: LocalDate, val items: List<DayItem>, val loaded: Boolean)
 
 /** What the sheet is open on: an existing event, or nothing at all for a new one. */
 private data class EventSheetTarget(
@@ -707,7 +741,7 @@ private fun MonthGrid(
                 week.forEach { day ->
                     DayCell(
                         number = day.dayOfMonth,
-                        spoken = day.format(DAY_LABEL),
+                        spoken = Dates.long(day),
                         isToday = day == today,
                         faded = YearMonth.from(day) != month,
                         chosen = day == selected,
@@ -723,38 +757,81 @@ private fun MonthGrid(
 }
 
 @Composable
-private fun DayRow(item: DayItem, onOpen: () -> Unit) {
+private fun DayRow(item: DayItem, day: java.time.LocalDate, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val y = Yantra.colors
     val hour = when (item) {
-        is DayItem.Event -> if (item.allDay) "all day" else item.start.format(TIME)
-        is DayItem.Device -> if (item.allDay) "all day" else item.start.format(TIME)
-        is DayItem.Task -> if (item.hasTime) item.at.format(TIME) else "due"
+        is DayItem.Event -> if (item.allDay) "all day" else Clock.format(item.start.toLocalTime())
+        is DayItem.Device -> if (item.allDay) "all day" else Clock.format(item.start.toLocalTime())
+        is DayItem.Task -> if (item.hasTime) Clock.format(item.at.toLocalTime()) else "due"
     }
     val sub = when (item) {
         is DayItem.Event -> listOfNotNull(
             item.location,
-            if (!item.allDay && item.end != item.start) "until ${item.end.format(TIME)}" else null,
+            if (!item.allDay && item.end != item.start) "until ${Clock.format(item.end.toLocalTime())}" else null,
         ).joinToString(" · ")
         is DayItem.Device -> listOfNotNull("From your calendar", item.location).joinToString(" · ")
         is DayItem.Task -> ""
+    }
+    if (item is DayItem.Task) {
+        // A task is the task row every screen draws (TaskRowBody), with the hour in the glyph's
+        // place. Its line is read like the Week's: the day you are looking at goes unsaid, and a
+        // timed task's hour is already the slot. Events and device events keep the Line below —
+        // they are not tasks, and do not pretend to be.
+        val entry = ie.shoonya.yantra.ui.components.LocalRowMeta.current[item.nodeId]
+        val meta = androidx.compose.runtime.remember(entry, day, item.done, item.hasTime) {
+            entry?.partsUnder(day, done = item.done, timing = item.hasTime).orEmpty()
+        }
+        Row(
+            modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .padding(horizontal = PAGE_MARGIN, vertical = 8.dp),
+        ) {
+            ie.shoonya.yantra.ui.components.TaskRowBody(
+                taskId = item.nodeId,
+                title = androidx.compose.ui.text.AnnotatedString(item.title),
+                style = androidx.compose.material3.LocalTextStyle.current.copy(
+                    fontSize = YantraType.row,
+                    fontWeight = FontWeight.W500,
+                    color = if (item.done) y.textDim else y.textPrimary,
+                ),
+                done = item.done,
+                meta = meta,
+                modifier = Modifier.weight(1f),
+                lead = {
+                    Text(
+                        hour,
+                        fontSize = YantraType.label,
+                        fontWeight = FontWeight.W600,
+                        color = y.textDim,
+                        maxLines = 1,
+                        modifier = Modifier.width(HOUR_COLUMN).alignByBaseline(),
+                    )
+                },
+            )
+        }
+        return
     }
     // A row like any other row in the app: the hour where a list has its glyph, the words, and
     // nothing round them. Each was a bordered card with the time in a monospaced face — a
     // timetable printed on tiles.
     Line(
         title = item.title,
+        modifier = modifier,
         note = sub.ifEmpty { null },
         struck = item is DayItem.Task && item.done,
         onClick = onOpen,
+        opens = (item as? DayItem.Task)?.nodeId,
         leadWidth = HOUR_COLUMN,
         lead = {
             Text(
                 hour,
                 fontSize = YantraType.label,
                 fontWeight = FontWeight.W600,
-                // An appointment is in the accent because it is the thing with a fixed place in
-                // the day; a task that is merely due on it is not.
-                color = if (item is DayItem.Event) y.accentText else y.textDim,
+                // An appointment's hour is in the full ink because it is the thing with a fixed
+                // place in the day; a task that is merely due on it is dim. Not the accent: that is
+                // the user's effort (DESIGN §2.1).
+                color = if (item is DayItem.Event) y.textPrimary else y.textDim,
                 maxLines = 1,
             )
         },
@@ -858,9 +935,13 @@ private fun MonthPager(
             if (kotlin.math.abs(pager.currentPage - want) <= 1) pager.animateScrollToPage(want) else pager.scrollToPage(want)
         }
     }
+    // The month on show now, not the one this effect started with (the day pager's bug, too):
+    // paging back to the first month looked like no change and the title stayed put.
+    val shownMonth by androidx.compose.runtime.rememberUpdatedState(month)
+    val pageTo by androidx.compose.runtime.rememberUpdatedState(onPage)
     LaunchedEffect(pager) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
-            if (monthOf(p) != month) onPage(monthOf(p))
+            if (monthOf(p) != shownMonth) pageTo(monthOf(p))
         }
     }
     androidx.compose.foundation.pager.HorizontalPager(

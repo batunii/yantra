@@ -30,14 +30,23 @@ export interface TreeEntry {
   size: number
 }
 
+/** A token, or a way to get the current one (renewed first if it is due). */
+export type TokenSource = string | (() => Promise<string | null>)
+
 export class GitHubClient {
-  constructor(private readonly token: string) {}
+  constructor(private readonly token: TokenSource) {}
 
   private async call(path: string, init?: RequestInit): Promise<Response> {
+    const token = typeof this.token === 'string' ? this.token : await this.token()
+    if (!token) throw new GitHubError(401, 'Signed out')
     const res = await fetch(API + path, {
       ...init,
+      // Never a cached answer. GitHub ETags every read and the browser cache will happily serve the
+      // previous body: a branch read just after a write then reports the old tip, which looks
+      // exactly like another device having moved it (CLAUDE.md §4, the iOS bug that cost a day).
+      cache: 'no-store',
       headers: {
-        Authorization: `Bearer ${this.token}`,
+        Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
@@ -93,6 +102,24 @@ export class GitHubClient {
     const j = await (await this.call(`/repos/${owner}/${repo}/git/blobs/${sha}`)).json()
     if (j.encoding !== 'base64') throw new GitHubError(200, `Unexpected blob encoding ${j.encoding}`)
     return decodeBase64(j.content)
+  }
+
+  /**
+   * A file as it is on the branch right now: its blob sha and text, or null if it does not exist.
+   * Used to fetch the "theirs" side when a write is refused.
+   */
+  async getFile(owner: string, repo: string, path: string, ref: string): Promise<{ sha: string; text: string } | null> {
+    try {
+      const res = await this.call(
+        `/repos/${owner}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`,
+      )
+      const j = await res.json()
+      if (j.type !== 'file' || j.encoding !== 'base64') return null
+      return { sha: j.sha, text: decodeBase64(j.content) }
+    } catch (e) {
+      if (e instanceof GitHubError && e.status === 404) return null
+      throw e
+    }
   }
 
   /**

@@ -1,5 +1,8 @@
 package ie.shoonya.yantra.ui.settings
 
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import ie.shoonya.yantra.ui.components.SwitchLine
+import ie.shoonya.yantra.ui.components.WordKey
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -133,14 +136,8 @@ fun DeviceCalendarSetting() {
                 },
             )
             Spacer(Modifier.height(2.dp))
-            Text(
-                "Take back the permission in Android settings  \u203a",
-                color = y.textMuted, fontSize = YantraType.caption,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(YantraRadius.block))
-                    .clickable { openAppSettings(context) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+            // A word you press, at a row's height (design-system C4, C15).
+            WordKey("Take back the permission in Android settings", onClick = { openAppSettings(context) })
         }
         return
     }
@@ -167,73 +164,42 @@ fun DeviceCalendarSetting() {
         Spacer(Modifier.height(10.dp))
         calendars.forEach { cal ->
             val on = cal.id in chosen
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(YantraRadius.control))
-                    // toggleable rather than clickable, so TalkBack hears a checkbox and its state.
-                    .toggleable(value = on, role = Role.Checkbox) {
-                        chosen = if (on) chosen - cal.id else chosen + cal.id
-                        choice.set(chosen)
-                    }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // A calendar is simply drawn or not: a switch at the end of a line, the same control as
+            // "All day" on the event sheet (design-system C4). The whole row toggles.
+            SwitchLine(
+                title = cal.name,
+                checked = on,
+                onCheckedChange = {
+                    chosen = if (on) chosen - cal.id else chosen + cal.id
+                    choice.set(chosen)
+                },
+                note = cal.account.takeIf { it.isNotBlank() && it != cal.name },
+                inset = 0.dp,
                 // The calendar's own colour, unmapped — it is how you recognise which one this is
                 // in the app it came from.
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(cal.color?.let { Color(it) } ?: y.textDim),
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        cal.name,
-                        color = if (on) y.textPrimary else y.textMuted,
-                        fontSize = YantraType.meta,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                lead = {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(cal.color?.let { Color(it) } ?: y.textDim),
                     )
-                    if (cal.account.isNotBlank() && cal.account != cal.name) {
-                        Text(
-                            cal.account,
-                            color = y.textMuted, fontSize = YantraType.caption,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(if (on) y.accent else Color.Transparent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (on) YantraIcon(YantraMark.Check, size = YantraIcons.Small, tint = y.onAccent, contentDescription = null)
-                    else Box(Modifier.size(16.dp).clip(CircleShape).background(y.tileBorder))
-                }
-            }
+                },
+            )
         }
 
-        Spacer(Modifier.height(6.dp))
-        Text(
+        Spacer(Modifier.height(YantraSpace.xs))
+        // Neutral, not amber: amber is medium priority on a task row, and disconnecting is
+        // reversible — "Connect again" is one tap away. A word you press (design-system C4).
+        WordKey(
             "Disconnect calendars",
-            // Neutral, not amber: amber is medium priority on a task row, and disconnecting is
-            // reversible — "Connect again" is one tap away.
-            color = y.textSecondary, fontSize = YantraType.meta, fontWeight = FontWeight.W600,
-            modifier = Modifier
-                .clip(RoundedCornerShape(YantraRadius.key))
-                .clickable {
-                    // An explicit empty choice, which is why `set` and not `clear`: clear means
-                    // "ask the owning app again", and would switch the overlay straight back on.
-                    choice.set(emptySet())
-                    chosen = emptySet()
-                    disconnected = true
-                }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+            onClick = {
+                // An explicit empty choice, which is why `set` and not `clear`: clear means
+                // "ask the owning app again", and would switch the overlay straight back on.
+                choice.set(emptySet())
+                chosen = emptySet()
+                disconnected = true
+            },
         )
     }
 }
@@ -252,12 +218,12 @@ private fun openAppSettings(context: android.content.Context) {
 
 @Composable
 private fun SettingCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    val y = Yantra.colors
+    // On the page, not on a card: the one carded section on Settings is now a group like the
+    // others (design-system C4).
     Column(
         Modifier
             .fillMaxWidth()
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(vertical = YantraSpace.xs),
         verticalArrangement = Arrangement.Top,
         content = content,
     )

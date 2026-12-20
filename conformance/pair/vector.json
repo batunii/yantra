@@ -1,0 +1,15 @@
+{
+    "comment": "Pairing crypto vector. TEST KEY ONLY — generated for this fixture, never used anywhere real. The envelope is written by the Kotlin side (PairCryptoTest with YANTRA_WRITE_FIXTURES=1) and opened by web/src/pair/crypto.test.ts.",
+    "sid": "lK2e-XzInWXTWn7rlZiC1Q",
+    "laptopPrivateJwk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "z8hMR6toh1lbiaU3vo2DqTg9MivTss2Hv1NcOZchcXI",
+        "y": "bEalw5T16qz2vJX52tDTYwCT-3Ra8YuOonKgKdHnd7Y",
+        "d": "VQWuRH2v0ZEyycCYX7U-sOsctdDBdP0LA7PrjgM9JRA"
+    },
+    "laptopPublic": "BM_ITEeraIdZW4mlN76Ng6k4PTIr07LNh79TXDmXIXFybEalw5T16qz2vJX52tDTYwCT-3Ra8YuOonKgKdHnd7Y",
+    "code": "495 745",
+    "plaintext": "{\"v\":1,\"ack\":\"WDJB-MJHT\",\"login\":\"octocat\",\"method\":\"Full\",\"device\":\"Test phone\",\"workspaces\":[{\"name\":\"Personal\",\"slug\":\"octocat/yantra-tasks\",\"branch\":\"yantra-tasks\",\"color\":\"Moss\"},{\"name\":\"Työ — ünïcode\",\"slug\":\"octo-org/plans\",\"branch\":\"yantra-tasks\"}],\"settings\":{\"theme\":\"DARK\",\"accent\":\"RANI\"}}",
+    "envelope": "{\"v\":1,\"epk\":\"BJzPdVXLl8HBOzBQeJBFLcpBxgY3U1WH5NNoCDUqyvP8ujooxvuJa-Lui0_1-dg1Hpqki9yltYiVGT8W3NA8tf0\",\"n\":\"WQ-KveXdNC9PnZa0\",\"ct\":\"itu2h37CViZc8EqUQEo6aHFJ07nXQO5J5rSZ8mbdB4L-I9-9PHUlpvU-PDT4JNqmATVFbxKAsByYKxpC2apcdTwZuK_gafg9fWQ5WPhFOqxqEQVGUNnOkI6cji1XGRCbsPXuu3UYWkM9hnw89ugTGQLaWKM1H6G0Iw-vDCnIGICB94p5rQ0RWMXpaF1bXFIUHlcW2RiC4-I1zCMq5fIc77PxrYjzhao3Qf-h78VRQ4TzustE7wh_xgjELmeQlojfMBMZfGj1_vAQ86gZXr0zbYiuKBizcnvBvIqOw5qEBgEgFsHBVkCOHLK02IeEyOgLMFSGUuzIU7Y0zzgj93GuMM4QYigt4KeY8MkqR0Ezo2eWrHJ2kPF3gMDYMFp4oS6xA_v-n-JLxgk1M__pNi-UxjPHs4bEtxAziBIVzQtbfJ5Qcp4\"}"
+}

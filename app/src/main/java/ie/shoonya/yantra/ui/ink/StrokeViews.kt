@@ -1,6 +1,8 @@
 package ie.shoonya.yantra.ui.ink
 
 import android.content.Context
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.getValue
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.view.View
@@ -237,44 +239,80 @@ fun InkBands(
 ) {
     val dark = Yantra.colors.isDark
     val page = Yantra.colors.page
-    val display = remember(strokes, dark) { InkTheme.displayStrokes(strokes, dark) }
-    val layout = remember(display) { InkBandLayout.of(display) }
-    val renderer = remember { CanvasStrokeRenderer.create() }
+    // Geometry only, from the strokes as stored: recolouring does not move a stroke, so the bands
+    // fall in the same places either way, and the page can be laid out at its final height at once.
+    val layout = remember(strokes) { InkBandLayout.of(strokes) }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val scale = constraints.maxWidth / PAGE_WIDTH_DU
+        val widthPx = constraints.maxWidth
+        val scale = widthPx / PAGE_WIDTH_DU
         val full = with(density) { (layout.height * scale).toDp() }.coerceAtLeast(64.dp)
         val shown = if (collapsed) minOf(full, COLLAPSED_INK_HEIGHT) else full
         val clipped = shown < full
+        // How many bands the page shows; folded, the ones below the fold are never drawn.
+        val needed = run {
+            var above = 0.dp
+            var n = 0
+            for (band in layout.bands) {
+                if (above >= shown) break
+                above += with(density) { ((band.bottom - band.top) * scale).toDp() }
+                n++
+            }
+            n
+        }
+        // Each band is drawn ONCE, into a picture, OFF the main thread — then the page only ever
+        // copies pictures. Drawing the strokes in place cost the main thread 20–30 ms in the frame
+        // the page arrived (recolouring every stroke, then recording each one's mesh) and the
+        // render thread 9–12 ms on every frame after it while the page slid in: a 120 Hz frame has
+        // 8. A band that is not ready yet is empty space of its final height, and fades in.
+        val pictures = remember(strokes, dark, widthPx) {
+            androidx.compose.runtime.mutableStateMapOf<Int, androidx.compose.ui.graphics.ImageBitmap>()
+        }
+        androidx.compose.runtime.LaunchedEffect(strokes, dark, widthPx, needed) {
+            if (widthPx <= 0) return@LaunchedEffect
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val display = InkTheme.displayStrokes(strokes, dark)
+                val bands = InkBandLayout.of(display).bands
+                val renderer = CanvasStrokeRenderer.create()
+                for (index in 0 until minOf(needed, bands.size)) {
+                    if (pictures.containsKey(index)) continue
+                    kotlinx.coroutines.yield()
+                    val band = bands[index]
+                    val h = kotlin.math.ceil((band.bottom - band.top) * scale).toInt().coerceAtLeast(1)
+                    val bitmap = android.graphics.Bitmap.createBitmap(widthPx, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    val m = Matrix().apply {
+                        postTranslate(0f, -band.top)
+                        postScale(scale, scale)
+                    }
+                    canvas.concat(m)
+                    for (st in band.strokes) renderer.draw(canvas, st, m)
+                    bitmap.prepareToDraw()
+                    val picture = bitmap.asImageBitmap()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { pictures[index] = picture }
+                }
+            }
+        }
         androidx.compose.foundation.layout.Box(
             Modifier.fillMaxWidth().height(shown).clipToBounds(),
         ) {
             androidx.compose.foundation.layout.Column {
-                var above = 0.dp
-                for (band in layout.bands) {
-                    // Folded, the bands below the fold are not built at all.
-                    if (above >= shown) break
+                for (index in 0 until needed) {
+                    val band = layout.bands[index]
                     val h = with(density) { ((band.bottom - band.top) * scale).toDp() }
-                    above += h
+                    val picture = pictures[index]
+                    val alpha by androidx.compose.animation.core.animateFloatAsState(
+                        if (picture != null) 1f else 0f,
+                        androidx.compose.animation.core.tween(140),
+                        label = "inkBand",
+                    )
                     androidx.compose.foundation.Canvas(
                         Modifier
                             .fillMaxWidth()
                             .height(h)
-                            // Its own layer, clipped to itself: recorded once, moved not redrawn
-                            // while the page scrolls, and skipped entirely while off screen.
-                            .graphicsLayer { clip = true },
+                            .graphicsLayer { this.alpha = alpha },
                     ) {
-                        val m = Matrix().apply {
-                            postTranslate(0f, -band.top)
-                            postScale(scale, scale)
-                        }
-                        drawIntoCanvas { c ->
-                            val canvas = c.nativeCanvas
-                            canvas.save()
-                            canvas.concat(m)
-                            for (s in band.strokes) renderer.draw(canvas, s, m)
-                            canvas.restore()
-                        }
+                        if (picture != null) drawImage(picture)
                     }
                 }
             }

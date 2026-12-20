@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.settings
 
+import ie.shoonya.yantra.ui.components.SelectChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,38 +136,25 @@ internal fun AppearanceSection() {
     }
 }
 
-/** A row of equal segments where exactly one is on: the control for a choice with no order to it. */
+/**
+ * A choice with no order to it, exactly one on: a row of [SelectChip]s sharing the width. It was a
+ * track with a lighter segment in it — a box with boxes in it — and a chosen chip already says
+ * "this one" everywhere else in the app.
+ */
 @Composable
 private fun <T> Segmented(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
-    val y = Yantra.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(YantraRadius.card))
-            .background(y.tileWarm)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (label, value) ->
             val on = value == selected
-            Box(
-                Modifier
+            SelectChip(
+                label = label,
+                selected = on,
+                stretch = true,
+                onClick = { onSelect(value) },
+                modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(YantraRadius.key))
-                    .then(if (on) Modifier.background(y.page) else Modifier)
-                    .clickable { onSelect(value) }
                     .semantics { role = Role.RadioButton; this.selected = on },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    fontSize = YantraType.body,
-                    fontWeight = FontWeight.W700,
-                    color = if (on) y.textPrimary else y.textMuted,
-                    maxLines = 1,
-                )
-            }
+            )
         }
     }
 }
@@ -181,7 +169,9 @@ private fun IconChoice(
     modifier: Modifier = Modifier,
 ) {
     val y = Yantra.colors
-    val shape = RoundedCornerShape(YantraRadius.sheet)
+    // A preview tile holds a picture of something, so it is a surface (16), and the chosen one wears
+    // the one chosen-ring the system names for previews: the accent, two points (design-system C4).
+    val shape = RoundedCornerShape(YantraRadius.surface)
     Column(
         modifier
             .clip(shape)
@@ -196,7 +186,7 @@ private fun IconChoice(
     ) {
         AppIconMark(accent, style, Modifier.size(60.dp))
         Spacer(Modifier.height(10.dp))
-        Text(style.label, fontSize = YantraType.card, fontWeight = FontWeight.W800, color = y.textPrimary)
+        Text(style.label, fontSize = YantraType.card, fontWeight = FontWeight.W700, color = y.textPrimary)
         Text(
             if (style == IconStyle.DAY) "Colour tile" else "Black tile",
             fontSize = YantraType.meta,
@@ -217,7 +207,6 @@ private fun ColourChoice(
     Column(
         modifier
             .clip(RoundedCornerShape(YantraRadius.card))
-            .then(if (selected) Modifier.background(y.cardBg) else Modifier)
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { role = Role.RadioButton; this.selected = selected }
             .padding(top = 12.dp, bottom = 10.dp),
@@ -228,7 +217,7 @@ private fun ColourChoice(
             // ring around the colour rather than a darker edge on it.
             Modifier
                 .size(48.dp)
-                .then(if (selected) Modifier.border(2.dp, y.textPrimary, CircleShape) else Modifier)
+                .then(if (selected) Modifier.border(2.dp, y.accent, CircleShape) else Modifier)
                 .padding(4.dp)
                 .background(accent.tile, CircleShape),
         )
@@ -250,7 +239,7 @@ private fun Wall(accent: AccentColor, style: IconStyle, light: Boolean, modifier
     val ink = if (light) HomeScreenPreview.lightLabel else HomeScreenPreview.darkLabel
     Column(
         modifier
-            .clip(RoundedCornerShape(YantraRadius.sheet))
+            .clip(RoundedCornerShape(YantraRadius.surface))
             .background(Brush.linearGradient(ground))
             .semantics(mergeDescendants = true) {
                 contentDescription =

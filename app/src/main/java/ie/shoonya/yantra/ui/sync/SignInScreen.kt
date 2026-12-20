@@ -1,10 +1,14 @@
 package ie.shoonya.yantra.ui.sync
 
+import ie.shoonya.yantra.ui.components.TALL_LINE_HEIGHT
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
 import android.content.ClipData
+import androidx.compose.animation.AnimatedContent
+import ie.shoonya.yantra.ui.components.swapThrough
 import android.content.ClipboardManager
 import android.util.Log
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,11 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -63,8 +65,8 @@ import ie.shoonya.yantra.data.sync.RepoCheck
 import ie.shoonya.yantra.data.sync.RepoRef
 import ie.shoonya.yantra.ui.appContainer
 import ie.shoonya.yantra.ui.components.NavCircle
-import ie.shoonya.yantra.ui.components.rememberHeaderFold
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ie.shoonya.yantra.ui.components.rememberTitleScroll
+import ie.shoonya.yantra.ui.components.LargeTitle
 import ie.shoonya.yantra.ui.components.PageHeader
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.SelectChip
@@ -431,27 +433,37 @@ fun SignInScreen(nav: NavHostController) {
     }
 
     Column(Modifier.fillMaxSize().background(y.page).statusBarsPadding()) {
-        val fold = rememberHeaderFold()
-        PageHeader("GitHub", onBack = { nav.popBackStack() }, collapsed = fold.collapsed)
+        val scroll = rememberScrollState()
+        val titleScroll = rememberTitleScroll(scroll)
+        PageHeader("GitHub", onBack = { nav.popBackStack() }, collapsed = titleScroll.past, largeTitle = false)
 
         Column(
             Modifier
                 .fillMaxWidth()
-                .nestedScroll(fold.connection)
                 // Edge to edge, the window no longer shrinks for the keyboard. imePadding sits on the
                 // viewport, before the scroll, so a focused field's bring-into-view has somewhere to
                 // move it and the Connect button under it is not left behind the keys. The nav-bar
                 // inset goes inside, so the content still scrolls under the bar and only its end
                 // is lifted clear.
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(horizontal = PAGE_MARGIN)
-                .padding(top = 8.dp, bottom = 40.dp),
+                .padding(bottom = 40.dp),
         ) {
-            if (account != null) {
+            LargeTitle("GitHub", titleScroll, bottom = 28.dp)
+            // Signing in and signing out are the biggest change this screen has: the whole of it
+            // gives way, out and then in, rather than redrawing as a different screen in a frame.
+            AnimatedContent(
+                targetState = account,
+                contentKey = { it != null },
+                transitionSpec = { swapThrough(rise = 20) },
+                label = "signedIn",
+            ) { acct ->
+            Column(Modifier.fillMaxWidth()) {
+            if (acct != null) {
                 SignedIn(
-                    account = account!!,
+                    account = acct,
                     signIn = signIn,
                     localSlug = localSlug,
                     repoName = repoName,
@@ -592,8 +604,7 @@ fun SignInScreen(nav: NavHostController) {
                     onOpenNewRepo = { uri.openUri(GitHubAuth.newRepoUrl(repoName.trim())) },
                     dependents = dependents,
                 )
-                return@Column
-            }
+            } else {
 
             Text(
                 "Sync your tasks across devices, and share a list with people who can add to it.",
@@ -603,7 +614,16 @@ fun SignInScreen(nav: NavHostController) {
 
             if (GitHubAuth.configured) {
                 Spacer(Modifier.height(22.dp))
-                when (val s = stage) {
+                // The code arriving replaces the button: out, then in. Starting and failing are
+                // the same panel and change in place.
+                AnimatedContent(
+                    targetState = stage,
+                    contentKey = { it is Stage.Waiting },
+                    transitionSpec = { swapThrough(rise = 12) },
+                    label = "signInStage",
+                ) { s ->
+                Column(Modifier.fillMaxWidth()) {
+                when (s) {
                     is Stage.Waiting -> DeviceCodePanel(
                         code = s.code,
                         copied = copied,
@@ -676,7 +696,13 @@ fun SignInScreen(nav: NavHostController) {
                         // would be choosing for the user rather than sparing them.
                         if (GitHubAuth.offered().size > 1) {
                             Spacer(Modifier.height(14.dp))
-                            if (!choosing) {
+                            AnimatedContent(
+                                targetState = choosing,
+                                transitionSpec = { swapThrough(rise = 8) },
+                                label = "choosing",
+                            ) { open ->
+                            Column(Modifier.fillMaxWidth()) {
+                            if (!open) {
                                 Link("Yantra can see all your repositories — change that") {
                                     choosing = true
                                 }
@@ -698,14 +724,15 @@ fun SignInScreen(nav: NavHostController) {
                                     }
                                 }
                             }
+                            }
+                            }
                         }
-                        (s as? Stage.Failed)?.let {
-                            Spacer(Modifier.height(12.dp))
-                            Note(it.reason, bad = true)
-                        }
+                        FailedNote((s as? Stage.Failed)?.reason, top = 12.dp)
                         Spacer(Modifier.height(14.dp))
                         Link("New to GitHub? Create an account") { uri.openUri("https://github.com/signup") }
                     }
+                }
+                }
                 }
             } else {
                 // The client id is empty in this build. Saying so beats a button that fails at the
@@ -715,7 +742,13 @@ fun SignInScreen(nav: NavHostController) {
             }
 
             Spacer(Modifier.height(26.dp))
-            if (!pasting) {
+            AnimatedContent(
+                targetState = pasting,
+                transitionSpec = { swapThrough(rise = 8) },
+                label = "pasting",
+            ) { open ->
+            Column(Modifier.fillMaxWidth()) {
+            if (!open) {
                 Link("Use an access token instead") { pasting = true }
             } else {
                 SectionLabel("Access token")
@@ -753,14 +786,36 @@ fun SignInScreen(nav: NavHostController) {
                         }
                     },
                 )
-                (stage as? Stage.Failed)?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Note(it.reason, bad = true)
-                }
+                FailedNote((stage as? Stage.Failed)?.reason, top = 10.dp)
                 Spacer(Modifier.height(12.dp))
                 Link("Make a token on GitHub") {
                     uri.openUri("https://github.com/settings/personal-access-tokens/new")
                 }
+            }
+            }
+            }
+            }
+            }
+            }
+        }
+    }
+}
+
+/**
+ * Why the last attempt failed, opening beneath what was tried rather than appearing in a frame —
+ * and closing the same way when the next attempt begins. Keeps the last reason while it closes.
+ */
+@Composable
+private fun FailedNote(reason: String?, top: androidx.compose.ui.unit.Dp) {
+    AnimatedContent(
+        targetState = reason,
+        transitionSpec = { swapThrough() },
+        label = "failedNote",
+    ) { r ->
+        if (r != null) {
+            Column {
+                Spacer(Modifier.height(top))
+                Note(r, bad = true)
             }
         }
     }
@@ -806,14 +861,15 @@ internal fun SignedIn(
 
     SectionLabel("Signed in")
     Spacer(Modifier.height(10.dp))
+    // A line on the page, not a card (design-system C6). The tick is frame ink: being signed in is
+    // a state of the app, not the person's effort, which is what the accent is for.
     Row(
         Modifier
             .fillMaxWidth()
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .heightIn(min = TALL_LINE_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YantraIcon(YantraMark.Check, tint = y.accent)
+        YantraIcon(YantraMark.Check, tint = y.checkOutline)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(account, color = y.textPrimary, fontFamily = YantraText, fontWeight = FontWeight.W700, fontSize = YantraType.row)
@@ -1005,8 +1061,9 @@ private fun DeviceCodePanel(
     Box(
         Modifier
             .fillMaxWidth()
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.card))
+            // A code to copy: the raised surface, no outline (design-system C6).
+            .clip(RoundedCornerShape(YantraRadius.surface))
+            .background(y.tileWarm)
             .clickable(onClick = onCopy)
             .padding(vertical = 20.dp),
         contentAlignment = Alignment.Center,
@@ -1134,33 +1191,30 @@ private fun RepoHasTasksDialog(
     onCancel: () -> Unit,
 ) {
     val y = Yantra.colors
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("${ask.slug} already has tasks") },
-        text = {
-            Text(
-                if (ask.localTasks == 0) {
-                    "That repository already holds a Yantra list. There is nothing on this device " +
-                        "yet, so taking it costs nothing."
-                } else {
-                    "That repository already holds a Yantra list of its own. Using it replaces the " +
-                        "${ask.localTasks} ${if (ask.localTasks == 1) "task" else "tasks"} on this " +
-                        "device — keep both instead and it is added as a separate workspace."
-                },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onUseRepo) {
-                Text(
-                    "USE THE REPOSITORY",
-                    fontFamily = YantraMono,
-                    fontSize = YantraType.section,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = 1.4.sp,
-                    color = y.accent,
-                )
-            }
-        },
-        dismissButton = { TextButton(onClick = onKeepBoth) { Text("Keep both") } },
-    )
+    // The app's own dialog (design-system C6): its title size, its keys, no Material type. Keeping
+    // both is the safe reading, so it is the quiet word; using the repository is the act, and it is
+    // the quiet key when it would replace tasks — a destructive act is never coloured.
+    ie.shoonya.yantra.ui.components.YantraDialog(
+        onDismiss = onCancel,
+        title = "${ask.slug} already has tasks",
+        confirmLabel = "Use the repository",
+        onConfirm = onUseRepo,
+        dismissLabel = null,
+        destructive = ask.localTasks > 0,
+        extra = { ie.shoonya.yantra.ui.components.WordKey("Keep both", onClick = onKeepBoth) },
+    ) {
+        Text(
+            if (ask.localTasks == 0) {
+                "That repository already holds a Yantra list. There is nothing on this device " +
+                    "yet, so taking it costs nothing."
+            } else {
+                "That repository already holds a Yantra list of its own. Using it replaces the " +
+                    "${ask.localTasks} ${if (ask.localTasks == 1) "task" else "tasks"} on this " +
+                    "device — keep both instead and it is added as a separate workspace."
+            },
+            fontSize = YantraType.body,
+            lineHeight = 20.sp,
+            color = y.textSecondary,
+        )
+    }
 }

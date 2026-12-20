@@ -1,0 +1,44 @@
+# The Yantra relay: a pairing mailbox and a CORS shim for GitHub's sign-in endpoints.
+# See docs/laptop-strategy.md, "The relay", for what it does and what it deliberately never does.
+#
+# Deploys to https://yantra-relay.<your-subdomain>.workers.dev on Cloudflare's free plan.
+
+name = "yantra-relay"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+# Nothing here logs request bodies, and nothing should. Observability stays off so that a sign-in
+# token passing through the proxy is not kept in anybody's dashboard.
+[observability]
+enabled = false
+
+[vars]
+# The only browser origins allowed to call this. The phone is not a browser and sends no Origin.
+# Comma-separated, exact matches. http://localhost:5173 is `npm run dev` in web/.
+ALLOWED_ORIGINS = "https://batunii.github.io"
+
+[env.dev.vars]
+ALLOWED_ORIGINS = "https://batunii.github.io,http://localhost:5173,http://127.0.0.1:5173"
+
+# One Durable Object per pairing session (single read, then gone) and one per client IP (the rate
+# limit). SQLite-backed classes are the kind the free plan includes.
+[[durable_objects.bindings]]
+name = "SLOTS"
+class_name = "PairSlot"
+
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "RateLimit"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PairSlot", "RateLimit"]
+
+# `wrangler dev --env dev` needs the bindings repeated: environments do not inherit them.
+[[env.dev.durable_objects.bindings]]
+name = "SLOTS"
+class_name = "PairSlot"
+
+[[env.dev.durable_objects.bindings]]
+name = "LIMITS"
+class_name = "RateLimit"

@@ -8,6 +8,11 @@ because a rule without one gets broken the first time it is inconvenient. And **
 truth** — every value below is quoted from a named file, so anything ambiguous can be settled by
 reading it rather than by guessing.
 
+This file is the *why*. The *what* — every token's value and every component's anatomy, states and
+source — is [docs/design-system.md](docs/design-system.md), and every place a screen departs from it
+is listed for decision in [docs/design-system-conflicts.md](docs/design-system-conflicts.md). Debug
+and fast builds draw the whole system at Settings → Debug → Design system.
+
 ---
 
 ## 1. What the app is, in one paragraph
@@ -107,14 +112,20 @@ reason — never draw it in place on the screen that wanted it.
 | `PageHeader` | the top of every screen but Home: back, the name, actions; folds to one row on scroll | name via `ScreenTitle`; actions are `NavCircle` or `WordKey` |
 | `ScreenTitle` | the one large word: the screen's name | 32sp / 800 / −0.8, display face; optional `note` (a year, a count) beside it, dim |
 | `Heading` | a landmark under the name: a day, a week, a group worth a name | 24sp / 800 when `large`, else 15.5sp / 700; `highlighted` = the accent band behind it, meaning *now*; `note` at the far edge |
-| `SectionHead` | a small tracked label over a group, with the group's space above it | 11sp capitals, 28dp above (`YantraSpace.group`) |
+| `SectionHead` | a small tracked label over a group, with the group's space above it | 12sp capitals (`YantraType.section`), 28dp above (`YantraSpace.group`) |
 | `Line` | a row: lead, words, note, meta, trailing control | 48dp (56dp with a note), no fill, no rule; meta dim at the far edge |
 | `WordKey` | a secondary action that is a word: Today, Someday | 13.5sp / 600; a fill only when it is *on* |
 | `WordTabs` | a choice between a few views: Week/Lists, Month/3 days/Day | 15.5sp words, the chosen one full ink and heavier, no track |
 | `DayCell` | a date you can press, everywhere a date is pressed | today solid accent, chosen faint disc, landing accent wash, a dot if something is on it |
 | `Stat` | one of the two or three numbers a screen exists to show | 24sp / 800 figure, small label under |
 | `Note` | a sentence of explanation | 12.5sp, muted |
-| `YantraSheet` | a decision that needs room: a date, a person, an event | one fill (`cardBg`), 28dp top corners, a short handle, 19sp name |
+| `YantraSheet` | a decision that needs room: a date, a person, an event | one fill (`cardBg`), 24dp top corners (`YantraRadius.sheet`), a short handle, 19sp name (`SheetTitle`); content rises in; lifted over the keyboard; optional pinned `footer` |
+| `YantraDialog` | a question too small for a sheet: a name, a yes or no | `cardBg` at the surface corner (16dp), `SheetTitle`, `SheetActions` at the foot |
+| `SheetActions` | the foot of a sheet or dialog | the way out is a `WordKey`; the act is the one solid `YantraButton`. **A destructive act is its word on the raised surface (`ButtonTone.Quiet`), never crimson** — crimson is task rows only; "Clear" is a bare `WordKey` |
+| `YantraDatePicker` / `YantraTimePicker` | a day; an hour and minute | six weeks of `DayCell`, paged by arrow or swipe; two snapping wheels on a `tileWarm` band (AM/PM as `SelectChip`s on a 12-hour phone) |
+| `YantraMenu` | a short list dropping from what was pressed | `cardBg`, surface corner, shadow, no outline; `YantraMenuItem` rows at row size, chosen = the accent tick |
+| `YantraSwitch` / `SwitchLine` | something simply on or off | a key-shaped track: `tileWarm` off, accent wash on. **The rule:** on/off is a switch at the end of a line; a choice between named things, even two, is `SelectChip`s |
+| `Swatch` / `SwatchRow` | a colour to pick | chosen grows to fill its target and carries a tick; nothing drawn round it |
 | `YantraField`, `SelectChip`, `NeutralChip`, `YantraButton`, `AddKey`, `NavCircle` | taking a value; acting | a fill (`tileWarm`, or the accent's wash when on), never an outline |
 
 **Space** (`YantraSpace`): xs 4 · s 8 · m 12 · l 16 · page 22 · group 28 · part 48. A screen picks
@@ -127,8 +138,8 @@ workspace's own colour on its spine. Nothing else is coloured.
 
 | Where it stands | |
 |---|---|
-| built from the parts | the week Home; Home's lists; a list's page and a smart view; Settings; Archive; the calendar (title, month grid, agenda, view switch, task tray, timeline dates); every `PageHeader` screen's title; fields, chips and buttons |
-| not yet | Focus; Stats; Ink's panels; the smart-list builder; the property, assignee, due and event sheets (not yet on `YantraSheet`); sign-in; the widgets |
+| built from the parts | the week Home; the ink editor's chrome (§11); Home's lists; a list's page and a smart view; Settings; Archive; the calendar (title, month grid, agenda, view switch, task tray, timeline dates); every `PageHeader` screen's title; fields, chips and buttons; every sheet, dialog and menu (`ui/components/Sheets.kt`) |
+| not yet | Focus; Stats; the smart-list builder; sign-in; the widgets |
 
 ---
 
@@ -241,6 +252,7 @@ text at once:
 | Rani | `#C4166F` | `#FF70B4` | `#DE1F84` | `#FF5CA8` | 356° |
 | Cobalt (default) | `#2456E6` | `#86A8FF` | `#2456E6` | `#5B8CFF` | 265° |
 | Emerald | `#067A55` | `#3ED6A0` | `#0E9F6E` | `#3EDDA6` | 162° |
+| Firozi (`OCEAN`) | `#007A92` | `#00C5EA` | `#00829C` | `#00B7DA` | ≈210° |
 
 Three constraints every option satisfies, and any new one must (`AccentColorTest` asserts each):
 
@@ -263,7 +275,7 @@ Indigo to Cobalt, Orchid to Rani — and Coral, which has none, to the default.
 ### 4.5 Derived accent surfaces
 
 `accentFill` = accent @ 11% light / 18% dark · `accentBorder` = @ 45% · `accentChipBg` = @ 15%/20% ·
-`startedWash` = @ 9%/12% · `dueChipBg` = @ 14% · `onAccent` = white on light, the page on dark.
+`startedWash` = @ 11%/16% · `dueChipBg` = @ 14% · `onAccent` = white on light, the page on dark.
 
 `startedWash` is stronger than the 5% touch wash on an active block, because the touch wash is
 transient and this one is a claim the user made and can leave standing for days.
@@ -364,17 +376,20 @@ different typeface.
 
 ## 6. Shape and reach
 
-One radius per idea, and they are small:
+One law, two shapes, and two exceptions (`YantraRadius`):
 
 | | Radius |
 |---|---|
-| Button (all tones) | 13 dp |
-| Chip — small / medium | 8 / 10 dp |
-| Card, archived row | 14 dp |
-| Quick-add bar, sheet | 18 dp |
-| Property chip | 5 dp |
+| Anything pressed — buttons (all tones), chips, keys, the capture bar | capsule (`key`, 999) |
+| Anything that holds things — surfaces, cards, panels, controls, rows that fill | 16 dp (`surface`) |
+| A sheet or tray rising from the edge | 24 dp (`sheet`) |
+| A read-only tag (property chip, the event's time tag) | 4 dp (`tiny`) |
+| A timeline block | 8 dp (`block`) |
 
-Buttons have three tones — `Solid`, `Soft`, `Quiet` — and one radius. A chip declines focus
+The full table, and the places that still disagree, are in `docs/design-system.md` and
+`docs/design-system-conflicts.md` (C21).
+
+Buttons have three tones — `Solid`, `Soft`, `Quiet` — and one shape. A chip declines focus
 (`canFocus = false`): it is a switch, not a stop on the way through a form, and taking focus would
 pull the caret out of the field it is configuring.
 
@@ -382,19 +397,20 @@ pull the caret out of the field it is configuring.
 
 > `NodePageScreen.kt` — `TextualBlockRow`
 
-A task row on a list is **exactly two lines, whatever it holds**: the title on one, and one line of
-meta beneath it in the instrument voice. Both handoffs specify this — "the two-line grammar" — and
-the reason is what happens without it. Meta used to be chips: one rode up onto the title line, two
-or three sat in a wrapping cloud below, a long title took a second line of its own. Five tasks could
-be five heights, and a list read as a ragged pile.
+A task row on a list is **a title of up to two lines, and at most one line under it**. That line is
+mostly words, because **shape means something**: a round pill is a thing you tap to change, so a row
+never wears one; a small square chip means *this needs you*, and only three things earn it — an
+overdue date (crimson), a date that is today (the accent), and "You" on a task assigned to you in a
+shared workspace. Everything else is coloured text: the list as a dot in its colour and its name,
+another date, somebody else's "@login", and the tags as words in their label's soft tint — enough
+colour to tell them apart, never enough to shout.
 
-**Due sits at the end of the title line**, in the voice its chip wears everywhere else: crimson past,
-accent today, neutral further out. A day list is scanned for dates, so the date goes where the eye
-already is.
+**Chips lead, then the list, then the words, then the tags**, and when the line runs out of room the
+tags give way and a dim "+N" says how many. A row with nothing to say is just its title. One pure
+function, `rowMetaParts`, makes this decision for every surface — app rows, widgets, notifications.
 
-**The sub-line is what the task is:** labels as `#name`, each in its own hue; then a deadline; then
-the list it came from. It ellipsises from the right, so the list goes first — it is the least urgent
-thing on the line and one tap away on the task itself.
+**Who added a task is not on the row.** It is history, not something you act on, and it is said on
+the task's own page. In Personal, a task assigned to you says nothing: it could only ever be you.
 
 **What a row does not carry, and what changed.** Session count and the workspace stay off the row:
 the first changes nothing you do next, and the second is a hue at the edge with nowhere else to go.
@@ -404,8 +420,8 @@ page in a shared repository, where a task assigned to somebody else showed nothi
 
 So a row now asks the view. A field earns its place only when the view has not already implied it,
 and the view is a `Filter`, so the ranking is a walk of that rule rather than a recipe
-(`data/filter/Salience.kt`, `ui/components/RowContext.kt`). Your own name stays silent; somebody
-else's does not. A tag the rule pins stops printing on every row; a tag the rule branched on leads
+(`data/filter/Salience.kt`, `ui/components/RowContext.kt`). Your own name reads "You"; somebody
+else's reads as their login. A tag the rule pins stops printing on every row; a tag the rule branched on leads
 the line, by position alone. On Today a task that is due today leaves its date slot empty, because
 "due today" on a row in Today is a sentence that ends where it began.
 
@@ -715,6 +731,36 @@ so the history is not clogged with noise.
 A chip's colour is resolved through one function so that the same label cannot be one colour as a
 chip and another anywhere else — this has actually drifted before.
 
+### Selection
+
+Several blocks at once, on a list or a task's page. **In:** "Select" in the page's ⋯ menu, or
+long-press a task, sketch or picture and let go without moving it (moving it is still the drag;
+prose keeps its long-press for selecting words). **Out:** the × where Back was, the system Back, or
+any action finishing.
+
+- The bar becomes *N selected* · Select all, at the page bar's own height, cross-faded.
+- Each row wears a round check in the drag gutter — ticked is the accent disc with a tick, unticked
+  a ring in the frame's ink — and every block takes the full gutter so the checks stand in one
+  column. A tap anywhere on a row ticks it; nothing opens, ticks done, or takes a caret.
+- The block-type bar becomes Move to… · Copy · Done · Delete, the same chips on the same ground.
+  An action that does not apply is dimmed, not removed: Move needs only tasks and events (a list
+  draws nothing else), Done needs an open task, Copy needs something that is not a sketch or picture.
+- Delete asks first, with the count, in the quiet ink. No crimson: the act is a person's, not the
+  world asking.
+- **Text across blocks, on a task's page.** Long-press a word and, without lifting, drag out of
+  the block: the selection becomes the page's and runs on through the blocks the finger crosses, a
+  word at a time, as a document editor's does. It is drawn in the platform's selection colour with
+  the platform's two teardrop handles, which drag either end anywhere on the page (the page scrolls
+  near its edges). The floating menu offers Copy · Cut · Select all; the bar below offers Copy · Cut
+  · Highlight · Underline · Delete. Delete joins the two ends as Backspace would — except into or
+  out of a task, whose line is its identity and is only trimmed, or removed when its whole title is
+  covered. Sketches and pictures are in or out whole. A tap or Back lets it go; while it is up
+  nothing is typed. Dragging the phone's own handles past a block's edge does not start it: those
+  handles live in their own window and the page cannot see them.
+- Each action is one write per page: the ids are resolved against the file before anything moves,
+  a moved block takes what is indented under it, and Copy puts the lines on the clipboard as the
+  file would write them (without their ids).
+
 ---
 
 ## 10. Capture — reading what was typed
@@ -784,6 +830,42 @@ are only colours: blue `#6FA8E4`, green `#4E9478`, amber `#E0A83E`, pink `#C56A9
 Only the *swatch* follows the accent. A stroke stores the colour it was drawn with, so changing accent
 later repaints nothing — a drawing is a drawing, not a themed surface.
 
+### The ink editor
+
+> `InkScreen.kt`, `PenKit.kt`, `InkDock.kt`, `InkParts.kt`
+
+The paper is the screen; everything else floats on it, and is drawn so it does not add a line to a
+page made of lines.
+
+- **Floating chrome is `cardBg` with a soft shadow, never an outline** (`inkSurface`). A 1dp border
+  round the kit, the panel, the undo keys, the zoom readout and the lasso bar was five more strokes
+  on a drawing.
+- **Shapes follow the law.** Every key is round (`INK_KEY`, 48dp): tools are circles, a pen is a
+  capsule tall enough for its stroke and name. What holds keys — the kit, the undo pair, the dock,
+  the zoom readout, the lasso bar — is a capsule one key thick (`RailShape`). The settings panel holds
+  words and is the surface corner (16dp). The chosen key is the accent's wash, faded in; no ring.
+- **Groups are space, not rules.** Pens and tools are 8dp apart inside the rail; the hairlines that
+  divided them are gone.
+- **Phone, portrait:** header (one fixed 52dp height: back circle · name · the clock *or* "1 finger
+  draws") over the paper. Kit bottom corner under the writing hand, undo pair in the other corner,
+  the zoom readout between them — all `PAGE_MARGIN` off the edges. The kit's panel opens beside it,
+  lifted clear of the undo pair, and scrolls inside the page rather than running off the top.
+- **Phone, landscape (page under 480dp tall):** the kit lies along the bottom edge instead of up the
+  side, because the column is taller than the page. Same keys, same order; chosen by the page's
+  height from the first frame, so it never flips in front of you.
+- **Tablet:** the dock keeps its own strip so the paper ends where it begins, but what stands in the
+  strip is a capsule sized to its keys and centred on that edge — never a band ruled across the
+  screen. Down a side it is a rail centred on the edge, where the hand rests, not starting in the
+  top corner. The default stays the bottom: rotating the device does not move the kit, because a kit
+  is found by where it always is.
+- **Swatches are `Swatch`** (40dp, chosen grows and ticks), widths a track of the app's own (raised
+  track, accent for the set part, the switch's 20dp disc), choices are `SelectChip`s (left/right
+  hand, the pen button, shape modes), the colour sheet ends in `SheetActions`.
+- **Delete on a lasso is quiet**, its word on the raised surface — crimson is task rows only.
+- **Nothing blinks.** The panel, the lasso bar and the zoom readout fade (`appearIn`/`appearOut`) and
+  keep their last value while they go; folding the kit travels on `SizeSpring`; dimming while the
+  pen is down fades; the header's corner swaps through (`swapThrough`). Undo and redo never dim.
+
 ---
 
 ## 12. Things that will look like bugs and are not
@@ -799,8 +881,15 @@ later repaints nothing — a drawing is a drawing, not a themed surface.
 - Emphasis (`**bold**`) renders in notes and headings but **not in task titles** — a title is a name,
   and it appears on surfaces that cannot style anything (widget, notification, archive), where
   emphasis could only be dropped or shown raw. So a title is literally its characters, everywhere.
-- Markdown markers stay **visible but dimmed** while editing rather than being hidden, so the rendered
-  string is exactly as long as the stored one and the caret cannot drift.
+- Markdown markers show **only at the caret** while editing: every `*`, `` ` ``, `==` and `<u>` is
+  hidden and its formatting drawn, except on the run the caret is in or touching, whose markers show
+  dimmed (live preview). The file keeps every marker; only the drawing hides them, and a caret can
+  never sit beside a hidden one, because touching a run is what reveals it.
+- Notes, headings, bullets and numbered lines can be **highlighted** (`==words==`) and **underlined**
+  (`<u>words</u>`) — select words and tap Highlight or Underline in the block bar. The highlight is
+  Today's band, in the same accent at the same strength; the underline is the finishing pen's line,
+  in the accent, drawn under the words instead of through them. Task titles take neither, for the
+  same reason they take no emphasis.
 - The task glyph cannot be tapped to reach *in progress*. That is a swipe.
 - Nothing animates at rest, including things that would look nice animating at rest.
 

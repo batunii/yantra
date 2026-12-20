@@ -1,9 +1,28 @@
 package ie.shoonya.yantra.ui.ink
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import ie.shoonya.yantra.ui.components.ARRIVE_MS
+import ie.shoonya.yantra.ui.components.LEAVE_MS
+import ie.shoonya.yantra.ui.components.SizeSpring
+import ie.shoonya.yantra.ui.components.appearIn
+import ie.shoonya.yantra.ui.components.appearOut
+import ie.shoonya.yantra.ui.theme.YantraSpace
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,20 +34,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -114,12 +129,17 @@ fun defaultSlots(inkColor: Long): List<PenSlot> = listOf(
 )
 
 /**
- * The kit itself: three slots, a divider, then the tools that are not pens.
+ * The kit itself: the pens, then the tools that are not pens.
  *
  * Fixed to one corner and never moved. [dimmed] fades it while the pen is down so the page can be
  * seen through it, but it stays exactly where it was — the whole point of a kit is that your hand
  * knows where it is without looking, and a control that moves out of the way has to be found again
  * on the way back.
+ *
+ * [horizontal] lays the kit along the bottom edge instead of up the side. That is for a short page —
+ * a phone on its side, where the column (about 370dp unfolded) is taller than the paper it stands on
+ * and its top keys were simply cut off. The keys, their order and what they do are the same either
+ * way; only the axis changes, and it changes with the page's height, not with a setting.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -139,28 +159,38 @@ fun PenKit(
     leftHanded: Boolean,
     controls: @Composable (KitPanel) -> Unit,
     modifier: Modifier = Modifier,
+    horizontal: Boolean = false,
 ) {
-    val y = Yantra.colors
     // The panel opens *beside* the kit, on the side away from the hand, so it never covers the
-    // slots you are switching between while it is open.
+    // slots you are switching between while it is open. It comes and goes as an overlay: a fade,
+    // with nothing else on the screen moving to make room for it.
+    // The last panel opened, kept while it fades out. A plain holder, not state: it is written here
+    // in composition, and a state written where it is read would ask for a second pass.
+    val shownPanel = remember { arrayOfNulls<KitPanel>(1) }
+    if (panel != null) shownPanel[0] = panel
+    val side: @Composable () -> Unit = {
+        AnimatedVisibility(visible = panel != null, enter = appearIn, exit = appearOut) {
+            shownPanel[0]?.let { controls(it) }
+        }
+    }
     Row(
         modifier,
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(YantraSpace.m),
     ) {
-        if (!leftHanded) panel?.let { controls(it) }
-        KitColumn(
+        if (!leftHanded) side()
+        KitRail(
             slots = slots, active = active, mode = mode, snap = snap, dimmed = dimmed,
             folded = folded, onFold = onFold, onSlot = onSlot, onMode = onMode, onSnap = onSnap,
-            panel = panel, onPanel = onPanel,
+            panel = panel, onPanel = onPanel, horizontal = horizontal, leftHanded = leftHanded,
         )
-        if (leftHanded) panel?.let { controls(it) }
+        if (leftHanded) side()
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun KitColumn(
+private fun KitRail(
     slots: List<PenSlot>,
     active: Int,
     mode: InkMode,
@@ -173,31 +203,47 @@ private fun KitColumn(
     onSnap: () -> Unit,
     panel: KitPanel?,
     onPanel: (KitPanel?) -> Unit,
+    horizontal: Boolean,
+    leftHanded: Boolean,
 ) {
-    val y = Yantra.colors
-    Column(
-        Modifier
-            .alpha(if (dimmed) 0.55f else 1f)
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.hero))
-            .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.hero))
-            .padding(horizontal = 9.dp, vertical = 11.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
+    // Faded, not snapped: the kit dimming the instant the pen touches was a flash at the corner of
+    // the eye on every stroke.
+    val fade by animateFloatAsState(if (dimmed) 0.55f else 1f, tween(ARRIVE_MS), label = "kitDim")
+    // What folding takes away travels on the same spring a section opening does, so the kit
+    // shortens towards its corner rather than jumping to a new size.
+    val grow = if (horizontal) expandHorizontally(SizeSpring) + fadeIn(tween(ARRIVE_MS))
+        else expandVertically(SizeSpring) + fadeIn(tween(ARRIVE_MS))
+    val shrink = if (horizontal) fadeOut(tween(LEAVE_MS)) + shrinkHorizontally(SizeSpring)
+        else fadeOut(tween(LEAVE_MS)) + shrinkVertically(SizeSpring)
+
+    val keys: @Composable () -> Unit = {
         // Folds the kit down to the pen it is holding.
         //
         // Three slots and three tools is a tall column, and on a phone it runs a third of the way
         // up the right edge of the page you are drawing on. Folded, the kit is the one slot that
         // is currently in your hand — still in the same corner, still one tap from everything, and
         // no longer standing on the drawing.
+        //
+        // A full key now, not a 26dp sliver above the slots: it is pressed as often as anything
+        // else on the kit, and was the one target on the screen under a thumb's width.
         Box(
             Modifier
-                .size(width = 56.dp, height = 26.dp)
-                .clip(RoundedCornerShape(YantraRadius.key))
+                .size(INK_KEY)
+                .clip(KeyShape)
                 .clickable(onClick = onFold),
             contentAlignment = Alignment.Center,
         ) {
-            YantraIcon(if (folded) YantraMark.Up else YantraMark.Down,
+            val y = Yantra.colors
+            YantraIcon(
+                // The chevron points the way the kit will go: up the side, or — lying along the
+                // bottom — towards the middle of the screen, which is the start edge for a kit in the
+                // right-hand corner and the end edge for one in the left.
+                when {
+                    horizontal && (folded != leftHanded) -> YantraMark.Back
+                    horizontal -> YantraMark.Forward
+                    folded -> YantraMark.Up
+                    else -> YantraMark.Down
+                },
                 contentDescription = if (folded) "Show the whole kit" else "Fold the kit",
                 tint = y.textDim,
                 size = YantraIcons.Medium,
@@ -206,99 +252,110 @@ private fun KitColumn(
 
         // Folded, only the pen in hand is drawn. It is still a slot and still switches on a tap —
         // the kit has not become a different control, it has become a shorter one.
-        val shown = if (folded) listOf(active) else slots.indices.toList()
-        shown.forEach { i ->
-            val slot = slots[i]
-            val on = mode == InkMode.DRAW && i == active
-            Column(
-                Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(YantraRadius.card))
-                    .background(if (on) y.accentFill else Color.Transparent)
-                    .then(
-                        if (on) Modifier.border(1.5.dp, y.accent, RoundedCornerShape(YantraRadius.card))
-                        else Modifier
-                    )
-                    .combinedClickable(
+        slots.forEachIndexed { i, slot ->
+            AnimatedVisibility(visible = !folded || i == active, enter = grow, exit = shrink) {
+                val on = mode == InkMode.DRAW && i == active
+                KitSlot(
+                    slot = slot,
+                    on = on,
+                    onClick = {
                         // First tap picks the pen up. Tapping the one already in your hand opens
                         // what it holds — which is where anyone reaches for it, and is what every
                         // drawing app with a kit does. Holding still works for people who learned
                         // it that way.
-                        onClick = {
-                            if (on) onPanel(if (panel == KitPanel.Slot(i)) null else KitPanel.Slot(i))
-                            else { onSlot(i); onPanel(null) }
-                        },
-                        onLongClick = { onPanel(KitPanel.Slot(i)) },
-                        onLongClickLabel = "Change what ${slot.label} holds",
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                SlotStroke(slot, Modifier.size(width = 34.dp, height = 18.dp))
-                Text(
-                    slot.label,
-                    fontFamily = YantraMono,
-                    fontSize = YantraType.section,
-                    letterSpacing = 0.8.sp,
-                    fontWeight = FontWeight.W700,
-                    color = if (on) y.accentText else y.textMuted,
-                    modifier = Modifier.padding(top = 3.dp),
+                        if (on) onPanel(if (panel == KitPanel.Slot(i)) null else KitPanel.Slot(i))
+                        else { onSlot(i); onPanel(null) }
+                    },
+                    onLongClick = { onPanel(KitPanel.Slot(i)) },
                 )
             }
         }
 
-        if (!folded) {
-        Box(Modifier.width(34.dp).height(1.dp).background(y.hairline))
-
-        KitTool(
-            mark = YantraMark.Lasso,
-            label = "Lasso",
-            on = mode == InkMode.LASSO,
-            // The lasso has nothing to set: it is a gesture, and what it catches is the setting.
-            onClick = {
-                onPanel(null)
-                onMode(if (mode == InkMode.LASSO) InkMode.DRAW else InkMode.LASSO)
-            },
-        )
-        KitTool(
-            mark = YantraMark.Shapes,
-            label = when {
-                mode == InkMode.SHAPE -> "Drawing shapes"
-                snap -> "Shape snapping on"
-                else -> "Shapes"
-            },
-            on = snap || mode == InkMode.SHAPE,
-            // The key has two jobs and the panel is where you say which: recognise what you drew,
-            // or draw the shape directly. Same two taps as a pen — the first turns it on, the
-            // second opens what it is doing — and the panel carries the off switch, which is the
-            // thing a bare toggle lost when it briefly grew a panel with no way back.
-            onClick = {
-                if (snap || mode == InkMode.SHAPE) {
-                    onPanel(if (panel == KitPanel.Shape) null else KitPanel.Shape)
-                } else {
-                    onSnap()
-                    onPanel(null)
-                }
-            },
-        )
-        // Not in the handoff's kit, which makes erasing a pen-barrel gesture. Kept because that
-        // gesture needs a stylus with a button, and this app runs on phones held in one hand with
-        // no pen anywhere near them — removing it would take erasing away from most of the people
-        // who have it now.
-        KitTool(
-            mark = YantraMark.Eraser,
-            label = "Eraser",
-            on = mode == InkMode.ERASE,
-            onClick = {
-                if (mode == InkMode.ERASE) onPanel(if (panel == KitPanel.Eraser) null else KitPanel.Eraser)
-                else { onMode(InkMode.ERASE); onPanel(null) }
-            },
-        )
+        AnimatedVisibility(visible = !folded, enter = grow, exit = shrink) {
+            // Pens and tools are two groups, said by the space between them. There was a hairline
+            // here; a rule inside a rail is a line on the page the rail stands on.
+            val tools: @Composable () -> Unit = {
+                KitTool(
+                    mark = YantraMark.Lasso,
+                    label = "Lasso",
+                    on = mode == InkMode.LASSO,
+                    // The lasso has nothing to set: it is a gesture, and what it catches is the setting.
+                    onClick = {
+                        onPanel(null)
+                        onMode(if (mode == InkMode.LASSO) InkMode.DRAW else InkMode.LASSO)
+                    },
+                )
+                KitTool(
+                    mark = YantraMark.Shapes,
+                    label = when {
+                        mode == InkMode.SHAPE -> "Drawing shapes"
+                        snap -> "Shape snapping on"
+                        else -> "Shapes"
+                    },
+                    on = snap || mode == InkMode.SHAPE,
+                    // The key has two jobs and the panel is where you say which: recognise what you
+                    // drew, or draw the shape directly. Same two taps as a pen — the first turns it
+                    // on, the second opens what it is doing — and the panel carries the off switch,
+                    // which is the thing a bare toggle lost when it briefly grew a panel with no way
+                    // back.
+                    onClick = {
+                        if (snap || mode == InkMode.SHAPE) {
+                            onPanel(if (panel == KitPanel.Shape) null else KitPanel.Shape)
+                        } else {
+                            onSnap()
+                            onPanel(null)
+                        }
+                    },
+                )
+                // Not in the handoff's kit, which makes erasing a pen-barrel gesture. Kept because
+                // that gesture needs a stylus with a button, and this app runs on phones held in one
+                // hand with no pen anywhere near them — removing it would take erasing away from
+                // most of the people who have it now.
+                KitTool(
+                    mark = YantraMark.Eraser,
+                    label = "Eraser",
+                    on = mode == InkMode.ERASE,
+                    onClick = {
+                        if (mode == InkMode.ERASE) onPanel(if (panel == KitPanel.Eraser) null else KitPanel.Eraser)
+                        else { onMode(InkMode.ERASE); onPanel(null) }
+                    },
+                )
+            }
+            if (horizontal) Row(
+                Modifier.padding(start = YantraSpace.s),
+                horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+            ) { tools() }
+            else Column(
+                Modifier.padding(top = YantraSpace.s),
+                verticalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+            ) { tools() }
         }
     }
+
+    val rail = Modifier
+        .graphicsLayer { alpha = fade }
+        .inkSurface(RailShape)
+        .padding(YantraSpace.xs)
+    if (horizontal) Row(
+        rail,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+    ) { keys() }
+    else Column(
+        rail,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+    ) { keys() }
 }
 
-
+/** A pen in the kit: [SlotKey] in a 48×60 capsule. */
+@Composable
+private fun KitSlot(slot: PenSlot, on: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) =
+    SlotKey(
+        slot, on, width = INK_KEY, height = 60.dp,
+        strokeSize = androidx.compose.ui.unit.DpSize(30.dp, 16.dp), labelGap = YantraSpace.xs,
+        onClick = onClick, onLongClick = onLongClick,
+    )
 
 /** A slot drawn as the stroke it makes — the label is a name, the drawing is the answer. */
 @Composable
@@ -325,6 +382,7 @@ internal fun SlotStroke(slot: PenSlot, modifier: Modifier) {
     }
 }
 
+/** A tool on the kit or the dock: its mark in a round key, lit by the accent's wash when on. */
 @Composable
 internal fun KitTool(
     label: String,
@@ -336,15 +394,14 @@ internal fun KitTool(
     val y = Yantra.colors
     Box(
         Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(YantraRadius.card))
-            .background(if (on) y.accentFill else Color.Transparent)
-            .then(if (on) Modifier.border(1.5.dp, y.accent, RoundedCornerShape(YantraRadius.card)) else Modifier)
+            .size(INK_KEY)
+            .clip(KeyShape)
+            .background(inkKeyGround(on))
             .clickable(onClick = onClick)
             // A drawn glyph carries no description of its own, unlike an Icon — so the key says
             // what it is here, once, however it happens to be painted. Without this the two tools
             // the app draws itself were unreachable by anything that reads the screen.
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label; selected = on },
         contentAlignment = Alignment.Center,
     ) {
         val tint = if (on) y.accent else y.textMuted
@@ -360,6 +417,9 @@ internal fun KitTool(
  * not, because they are the controls reached for *mid-stroke* — the moment you want undo is the
  * moment you have just drawn something wrong, which is exactly when the rest of the chrome is at
  * its faintest. They also sit on the opposite edge from the kit, out from under the writing hand.
+ *
+ * One capsule holding two round keys, like the kit, rather than two separate rounded squares with
+ * outlines: they are a pair, and one surface says so.
  */
 @Composable
 fun UndoPair(
@@ -369,31 +429,34 @@ fun UndoPair(
     onRedo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val y = Yantra.colors
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier
+            .inkSurface(RailShape)
+            .padding(YantraSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+    ) {
         UndoKey(YantraMark.Undo, "Undo", canUndo, onUndo)
         UndoKey(YantraMark.Redo, "Redo", canRedo, onRedo)
     }
 }
 
+/** Undo or redo: a round key whose mark goes faint, never away, when there is nothing to do. */
 @Composable
-private fun UndoKey(mark: YantraMark, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun UndoKey(mark: YantraMark, label: String, enabled: Boolean, onClick: () -> Unit) {
     val y = Yantra.colors
+    val tint by animateColorAsState(
+        if (enabled) y.textSecondary else y.textDim.copy(alpha = ie.shoonya.yantra.ui.theme.DISABLED_ALPHA),
+        tween(ARRIVE_MS),
+        label = "undoInk",
+    )
     Box(
         Modifier
-            .size(52.dp)
-            .clip(RoundedCornerShape(YantraRadius.sheet))
-            .background(y.cardBg)
-            .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.sheet))
+            .size(INK_KEY)
+            .clip(KeyShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        YantraIcon(
-            mark,
-            contentDescription = label,
-            tint = if (enabled) y.textSecondary else y.textDim.copy(alpha = 0.4f),
-            size = YantraIcons.Large,
-        )
+        YantraIcon(mark, contentDescription = label, tint = tint, size = YantraIcons.Large)
     }
 }
 

@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import android.Manifest
 import android.content.pm.PackageManager
@@ -28,6 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -36,6 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.ui.theme.Yantra
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.theme.label
+import ie.shoonya.yantra.ui.theme.labelText
+import ie.shoonya.yantra.ui.theme.labelWash
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -83,10 +88,14 @@ data class ChipData(
      * and an optional suffix is a comparison that drifts the first time either is reworded.
      */
     val raw: String? = null,
+    /** The day a due or deadline chip is about — so a row's words can be built without its label. */
+    val day: java.time.LocalDate? = null,
+    /** The due time, when the due date has one. */
+    val time: java.time.LocalTime? = null,
 )
 
 /** The packed-ARGB Long a label stores, opaque — the form [LabelPalette] speaks in. */
-internal fun Color.toStoredValue(): Long = copy(alpha = 1f).toArgb().toLong() and 0xFFFFFFFFL
+internal fun Color.toStoredValue(): Long = ie.shoonya.yantra.ui.theme.storedValueOf(this)
 
 /** Resolved chip surface/dot/text for a (possibly null) identity color. */
 data class ChipStyle(val bg: Color, val dot: Color, val text: Color)
@@ -107,23 +116,21 @@ fun chipStyleFor(chip: ChipData): ChipStyle {
 @Composable
 fun chipStyleFor(rawBase: Color?): ChipStyle {
     val y = Yantra.colors
-    // A label stores one colour and wears two: the palette swaps in the twin for this theme, so a
-    // tag named on light paper still reads at night. Anything not from the palette — a select
-    // option's colour, something from an older build — comes back untouched.
-    val base = rawBase?.let { Color(LabelPalette.display(it.toStoredValue(), y.isDark)) }
+    // The one label lookup and text recipe (theme/YantraColors.kt), shared with WhereMark.
+    val base = y.label(rawBase)
     return if (base == null) {
         ChipStyle(bg = y.neutralChipBg, dot = y.textDim, text = y.textSecondary)
     } else {
-        // Lighten toward paper on dark, darken on light, so the label reads at chip size.
-        val text = if (y.isDark) lerp(base, Color.White, 0.45f) else lerp(base, Color.Black, 0.35f)
-        ChipStyle(bg = base.copy(alpha = if (y.isDark) 0.20f else 0.14f), dot = base, text = text)
+        ChipStyle(bg = y.labelWash(base), dot = base, text = y.labelText(base))
     }
 }
 
 /**
- * Compact read-only chip shown beneath row titles (priority / due / label / …). Icon-forward
- * (so the chip's kind reads at a glance, not just its color) with a color-dot fallback for any
- * legacy chip with no icon assigned.
+ * The square chip: **this needs you**. Tiny radius (4), padding 8 / 2, a Small mark, caption 11
+ * W600, colours from [chipStyleFor]. Only [MetaLine] draws it, and only for what
+ * [ie.shoonya.yantra.ui.format.rowMetaParts] classes as a chip: an overdue date, a date that is
+ * today, and "You" in a shared workspace. A round pill is the other shape, and it means "tap to
+ * change"; a row never wears one.
  */
 @Composable
 fun PropertyChip(chip: ChipData, modifier: Modifier = Modifier) {
@@ -135,19 +142,135 @@ fun PropertyChip(chip: ChipData, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        // 16dp, not 11: §2 puts a mark in a chip at Small. Eleven was below the stroke's own
-        // legibility — the 1.6/28 ratio comes out under half a pixel at that size.
         if (chip.mark != null) {
             YantraIcon(chip.mark, size = YantraIcons.Small, tint = s.dot)
         } else {
-            Box(Modifier.size(6.dp).background(s.dot, RoundedCornerShape(YantraRadius.tiny)))
+            Box(Modifier.size(6.dp).background(s.dot, androidx.compose.foundation.shape.CircleShape))
         }
-        Text(
-            chip.label,
-            fontSize = YantraType.caption,
-            fontWeight = FontWeight.W600,
-            color = s.text,
+        Text(chip.label, fontSize = YantraType.caption, fontWeight = FontWeight.W600, color = s.text, maxLines = 1)
+    }
+}
+
+/**
+ * A task row's one line under its title, from [ie.shoonya.yantra.ui.format.rowMetaParts]: the
+ * square chips first, then the words — the list (its dot in the list's colour, the name in the
+ * secondary ink), any other date and other people in the dim ink, tags in their label's soft tint —
+ * with faint " · " between them, at 13.5 W500.
+ *
+ * One line, never two. When it does not fit, trailing tags give way and a dim "+N" says how many;
+ * past that the words ellipsise. A plain [androidx.compose.ui.layout.Layout]: each candidate text
+ * (0..all tags dropped) is composed up front — a row has a handful of tags — and only the one that
+ * fits is placed, so nothing recomposes as a list scrolls.
+ */
+@Composable
+fun MetaLine(parts: List<ie.shoonya.yantra.ui.format.MetaPart>, modifier: Modifier = Modifier) {
+    if (parts.isEmpty()) return
+    val y = Yantra.colors
+    val chips = parts.filter { it.kind == ie.shoonya.yantra.ui.format.MetaKind.CHIP }
+    val words = parts.filter { it.kind == ie.shoonya.yantra.ui.format.MetaKind.TEXT }
+    val tagCount = words.count { it.role == ie.shoonya.yantra.ui.format.MetaRole.TAG }
+    val dotInk = words.firstOrNull { it.role == ie.shoonya.yantra.ui.format.MetaRole.LIST }
+        ?.let { y.label(it.colour) ?: y.textDim }
+    val variants = androidx.compose.runtime.remember(words, y) {
+        (0..tagCount).map { dropped -> metaWords(words.dropLast(dropped), dropped, y) }
+    }
+    val inline = androidx.compose.runtime.remember(dotInk) {
+        if (dotInk == null) emptyMap() else mapOf(
+            META_DOT to androidx.compose.foundation.text.InlineTextContent(
+                androidx.compose.ui.text.Placeholder(
+                    width = 11.sp, height = 7.sp,
+                    placeholderVerticalAlign = androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter,
+                ),
+            ) {
+                Box(Modifier.size(7.dp).background(dotInk, androidx.compose.foundation.shape.CircleShape))
+            },
         )
+    }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            chips.forEach { PropertyChip(chipOf(it)) }
+            variants.forEach { text ->
+                Text(
+                    text,
+                    inlineContent = inline,
+                    fontSize = YantraType.label,
+                    fontWeight = FontWeight.W500,
+                    color = y.textDim,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val loose = androidx.compose.ui.unit.Constraints()
+        val placedChips = measurables.take(chips.size).map { it.measure(loose) }
+        val chipsWidth = placedChips.sumOf { it.width + gap }
+        val texts = measurables.drop(chips.size)
+        // Fitted by intrinsic width (no measuring), then only the chosen words are measured — to
+        // the room left, so a line too long even without its tags ellipsises.
+        val dropped = if (words.isEmpty()) 0 else ie.shoonya.yantra.ui.format.tagsToDrop(tagCount, room) { d ->
+            chipsWidth + texts[d].maxIntrinsicWidth(Int.MAX_VALUE)
+        }
+        val text = if (words.isEmpty()) null else texts[dropped].measure(
+            androidx.compose.ui.unit.Constraints(maxWidth = (room - chipsWidth).coerceAtLeast(0))
+        )
+        val shown = placedChips + listOfNotNull(text)
+        val height = shown.maxOfOrNull { it.height } ?: 0
+        val width = (placedChips.sumOf { it.width + gap } + (text?.width ?: 0)).coerceAtMost(room)
+        layout(width.coerceAtLeast(constraints.minWidth), height) {
+            var x = 0
+            placedChips.forEach { p -> p.place(x, (height - p.height) / 2); x += p.width + gap }
+            text?.place(x, (height - text.height) / 2)
+        }
+    }
+}
+
+private const val META_DOT = "metaDot"
+
+/** The square chip for a part [ie.shoonya.yantra.ui.format.rowMetaParts] classed as needing you. */
+private fun chipOf(part: ie.shoonya.yantra.ui.format.MetaPart): ChipData = ChipData(
+    defId = "meta:${part.role}",
+    label = part.text,
+    color = null,
+    mark = if (part.role == ie.shoonya.yantra.ui.format.MetaRole.PERSON) YantraMark.Person else YantraMark.Calendar,
+    status = when (part.tone) {
+        ie.shoonya.yantra.ui.format.MetaTone.LATE -> ChipStatus.Overdue
+        ie.shoonya.yantra.ui.format.MetaTone.TODAY -> ChipStatus.Due
+        ie.shoonya.yantra.ui.format.MetaTone.PLAIN -> ChipStatus.None
+    },
+)
+
+/** The words of a meta line, with a dim "+N" when [dropped] tags gave way. */
+private fun metaWords(
+    words: List<ie.shoonya.yantra.ui.format.MetaPart>,
+    dropped: Int,
+    y: ie.shoonya.yantra.ui.theme.YantraColors,
+): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
+    val faint = androidx.compose.ui.text.SpanStyle(color = y.textDim.copy(alpha = 0.55f))
+    words.forEachIndexed { i, part ->
+        if (i > 0) withStyle(faint) { append(" · ") }
+        val ink = when (part.role) {
+            ie.shoonya.yantra.ui.format.MetaRole.LIST -> {
+                // Compose refuses an empty alternate text (it is what a screen reader and a copy see),
+                // and refused by crashing the whole page. The dot stands for the list, so say so.
+                appendInlineContent(META_DOT, "•")
+                y.textSecondary
+            }
+            // The chip text's soft tint — the label's hue lerped toward the page ink — never the
+            // saturated hue itself.
+            ie.shoonya.yantra.ui.format.MetaRole.TAG ->
+                part.colour?.let { y.labelText(y.label(it)) } ?: y.textDim
+            else -> y.textDim
+        }
+        withStyle(androidx.compose.ui.text.SpanStyle(color = ink)) { append(part.text) }
+    }
+    if (dropped > 0) {
+        if (words.isNotEmpty()) append(" ")
+        withStyle(androidx.compose.ui.text.SpanStyle(color = y.textDim)) { append("+$dropped") }
     }
 }
 
@@ -184,6 +307,10 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Yan
 }
 
 
+/**
+ * A name to type, as a [YantraDialog]: one [YantraField], the way out, and the act. The keyboard's
+ * Done key is the act too.
+ */
 @Composable
 fun TextFieldDialog(
     title: String,
@@ -194,26 +321,16 @@ fun TextFieldDialog(
     onConfirm: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(placeholder) },
-                singleLine = true,
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (text.isNotBlank()) onConfirm(text.trim()) },
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-    )
+    val confirm = { if (text.isNotBlank()) onConfirm(text.trim()) }
+    YantraDialog(
+        onDismiss = onDismiss,
+        title = title,
+        confirmLabel = confirmLabel,
+        onConfirm = confirm,
+        confirmEnabled = text.isNotBlank(),
+    ) {
+        YantraField(value = text, onValue = { text = it }, placeholder = placeholder, onDone = confirm)
+    }
 }
 
 @Composable
@@ -224,72 +341,37 @@ fun ConfirmDialog(
     /** What backing out is called. "Cancel" is wrong wherever the choice is not destroy-or-abort. */
     dismissLabel: String = "Cancel",
     /**
-     * Whether confirming destroys something. Crimson is the world asking (§2.1), and a dialog that
-     * only ends the user's own effort — a focus session cut short — must not borrow it, least of
-     * all in the focus view, where the law names it as absent. False takes the button's own accent.
+     * Whether confirming destroys something. Then the act is its word on the raised surface, with
+     * no colour — crimson is the world asking and lives on task rows only (§2.1), and the accent is
+     * the person's effort, which a delete is not. False is the ordinary filled key.
      */
     destructive: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(body) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                if (destructive) Text(confirmLabel, color = MaterialTheme.colorScheme.error) else Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(dismissLabel) }
-        },
-    )
-}
-
-private val dateFmt = DateTimeFormatter.ofPattern("MMM d")
-private val dateFmtYear = DateTimeFormatter.ofPattern("MMM d, yyyy")
-
-fun dateLabel(epochMillis: Long): String {
-    val date = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    val today = LocalDate.now()
-    return when {
-        date == today -> "Today"
-        date == today.plusDays(1) -> "Tomorrow"
-        date == today.minusDays(1) -> "Yesterday"
-        date.year == today.year -> date.format(dateFmt)
-        else -> date.format(dateFmtYear)
+    YantraDialog(
+        onDismiss = onDismiss,
+        title = title,
+        confirmLabel = confirmLabel,
+        onConfirm = onConfirm,
+        dismissLabel = dismissLabel,
+        destructive = destructive,
+    ) {
+        Text(body, fontSize = YantraType.body, lineHeight = 20.sp, color = Yantra.colors.textSecondary)
     }
 }
 
-private val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+// Thin delegates to ui/format, kept only for the widget (widget/ListWidget.kt), which is another
+// agent's file. Delete them when the widget calls Dates and Durations directly.
 
-/** "Today 09:00" — [dateLabel] plus the localized short time of the same instant. */
-fun dateTimeLabel(epochMillis: Long): String {
-    val time = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
-    return "${dateLabel(epochMillis)} ${time.format(timeFmt)}"
-}
+/** @see Dates.label */
+fun dateLabel(epochMillis: Long): String = Dates.label(epochMillis)
 
-/** "3d left" / "Due today" / "2d over" — countdown to a local-midnight deadline. */
-fun deadlineLabel(epochMillis: Long): String {
-    val date = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), date)
-    return when {
-        days > 0L -> "${days}d left"
-        days == 0L -> "Due today"
-        else -> "${-days}d over"
-    }
-}
+/** @see Dates.labelWithTime */
+fun dateTimeLabel(epochMillis: Long): String = Dates.labelWithTime(epochMillis)
 
-fun durationLabel(totalSecs: Int): String {
-    val h = totalSecs / 3600
-    val m = (totalSecs % 3600) / 60
-    return when {
-        h > 0 -> "${h}h ${m}m"
-        m > 0 -> "${m}m"
-        else -> "${totalSecs}s"
-    }
-}
+/** @see Dates.countdown */
+fun deadlineLabel(epochMillis: Long): String = Dates.countdown(Dates.dayOf(epochMillis))
 
 /**
  * Asks for the notification permission, at the moment the answer starts to matter.

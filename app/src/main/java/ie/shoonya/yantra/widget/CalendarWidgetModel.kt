@@ -283,11 +283,13 @@ object CalendarWidgetShape {
         days: CalendarDays,
         locale: Locale,
         limit: Int,
+        /** The day view's run of days: the day itself, then what follows when it leaves room. */
+        span: Int = 1,
     ): List<WidgetDayColumn> {
         val dates = when (view) {
             // A month draws a grid and nothing under it, so it asks for no columns at all.
             CalendarWidgetView.MONTH -> emptyList()
-            CalendarWidgetView.DAY -> listOf(anchor)
+            CalendarWidgetView.DAY -> (0 until span.coerceIn(1, LOOKAHEAD.toInt())).map { anchor.plusDays(it.toLong()) }
             CalendarWidgetView.THREE_DAY ->
                 (0 until CalendarWidgetView.DAYS_ACROSS).map { anchor.plusDays(it.toLong()) }
         }

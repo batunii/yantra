@@ -1,6 +1,9 @@
 package ie.shoonya.yantra.ui.node
 
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.format.Clock
 import androidx.compose.foundation.background
+import ie.shoonya.yantra.ui.theme.label
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,8 +41,6 @@ import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.components.SPINE_WIDTH
 
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM")
-private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * An event, on the page it is written on — CALENDAR_PLAN.md §18.
@@ -66,9 +67,9 @@ internal fun EventBlockRow(
     // this thing is, the spine is whose repository it is in. A line on a page and a block on a day
     // are one object seen from two sides; they had better not disagree about colour.
     val tint = LabelPalette.byName(e.color)
-        ?.let { Color(LabelPalette.display(it.light, y.isDark)) }
+        ?.let { y.label(it.light) }
     val workspaceInk = LabelPalette.byName(ie.shoonya.yantra.ui.appContainer().workspaceColours()[e.workspaceId])
-        ?.let { Color(LabelPalette.display(it.light, y.isDark)) }
+        ?.let { y.label(it.light) }
     // Compared against this device's *calendars*, not against the GitHub login it pushes with.
     // The line carries a calendar address, so measuring it against a login would make every event
     // on the device read as somebody else's.
@@ -167,10 +168,10 @@ internal fun EventBlockRow(
 internal fun clockWords(start: LocalDateTime?, end: LocalDateTime?, allDay: Boolean): String {
     if (start == null) return "—"
     if (allDay) return "all day"
-    val head = start.format(CLOCK)
+    val head = Clock.format(start.toLocalTime())
     return when {
         end == null || end == start -> head
-        end.toLocalDate() == start.toLocalDate() -> "$head–${end.format(CLOCK)}"
+        end.toLocalDate() == start.toLocalDate() -> "$head–${Clock.format(end.toLocalTime())}"
         // Across midnight the end clock alone would read as earlier than the start.
         else -> "$head →"
     }
@@ -179,7 +180,7 @@ internal fun clockWords(start: LocalDateTime?, end: LocalDateTime?, allDay: Bool
 /** The day alone — what sits under the title, beside whose calendar it is. */
 internal fun dayWords(start: LocalDateTime?, sitting: Boolean): String? {
     if (start == null) return null
-    return (if (sitting) "for " else "") + start.format(DAY)
+    return (if (sitting) "for " else "") + Dates.withWeekday(start.toLocalDate())
 }
 
 /**
@@ -240,13 +241,13 @@ internal fun whenWords(
 ): String {
     if (start == null) return "Sometime"
     val prefix = if (sitting) "for " else ""
-    if (allDay) return prefix + start.format(DAY) + " · all day"
-    val head = "${start.format(DAY)} · ${start.format(CLOCK)}"
+    if (allDay) return prefix + Dates.withWeekday(start.toLocalDate()) + " · all day"
+    val head = "${Dates.withWeekday(start.toLocalDate())} · ${Clock.format(start.toLocalTime())}"
     // A moment has no tail, and an end on the same day needs only its clock.
     return prefix + when {
         end == null || end == start -> head
-        end.toLocalDate() == start.toLocalDate() -> "$head–${end.format(CLOCK)}"
-        else -> "$head → ${end.format(DAY)} ${end.format(CLOCK)}"
+        end.toLocalDate() == start.toLocalDate() -> "$head–${Clock.format(end.toLocalTime())}"
+        else -> "$head → ${Dates.withWeekday(end.toLocalDate())} ${Clock.format(end.toLocalTime())}"
     }
 }
 
@@ -266,9 +267,11 @@ internal fun EventWhenChip(row: EventWithTitle) {
     Row(
         Modifier
             .padding(top = 6.dp)
-            .clip(RoundedCornerShape(YantraRadius.block))
-            .background(y.accentFill)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            // A tag, not a key and not the accent: an appointment is the world's, and a fact you
+            // read is the read-only tag shape (design-system C1, C21).
+            .clip(RoundedCornerShape(YantraRadius.tiny))
+            .background(y.neutralChipBg)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -276,7 +279,7 @@ internal fun EventWhenChip(row: EventWithTitle) {
             fontFamily = YantraMono,
             fontSize = YantraType.caption,
             fontWeight = FontWeight.W700,
-            color = y.accentText,
+            color = y.textSecondary,
         )
     }
 }

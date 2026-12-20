@@ -1,19 +1,18 @@
 package ie.shoonya.yantra.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.navigation.NavHostController
@@ -22,7 +21,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import ie.shoonya.yantra.App
 import ie.shoonya.yantra.AppContainer
+import ie.shoonya.yantra.ui.components.LocalNavAnimatedScope
 import ie.shoonya.yantra.ui.components.LocalNow
+import ie.shoonya.yantra.ui.components.LocalSharedTransitionScope
+import ie.shoonya.yantra.ui.components.ScreenMotion
 import ie.shoonya.yantra.ui.home.HomeScreen
 import ie.shoonya.yantra.ui.ink.InkScreen
 import ie.shoonya.yantra.ui.node.NodePageScreen
@@ -34,6 +36,63 @@ import ie.shoonya.yantra.ui.archive.ArchiveScreen
 import ie.shoonya.yantra.ui.search.SearchScreen
 import ie.shoonya.yantra.ui.sync.AddWorkspaceScreen
 import ie.shoonya.yantra.ui.sync.SignInScreen
+
+/**
+ * A destination, with its own enter/exit scope offered to everything inside it — which is what
+ * [ie.shoonya.yantra.ui.components.sharedTitle] matches a row's name against its page's title in.
+ */
+private fun NavGraphBuilder.screen(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) = composable(route, arguments = arguments) { entry ->
+    CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+        androidx.compose.foundation.layout.Box {
+            content(entry)
+            TouchCover(transition)
+        }
+    }
+}
+
+/**
+ * The cover that keeps a screen deaf while it moves — its own composable so that reading the
+ * transition's state recomposes only this, never the screen beside it. Read in [screen] itself, every
+ * phase change of a slide rebuilt both whole screens: 20+ ms frames in the middle of the slide.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.TouchCover(transition: androidx.compose.animation.core.Transition<androidx.compose.animation.EnterExitState>) {
+    // Deaf while it moves. For the length of a transition both screens are on screen and
+    // both took touches, so a second tap on a row — a double tap, or a tap a beat late —
+    // landed on whatever the arriving page had under the finger: the sketch inside a task
+    // opened instead of the task. A screen listens once it has arrived and stops the moment
+    // it starts to leave. A cover on top, rather than consuming in the content, so nothing
+    // inside — a field, a pager, a drag — ever sees half a gesture.
+    //
+    // Only a screen opening for the first time, though. A screen you come BACK to is the
+    // one you meant to use — the page you left is already on its way out — so it listens
+    // from the first frame. Deaf there too, it ate the first tap after every Back, and the
+    // tap you then repeated landed on whatever the next page had under your finger.
+    // Remembered across the trip away (saveable state lives with the back-stack entry).
+    var arrived by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    val visible = androidx.compose.animation.EnterExitState.Visible
+    val settled = transition.currentState == visible && transition.targetState == visible
+    androidx.compose.runtime.LaunchedEffect(settled) { if (settled) arrived = true }
+    val leaving = transition.targetState != visible
+    val moving = leaving || (!arrived && !settled)
+    if (moving) {
+        androidx.compose.foundation.layout.Spacer(
+            androidx.compose.ui.Modifier
+                .matchParentSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                },
+        )
+    }
+}
 
 /** Pulls the app-wide container out of ViewModel CreationExtras. */
 fun CreationExtras.container(): AppContainer = (this[APPLICATION_KEY] as App).container
@@ -56,6 +115,10 @@ data class OpenTarget(
      * column headings and its empty days all mean "show me this one".
      */
     val calendarDate: String? = null,
+    /** The focus timer on one task — a notification's "Start focus". */
+    val focusNodeId: String? = null,
+    /** Home itself — the morning summary's tap. */
+    val home: Boolean = false,
 )
 
 object Routes {
@@ -82,11 +145,17 @@ object Routes {
     const val SETTINGS = "settings"
     const val GITHUB = "github"
     const val ADD_WORKSPACE = "workspace/add"
+
+    /** Settings → Pair a laptop: scan the web app's QR code (ui/pair). */
+    const val PAIR_LAPTOP = "pair-laptop"
     const val ARCHIVE = "archive"
     const val CALENDAR = "calendar"
 
     /** Find a task, a list or a note by what it says — across every open workspace. */
     const val SEARCH = "search"
+
+    /** The design system catalogue. Registered in debug and fast builds only. */
+    const val DESIGN_SYSTEM = "design-system"
 
     /**
      * The calendar, opened on a day. The bare [CALENDAR] route stays, so nothing that already
@@ -95,6 +164,7 @@ object Routes {
     fun calendar(date: String) = "calendar?date=${arg(date)}"
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNav(
     openTarget: OpenTarget? = null,
@@ -123,6 +193,8 @@ fun AppNav(
         val route = when {
             target.github -> Routes.GITHUB
             target.focus -> Routes.FOCUS_CURRENT
+            target.focusNodeId != null -> Routes.focus(target.focusNodeId)
+            target.home -> Routes.HOME
             target.calendarDate != null -> Routes.calendar(target.calendarDate)
             target.nodeId == null -> return@LaunchedEffect
             target.isSmart -> Routes.smart(target.nodeId)
@@ -134,56 +206,66 @@ fun AppNav(
         }
         onOpenConsumed()
     }
-    // Material shared-x-axis, and the two halves deliberately do not overlap in time.
+    // How screens give way to each other lives in ScreenMotion: a shared x-axis into content, a
+    // rise onto tools, and in both the outgoing screen is gone before the incoming one shows, so
+    // two pages of text are never legible on top of each other. Every pop is seekable, so the
+    // predictive back gesture scrubs the same choreography.
     //
-    // The previous pairing — both screens near their resting position, both fading over the same
-    // 220ms — meant that for ~150ms two pages of text were drawn on top of each other at the same
-    // coordinates. Headlines and rows superimposed into something unreadable, which is not a
-    // transition so much as a smear. So: the outgoing page fades out fast and completely, and the
-    // incoming one starts its fade only once that has finished. At no frame is more than one
-    // screen's text legible.
-    val outMs = 90
-    val inMs = 210
-    val spatialSlide = spring<IntOffset>(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
-    val fadeAway = tween<Float>(outMs, easing = LinearEasing)
-    val fadeUp = tween<Float>(inMs, delayMillis = outMs, easing = LinearEasing)
+    // SharedTransitionLayout around the host is what lets a row's name travel to its page's title
+    // (Modifier.sharedTitle); the scopes are handed down as locals, so a screen used outside this
+    // host (a preview, a test) simply has no shared element.
+    // Names travel only into and out of a page (TitleTravel): the move under way is a page move
+    // when the screen being left or the one arriving is one.
+    androidx.compose.runtime.DisposableEffect(navController) {
+        var from: String? = null
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            val to = destination.route
+            ie.shoonya.yantra.ui.components.TitleTravel.pageMove =
+                ie.shoonya.yantra.ui.components.TitleTravel.isPage(from) || ie.shoonya.yantra.ui.components.TitleTravel.isPage(to)
+            from = to
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     CompositionLocalProvider(LocalNow provides now) {
+    SharedTransitionLayout {
+    CompositionLocalProvider(LocalSharedTransitionScope provides this) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { slideInHorizontally(spatialSlide) { it / 3 } + fadeIn(fadeUp) },
-        exitTransition = { slideOutHorizontally(spatialSlide) { -it / 3 } + fadeOut(fadeAway) },
-        popEnterTransition = { slideInHorizontally(spatialSlide) { -it / 3 } + fadeIn(fadeUp) },
-        popExitTransition = { slideOutHorizontally(spatialSlide) { it / 3 } + fadeOut(fadeAway) },
+        enterTransition = ScreenMotion.enter,
+        exitTransition = ScreenMotion.exit,
+        popEnterTransition = ScreenMotion.popEnter,
+        popExitTransition = ScreenMotion.popExit,
     ) {
-        composable(Routes.SPLASH) {
+        screen(Routes.SPLASH) {
             SplashScreen(navController)
         }
-        composable(Routes.HOME) {
+        screen(Routes.HOME) {
             HomeScreen(navController)
         }
-        composable("node/{nodeId}") { backStack ->
+        screen("node/{nodeId}") { backStack ->
             NodePageScreen(navController, backStack.arguments!!.getString("nodeId")!!)
         }
-        composable("smart/{nodeId}") { backStack ->
+        screen("smart/{nodeId}") { backStack ->
             SmartListScreen(navController, backStack.arguments!!.getString("nodeId")!!)
         }
-        composable("ink/{nodeId}") { backStack ->
+        screen("ink/{nodeId}") { backStack ->
             InkScreen(navController, backStack.arguments!!.getString("nodeId")!!)
         }
-        composable("focus/{nodeId}") { backStack ->
+        screen("focus/{nodeId}") { backStack ->
             FocusScreen(navController, backStack.arguments!!.getString("nodeId"))
         }
-        composable(Routes.FOCUS_CURRENT) {
+        screen(Routes.FOCUS_CURRENT) {
             FocusScreen(navController, null)
         }
-        composable(Routes.STATS) {
+        screen(Routes.STATS) {
             StatsScreen(navController)
         }
         // One registration, not two. A query argument is optional by construction, so navigating
         // to the bare "calendar" matches this route with `date` null — registering the bare route
         // as well meant two composables for one screen and two places to change it.
-        composable(
+        screen(
             "${Routes.CALENDAR}?date={date}",
             arguments = listOf(
                 androidx.navigation.navArgument("date") {
@@ -198,21 +280,31 @@ fun AppNav(
                 startOn = backStack.arguments?.getString("date"),
             )
         }
-        composable(Routes.SETTINGS) {
+        screen(Routes.SETTINGS) {
             SettingsScreen(navController)
         }
-        composable(Routes.GITHUB) {
+        screen(Routes.GITHUB) {
             SignInScreen(navController)
         }
-        composable(Routes.ADD_WORKSPACE) {
+        screen(Routes.ADD_WORKSPACE) {
             AddWorkspaceScreen(navController)
         }
-        composable(Routes.ARCHIVE) {
+        screen(Routes.PAIR_LAPTOP) {
+            ie.shoonya.yantra.ui.pair.PairScreen(navController)
+        }
+        screen(Routes.ARCHIVE) {
             ArchiveScreen(navController)
         }
-        composable(Routes.SEARCH) {
+        screen(Routes.SEARCH) {
             SearchScreen(navController)
         }
+        if (ie.shoonya.yantra.ui.debug.isCatalogueBuild()) {
+            screen(Routes.DESIGN_SYSTEM) {
+                ie.shoonya.yantra.ui.debug.DesignCatalogueScreen(navController)
+            }
+        }
+    }
+    }
     }
     }
 }

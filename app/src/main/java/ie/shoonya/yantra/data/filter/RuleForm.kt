@@ -469,19 +469,14 @@ fun dateFieldName(defId: String): String = when (defId) {
     else -> "Date"
 }
 
-/** 90 → "1 h 30 min". */
-fun minutesWords(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes % 60 == 0 -> "${minutes / 60} h"
-    else -> "${minutes / 60} h ${minutes % 60} min"
-}
+/** 90 → "1h 30m": the app's one duration spelling ([ie.shoonya.yantra.ui.format.Durations]). */
+fun minutesWords(minutes: Int): String = ie.shoonya.yantra.ui.format.Durations.short(minutes)
 
-private val ABSOLUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 /** A [DayRef] as somebody would say it: "tomorrow", "Friday", "the end of next week", "20 Dec 2026". */
 fun dayWords(day: DayRef): String {
     day.date?.let { iso ->
-        return runCatching { LocalDate.parse(iso).format(ABSOLUTE) }.getOrDefault(iso)
+        return runCatching { ie.shoonya.yantra.ui.format.Dates.absolute(LocalDate.parse(iso), Locale.ENGLISH) }.getOrDefault(iso)
     }
     val n = day.n
     fun nth(unit: String) = when (n) {
@@ -534,7 +529,7 @@ private fun rawWords(f: Filter): List<String> = when (f) {
             f.dateRel != null -> "today"
             f.text != null -> f.text
             f.number != null -> if (f.number % 1.0 == 0.0) f.number.toLong().toString() else f.number.toString()
-            f.date != null -> localDateOf(f.date).format(ABSOLUTE)
+            f.date != null -> ie.shoonya.yantra.ui.format.Dates.absolute(localDateOf(f.date), Locale.ENGLISH)
             f.bool != null -> if (f.bool) "yes" else "no"
             else -> ""
         },

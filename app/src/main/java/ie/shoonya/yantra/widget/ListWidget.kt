@@ -46,6 +46,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.wrapContentHeight
+import androidx.glance.layout.wrapContentWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -74,6 +75,7 @@ import ie.shoonya.yantra.ui.components.selectConfig
 import ie.shoonya.yantra.widget.actions.ToggleDoneAction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -108,7 +110,7 @@ object ListWidgetDefaults {
 
 /** Built-in def ids the widget renders, resolved once per data flow. */
 private data class WidgetDefIds(val due: String?, val deadline: String?, val priority: String?) {
-    val all: List<String> get() = listOfNotNull(due, deadline, priority)
+    val all: List<String> get() = listOfNotNull(due, deadline, priority, BuiltIns.ASSIGNEE_DEF_ID)
 }
 
 /** Glance-free row model — no Compose-UI types (ImageVector/painter) allowed here. */
@@ -152,6 +154,16 @@ data class WidgetRow(
      * one tinted word can still tell which is which by where it sits.
      */
     val listColor: Long? = null,
+    /** The due date is today — the accent chip, as on a list page. */
+    val dueToday: Boolean = false,
+    /** The assignee's login, undecorated; the chip says "You" when it is the reader. */
+    val assignee: String? = null,
+    /** The repository this row lives in, so "is this me?" is asked of the right login. */
+    val workspaceId: String = "",
+    /** The due date and time and the deadline as values, for the shared row-meta rule (RowMeta.kt). */
+    val dueDate: java.time.LocalDate? = null,
+    val dueTime: java.time.LocalTime? = null,
+    val deadlineDate: java.time.LocalDate? = null,
 )
 
 /** One label on a widget row: what it says and the ink it says it in. */
@@ -163,7 +175,7 @@ data class WidgetLabel(
 )
 
 sealed interface WidgetItem {
-    /** [urgent] headers are drawn in the overdue red — the section label is the alarm. */
+    /** [urgent] marks the overdue section. Drawn neutral: the rows carry the crimson (design-system C3). */
     data class Header(val label: String, val urgent: Boolean = false) : WidgetItem
     data class Task(val row: WidgetRow) : WidgetItem
 }
@@ -174,7 +186,56 @@ data class WidgetData(
     val items: List<WidgetItem>,
     val nodeId: String?,
     val isSmart: Boolean,
+    val state: ListWidgetState = ListWidgetState.READY,
+    /** How many are done (today, on the Today widget). Said as a quiet count, never as rows. */
+    val doneCount: Int = 0,
+    /** How many are still open — the "N to go" at the heading's far edge. */
+    val openCount: Int = 0,
 )
+
+/**
+ * Why a list widget is showing what it is. Every state that is not READY is designed — a sentence
+ * and one way out — because a blank panel on a home screen reads as "broken" whatever the reason.
+ */
+enum class ListWidgetState {
+    /** The first frame, before the data flow has answered. */
+    LOADING,
+    /** A list widget that was placed but never given a list (the picker was backed out of). */
+    UNBOUND,
+    /** Its list or view was deleted, here or on another device. */
+    GONE,
+    /** The Today widget with no Today view: a first run, before any workspace exists. */
+    NO_WORKSPACE,
+    /** Reading the data threw. The widget says so and offers the app rather than drawing nothing. */
+    ERROR,
+    READY,
+}
+
+/** What an empty widget says, and the one key under it. */
+data class EmptyCopy(val line: String, val action: EmptyAction?)
+
+enum class EmptyAction(val label: String) {
+    ADD("Add a task"),
+    CHOOSE("Choose a list"),
+    OPEN("Open Yantra"),
+}
+
+/**
+ * Pure: the empty widget's words for a state. Only READY with no rows is good news; every other
+ * empty widget is a question the user can answer in one tap.
+ */
+internal fun emptyCopyFor(state: ListWidgetState, isToday: Boolean): EmptyCopy = when (state) {
+    ListWidgetState.LOADING -> EmptyCopy("", null)
+    ListWidgetState.UNBOUND -> EmptyCopy("Pick what this widget shows", EmptyAction.CHOOSE)
+    ListWidgetState.GONE ->
+        if (isToday) EmptyCopy("Today isn't here yet", EmptyAction.OPEN)
+        else EmptyCopy("This list was removed", EmptyAction.CHOOSE)
+    ListWidgetState.NO_WORKSPACE -> EmptyCopy("Set Yantra up to see your day", EmptyAction.OPEN)
+    ListWidgetState.ERROR -> EmptyCopy("Couldn't read your tasks", EmptyAction.OPEN)
+    ListWidgetState.READY ->
+        if (isToday) EmptyCopy("Nothing left today", EmptyAction.ADD)
+        else EmptyCopy("All clear", EmptyAction.ADD)
+}
 
 private const val DAY_MS = 86_400_000L
 
@@ -212,12 +273,16 @@ private data class WidgetMetrics(
 
         fun forSize(size: DpSize): WidgetMetrics =
             if (size.height < COMPACT) WidgetMetrics(
-                // The section label at the family's floor: nothing on a widget prints below 11sp.
-                header = 15.sp, summary = 11.sp, rowTitle = 13.sp, meta = 11.sp, section = YantraType.caption,
-                box = 19.dp, rowGap = 3.dp, pad = 11.dp, addButton = 28.dp, glyph = 16.dp,
+                // The widget sub-ramp (WidgetType): the app's tokens, nothing invented.
+                header = WidgetType.titleCompact, summary = WidgetType.caption,
+                rowTitle = WidgetType.rowCompact, meta = WidgetType.caption, section = WidgetType.section,
+                box = 20.dp, rowGap = 4.dp, pad = WidgetSpace.edgeCompact,
+                addButton = WidgetSpace.keyCompact, glyph = 16.dp,
             ) else WidgetMetrics(
-                header = 19.sp, summary = 12.5.sp, rowTitle = 15.sp, meta = 12.sp, section = 11.sp,
-                box = 23.dp, rowGap = 7.dp, pad = 15.dp, addButton = 34.dp, glyph = 20.dp,
+                header = WidgetType.title, summary = WidgetType.meta,
+                rowTitle = WidgetType.row, meta = WidgetType.meta, section = WidgetType.section,
+                box = 22.dp, rowGap = 7.dp, pad = WidgetSpace.edge,
+                addButton = WidgetSpace.key, glyph = 18.dp,
             )
     }
 }
@@ -275,6 +340,15 @@ internal fun buildRows(
                 .filterNot { ie.shoonya.yantra.data.label.LabelCanon.namesTag(grammar.pinned, it.id) },
             workspaceHue = workspaceHues[n.workspaceId],
             listColor = n.parentId?.let { parentColors[it] },
+            dueToday = dueRow?.vDate?.let { it >= todayStart && it < todayStart + DAY_MS } == true,
+            assignee = byNode[n.id]?.firstOrNull { it.defId == BuiltIns.ASSIGNEE_DEF_ID }
+                ?.vText?.takeIf { it.isNotBlank() },
+            workspaceId = n.workspaceId,
+            dueDate = dueRow?.vDate?.let { ie.shoonya.yantra.data.time.localDateOf(it) },
+            dueTime = dueRow?.takeIf { it.vBool == true }?.vDate?.let {
+                java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+            },
+            deadlineDate = deadlineRow?.vDate?.let { ie.shoonya.yantra.data.time.localDateOf(it) },
         )
     }
 }
@@ -338,16 +412,25 @@ open class YantraListWidget : GlanceAppWidget() {
             }
             val showDone = state[ListWidgetKeys.SHOW_DONE] ?: ListWidgetDefaults.SHOW_DONE
             val opacity = state[ListWidgetKeys.OPACITY] ?: ListWidgetDefaults.OPACITY
-            val dataFlow = remember(binding, showDone) { dataFlow(container, binding, showDone) }
-            val data by dataFlow.collectAsState(WidgetData("…", "", emptyList(), null, false))
-            val custom = yantraGlanceColors(context)
-            val content = @Composable {
-                ListContent(data, opacity = opacity, widgetId = widgetId, isToday = forceToday)
+            val dataFlow = remember(binding, showDone) {
+                dataFlow(container, binding, showDone).catch { e ->
+                    // A widget that throws while composing is replaced by the launcher's "Can't
+                    // load widget" and stays that way until it is re-placed. Caught here, it says
+                    // so in its own words and offers the app, and the next refresh retries.
+                    android.util.Log.w("YantraWidget", "list widget data failed", e)
+                    emit(
+                        WidgetData(
+                            if (forceToday) "Today" else "Yantra", "", emptyList(), null, false,
+                            ListWidgetState.ERROR,
+                        )
+                    )
+                }
             }
-            if (custom != null) {
-                GlanceTheme(colors = custom) { content() }
-            } else {
-                GlanceTheme { content() }
+            val data by dataFlow.collectAsState(
+                WidgetData(if (forceToday) "Today" else "", "", emptyList(), null, false, ListWidgetState.LOADING)
+            )
+            YantraWidgetTheme(context) {
+                ListContent(data, opacity = opacity, widgetId = widgetId, isToday = forceToday)
             }
         }
     }
@@ -363,7 +446,18 @@ open class YantraListWidget : GlanceAppWidget() {
             else -> binding?.first to (binding?.second ?: false)
         }
         if (nodeId == null) {
-            emit(WidgetData(if (forceToday) "Today" else "Yantra list", "", emptyList(), null, false))
+            emit(
+                WidgetData(
+                    if (forceToday) "Today" else "Yantra", "", emptyList(), null, false,
+                    if (forceToday) ListWidgetState.NO_WORKSPACE else ListWidgetState.UNBOUND,
+                )
+            )
+            return@flow
+        }
+        // A bound list that no longer exists. Without this the widget kept the old id and drew an
+        // empty "List" forever — indistinguishable from a list with nothing in it.
+        if (!isSmart && container.nodes.byId(nodeId) == null) {
+            emit(WidgetData(if (forceToday) "Today" else "Yantra", "", emptyList(), nodeId, false, ListWidgetState.GONE))
             return@flow
         }
 
@@ -401,7 +495,7 @@ open class YantraListWidget : GlanceAppWidget() {
         val titleFlow = container.nodes.observe(nodeId)
         val smartDef = if (isSmart) container.smartLists.defById(nodeId) else null
         if (isSmart && smartDef == null) {
-            emit(WidgetData("List", "", emptyList(), nodeId, true))
+            emit(WidgetData(if (forceToday) "Today" else "Yantra", "", emptyList(), nodeId, true, ListWidgetState.GONE))
             return@flow
         }
         // What you finished today is the other half of "today", and it is the half that makes a
@@ -433,17 +527,17 @@ open class YantraListWidget : GlanceAppWidget() {
         // Open work only on this flow. On a plain list widget that is the whole story and the
         // header keeps the done tally; the Today widget re-admits what was finished today via
         // [doneFlow], below the open rows.
-        val itemsFlow: Flow<Pair<List<NodeEntity>, String>> =
+        val itemsFlow: Flow<Triple<List<NodeEntity>, String, Int>> =
             if (isSmart) container.smartLists.query(smartDef!!).map { tasks ->
-                tasks to if (tasks.size == 1) "1 task" else "${tasks.size} tasks"
+                Triple(tasks, if (tasks.size == 1) "1 task" else "${tasks.size} tasks", 0)
             }
             else container.nodes.children(nodeId).map { children ->
                 val tasks = children.filter { it.type == NodeType.TASK }
-                tasks.filterNot { it.done } to "${tasks.count { it.done }} of ${tasks.size} done"
+                Triple(tasks.filterNot { it.done }, "${tasks.count { it.done }} of ${tasks.size} done", tasks.count { it.done })
             }
 
         emitAll(
-            itemsFlow.flatMapLatest { (tasks, summary) ->
+            itemsFlow.flatMapLatest { (tasks, summary, doneHere) ->
                 combine(
                     titleFlow,
                     container.db.propertyDao().valuesForNodes(tasks.map { it.id }, defIds.all),
@@ -504,6 +598,8 @@ open class YantraListWidget : GlanceAppWidget() {
                                 else rows.map { WidgetItem.Task(it) },
                         nodeId = nodeId,
                         isSmart = isSmart,
+                        doneCount = if (forceToday) doneTasks.size else doneHere,
+                        openCount = rows.size,
                     )
                 }
             }
@@ -515,185 +611,212 @@ class TodayWidget : YantraListWidget() {
     override val forceToday: Boolean = true
 }
 
-private fun openIntent(context: Context, nodeId: String, isSmart: Boolean): Intent =
-    Intent(context, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        putExtra(WidgetIntents.EXTRA_OPEN_NODE, nodeId)
-        putExtra(WidgetIntents.EXTRA_OPEN_SMART, isSmart)
-        data = Uri.parse("yantra://open/$nodeId")
-    }
+private fun open(context: Context, target: WidgetIntents.Target) =
+    actionStartActivity(WidgetIntents.intent(context, target))
 
-private fun quickAddIntent(context: Context, nodeId: String, isSmart: Boolean): Intent =
-    Intent(context, QuickAddActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        putExtra(QuickAddActivity.EXTRA_TARGET_NODE, nodeId)
-        putExtra(QuickAddActivity.EXTRA_TARGET_IS_SMART, isSmart)
-        // Distinct data URI per widget so PendingIntents don't collide/merge.
-        data = Uri.parse("yantra://quickadd/$nodeId")
-    }
+/** "Sun 20 Dec" — the date at the heading's far edge, as the Week page sets it. */
+private fun todayDate(): String =
+    java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))
 
-private fun settingsIntent(context: Context, widgetId: Int, isToday: Boolean): Intent =
-    Intent(context, WidgetSettingsActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        putExtra(WidgetSettingsActivity.EXTRA_WIDGET_ID, widgetId)
-        putExtra(WidgetSettingsActivity.EXTRA_IS_TODAY, isToday)
-        // Distinct data URI per widget so PendingIntents don't collide/merge.
-        data = Uri.parse("yantra://widgetsettings/$widgetId")
-    }
+/** Row geometry, in dp: the list page's task row, at widget scale. */
+private object RowGeo {
+    const val GLYPH = 24f
+    /** Glyph plus its gap: the title's left edge, as on a list page (37 there, at a 26 glyph). */
+    const val LEAD = 35f
+    const val PAD_V = 6f
+    /** One line of title at the row size, in the app's face with its line spacing. */
+    const val TITLE_LINE = 21f
+    /** Title to meta line, and the meta line itself (12.5sp in the app's face). */
+    const val META_GAP = 3f
+    const val META_LINE = 17f
+    const val FOOTER = 36f
+}
 
+/**
+ * Pure: how many rows fit in [available] dp, given each row's height, leaving room for the footer
+ * line whenever anything is left out. Never a row cut by the widget's edge — what does not fit is
+ * counted ("+N more") instead.
+ */
+internal fun rowsThatFit(heights: List<Float>, available: Float, footer: Float): Int {
+    val n = heights.size
+    for (k in n downTo 0) {
+        val need = heights.take(k).sum() + if (k < n) footer else 0f
+        if (need <= available) return k
+    }
+    return 0
+}
+
+/** The footer's words: what was left out, then what is done. Empty when there is nothing to say. */
+internal fun footerText(hidden: Int, done: Int): String = listOfNotNull(
+    if (hidden > 0) "$hidden more" else null,
+    if (done > 0) "$done done" else null,
+).joinToString(" · ")
+
+/**
+ * The list widget: a piece of the list page.
+ *
+ * The Week page's heading — the large W800 word (Today wears the highlighter wash) with the date or
+ * the count at the far edge — then the list page's task rows: the bhupura glyph, the title in the
+ * app's face up to two lines, one line of PropertyChips under it. Done tasks are not rows; they are
+ * a quiet count in the footer, beside the "+" that adds one. Rows are fitted to the widget and what
+ * does not fit is counted, never cut.
+ */
 @Composable
 private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: Boolean) {
     val context = LocalContext.current
+    val palette = LocalWidgetPalette.current
+    val size = LocalSize.current
+    val m = WidgetMetrics.forSize(size)
+    val compact = size.height < 150.dp
+    val container = (context.applicationContext as App).container
     val status = yantraStatusColors(context)
-    val m = WidgetMetrics.forSize(LocalSize.current)
-    // The scrim has to win. A widget sits on whatever wallpaper the user chose, and at ~0.86
-    // a busy photo still fought every row for legibility; the 0.94 default plus a hairline edge
-    // reads as a pane resting on the wallpaper rather than a stain in it. The floor is 50% —
-    // below that no scrim survives a busy wallpaper, so it is not offered. Resolved to a
-    // concrete color because alpha can't wrap a ColorProvider.
-    val scrim = GlanceTheme.colors.surface.getColor(context)
-        .copy(alpha = opacity.coerceIn(ListWidgetDefaults.MIN_OPACITY, 100) / 100f)
-    val edge = GlanceTheme.colors.onSurface.getColor(context).copy(alpha = 0.10f)
-    // A 1dp ring: Glance has no border, so the outer box's background *is* the border.
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(edge)
-            .cornerRadius(R.dimen.widget_radius)
-            .padding(1.dp),
-    ) {
-        Column(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(scrim)
-                .cornerRadius(R.dimen.widget_radius)
-                .padding(horizontal = m.pad, vertical = m.pad - 3.dp),
+    WidgetPanel(opacity = opacity, pad = m.pad, padV = m.pad) {
+        // ---- heading ----
+        val headTap = data.nodeId?.let { open(context, WidgetIntents.Target.Node(it, data.isSmart)) }
+            ?: open(context, WidgetIntents.Target.App)
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().clickable(headTap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    data.title,
-                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = m.header, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .let { mod ->
-                            data.nodeId?.let { mod.clickable(actionStartActivity(openIntent(context, it, data.isSmart))) } ?: mod
-                        },
-                )
-                Text(
-                    data.summary,
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = m.summary),
-                    maxLines = 1,
-                )
-                if (data.nodeId != null) {
-                    Spacer(GlanceModifier.width(8.dp))
-                    // The add affordance gets a surface of its own, so it reads as a button
-                    // rather than a stray glyph floating at the end of the title row.
-                    Box(
-                        modifier = GlanceModifier
-                            .size(m.addButton)
-                            // The bhupura, as the shape a control sits on — the same key the focus
-                            // widget's transport uses, so a button means the same thing on both.
-                            .background(
-                                imageProvider = ImageProvider(R.drawable.ic_widget_bhupura_solid),
-                                colorFilter = ColorFilter.tint(
-                                    ColorProvider(GlanceTheme.colors.primary.getColor(context).copy(alpha = 0.16f))
-                                ),
-                            )
-                            .clickable(
-                                actionStartActivity(quickAddIntent(context, data.nodeId, data.isSmart))
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            provider = ImageProvider(R.drawable.ic_widget_add),
-                            contentDescription = "Add task",
-                            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
-                            modifier = GlanceModifier.size(m.glyph),
-                        )
-                    }
+            WashHeading(
+                data.title.ifEmpty { if (isToday) "Today" else " " },
+                if (compact) WidgetType.title else WidgetType.hero,
+                wash = isToday,
+            )
+            val edge = when {
+                isToday -> todayDate()
+                data.state == ListWidgetState.READY && data.openCount > 0 -> "${data.openCount} to go"
+                data.state == ListWidgetState.READY && data.doneCount > 0 -> "All done"
+                else -> ""
+            }
+            WText(
+                edge, WidgetType.meta, WWeight.Medium, end = true,
+                modifier = GlanceModifier.defaultWeight().padding(start = WidgetSpace.s),
+                pick = { it.textDim },
+            )
+        }
+
+        val rows = data.items.filterIsInstance<WidgetItem.Task>().map { it.row }.filterNot { it.done }
+        if (rows.isEmpty()) {
+            val copy = emptyCopyFor(data.state, isToday)
+            val action = when (copy.action) {
+                EmptyAction.ADD -> data.nodeId?.let {
+                    open(context, WidgetIntents.Target.QuickAdd(it, data.isSmart, widgetId))
                 }
-                // Settings have to be reachable *from* the widget. A launcher only offers its
-                // reconfigure gesture for providers that declare a configure activity, and the
-                // Today widget deliberately doesn't (it would force a pointless picker at
-                // placement), so without this there was no route to them at all.
-                Spacer(GlanceModifier.width(4.dp))
+                EmptyAction.CHOOSE -> open(context, WidgetIntents.Target.Configure(widgetId))
+                EmptyAction.OPEN -> open(context, WidgetIntents.Target.App)
+                null -> null
+            }
+            EmptyState(
+                copy, action, m, good = data.state == ListWidgetState.READY,
+                done = if (data.state == ListWidgetState.READY) data.doneCount else 0,
+            )
+            return@WidgetPanel
+        }
+
+        // ---- rows, fitted ----
+        val textW = size.width.value - m.pad.value * 2 - RowGeo.LEAD
+        val prepared = rows.map { row ->
+            val me = container.credentials.login(row.workspaceId)
+            val parts = widgetMetaParts(
+                row, me,
+                listedUnder = if (isToday) java.time.LocalDate.now() else null,
+                showList = data.isSmart,
+            )
+            val meta = TextPainter.meta(context, parts, row.workspaceId, m.meta.value, status, textW)
+            val lines = if (compact) 1 else TextPainter.lineCount(context, row.title, m.rowTitle.value, WWeight.Medium, textW, 2)
+            val h = RowGeo.PAD_V * 2 +
+                maxOf(RowGeo.GLYPH, RowGeo.TITLE_LINE * lines + (if (meta != null) RowGeo.META_GAP + RowGeo.META_LINE else 0f))
+            Triple(row, meta, lines) to h
+        }
+        val headH = (if (compact) WidgetType.title.value else WidgetType.hero.value) * 1.3f + WidgetSpace.s.value
+        val available = size.height.value - m.pad.value * 2 - headH
+        // The footer (the add key, the counts) is always drawn, so the rows get what is left of it.
+        val fit = rowsThatFit(prepared.map { it.second }, available - RowGeo.FOOTER, 0f)
+        Spacer(GlanceModifier.height(WidgetSpace.s))
+        Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+            prepared.take(fit).forEach { (p, _) ->
+                val (row, meta, lines) = p
+                TaskRow(row, meta, lines, palette, m, textW)
+            }
+        }
+
+        // ---- footer: add, and what is not shown ----
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().height(RowGeo.FOOTER.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (data.nodeId != null) {
                 Box(
                     modifier = GlanceModifier
-                        .size(m.addButton)
-                        .cornerRadius(R.dimen.widget_inner_radius)
-                        .clickable(
-                            actionStartActivity(settingsIntent(context, widgetId, isToday))
-                        ),
+                        .size(28.dp)
+                        .cornerRadius(KEY_RADIUS)
+                        .clickable(open(context, WidgetIntents.Target.QuickAdd(data.nodeId, data.isSmart, widgetId))),
                     contentAlignment = Alignment.Center,
                 ) {
+                    // The Week page's add line: a quiet plus in the dim ink, under the rows.
                     Image(
-                        provider = ImageProvider(R.drawable.ic_widget_more),
-                        contentDescription = "Widget settings",
-                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-                        modifier = GlanceModifier.size(m.glyph),
+                        provider = ImageProvider(R.drawable.ic_widget_add),
+                        contentDescription = "Add task",
+                        colorFilter = ColorFilter.tint(palette.dim),
+                        modifier = GlanceModifier.size(16.dp),
                     )
                 }
             }
-            if (data.items.isEmpty()) {
-                EmptyState(
-                    setUp = data.nodeId != null,
-                    metrics = m,
-                    onAdd = data.nodeId?.let {
-                        actionStartActivity(quickAddIntent(context, it, data.isSmart))
-                    },
-                )
-            } else {
-                Spacer(GlanceModifier.size(4.dp))
-                LazyColumn {
-                    // Indexed, because the index is needed twice and looking it up by value was
-                    // both quadratic and wrong in principle: `indexOf` finds the first *equal*
-                    // header, so two sections that ever came to share a label would both draw at
-                    // the first one's position and one of them would lose its rule.
-                    data.items.forEachIndexed { index, entry ->
-                        when (entry) {
-                            // Headers live in a negative id namespace so they can never collide
-                            // with row-id hashes.
-                            is WidgetItem.Header -> item(itemId = -1L - index) {
-                                // A rule above each later section, so the groups read as
-                                // separated bands rather than one list with bold labels in it.
-                                Column {
-                                    if (index > 0) {
-                                        // The air above the rule is its own Spacer: padding on a
-                                        // 1dp box sits inside that 1dp, and the background paints
-                                        // the whole view, so the gap never showed.
-                                        Spacer(GlanceModifier.height(m.rowGap + 3.dp))
-                                        Box(
-                                            GlanceModifier
-                                                .fillMaxWidth()
-                                                .height(1.dp)
-                                                .background(
-                                                    GlanceTheme.colors.onSurface.getColor(context)
-                                                        .copy(alpha = 0.09f)
-                                                )
-                                        ) {}
-                                    }
-                                    Text(
-                                        entry.label,
-                                        style = TextStyle(
-                                            color = if (entry.urgent) ColorProvider(status.overdue)
-                                                    else GlanceTheme.colors.onSurfaceVariant,
-                                            fontSize = m.section,
-                                            fontWeight = FontWeight.Bold,
-                                        ),
-                                        modifier = GlanceModifier.padding(top = m.rowGap + 4.dp, bottom = 3.dp),
-                                    )
-                                }
-                            }
-                            is WidgetItem.Task -> item(itemId = entry.row.id.hashCode().toLong()) {
-                                TaskRow(entry.row, status, m)
-                            }
-                        }
-                    }
+            WText(
+                footerText(prepared.size - fit, data.doneCount), WidgetType.meta, WWeight.Medium, end = true,
+                modifier = GlanceModifier.defaultWeight().clickable(headTap),
+                pick = { it.textDim },
+            )
+        }
+    }
+}
+
+/**
+ * The empty widget: the app's mark, one line, and the way out. The bindu at rest when the news is
+ * good (with what was done today under it), the empty frame when the widget needs something.
+ */
+@Composable
+private fun EmptyState(
+    copy: EmptyCopy,
+    onAction: androidx.glance.action.Action?,
+    metrics: WidgetMetrics,
+    good: Boolean,
+    done: Int,
+) {
+    val palette = LocalWidgetPalette.current
+    if (copy.line.isEmpty()) return
+    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                provider = ImageProvider(if (good) R.drawable.ic_widget_mark else R.drawable.ic_widget_check_idle),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(if (good) palette.accent else palette.frame),
+                modifier = GlanceModifier.size(28.dp),
+            )
+            Spacer(GlanceModifier.size(WidgetSpace.s))
+            WText(
+                if (good && done > 0) "${copy.line} · $done done" else copy.line,
+                WidgetType.rowCompact, WWeight.Medium, maxLines = 2,
+                modifier = GlanceModifier.wrapContentWidth(),
+                pick = { it.textMuted },
+            )
+            if (onAction != null && copy.action != null) {
+                Spacer(GlanceModifier.size(WidgetSpace.m))
+                // A worded key: a capsule on the accent's wash — the app's Soft button.
+                Box(
+                    modifier = GlanceModifier
+                        .background(palette.keyFill)
+                        .cornerRadius(KEY_RADIUS)
+                        .clickable(onAction)
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WText(
+                        copy.action.label, WidgetType.rowCompact, WWeight.Bold,
+                        modifier = GlanceModifier.wrapContentWidth(),
+                        pick = { it.accent },
+                    )
                 }
             }
         }
@@ -701,54 +824,19 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
 }
 
 /**
- * An empty widget is the one state the user sees most on a good day, so it gets composed rather
- * than left as a sentence in the middle of a void: the app's mark, one line, and the way out.
+ * A task row, as the list page draws it: the glyph (tick in place), the title in the app's face up
+ * to two lines, and one line of chips under it on the title's left edge. No spine and no coloured
+ * meta words — the chips carry the facts, each in its own colour.
  */
 @Composable
-private fun EmptyState(setUp: Boolean, metrics: WidgetMetrics, onAdd: androidx.glance.action.Action?) {
-    val context = LocalContext.current
-    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_star),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
-                modifier = GlanceModifier.size(metrics.box + 4.dp),
-            )
-            Spacer(GlanceModifier.size(8.dp))
-            Text(
-                if (!setUp) "Tap and hold to set up" else "All clear",
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = metrics.rowTitle),
-            )
-            if (onAdd != null) {
-                Spacer(GlanceModifier.size(10.dp))
-                // The focus widget's worded action, so the family has one shape for "the thing to
-                // do here" — and a bare bold word did not look like it could be pressed.
-                Box(
-                    modifier = GlanceModifier
-                        .background(GlanceTheme.colors.primary.getColor(context).copy(alpha = 0.15f))
-                        .cornerRadius(R.dimen.widget_inner_radius)
-                        .clickable(onAdd)
-                        .padding(horizontal = 15.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "Add a task",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.primary,
-                            fontSize = metrics.meta,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TaskRow(row: WidgetRow, status: YantraColors, m: WidgetMetrics) {
+private fun TaskRow(
+    row: WidgetRow,
+    meta: android.graphics.Bitmap?,
+    lines: Int,
+    palette: WidgetPalette,
+    m: WidgetMetrics,
+    textW: Float,
+) {
     val context = LocalContext.current
     val toggle = actionRunCallback<ToggleDoneAction>(
         actionParametersOf(
@@ -757,179 +845,49 @@ private fun TaskRow(row: WidgetRow, status: YantraColors, m: WidgetMetrics) {
         )
     )
     val priorityTint = row.priorityColor?.let { ColorProvider(Color(it)) }
-    // The meta line: the date only when it informs, then the source list. Putting the list name
-    // here instead of hard against the right edge stops it competing with the title's baseline,
-    // and gives every aggregated row the same two-line shape.
-    val metaParts = listOfNotNull(row.dueLabel, row.deadlineLabel, row.listName) +
-        row.labels.map { it.name }
-    val overdue = row.dueOverdue || row.deadlineOverdue
-    // Top-aligned, and the text column takes its own height. Centering a two-line column against
-    // a fixed-height checkbox is what let the title and its date paint over each other when the
-    // row had both.
     Row(
-        modifier = GlanceModifier.fillMaxWidth().padding(vertical = m.rowGap),
+        modifier = GlanceModifier.fillMaxWidth().padding(vertical = RowGeo.PAD_V.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // The repository, as a rule down the leading edge.
-        //
-        // A widget row is two lines of text with no room to spare, so the workspace cannot have a
-        // word — but the edge is width nothing else wants, and a colour there is read without
-        // being looked at. Drawn only when more than one repository is open; a single one makes it
-        // a stripe that always means the same thing, which is decoration. The space is not reserved
-        // when absent, because a rule nobody has is an indent everybody pays for.
-        if (row.workspaceHue != null) {
-            Box(
-                GlanceModifier
-                    .width(3.dp)
-                    .height(m.box)
-                    .cornerRadius(2.dp)
-                    .background(ColorProvider(Color(LabelPalette.display(row.workspaceHue, status.isDark)))),
-            ) {}
-            Spacer(GlanceModifier.width(9.dp))
-        }
-        // The task glyph, in the three states a widget can show. Glance has no Canvas, so these are
-        // drawables rather than the drawn path — same geometry, same colour law, no choreography.
-        // A done task is a bare bindu and keeps no priority tint: the enclosure is what carried
-        // urgency, and it has un-drawn.
-        //
-        // The gap after the glyph belongs to the toggle: the mark alone was a 19dp target beside the
-        // row's open-task area, so a press meant to complete a task often opened it instead.
+        // The glyph's whole column is the toggle, so a press meant to tick never opens the task.
         Box(
-            modifier = GlanceModifier.clickable(toggle).padding(end = 11.dp),
+            modifier = GlanceModifier.clickable(toggle).padding(end = (RowGeo.LEAD - RowGeo.GLYPH).dp),
             contentAlignment = Alignment.TopStart,
         ) {
-            // Every layer is tinted here rather than coloured in its drawable. The done bindu and
-            // the in-progress ring were baked coral, so a user who chose another accent saw effort
-            // in a hue that was not theirs — a red ring on a widget beside a teal app. The ring is
-            // its own drawable over the open frame because a tint colours a whole image, and the
-            // frame and the ring are on different layers of the colour law.
             Image(
-                provider = ImageProvider(
-                    if (row.done) R.drawable.ic_widget_check_done else R.drawable.ic_widget_check_idle
-                ),
-                contentDescription = if (row.done) "Mark not done" else "Mark done",
+                provider = ImageProvider(R.drawable.ic_widget_check_idle),
+                contentDescription = "Mark done",
                 colorFilter = ColorFilter.tint(
-                    when {
-                        row.done -> GlanceTheme.colors.primary
-                        // Neutral under the ring, as the app draws it: priority is on the open
-                        // frame only.
-                        row.inProgress -> GlanceTheme.colors.outline
-                        else -> priorityTint ?: GlanceTheme.colors.outline
-                    }
+                    if (row.inProgress) palette.frame else priorityTint ?: palette.frame
                 ),
-                modifier = GlanceModifier.size(m.box),
+                modifier = GlanceModifier.size(RowGeo.GLYPH.dp),
             )
-            if (row.inProgress && !row.done) {
+            if (row.inProgress) {
                 Image(
                     provider = ImageProvider(R.drawable.ic_widget_check_progress_ring),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
-                    modifier = GlanceModifier.size(m.box),
+                    colorFilter = ColorFilter.tint(palette.accent),
+                    modifier = GlanceModifier.size(RowGeo.GLYPH.dp),
                 )
             }
         }
         Column(
             modifier = GlanceModifier
                 .defaultWeight()
-                .wrapContentHeight()
-                .clickable(actionStartActivity(openIntent(context, row.id, false))),
+                .padding(top = 2.dp)
+                .clickable(open(context, WidgetIntents.Target.Node(row.id, false))),
         ) {
-            Text(
-                row.title,
-                // One line, so every row is a title and at most a meta line — the two-line row.
-                maxLines = 1,
-                style = TextStyle(
-                    fontSize = m.rowTitle,
-                    fontWeight = if (row.done) FontWeight.Normal else FontWeight.Medium,
-                    color = if (row.done) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
-                    // The app strikes a done title with a coral pen mark; Glance has no canvas to
-                    // draw one with, so out here it stays a line. The bindu carries the meaning.
-                    textDecoration = if (row.done) TextDecoration.LineThrough else TextDecoration.None,
-                ),
-            )
-            // The reminder counts as meta. A row whose only metadata was a bell drew nothing at
-            // all, which is the one case where the mark is the whole message.
-            if ((metaParts.isNotEmpty() || row.hasReminder) && !row.done) {
-                Spacer(GlanceModifier.size(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (row.hasReminder) {
-                        Image(
-                            provider = ImageProvider(R.drawable.ic_widget_bell),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(
-                                if (overdue) ColorProvider(status.overdue) else GlanceTheme.colors.onSurfaceVariant
-                            ),
-                            modifier = GlanceModifier.size(11.dp),
-                        )
-                        Spacer(GlanceModifier.width(4.dp))
-                    }
-                    // One Text, not a Row of them: Glance has no baseline alignment, so several
-                    // sibling Texts on a meta line drift against each other at different sizes.
-                    // The date is what needs its own colour, so it leads and keeps its own Text.
-                    val dated = row.dueLabel ?: row.deadlineLabel
-                    if (dated != null) {
-                        Text(
-                            dated,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = m.meta,
-                                fontWeight = if (overdue) FontWeight.Medium else FontWeight.Normal,
-                                color = if (overdue) ColorProvider(status.overdue)
-                                        else GlanceTheme.colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                    // Labels, each in its own hue, in the `#name` form the app writes them in.
-                    // They come before the list name for the reason the row's second line exists
-                    // at all: it carries what the task *is*, and where it lives is the weakest
-                    // fact on it. Capped at two — a widget row that ellipsises mid-label has told
-                    // you less than one that stopped at the labels it could finish.
-                    row.labels.take(2).forEach { label ->
-                        Text(
-                            (if (dated != null) " · " else "") + "#" + label.name,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = m.meta,
-                                fontWeight = FontWeight.Medium,
-                                color = label.color
-                                    ?.let { ColorProvider(Color(LabelPalette.display(it, status.isDark))) }
-                                    ?: GlanceTheme.colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                    val second = row.deadlineLabel.takeIf { row.dueLabel != null }
-                    var written = dated != null || row.labels.isNotEmpty()
-                    if (second != null) {
-                        Text(
-                            (if (written) " · " else "") + second,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = m.meta,
-                                color = GlanceTheme.colors.onSurfaceVariant,
-                            ),
-                        )
-                        written = true
-                    }
-                    // The list, in the list's own colour — its own Text for that reason alone.
-                    // It is the last thing on the line because the line carries what the task *is*
-                    // before where it lives, and it is coloured because the same row already wears
-                    // its repository as a rule down the edge: two facts, a word and an edge, so
-                    // neither has to be read out of a hue.
-                    if (row.listName != null) {
-                        Text(
-                            (if (written) " · " else "") + row.listName,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontSize = m.meta,
-                                fontWeight = if (row.listColor != null) FontWeight.Medium else FontWeight.Normal,
-                                color = row.listColor
-                                    ?.let { ColorProvider(Color(LabelPalette.display(it, status.isDark))) }
-                                    ?: GlanceTheme.colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
+            WText(row.title, m.rowTitle, WWeight.Medium, maxLines = lines, maxWidth = textW.dp)
+            if (meta != null) {
+                Spacer(GlanceModifier.height(RowGeo.META_GAP.dp))
+                val d = context.resources.displayMetrics.density
+                Image(
+                    provider = ImageProvider(meta),
+                    contentDescription = null,
+                    modifier = GlanceModifier.width((meta.width / d).dp).height((meta.height / d).dp),
+                )
             }
         }
     }
 }
+

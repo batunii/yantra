@@ -1,5 +1,12 @@
 package ie.shoonya.yantra.ui.node
 
+import ie.shoonya.yantra.ui.format.Dates
+import ie.shoonya.yantra.ui.format.Clock
+import ie.shoonya.yantra.ui.format.Durations
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import androidx.compose.foundation.layout.wrapContentHeight
+import ie.shoonya.yantra.ui.theme.label
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,8 +52,6 @@ import ie.shoonya.yantra.ui.components.YantraIcons
 import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.theme.YantraRadius
 
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM")
-private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * An event's own header — CALENDAR_PLAN.md §23.
@@ -91,7 +96,7 @@ internal fun MeetingHeader(
     var expanded by remember(e.nodeId) { mutableStateOf(false) }
     val tint = e.color
         ?.let { name -> LabelPalette.swatches.firstOrNull { it.name.equals(name, true) }?.light }
-        ?.let { Color(LabelPalette.display(it, y.isDark)) }
+        ?.let { y.label(it) }
         ?: y.accent
 
     Column(
@@ -104,26 +109,21 @@ internal fun MeetingHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(tint))
             Spacer(Modifier.width(8.dp))
-            Text(
-                // Whose it is, said first. A header that looked like yours would invite an edit
-                // that cannot happen — this app holds no permission to write their calendar.
+            // Whose it is, said first. A header that looked like yours would invite an edit
+            // that cannot happen — this app holds no permission to write their calendar.
+            ie.shoonya.yantra.ui.components.SectionLabel(
                 if (row.nodeExtUid != null) {
-                    details?.calendarName?.uppercase()?.let { "FROM $it" } ?: "FROM YOUR CALENDAR"
+                    details?.calendarName?.let { "From $it" } ?: "From your calendar"
                 } else {
-                    "EVENT"
+                    "Event"
                 },
-                fontFamily = YantraMono,
-                fontSize = YantraType.section,
-                fontWeight = FontWeight.W700,
-                letterSpacing = 1.2.sp,
-                color = y.textMuted,
             )
         }
 
         Spacer(Modifier.height(10.dp))
         // The when, given the room it deserves: it is the one fact an event has that a note has not.
         Text(
-            start?.format(DAY) ?: "Sometime",
+            start?.let { Dates.withWeekday(it.toLocalDate()) } ?: "Sometime",
             fontSize = YantraType.meta,
             fontWeight = FontWeight.W600,
             color = y.textSecondary,
@@ -134,12 +134,10 @@ internal fun MeetingHeader(
                 when {
                     start == null -> "—"
                     e.allDay -> "All day"
-                    end == null || end == start -> start.format(CLOCK)
-                    else -> "${start.format(CLOCK)}–${end.format(CLOCK)}"
+                    end == null || end == start -> Clock.format(start.toLocalTime())
+                    else -> Clock.range(start.toLocalTime(), end.toLocalTime())
                 },
-                fontFamily = YantraMono,
-                fontSize = YantraType.title,
-                fontWeight = FontWeight.W700,
+                style = YantraTextStyles.title,
                 color = y.textPrimary,
             )
             if (start != null && end != null && !e.allDay && end != start) {
@@ -159,24 +157,15 @@ internal fun MeetingHeader(
         val conference = MeetingText.conferenceIn(details?.location ?: e.location, details?.description)
         conference?.let { call ->
             Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(YantraRadius.key))
-                    .background(y.accentFill)
-                    .clickable { open(context, call.url) }
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Join ${call.name}",
-                    fontSize = YantraType.label,
-                    fontWeight = FontWeight.W700,
-                    color = y.accentText,
-                    modifier = Modifier.weight(1f),
-                )
-                YantraIcon(YantraMark.Forward, size = YantraIcons.Small, tint = y.accentText, contentDescription = null)
-            }
+            // The one button: not the accent, which is the person's effort, and it leaves the app,
+            // so it says so (design-system C7, C22).
+            ie.shoonya.yantra.ui.components.YantraButton(
+                "Join ${call.name}",
+                onClick = { open(context, call.url) },
+                tone = ie.shoonya.yantra.ui.components.ButtonTone.Quiet,
+                mark = YantraMark.OpenOut,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         val where = (details?.location ?: e.location)
@@ -207,111 +196,99 @@ internal fun MeetingHeader(
         if (more || onEdit != null) {
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Words you press, at a row's height, in the secondary ink (design-system C7, C15,
+                // C22). They were accent links about 26dp tall with a typed chevron.
                 if (more) {
-                    Text(
-                        if (expanded) "Less  ‹" else "More details  ›",
-                        fontSize = YantraType.section,
-                        fontWeight = FontWeight.W700,
-                        color = y.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(YantraRadius.block))
-                            .clickable { expanded = !expanded }
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                    ie.shoonya.yantra.ui.components.WordKey(
+                        if (expanded) "Less" else "More details",
+                        onClick = { expanded = !expanded },
                     )
                 }
-                onEdit?.let { edit ->
-                    if (more) Spacer(Modifier.width(14.dp))
-                    Text(
-                        "Edit",
-                        fontSize = YantraType.section,
-                        fontWeight = FontWeight.W700,
-                        color = y.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(YantraRadius.block))
-                            .clickable(onClick = edit)
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                    )
-                }
+                onEdit?.let { edit -> ie.shoonya.yantra.ui.components.WordKey("Edit", onClick = edit) }
             }
         }
 
-        if (expanded) {
-            details?.organiser?.let { Field("Organiser", it) }
-            if (guests.isNotEmpty()) {
-                // Capped even when expanded: a company-wide invite runs to three hundred, and the
-                // page is for writing.
-                Field(
-                    "Guests",
-                    guests.take(12).joinToString(", ") +
-                        if (guests.size > 12) "  +${guests.size - 12} more" else "",
+        // Opens under "More details" rather than appearing: the height springs open and the words
+        // fade up into it; closing, they go first and the height follows.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = ie.shoonya.yantra.ui.components.revealIn,
+            exit = ie.shoonya.yantra.ui.components.revealOut,
+        ) {
+        Column(Modifier.fillMaxWidth()) {
+            run {
+                details?.organiser?.let { Field("Organiser", it) }
+                if (guests.isNotEmpty()) {
+                    // Capped even when expanded: a company-wide invite runs to three hundred, and the
+                    // page is for writing.
+                    Field(
+                        "Guests",
+                        guests.take(12).joinToString(", ") +
+                            if (guests.size > 12) "  +${guests.size - 12} more" else "",
+                    )
+                }
+            }
+
+            if (description.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    description,
+                    fontSize = YantraType.meta,
+                    lineHeight = 18.sp,
+                    color = y.textSecondary,
                 )
-            }
-        }
-
-        if (expanded && description.isNotBlank()) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                description,
-                fontSize = YantraType.meta,
-                lineHeight = 18.sp,
-                color = y.textSecondary,
-            )
-            // Every other link in it, as things you can press. An invitation routinely carries the
-            // agenda, the deck and a dial-in page, and a URL you have to select and copy is a URL
-            // nobody follows from a phone.
-            val others = MeetingText.linksIn(description).filter { it != conference?.url }
-            if (others.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                others.take(4).forEach { url ->
-                    Text(
-                        shortUrl(url),
-                        fontSize = YantraType.section,
-                        color = y.accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(YantraRadius.block))
-                            .clickable { open(context, url) }
-                            .padding(vertical = 3.dp),
-                    )
+                // Every other link in it, as things you can press. An invitation routinely carries the
+                // agenda, the deck and a dial-in page, and a URL you have to select and copy is a URL
+                // nobody follows from a phone.
+                val others = MeetingText.linksIn(description).filter { it != conference?.url }
+                if (others.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    others.take(4).forEach { url ->
+                        Text(
+                            shortUrl(url),
+                            fontSize = YantraType.section,
+                            fontWeight = FontWeight.W600,
+                            color = y.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { open(context, url) }
+                                .wrapContentHeight(Alignment.CenterVertically),
+                        )
+                    }
                 }
             }
-        }
 
-        if (expanded) details?.let { d ->
-            Spacer(Modifier.height(8.dp))
-            // One row on the page you were going to anyway, rather than a choice made instead of
-            // opening it. A tap on a meeting should not be able to throw you into another app.
-            Text(
-                "Open in the calendar app  ›",
-                fontSize = YantraType.section,
-                fontWeight = FontWeight.W700,
-                color = y.accent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(YantraRadius.block))
-                    .clickable {
+            details?.let { d ->
+                Spacer(Modifier.height(8.dp))
+                // One row on the page you were going to anyway, rather than a choice made instead of
+                // opening it. A tap on a meeting should not be able to throw you into another app.
+                ie.shoonya.yantra.ui.components.WordKey(
+                    "Open in the calendar app",
+                    onClick = {
                         runCatching {
                             context.startActivity(
                                 DeviceCalendarSource(context).viewIntent(d.eventId, d.beginUtc, d.endUtc),
                             )
                         }
-                    }
-                    .padding(vertical = 4.dp),
-            )
+                    },
+                )
+            }
+        }
         }
     }
 }
 
 /**
- * The same event, reduced to what survives a fold — CALENDAR_PLAN.md §28.
+ * The same event, reduced to what stays on screen once its header has scrolled away —
+ * CALENDAR_PLAN.md §28.
  *
- * The band folds when the keyboard comes up, because a header is space the page does not get and
- * with the keyboard up there is very little to go round. For a task folding to nothing is right.
- * For a meeting it is not: the details are what you are writing *against*, and taking them away the
- * moment you start writing is the whole complaint this answers.
- *
- * So an event folds to this instead of to nothing — when it is, and the way in. Both fit on one
- * line, and neither is something you should have to unfold the page to see.
+ * A task's header can scroll away to nothing. A meeting's cannot: the details are what you are
+ * writing *against*, and losing them the moment you scroll down to write is the whole complaint
+ * this answers. So under the bar, over the top of the page, the event keeps this — when it is, and
+ * the way in. Both fit on one line, and neither is something you should have to scroll up to see.
  */
 @Composable
 internal fun MeetingStrip(row: EventWithTitle, details: DeviceEventDetails?) {
@@ -330,8 +307,8 @@ internal fun MeetingStrip(row: EventWithTitle, details: DeviceEventDetails?) {
             when {
                 start == null -> "—"
                 e.allDay -> "All day"
-                end == null || end == start -> start.format(CLOCK)
-                else -> "${start.format(CLOCK)}–${end.format(CLOCK)}"
+                end == null || end == start -> Clock.format(start.toLocalTime())
+                else -> Clock.range(start.toLocalTime(), end.toLocalTime())
             },
             fontFamily = YantraMono,
             fontSize = YantraType.meta,
@@ -340,7 +317,7 @@ internal fun MeetingStrip(row: EventWithTitle, details: DeviceEventDetails?) {
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            start?.format(DAY) ?: "",
+            start?.let { Dates.withWeekday(it.toLocalDate()) } ?: "",
             fontSize = YantraType.caption,
             color = y.textDim,
             maxLines = 1,
@@ -349,17 +326,8 @@ internal fun MeetingStrip(row: EventWithTitle, details: DeviceEventDetails?) {
         )
         conference?.let { call ->
             Spacer(Modifier.width(8.dp))
-            Text(
-                "Join \u203a",
-                fontSize = YantraType.caption,
-                fontWeight = FontWeight.W700,
-                color = y.accentText,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(YantraRadius.block))
-                    .background(y.accentFill)
-                    .clickable { open(context, call.url) }
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-            )
+            // A word on the raised surface, at a row's height (design-system C7, C15, C22).
+            ie.shoonya.yantra.ui.components.WordKey("Join", onClick = { open(context, call.url) }, ground = y.tileWarm)
         }
     }
 }
@@ -371,12 +339,9 @@ private fun Field(label: String, value: String) {
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.Start,
     ) {
-        Text(
-            label.uppercase(),
-            fontFamily = YantraMono,
-            fontSize = YantraType.caption,
-            letterSpacing = 0.8.sp,
-            color = y.textMuted,
+        // A field's name is a SectionLabel, as every other field name is (C7).
+        ie.shoonya.yantra.ui.components.SectionLabel(
+            label,
             modifier = Modifier.width(74.dp).padding(top = 2.dp),
         )
         Text(value, fontSize = YantraType.meta, lineHeight = 17.sp, color = y.textPrimary, modifier = Modifier.weight(1f))
@@ -400,12 +365,5 @@ private fun shortUrl(url: String): String {
     return if (path.isEmpty()) host else "$host/${path.take(24)}${if (path.length > 24) "…" else ""}"
 }
 
-/** "1 hour", "45 min" — how long, in the words somebody would use. */
-private fun lengthWords(d: Duration): String {
-    val minutes = d.toMinutes()
-    return when {
-        minutes < 60 -> "$minutes min"
-        minutes % 60 == 0L -> if (minutes == 60L) "1 hour" else "${minutes / 60} hours"
-        else -> "${minutes / 60}h ${minutes % 60}m"
-    }
-}
+/** How long: [Durations.of], the one spelling. */
+private fun lengthWords(d: Duration): String = Durations.of(d)

@@ -89,22 +89,23 @@
         <!--
           Transparent grounds: the body sits on a surface whose colour we do not choose, and the
           default ImageButton background renders as a pale disc that belongs to another app's
-          design. The glyph carries the ink; nothing else needs to.
+          design. The glyph carries the ink; nothing else needs to. 48dp, the press a thumb needs,
+          with the padding grown by the same 4dp so the glyph stays the size it was (design-system C15).
         -->
         <ImageButton
             android:id="@+id/focus_toggle"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="9dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="13dp"
             android:background="@android:color/transparent"
             android:scaleType="fitCenter"
             android:contentDescription="@string/focus_notif_toggle" />
 
         <ImageButton
             android:id="@+id/focus_stop"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="11dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="15dp"
             android:background="@android:color/transparent"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_notif_stop"
@@ -112,9 +113,9 @@
 
         <ImageButton
             android:id="@+id/focus_done"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="10dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="14dp"
             android:background="@android:color/transparent"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_notif_done"

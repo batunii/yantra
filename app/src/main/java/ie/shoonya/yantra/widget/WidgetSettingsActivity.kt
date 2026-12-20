@@ -1,5 +1,7 @@
 package ie.shoonya.yantra.widget
 
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import ie.shoonya.yantra.ui.components.SwitchLine
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,8 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,10 +93,23 @@ class WidgetSettingsActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val widgetId = intent?.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        // Two ways in: the app's own extras, or the launcher's "Settings" on a placed widget
+        // (APPWIDGET_CONFIGURE with only the widget id). The widgets carry no settings key any
+        // more — the long-press is the route — so the kind is read off the provider itself.
+        val launcherId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        val isToday = intent?.getBooleanExtra(EXTRA_IS_TODAY, false) ?: false
-        val isCalendar = intent?.getBooleanExtra(EXTRA_IS_CALENDAR, false) ?: false
+        val widgetId = intent?.getIntExtra(EXTRA_WIDGET_ID, launcherId) ?: launcherId
+        val provider = runCatching {
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
+        }.getOrNull()
+        val isToday = intent?.getBooleanExtra(EXTRA_IS_TODAY, false) == true ||
+            provider == TodayWidgetReceiver::class.java.name
+        val isCalendar = intent?.getBooleanExtra(EXTRA_IS_CALENDAR, false) == true ||
+            provider == CalendarWidgetReceiver::class.java.name
+        // A configure activity must answer, or the launcher treats a placement as cancelled.
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            setResult(RESULT_OK, android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        }
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
@@ -259,11 +272,11 @@ private fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "opacity") {
+                // On the page, not on a card, like every setting in the app (design-system C26).
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(vertical = YantraSpace.xs),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -357,32 +370,14 @@ private fun ToggleCard(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    val y = Yantra.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = y.textPrimary)
-            Text(
-                subtitle,
-                fontSize = YantraType.section,
-                color = y.textMuted,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = y.onAccent,
-                checkedTrackColor = y.accent,
-            ),
-        )
-    }
+    // The app's switch line: the whole row toggles, the switch is the app's own, no card
+    // (design-system C26).
+    SwitchLine(
+        title = title,
+        checked = checked,
+        onCheckedChange = onChange,
+        note = subtitle,
+        inset = 0.dp,
+        enabled = enabled,
+    )
 }

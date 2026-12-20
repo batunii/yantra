@@ -89,6 +89,24 @@ android {
             matchingFallbacks += listOf("release")
         }
 
+        /**
+         * Release speed, installed over the debug build — for measuring how the app really moves.
+         *
+         * A debug build is not debuggable by accident: it carries no R8, keeps Compose's live
+         * literals and runs with the debugger hooks armed, and on a phone that makes a page's first
+         * frame several times slower than the shipped app. Jank measured on it is mostly that.
+         * This is release in every way that affects speed, with the debug package name and the
+         * debug key, so it replaces "Yantra Debug" in place and keeps its workspaces; and no
+         * release key is needed, which is why it exists at all.
+         */
+        create("fast") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            matchingFallbacks += listOf("release")
+        }
+
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
@@ -233,6 +251,11 @@ dependencies {
 
     // Phase 0 spike: does JGit work on Android at all? See GIT_WORKSPACES_PLAN.md §6.
     implementation(libs.jgit)
+
+    // Reading the laptop's pairing QR (ui/pair). Google's code scanner runs the camera inside Play
+    // services, so the app needs no CAMERA permission and ships no ML model: a few hundred KB,
+    // against megabytes for CameraX plus bundled ML Kit barcode.
+    implementation(libs.play.services.code.scanner)
 
     testImplementation(libs.junit)
     // A real SQLite on the JVM, for one reason: a smart list's rule is compiled to SQL, and whether

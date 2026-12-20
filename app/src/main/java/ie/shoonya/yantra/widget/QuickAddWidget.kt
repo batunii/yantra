@@ -11,8 +11,9 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -26,67 +27,90 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.wrapContentWidth
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import ie.shoonya.yantra.R
 import ie.shoonya.yantra.ui.theme.YantraType
 
-/** One accent pill that opens straight into capture ([QuickAddActivity]). Static content. */
+/**
+ * Capture from the home screen. Three shapes, one act — every one opens [QuickAddActivity]:
+ *
+ * - **a circle** (one cell): the add mark on the accent, nothing else fits;
+ * - **a pill** (2 cells): the mark and "New task", solid accent, the app's add key;
+ * - **a field** (3+ cells): a capsule on the floating surface reading "Add a task…" with the round
+ *   accent key at its end, so it looks like what it does — a place to type.
+ *
+ * Everything is a capsule: the whole widget is a key (design-system C26).
+ */
 class QuickAddWidget : GlanceAppWidget() {
 
-    // The one widget with a genuine reason to change shape rather than just scale: dragged down to
-    // a single cell there is no room for a word beside the mark, and a truncated "＋ New t…" is
-    // worse than the mark alone, which already says the whole thing.
     override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(DpSize(60.dp, 40.dp), DpSize(110.dp, 40.dp))
+        setOf(DpSize(60.dp, 40.dp), DpSize(110.dp, 40.dp), DpSize(200.dp, 40.dp))
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            val custom = yantraGlanceColors(context)
-            if (custom != null) GlanceTheme(colors = custom) { QuickAddContent() }
-            else GlanceTheme { QuickAddContent() }
+            YantraWidgetTheme(context) { QuickAddContent() }
         }
     }
 }
 
 @Composable
 private fun QuickAddContent() {
-    // A mark rather than a typed plus. The glyph the app draws for "add" is the one the home
-    // screen should show too — the widget was the last place still spelling it with a character
-    // borrowed from the font.
-    val iconOnly = LocalSize.current.width < 100.dp
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(GlanceTheme.colors.primary)
-            .cornerRadius(R.dimen.widget_radius)
-            .clickable(actionStartActivity<QuickAddActivity>()),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_add),
-                // Named only when it stands alone; beside the word it would be read out twice.
-                contentDescription = if (iconOnly) "New task" else null,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
-                modifier = GlanceModifier.size(if (iconOnly) 22.dp else 17.dp),
-            )
-            if (!iconOnly) {
-                Spacer(GlanceModifier.width(8.dp))
-                Text(
-                    "New task",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onPrimary,
-                        fontSize = YantraType.row,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
+    val context = LocalContext.current
+    val palette = LocalWidgetPalette.current
+    val width = LocalSize.current.width
+    val tap = actionStartActivity(WidgetIntents.intent(context, WidgetIntents.Target.QuickAdd(null, false, 0)))
+    when {
+        width >= 200.dp -> Row(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .background(palette.ground())
+                .cornerRadius(KEY_RADIUS)
+                .clickable(tap)
+                .padding(start = 18.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WText("Add a task…", WidgetType.row, WWeight.Medium, modifier = GlanceModifier.defaultWeight(), pick = { it.textDim })
+            KeyBox(size = WidgetSpace.key, onClick = tap, solid = true) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_add),
+                    contentDescription = "New task",
+                    colorFilter = ColorFilter.tint(palette.onAccent),
+                    modifier = GlanceModifier.size(18.dp),
                 )
+            }
+        }
+        else -> {
+            // Named only when the mark stands alone; beside the word it would be read out twice.
+            val iconOnly = width < 100.dp
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .appWidgetBackground()
+                    .background(palette.accent)
+                    .cornerRadius(KEY_RADIUS)
+                    .clickable(tap),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_add),
+                        contentDescription = if (iconOnly) "New task" else null,
+                        colorFilter = ColorFilter.tint(palette.onAccent),
+                        modifier = GlanceModifier.size(if (iconOnly) 22.dp else 17.dp),
+                    )
+                    if (!iconOnly) {
+                        Spacer(GlanceModifier.width(8.dp))
+                        WText("New task", WidgetType.row, WWeight.Bold, modifier = GlanceModifier.wrapContentWidth(), pick = { it.onAccent })
+                    }
+                }
             }
         }
     }

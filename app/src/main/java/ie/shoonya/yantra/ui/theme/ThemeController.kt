@@ -38,6 +38,10 @@ class ThemeController(
         this.accent = accent
         this.iconStyle = iconStyle
         persist(context, mode, accent, iconStyle)
+        // Widgets read the stored theme when they render, so a change has to make them render.
+        (context.applicationContext as? ie.shoonya.yantra.App)?.container?.let {
+            ie.shoonya.yantra.widget.WidgetRefresh.request(context, it.appScope)
+        }
     }
 }
 

@@ -43,6 +43,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
@@ -70,6 +71,7 @@ import ie.shoonya.yantra.data.format.Markdown
 import ie.shoonya.yantra.data.label.LabelPalette
 import ie.shoonya.yantra.ui.calendar.CalendarBucketer
 import ie.shoonya.yantra.ui.theme.YantraColors
+import ie.shoonya.yantra.ui.theme.YantraType
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -193,11 +195,9 @@ class YantraCalendarWidget : GlanceAppWidget() {
                     ready = false,
                 )
             )
-            val custom = yantraGlanceColors(context)
-            val content = @Composable {
+            YantraWidgetTheme(context) {
                 Folio(data, view, anchor, today, m, yantraStatusColors(context), widgetId)
             }
-            if (custom != null) GlanceTheme(colors = custom) { content() } else GlanceTheme { content() }
         }
     }
 
@@ -272,6 +272,8 @@ class YantraCalendarWidget : GlanceAppWidget() {
                 // an empty day can say when the quiet ends.
                 val shown = CalendarWidgetShape.columns(
                     view, anchor, today, days, locale, rows.coerceAtLeast(1),
+                    // The day view reads a week, so a short today is followed by what is next.
+                    span = if (view == CalendarWidgetView.DAY && !compact) 7 else 1,
                 )
                 CalendarWidgetData(
                     heading = CalendarWidgetShape.heading(view, anchor, today, locale, compact),
@@ -365,9 +367,10 @@ private data class CalendarMetrics(
 
         fun forSize(size: DpSize): CalendarMetrics {
             val compact = size.height < COMPACT
-            val pad = if (compact) 11.dp else 15.dp
+            val pad = if (compact) WidgetSpace.edgeCompact else WidgetSpace.edge
             val padV = pad - 3.dp
-            val hero = if (compact) 18.sp else 26.sp
+            // The one large thing: the day. The widget sub-ramp's hero, one step down in a strip.
+            val hero = if (compact) WidgetType.title else WidgetType.hero
             val line = if (compact) 17.dp else 20.dp
             val rowGap = if (compact) 7.dp else 10.dp
             val air = if (compact) 10.dp else 14.dp
@@ -380,9 +383,9 @@ private data class CalendarMetrics(
             val pitch = line + rowGap
             return CalendarMetrics(
                 hero = hero,
-                cell = if (compact) 12.sp else 14.sp,
-                title = if (compact) 13.sp else 15.sp,
-                label = if (compact) 11.sp else 12.sp,
+                cell = if (compact) WidgetType.meta else YantraType.body,
+                title = if (compact) WidgetType.rowCompact else WidgetType.row,
+                label = if (compact) WidgetType.caption else WidgetType.meta,
                 pad = pad,
                 padV = padV,
                 air = air,
@@ -429,30 +432,14 @@ private fun Folio(
     val opacity = (currentState<Preferences>()[CalendarWidgetKeys.OPACITY]
         ?: CalendarWidgetDefaults.OPACITY)
         .coerceIn(CalendarWidgetDefaults.MIN_OPACITY, 100)
-    val scrim = GlanceTheme.colors.surface.getColor(context).copy(alpha = opacity / 100f)
-    val edge = GlanceTheme.colors.onSurface.getColor(context).copy(alpha = 0.10f)
-    Box(
-        GlanceModifier
-            .fillMaxSize()
-            .appWidgetBackground()
-            .background(ColorProvider(edge))
-            .cornerRadius(R.dimen.widget_radius)
-            .padding(1.dp)
-    ) {
-        Column(
-            GlanceModifier
-                .fillMaxSize()
-                .background(ColorProvider(scrim))
-                .cornerRadius(R.dimen.widget_radius)
-                .padding(horizontal = m.pad, vertical = m.padV)
-        ) {
-            Masthead(data, view, anchor, today, m, widgetId)
-            Box(GlanceModifier.fillMaxSize().padding(top = m.air)) {
-                when (view) {
-                    CalendarWidgetView.MONTH -> MonthGrid(data, m)
-                    CalendarWidgetView.THREE_DAY -> Programme(data, anchor, today, m, status)
-                    CalendarWidgetView.DAY -> DayPage(data, anchor, today, m, status)
-                }
+    // The family's panel: floating-surface ground, the launcher's corner, no ring (C26).
+    WidgetPanel(opacity = opacity, pad = m.pad, padV = m.padV) {
+        Masthead(data, view, anchor, today, m, widgetId)
+        Box(GlanceModifier.fillMaxSize().padding(top = m.air)) {
+            when (view) {
+                CalendarWidgetView.MONTH -> MonthGrid(data, m)
+                CalendarWidgetView.THREE_DAY -> Programme(data, anchor, today, m, status)
+                CalendarWidgetView.DAY -> DayPage(data, anchor, today, m, status)
             }
         }
     }
@@ -475,38 +462,35 @@ private fun ColumnScope.Masthead(
     widgetId: Int,
 ) {
     val context = LocalContext.current
+    val locale = Locale.getDefault()
+    // The Week page's heading: one large W800 word on the left — "Today" wears the highlighter
+    // wash — and the date at the far edge in the dim meta voice. No toolbar: the view key is the
+    // only control, and only where there is more than one view to switch to. Settings are the
+    // launcher's own long-press "Settings" (the widget is reconfigurable).
+    val word = when (view) {
+        CalendarWidgetView.DAY -> when (anchor) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            else -> anchor.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
+        }
+        else -> data.heading
+    }
+    val edge = when (view) {
+        CalendarWidgetView.DAY -> anchor.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale))
+        else -> data.eyebrow.lowercase(locale).replaceFirstChar { it.titlecase(locale) }
+    }
+    val back = if (anchor == today) actionStartActivity(openCalendarIntent(context, anchor))
+    else actionRunCallback<CalendarTodayAction>()
     Row(
-        GlanceModifier.fillMaxWidth().height(m.key),
+        GlanceModifier.fillMaxWidth().clickable(back),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            data.eyebrow,
-            style = TextStyle(
-                // Today is marked one way in this whole widget: the accent on the word that names
-                // it. Never a fill, never a pill, never a ground.
-                color = if (view == CalendarWidgetView.DAY && anchor == today) GlanceTheme.colors.primary
-                else GlanceTheme.colors.onSurfaceVariant,
-                fontSize = m.label,
-                fontWeight = FontWeight.Normal,
-            ),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight(),
+        WashHeading(word, m.hero, wash = view == CalendarWidgetView.DAY && anchor == today)
+        WText(
+            edge, WidgetType.meta, WWeight.Medium, end = true,
+            modifier = GlanceModifier.defaultWeight().padding(start = WidgetSpace.s),
+            pick = { it.textDim },
         )
-        // Fixed composition per size: the same keys in the same places in every state. The `today`
-        // key this replaced was drawn only when you were off today, so the paging keys jumped 24dp
-        // sideways under the thumb the moment you paged.
-        if (m.paging) {
-            Key(R.drawable.ic_widget_prev, "Previous", m, first = true) {
-                actionRunCallback<CalendarStepAction>(
-                    actionParametersOf(CalendarStepAction.DELTA to -1)
-                )
-            }
-            Key(R.drawable.ic_widget_next, "Next", m) {
-                actionRunCallback<CalendarStepAction>(
-                    actionParametersOf(CalendarStepAction.DELTA to 1)
-                )
-            }
-        }
         if (m.bigViews) {
             Key(
                 when (view) {
@@ -516,37 +500,13 @@ private fun ColumnScope.Masthead(
                 },
                 "Change view",
                 m,
-                // It carries state, so it is drawn in the ink the body is drawn in.
-                state = true,
             ) {
                 actionRunCallback<CalendarSetViewAction>(
                     actionParametersOf(CalendarSetViewAction.VIEW to m.next(view).store)
                 )
             }
         }
-        Key(R.drawable.ic_widget_more, "Widget settings", m) {
-            actionStartActivity(settingsIntent(context, widgetId))
-        }
     }
-    Text(
-        data.heading,
-        style = TextStyle(
-            color = GlanceTheme.colors.onSurface,
-            fontSize = m.hero,
-            // The one Bold on the surface. Glance has two visual weights; the ramp is spent here.
-            fontWeight = FontWeight.Bold,
-        ),
-        maxLines = 1,
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .padding(top = 2.dp)
-            // The date is the way back: into the app on the day it names, or — once you have paged
-            // away — to today. That is the whole reason there is no separate today key.
-            .clickable(
-                if (anchor == today) actionStartActivity(openCalendarIntent(context, anchor))
-                else actionRunCallback<CalendarTodayAction>()
-            ),
-    )
 }
 
 /**
@@ -572,16 +532,14 @@ private fun RowScope.Key(
         GlanceModifier
             .size(m.key)
             .padding(start = if (first) 0.dp else 2.dp)
-            .cornerRadius(R.dimen.widget_inner_radius)
+            .cornerRadius(KEY_RADIUS)
             .clickable(action()),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             provider = ImageProvider(res),
             contentDescription = description,
-            colorFilter = ColorFilter.tint(
-                if (state) GlanceTheme.colors.onSurface else GlanceTheme.colors.onSurfaceVariant
-            ),
+            colorFilter = ColorFilter.tint(LocalWidgetPalette.current.dim),
             modifier = GlanceModifier.size(m.glyph),
         )
     }
@@ -598,11 +556,39 @@ private fun DayPage(
     status: YantraColors,
 ) {
     val column = data.columns.firstOrNull()
+    // The days after it, when today leaves room: a short day is followed by what is coming rather
+    // than by an empty pane. Only days that hold something; an empty Tuesday is not news.
+    val later = data.columns.drop(1).filter { it.rows.isNotEmpty() }
     Column(GlanceModifier.fillMaxSize()) {
         when {
             !data.ready -> Waiting(m)
-            column == null || column.rows.isEmpty() -> Quiet(data.nextUp, anchor, m)
-            else -> Agenda(column, today, m, status, m.rows)
+            (column == null || column.rows.isEmpty()) && later.isEmpty() -> Quiet(data.nextUp, anchor, m)
+            else -> {
+                var left = m.rows
+                if (column == null || column.rows.isEmpty()) {
+                    Line("Nothing on today", m, { it.textMuted }, m.title, anchor)
+                    left -= 1
+                } else {
+                    val own = minOf(column.rows.size + (if (column.more > 0) 1 else 0), left)
+                    Agenda(column, today, m, status, own)
+                    left -= own
+                }
+                later.forEach { day ->
+                    if (left >= 2) {
+                        Column(GlanceModifier.fillMaxWidth().padding(top = m.dayAir)) {
+                            Subhead(day, m)
+                            val share = minOf(day.rows.size + (if (day.more > 0) 1 else 0), left - 1)
+                            Agenda(day, today, m, status, share)
+                            left -= share + 1
+                        }
+                    }
+                }
+                // The week ran out before the room did: say so once, quietly, rather than leave a
+                // pane that might still be loading.
+                if (left >= 2 && data.columns.size > 1) {
+                    Line("Nothing else this week", m, { it.textDim }, m.label, null, top = m.dayAir)
+                }
+            }
         }
     }
 }
@@ -658,7 +644,7 @@ private fun Programme(
             ) {
                 Subhead(day, m)
                 if (day.rows.isEmpty()) {
-                    Line("Nothing on", m, GlanceTheme.colors.outline, m.label, day.date)
+                    Line("Nothing on", m, { it.textDim }, m.label, day.date)
                 } else {
                     Agenda(day, today, m, status, share[index])
                 }
@@ -671,21 +657,29 @@ private fun Programme(
 @Composable
 private fun ColumnScope.Subhead(day: WidgetDayColumn, m: CalendarMetrics) {
     val context = LocalContext.current
-    Text(
-        "${day.weekday} ${day.dayNumber}",
-        style = TextStyle(
-            color = if (day.isToday) GlanceTheme.colors.primary else GlanceTheme.colors.onSurfaceVariant,
-            fontSize = m.label,
-            fontWeight = FontWeight.Normal,
-        ),
-        maxLines = 1,
-        modifier = GlanceModifier
+    val locale = Locale.getDefault()
+    val today = LocalDate.now()
+    val word = when (day.date) {
+        today -> "Today"
+        today.plusDays(1) -> "Tomorrow"
+        else -> day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
+    }
+    // The Week page's later days: the day's name in the row voice, its date at the far edge.
+    Row(
+        GlanceModifier
             .fillMaxWidth()
-            // No fixed height: a subhead is one line of type and knows how tall that is. Pinning
-            // it and then padding inside the pin is what clipped the rows below.
             .padding(bottom = 2.dp)
             .clickable(actionStartActivity(openCalendarIntent(context, day.date))),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WText(word, m.title, WWeight.Bold, modifier = GlanceModifier.defaultWeight())
+        WText(
+            day.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale)),
+            m.label, WWeight.Medium, end = true,
+            modifier = GlanceModifier.defaultWeight(),
+            pick = { it.textDim },
+        )
+    }
 }
 
 /** One day's lines, and an honest count of what would not fit. */
@@ -715,7 +709,7 @@ private fun ColumnScope.Agenda(
         Line(
             if (after != null) "+$hidden after $after" else "+$hidden more",
             m,
-            GlanceTheme.colors.onSurfaceVariant,
+            { it.textMuted },
             m.label,
             day.date,
         )
@@ -747,22 +741,23 @@ private fun ColumnScope.AgendaLine(
     // untinted row wears frame ink, so the column always resolves as structure rather than as
     // damage. The accent is never a row's identity: coral is the effort layer, and a generic
     // 14:00 meeting wearing it would destroy the one hue the palette depends on.
-    val rule: ColorProvider = when {
-        row.tint != null -> ColorProvider(Color(LabelPalette.display(row.tint, status.isDark)))
-        row.deviceColor != null ->
-            LabelPalette.nearest(row.deviceColor, status.isDark)
-                ?.let { ColorProvider(Color(it)) } ?: GlanceTheme.colors.outline
-        else -> GlanceTheme.colors.outline
+    val palette = LocalWidgetPalette.current
+    // Where it lives, as the app's calendar day list says it: a dot in the list's (or the device
+    // calendar's) hue before the title. No dot rather than a grey one when there is no colour.
+    val dot: ColorProvider? = when {
+        row.tint != null -> palette.ink { Color(LabelPalette.display(row.tint, it.isDark)) }
+        row.deviceColor != null -> palette.ink { y ->
+            LabelPalette.nearest(row.deviceColor, y.isDark)?.let { c -> Color(c) } ?: y.checkOutline
+        }
+        else -> null
     }
     val open = row.nodeId
         ?.let { openNodeIntent(context, it) }
         ?: openCalendarIntent(context, date)
+    val overdue = row.isTask && row.time == null && date < LocalDate.now()
     Row(
-        // **The height is the pitch, not the line.** Padding in Glance — as in Compose — is taken
-        // *inside* a fixed height, not added to it: `height(20).padding(top = 10)` leaves ten
-        // pixels for a fifteen-point word, and every row on the surface was drawn with its bottom
-        // half cut off. The row is the full pitch and gives the gap back as padding, which is also
-        // the number the row budget is computed from, so the two can no longer disagree.
+        // The height is the pitch, and the gap is given back as padding inside it — padding is
+        // taken out of a fixed height, never added to it.
         GlanceModifier
             .fillMaxWidth()
             .height(m.line + m.rowGap)
@@ -770,50 +765,50 @@ private fun ColumnScope.AgendaLine(
             .clickable(actionStartActivity(open)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            GlanceModifier
-                .width(3.dp)
-                .height(m.line - 4.dp)
-                .cornerRadius(2.dp)
-                .background(rule)
-        ) {}
-        Box(
-            // The width is the column **plus** its two gaps, for the same reason the row's height
-            // is the pitch: padding is taken out of a fixed width, not added to it. At `width(46)`
-            // with 19dp of padding inside it, the gutter had 27dp to print `14:00` in and printed
-            // `7:0…` instead.
-            GlanceModifier
-                .width(9.dp + m.gutter + m.gutterGap)
-                .padding(start = 9.dp, end = m.gutterGap),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Text(
-                row.time ?: if (row.allDay) "all day" else "due",
-                style = TextStyle(
-                    color = when {
-                        row.done -> GlanceTheme.colors.outline
-                        // The only crimson on the surface, and it is one word wide.
-                        row.isTask && row.time == null && date < LocalDate.now() ->
-                            ColorProvider(status.overdue)
-                        next -> GlanceTheme.colors.primary
-                        else -> GlanceTheme.colors.onSurfaceVariant
-                    },
-                    fontSize = m.label,
-                    fontWeight = FontWeight.Normal,
-                ),
-                maxLines = 1,
+        // The Week page's line: a lead column (the task's glyph, or the event's list dot), the
+        // time when there is one, then the title. Every lead sits on one edge.
+        Box(GlanceModifier.width(26.dp), contentAlignment = Alignment.CenterStart) {
+            if (row.isTask) {
+                Image(
+                    provider = ImageProvider(
+                        if (row.done) R.drawable.ic_widget_check_done else R.drawable.ic_widget_check_idle
+                    ),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(
+                        when {
+                            row.done -> palette.accent
+                            overdue -> palette.overdue
+                            else -> palette.frame
+                        }
+                    ),
+                    modifier = GlanceModifier.size(18.dp),
+                )
+            } else {
+                Box(
+                    GlanceModifier.padding(start = 5.dp).size(8.dp).cornerRadius(KEY_RADIUS)
+                        .background(dot ?: palette.frame)
+                ) {}
+            }
+        }
+        if (row.time != null || row.allDay) {
+            WText(
+                row.time ?: "all day", m.label, WWeight.SemiBold,
+                modifier = GlanceModifier.padding(end = 8.dp),
+                maxWidth = 60.dp,
+                pick = { y ->
+                    when {
+                        row.done -> y.textDim
+                        next -> y.accent
+                        else -> y.textMuted
+                    }
+                },
             )
         }
-        Text(
-            plain(row.title),
-            style = TextStyle(
-                color = if (row.done) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
-                fontSize = m.title,
-                fontWeight = FontWeight.Normal,
-                textDecoration = if (row.done) TextDecoration.LineThrough else TextDecoration.None,
-            ),
-            maxLines = 1,
+        WText(
+            plain(row.title), m.title, WWeight.Medium,
             modifier = GlanceModifier.defaultWeight(),
+            maxWidth = LocalSize.current.width - m.pad * 2 - 26.dp,
+            pick = { if (row.done) it.textDim else it.textPrimary },
         )
     }
 }
@@ -831,22 +826,22 @@ private fun ColumnScope.Quiet(next: WidgetNextUp?, date: LocalDate, m: CalendarM
         // A 2x2 body is about one line tall; two would clip.
         Line(
             if (next != null) "Nothing on · next ${next.label}" else "Nothing on.",
-            m, GlanceTheme.colors.onSurfaceVariant, m.title, date,
+            m, { it.textMuted }, m.title, date,
         )
         return
     }
-    Line("Nothing on.", m, GlanceTheme.colors.onSurfaceVariant, m.title, date)
+    Line("Nothing on.", m, { it.textMuted }, m.title, date)
     Line(
         if (next != null) "Next · ${next.label}, ${plain(next.title)}"
         else "Nothing in the next two weeks.",
-        m, GlanceTheme.colors.outline, m.label, date, top = 6.dp,
+        m, { it.textDim }, m.label, date, top = 6.dp,
     )
 }
 
 /** The first frame, before the first read lands. Never "Nothing on" — a calendar may not guess. */
 @Composable
 private fun ColumnScope.Waiting(m: CalendarMetrics) {
-    Line("…", m, GlanceTheme.colors.outline, m.title, null)
+    Line("…", m, { it.textDim }, m.title, null)
 }
 
 /** A line in the title column: no rule, no gutter, the same left edge as everything else. */
@@ -854,23 +849,22 @@ private fun ColumnScope.Waiting(m: CalendarMetrics) {
 private fun ColumnScope.Line(
     text: String,
     m: CalendarMetrics,
-    ink: ColorProvider,
+    ink: (YantraColors) -> Color,
     size: TextUnit,
     date: LocalDate?,
     top: Dp = 0.dp,
 ) {
     val context = LocalContext.current
-    Text(
-        text,
-        style = TextStyle(color = ink, fontSize = size, fontWeight = FontWeight.Normal),
-        maxLines = 1,
+    WText(
+        text, size, WWeight.Medium,
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(start = 3.dp + 9.dp + m.gutter + m.gutterGap, top = top)
+            .padding(start = 26.dp, top = top)
             .then(
                 if (date == null) GlanceModifier
                 else GlanceModifier.clickable(actionStartActivity(openCalendarIntent(context, date)))
             ),
+        pick = ink,
     )
 }
 

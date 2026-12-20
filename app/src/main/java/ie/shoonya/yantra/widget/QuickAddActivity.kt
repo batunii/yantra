@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -194,8 +193,8 @@ class QuickAddActivity : ComponentActivity() {
                         Modifier
                             .fillMaxWidth()
                             .padding(20.dp)
+                            // A sheet: its fill and corner, no outline (design-system C10).
                             .background(y.cardBg, RoundedCornerShape(YantraRadius.sheet))
-                            .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.sheet))
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
@@ -286,7 +285,8 @@ class QuickAddActivity : ComponentActivity() {
                                         .size(38.dp)
                                         .background(
                                             if (text.isBlank()) y.neutralChipBg else y.accentFill,
-                                            RoundedCornerShape(YantraRadius.panel),
+                                            // A key: a circle at this size (design-system C10).
+                                            androidx.compose.foundation.shape.CircleShape,
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -324,10 +324,11 @@ private fun CaptureChip(
     val tint = if (on) onColor ?: y.accent else y.textSecondary
     Row(
         modifier
-            // The medium chip's corner, as SelectChip draws it, rather than a capsule of its own.
+            // A chip is pressed, so a capsule — the shape law, as SelectChip now draws it
+            // (design-system C10).
             .background(
                 if (on) (onColor ?: y.accent).copy(alpha = 0.14f) else y.neutralChipBg,
-                RoundedCornerShape(YantraRadius.control),
+                RoundedCornerShape(YantraRadius.key),
             )
             // A chip is a switch, not a stop on the way through the form: taking focus would pull
             // the caret out of the field it sits under.

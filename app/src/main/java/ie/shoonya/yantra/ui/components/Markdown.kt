@@ -16,8 +16,9 @@ import ie.shoonya.yantra.data.format.Markdown
  * survive export and sync, and they are what you typed.
  *
  * Where the emphasis *is* comes from [Markdown], so a widget stripping markers and a screen dimming
- * them can never disagree about what counts as bold. Only the styling is decided here, and only for
- * the case where the markers stay put and are merely dimmed — see `InlineText` for when they do not.
+ * them can never disagree about what counts as bold. Only the styling is decided here: the markers
+ * are painted dim, which is how they look in the one place they are drawn at all — the run under
+ * the caret. `InlineText` hides every other run's markers after these spans are laid down.
  *
  * Emphasis spans for [text], with the markers themselves painted in [markerColor].
  */
@@ -29,9 +30,12 @@ fun markdownSpans(text: String, markerColor: Color): List<AnnotatedString.Range<
             Markdown.Kind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
             Markdown.Kind.BOLD_ITALIC ->
                 SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
+            // A mark styles no letters — it is drawn from an annotation (see InlineMarks) — but its
+            // markers are dimmed like any other, which is the whole of what this adds for it.
+            Markdown.Kind.HIGHLIGHT, Markdown.Kind.UNDERLINE -> null
         }
-        listOf(
-            AnnotatedString.Range(style, run.inner.first, run.inner.last + 1),
+        listOfNotNull(
+            style?.let { AnnotatedString.Range(it, run.inner.first, run.inner.last + 1) },
             AnnotatedString.Range(SpanStyle(color = markerColor), run.outer.first, run.inner.first),
             AnnotatedString.Range(SpanStyle(color = markerColor), run.inner.last + 1, run.outer.last + 1),
         )

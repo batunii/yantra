@@ -297,6 +297,42 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         ws.moveNodes(ids, targetListId)
 
     /**
+     * Deletes a selection — see [WorkspaceWriter.removeLines]: one write per page, one commit per
+     * workspace, every id resolved before anything moves. Today and Inbox are not lines and never
+     * go, as with [delete]. Returns how many lines went.
+     */
+    suspend fun deleteNodes(ids: List<String>): Int =
+        byWriter(ids.filterNot { SystemKey.isProtected(dao.byId(it)?.systemKey) })
+            .entries.sumOf { (writer, mine) -> writer.removeLines(mine) }
+
+    /** Ticks every open task in a selection, one write per page — see [WorkspaceWriter.completeTasks]. */
+    suspend fun completeTasks(ids: List<String>): Int =
+        byWriter(ids).entries.sumOf { (writer, mine) -> writer.completeTasks(mine) }
+
+    /** A selection as markdown lines, for the clipboard — see [WorkspaceWriter.copyLines]. */
+    suspend fun copyLines(ids: List<String>): String =
+        byWriter(ids).entries.map { (writer, mine) -> writer.copyLines(mine) }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
+
+    /** Words selected across a page's blocks, as markdown — see [WorkspaceWriter.copyTextRange]. */
+    suspend fun copyTextRange(startId: String, startOffset: Int, endId: String, endOffset: Int): String =
+        ws.writerFor(startId).copyTextRange(startId, startOffset, endId, endOffset)
+
+    /** Deletes or marks words selected across a page's blocks, in one write. */
+    suspend fun editTextRange(
+        startId: String, startOffset: Int, endId: String, endOffset: Int,
+        edit: ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit,
+    ): Boolean = ws.writerFor(startId).editTextRange(startId, startOffset, endId, endOffset, edit)
+
+    /** [ids] by the workspace that writes them, keeping the order they were given in. */
+    private suspend fun byWriter(ids: List<String>): Map<ie.shoonya.yantra.data.workspace.WorkspaceWriter, List<String>> {
+        val out = LinkedHashMap<ie.shoonya.yantra.data.workspace.WorkspaceWriter, MutableList<String>>()
+        ids.distinct().forEach { id -> out.getOrPut(ws.writerFor(id)) { ArrayList() } += id }
+        return out
+    }
+
+    /**
      * The event behind a node, as the block it is written as — CALENDAR_PLAN.md §28.
      *
      * Here rather than on a view model because two screens now need the same answer: the calendar,
@@ -454,7 +490,10 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
                 id,
                 at.atZone(zone).toInstant().toEpochMilli(),
                 hasTime = parsed.time != null,
-                reminderOffsets = emptyList(),
+                // A time typed into capture ("call the bank 3pm") is the same promise as one picked
+                // in the Due sheet, which starts at "On time" — so it gets the same reminder rather
+                // than arriving silently.
+                reminderOffsets = if (parsed.time != null) listOf(0) else emptyList(),
             )
         }
         parsed.priority?.let { properties.setValue(id, BuiltIns.PRIORITY_DEF_ID, text = it) }
@@ -649,7 +688,13 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         val document = dao.byId(parentId)?.type.let { it == NodeType.TASK || it == NodeType.EVENT }
         ws.writerFor(node.id).moveBlock(
             node.id, toIndex,
-            shown = if (document) null else { b -> b is TaskRef || b is EventRef },
+            // Exactly what a list page shows, so the index the drag reports is counted in the same
+            // rows: its tasks, and its events except sittings (an event that is time set aside for
+            // one of its tasks — the task's own row already stands for it, so the page hides it).
+            // Counting sittings here and not there put every drop past one a row or more off, and
+            // a task with sittings above it — a task you are working on, typically — landed at the
+            // top whatever slot you let it go in.
+            shown = if (document) null else { b -> b is TaskRef || (b is EventRef && b.forTaskId == null) },
         )
         // A block dragged above the line it was indented under has to come back to a legal depth.
         normalizeIndents(parentId)

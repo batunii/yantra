@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.components
 
+import ie.shoonya.yantra.ui.format.Dates
 import androidx.compose.ui.graphics.Color
 import ie.shoonya.yantra.data.db.BuiltIns
 import ie.shoonya.yantra.data.db.LabelEntity
@@ -99,14 +100,18 @@ private fun chipForKind(def: PropertyDefEntity, v: PropertyValueEntity): ChipDat
             DUE_NAME -> {
                 val day = localDateOf(millis)
                 val today = java.time.LocalDate.now()
-                val base = if (v.vBool == true) dateTimeLabel(millis) else dateLabel(millis)
+                val base = if (v.vBool == true) Dates.labelWithTime(millis) else Dates.label(millis)
+                val time = if (v.vBool == true) {
+                    java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                } else null
                 when {
                     day.isBefore(today) ->
-                        ChipData(def.id, "$base · overdue", null, YantraMark.Calendar, ChipStatus.Overdue)
+                        ChipData(def.id, "$base · overdue", null, YantraMark.Calendar, ChipStatus.Overdue, day = day, time = time)
                     else -> ChipData(
                         def.id, base, null,
                         if (v.vNumber != null) YantraMark.Alarm else YantraMark.Calendar,
                         if (day == today) ChipStatus.Due else ChipStatus.None,
+                        day = day, time = time,
                     )
                 }
             }
@@ -116,15 +121,16 @@ private fun chipForKind(def: PropertyDefEntity, v: PropertyValueEntity): ChipDat
                 val day = localDateOf(millis)
                 val today = java.time.LocalDate.now()
                 ChipData(
-                    def.id, deadlineLabel(millis), null, YantraMark.Clock,
+                    def.id, Dates.countdown(day, today), null, YantraMark.Clock,
                     when {
                         day.isBefore(today) -> ChipStatus.Overdue
                         day == today -> ChipStatus.Warn
                         else -> ChipStatus.None
                     },
+                    day = day,
                 )
             }
-            else -> ChipData(def.id, dateLabel(millis), null, null)
+            else -> ChipData(def.id, Dates.label(millis), null, null)
         }
     }
     PropertyKind.NUMBER -> v.vNumber?.let {

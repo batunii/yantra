@@ -90,6 +90,8 @@ fun PullToSync(
                 said = null
                 scope.launch {
                     val startedAt = System.currentTimeMillis()
+                    // Pulled for, and watched: the person's own work, said in the accent.
+                    container.network.markAsked()
                     val results = container.syncAwait("pulled down to sync")
                     val remote = container.anyRemote()
                     val elapsed = System.currentTimeMillis() - startedAt

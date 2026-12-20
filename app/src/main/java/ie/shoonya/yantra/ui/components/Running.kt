@@ -1,6 +1,8 @@
 package ie.shoonya.yantra.ui.components
 
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
 import androidx.compose.foundation.Canvas
+import ie.shoonya.yantra.ui.theme.label
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateColorAsState
@@ -30,8 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -199,10 +199,7 @@ private fun LiveReading(nodeId: String, color: Color) {
     val secs = readingSecs(nodeId) ?: return
     Text(
         elapsedLabel(secs),
-        fontFamily = YantraMono,
-        fontSize = YantraType.caption,
-        fontWeight = FontWeight.W700,
-        letterSpacing = 1.2.sp,
+        style = YantraTextStyles.instrument,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -236,7 +233,7 @@ fun RunningGlyph(
         // ring thickens into the frame until the two read as one blob rather than a mark inside a
         // gate. Scaling it keeps the drawing the same drawing at any size.
         val stroke = Stroke(s * 1.6f / 30f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(bhupuraPath(s), frameTint, style = stroke)
+        drawPath(markGatePath(s), frameTint, style = stroke)
         val r = s * 7.5f / 28f
         drawPath(
             Path().apply { addOval(Rect(center - Offset(r, r), center + Offset(r, r))) },
@@ -333,7 +330,7 @@ fun NowPlayer(
     // means the same thing means nothing, so when there is no repository to name there is no mark.
     // The bar keeps its wash, its glyph and its eyebrow, all of which are saying something.
     val spineInk = LabelPalette.byName(current.workspaceColour)
-        ?.let { Color(LabelPalette.display(it.light, y.isDark)) }
+        ?.let { y.label(it.light) }
     // The list is a word in the eyebrow, wearing its own colour. A hue is a glance and a word is
     // the fact; neither has to carry the other, which is what makes a repeated hue a coincidence
     // rather than an ambiguity.
@@ -343,7 +340,7 @@ fun NowPlayer(
     // knock-down; the shout does not.
     val listInk = (
         LabelPalette.byName(current.listColour)
-            ?.let { Color(LabelPalette.display(it.light, y.isDark)) }
+            ?.let { y.label(it.light) }
             ?: y.textMuted
         ).copy(alpha = 0.72f)
     // No shape of its own: it is a row inside the dock, which is what carries the rounded top.
@@ -409,7 +406,8 @@ fun NowPlayer(
                     },
                 )
             )
-            .padding(start = 18.dp, end = 10.dp, top = 11.dp, bottom = 11.dp),
+            // The bar margin, so the player lines up with every other floating bar (design-system C20).
+            .padding(start = BAR_MARGIN, end = 10.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // **The card moves; the frame does not.**
@@ -544,10 +542,7 @@ fun NowPlayer(
                     } else if (state != null) {
                         Text(
                             state,
-                            fontFamily = YantraMono,
-                            fontSize = YantraType.caption,
-                            fontWeight = FontWeight.W700,
-                            letterSpacing = 1.2.sp,
+                            style = YantraTextStyles.instrument,
                             color = if (live) accentInk else y.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -692,31 +687,16 @@ private const val RINGS_MAX = 5
  */
 @Composable
 private fun TransportKey(live: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(y.accentFill)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        // From the set — CALENDAR_UI.md §4.
-        //
-        // The comment that used to be here justified drawing the triangle and the square by hand:
-        // Material's versions arrive with their own padding and optical centre, which would not
-        // agree with a 20dp glyph beside them. True of Material, and no longer true of anything —
-        // once every mark is one 28-unit space at one stroke, "it will not sit right next to the
-        // others" is the argument *for* using the set.
-        //
-        // Both are filled, which is the second and last fill exception; see YantraIcons' header.
-        YantraIcon(
-            if (live) YantraMark.Stop else YantraMark.Play,
-            size = YantraIcons.Medium,
-            tint = y.accent,
-            contentDescription = if (live) "Stop the clock" else "Start the clock",
-        )
-    }
+    // 48: the one key on the player you reach for without looking (design-system C15). Play and
+    // Stop are the set's filled transport marks (the fill exception; see YantraIcons' header).
+    IconKey(
+        if (live) YantraMark.Stop else YantraMark.Play,
+        contentDescription = if (live) "Stop the clock" else "Start the clock",
+        onClick = onClick,
+        fill = KeyFill.Accent,
+        drawn = 48.dp,
+        tint = Yantra.colors.accent,
+    )
 }
 
 /**
@@ -835,22 +815,19 @@ fun SwitchHereDialog(
     onDismiss: () -> Unit,
 ) {
     val y = Yantra.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("A focus is already running") },
-        text = {
-            Text(
-                "“${runningTitle.ifBlank { "Untitled" }}” has the clock. Starting this one stops " +
-                    "that session — the time it has already taken still counts.",
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                // The button's own voice, the same as the dismiss beside it. Mono is the instrument
-                // (§5), and one dialog with two button faces reads as two dialogs.
-                Text("Switch here", color = y.accentText)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Leave it running") } },
-    )
+    // Not destructive: the session it stops is kept, and moving your own clock is your effort.
+    YantraDialog(
+        onDismiss = onDismiss,
+        title = "A focus is already running",
+        confirmLabel = "Switch here",
+        onConfirm = onConfirm,
+        dismissLabel = "Leave it running",
+    ) {
+        Text(
+            "“${runningTitle.ifBlank { "Untitled" }}” has the clock. Starting this one stops " +
+                "that session — the time it has already taken still counts.",
+            fontSize = YantraType.body,
+            color = y.textSecondary,
+        )
+    }
 }

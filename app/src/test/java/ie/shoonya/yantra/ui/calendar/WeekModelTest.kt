@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui.calendar
 
+import ie.shoonya.yantra.ui.format.Dates
 import ie.shoonya.yantra.data.db.RailTask
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,17 +67,17 @@ class WeekModelTest {
     /** "Tomorrow" has given up its weekday to be called that, so its date gives it back. */
     @Test
     fun `a day named for today carries its weekday in its date`() {
-        assertEquals("Wed 16 Dec", dayDate(wednesday, wednesday, Locale.ENGLISH))
-        assertEquals("Thu 17 Dec", dayDate(wednesday.plusDays(1), wednesday, Locale.ENGLISH))
-        assertEquals("Tue 15 Dec", dayDate(wednesday.minusDays(1), wednesday, Locale.ENGLISH))
+        assertEquals("Wed 16 Dec", Dates.besideName(wednesday, wednesday, Locale.ENGLISH))
+        assertEquals("Thu 17 Dec", Dates.besideName(wednesday.plusDays(1), wednesday, Locale.ENGLISH))
+        assertEquals("Tue 15 Dec", Dates.besideName(wednesday.minusDays(1), wednesday, Locale.ENGLISH))
         // Already called "Friday" and "Monday": the weekday twice would be noise.
-        assertEquals("18 Dec", dayDate(wednesday.plusDays(2), wednesday, Locale.ENGLISH))
-        assertEquals("14 Dec", dayDate(wednesday.minusDays(2), wednesday, Locale.ENGLISH))
+        assertEquals("18 Dec", Dates.besideName(wednesday.plusDays(2), wednesday, Locale.ENGLISH))
+        assertEquals("14 Dec", Dates.besideName(wednesday.minusDays(2), wednesday, Locale.ENGLISH))
     }
 
     @Test
     fun `today says how much of it is left`() {
-        assertEquals("2 left", leftToday(listOf(task("a", wednesday), task("b", wednesday), task("c", wednesday, done = true))))
+        assertEquals("2 to go", leftToday(listOf(task("a", wednesday), task("b", wednesday), task("c", wednesday, done = true))))
         assertEquals("All done", leftToday(listOf(task("a", wednesday, done = true))))
         // Nothing to be done with: no tasks at all, or only things that happen.
         assertEquals(null, leftToday(emptyList()))
@@ -98,8 +99,8 @@ class WeekModelTest {
 
     @Test
     fun `a week's dates name a month once unless it holds two`() {
-        assertEquals("14 – 20 Dec", weekSpan(weekOf(wednesday), Locale.ENGLISH))
-        assertEquals("28 Dec – 3 Jan", weekSpan(weekOf(LocalDate.of(2026, 12, 30)), Locale.ENGLISH))
+        assertEquals("14 – 20 Dec", Dates.weekSpan(weekOf(wednesday), Locale.ENGLISH))
+        assertEquals("28 Dec – 3 Jan", Dates.weekSpan(weekOf(LocalDate.of(2026, 12, 30)), Locale.ENGLISH))
     }
 
     @Test
@@ -110,12 +111,12 @@ class WeekModelTest {
 
     @Test
     fun `days are called what you would call them out loud`() {
-        assertEquals("Today", dayName(wednesday, wednesday, Locale.ENGLISH))
-        assertEquals("Tomorrow", dayName(wednesday.plusDays(1), wednesday, Locale.ENGLISH))
-        assertEquals("Yesterday", dayName(wednesday.minusDays(1), wednesday, Locale.ENGLISH))
-        assertEquals("Friday", dayName(wednesday.plusDays(2), wednesday, Locale.ENGLISH))
+        assertEquals("Today", Dates.dayName(wednesday, wednesday, Locale.ENGLISH))
+        assertEquals("Tomorrow", Dates.dayName(wednesday.plusDays(1), wednesday, Locale.ENGLISH))
+        assertEquals("Yesterday", Dates.dayName(wednesday.minusDays(1), wednesday, Locale.ENGLISH))
+        assertEquals("Friday", Dates.dayName(wednesday.plusDays(2), wednesday, Locale.ENGLISH))
         // Next Wednesday is a Wednesday, not Today.
-        assertEquals("Wednesday", dayName(wednesday.plusDays(7), wednesday, Locale.ENGLISH))
+        assertEquals("Wednesday", Dates.dayName(wednesday.plusDays(7), wednesday, Locale.ENGLISH))
     }
 
     // ---- the days Home can scroll through ----
@@ -386,5 +387,21 @@ class WeekModelTest {
         )
         val on = listOf(sitting, event(wednesday), task("t", wednesday))
         assertEquals(on, withSittingsFolded(on))
+    }
+}
+
+/** The calendar's week title across a month end said "28 – 3 Jan"; it is Dates.weekSpan now. */
+class CalendarWeekTitleTest {
+    @org.junit.Test
+    fun aWeekAcrossAMonthEndNamesBothMonths() {
+        val (title, note) = ie.shoonya.yantra.ui.calendar.heading(
+            ie.shoonya.yantra.ui.calendar.CalendarMode.WEEK,
+            java.time.YearMonth.of(2026, 12),
+            java.time.LocalDate.of(2026, 12, 30),
+            7,
+            java.util.Locale.ENGLISH,
+        )
+        org.junit.Assert.assertEquals("28 Dec – 3 Jan", title)
+        org.junit.Assert.assertEquals(null, note)
     }
 }

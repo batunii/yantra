@@ -8,6 +8,10 @@
              blue-grey; each time the palette moved and this did not, the very first frame of the
              app flashed a colour the app no longer contains. -->
         <item name="android:windowBackground">#FFFFFF</item>
+        <!-- The system splash is the same paper with nothing on it, so the app's own splash is
+             the only one seen (design-system C27). -->
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
     </style>
 
     <!-- Quick-add capture dialog: translucent, floats over the launcher. -->

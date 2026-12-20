@@ -15,6 +15,7 @@ import ie.shoonya.yantra.data.format.Numbered
 import ie.shoonya.yantra.data.format.PageDoc
 import ie.shoonya.yantra.data.format.Prose
 import ie.shoonya.yantra.data.format.PageCodec
+import ie.shoonya.yantra.data.format.PageText
 import ie.shoonya.yantra.data.format.TaskStatus
 import ie.shoonya.yantra.data.format.TaskRef
 import ie.shoonya.yantra.data.db.SystemKey
@@ -552,6 +553,200 @@ class WorkspaceWriter internal constructor(
         picked.sumOf { it.heads }
     }
 
+    /**
+     * Deletes several lines, and the files each one owns, as one thing — a selection's Delete.
+     *
+     * **Only the lines asked for**, as deleting one line has always been ([removeBlock]): indenting
+     * is layout, so what sat indented under a deleted line is still somebody's line and stays,
+     * brought back to a legal depth in the same write rather than in a second one. A task's own
+     * page goes with it, and with that everything on the page — that *is* the task.
+     *
+     * **Every id is resolved against its page before anything changes.** A block the format does
+     * not name is known by its line number, so deleting one at a time would renumber the rest of
+     * the selection under its feet and the second delete would take the wrong line. Each page is
+     * read once, the doomed lines found by position, and the page written once; then one index
+     * rebuild and one change for sync to commit, however many went.
+     *
+     * Returns how many lines were removed.
+     */
+    suspend fun removeLines(nodeIds: List<String>): Int = locked {
+        val stamp = Instant.ofEpochMilli(now())
+        var removed = 0
+        byHomePage(nodeIds).forEach { (home, ids) ->
+            val page = loadPage(home) ?: return@forEach
+            val at = ids.map { indexOfBlock(page, it) }.filter { it >= 0 }.toSortedSet()
+            if (at.isEmpty()) return@forEach
+            val gone = at.map { page.blocks[it] }
+            val kept = normalized(page.blocks.filterIndexed { i, _ -> i !in at })
+            store.writePage(page.copy(blocks = kept, modifiedAt = stamp, device = device))
+            // The files second, as [removeBlock] orders it: a crash between leaves an orphaned page
+            // the reconciler reports, never a line pointing at nothing.
+            gone.forEach { b ->
+                when (b) {
+                    is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                    is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                    is InkRef -> store.deletePage(b.id)
+                    is ImageRef -> if (!store.isAhead) store.imageFile(b.uri).delete()
+                    else -> Unit
+                }
+            }
+            removed += at.size
+        }
+        if (removed > 0) {
+            refreshIndex(Change.STRUCTURAL)
+            onChange(Change.STRUCTURAL)
+        }
+        removed
+    }
+
+    /**
+     * Ticks every open task among [nodeIds], one write per page — a selection's Done.
+     *
+     * Exactly what [ie.shoonya.yantra.data.repo.NodeRepository.setDone] writes for one: done,
+     * stamped with today, and nobody left on it. Anything that is not a task, or is already done,
+     * is passed over rather than restamped — a task finished last week was not finished today.
+     * Returns how many were ticked.
+     */
+    suspend fun completeTasks(nodeIds: List<String>, today: java.time.LocalDate = java.time.LocalDate.now()): Int =
+        locked {
+            val stamp = Instant.ofEpochMilli(now())
+            var ticked = 0
+            byHomePage(nodeIds).forEach { (home, ids) ->
+                val page = loadPage(home) ?: return@forEach
+                val at = ids.map { indexOfBlock(page, it) }.filter { it >= 0 }.toSet()
+                var here = 0
+                val blocks = page.blocks.mapIndexed { i, b ->
+                    if (i !in at || b !is TaskRef || b.status == TaskStatus.DONE) b
+                    else {
+                        here++
+                        b.copy(status = TaskStatus.DONE, doneAt = today, startedBy = emptyList())
+                    }
+                }
+                if (here == 0) return@forEach
+                store.writePage(page.copy(blocks = blocks, modifiedAt = stamp, device = device))
+                ticked += here
+            }
+            if (ticked > 0) {
+                refreshIndex(Change.STRUCTURAL)
+                onChange(Change.STRUCTURAL)
+            }
+            ticked
+        }
+
+    /**
+     * Several lines as markdown, for the clipboard — a selection's Copy. Writes nothing.
+     *
+     * Through the format's own serializer ([PageCodec.encodeLines]), in page order, so pasting into
+     * a note gives back the text the file holds: `- [ ] Call Bob due:2026-12-21`, `# Heading`,
+     * numbered items counted afresh. Each page's lines are set flush left against the shallowest
+     * of them and keep their shape below that.
+     *
+     * **Copied as text, not as identities.** A task's `^id`, its author and its calendar link are
+     * left off: pasted back onto a page the line would otherwise claim to *be* the original — two
+     * lines, one id, and every edit to either landing on whichever the index found first. Sketches
+     * and pictures are left out entirely: their line is only a reference to a file, and two lines
+     * naming one file means deleting either deletes the picture under the other.
+     */
+    suspend fun copyLines(nodeIds: List<String>): String = locked {
+        buildString {
+            byHomePage(nodeIds).forEach { (home, ids) ->
+                val page = loadPage(home) ?: return@forEach
+                val chosen = ids.map { indexOfBlock(page, it) }.filter { it >= 0 }.distinct().sorted()
+                    .map { page.blocks[it] }
+                append(forClipboard(chosen))
+            }
+        }.trimEnd('\n')
+    }
+
+    /**
+     * Lines as the clipboard gets them: flush left against the shallowest, without identities, and
+     * without sketches and pictures — see [copyLines] for why each.
+     */
+    private fun forClipboard(chosen: List<Block>): String {
+        val kept = chosen.filter { it !is InkRef && it !is ImageRef }
+        if (kept.isEmpty()) return ""
+        val base = kept.minOf { it.indent }
+        val lines = kept.map { b ->
+            when (val c = withIndent(b, b.indent - base)) {
+                is TaskRef -> c.copy(id = "", author = null, external = null, raw = null)
+                is EventRef -> c.copy(id = "", author = null, external = null, forTaskId = null, raw = null)
+                else -> c
+            }
+        }
+        return PageCodec.encodeLines(lines)
+    }
+
+    // ---- text selected across blocks ----
+
+    /** What [editTextRange] does to the words a page selection covers. */
+    enum class RangeEdit { DELETE, HIGHLIGHT, UNDERLINE }
+
+    /**
+     * Words selected across blocks of one page, as markdown — the text selection's Copy. From
+     * [startOffset] in [startId] to [endOffset] in [endId], offsets into the stored text; see
+     * [PageText.copy] for how a partial block reads.
+     */
+    suspend fun copyTextRange(startId: String, startOffset: Int, endId: String, endOffset: Int): String = locked {
+        val (page, from, to) = resolveRange(startId, startOffset, endId, endOffset) ?: return@locked ""
+        forClipboard(PageText.copy(page.blocks, from, to)).trimEnd('\n')
+    }
+
+    /**
+     * Deletes, highlights or underlines words selected across blocks of one page — in one write.
+     *
+     * Both ends are resolved against the file under the lock, so positional ids name the lines the
+     * screen meant. A delete takes the files of whatever it removes whole, exactly as
+     * [removeLines] does, and leaves the indentation legal. True when the page changed.
+     */
+    suspend fun editTextRange(
+        startId: String, startOffset: Int, endId: String, endOffset: Int, edit: RangeEdit,
+    ): Boolean = locked {
+        val (page, from, to) = resolveRange(startId, startOffset, endId, endOffset) ?: return@locked false
+        var removed: List<Block> = emptyList()
+        val next = when (edit) {
+            RangeEdit.DELETE -> PageText.delete(page.blocks, from, to).also { removed = it.removed }.blocks
+            RangeEdit.HIGHLIGHT -> PageText.mark(page.blocks, from, to, ie.shoonya.yantra.data.format.Markdown.Kind.HIGHLIGHT)
+            RangeEdit.UNDERLINE -> PageText.mark(page.blocks, from, to, ie.shoonya.yantra.data.format.Markdown.Kind.UNDERLINE)
+        }.let(::normalized)
+        if (next == page.blocks) return@locked false
+        store.writePage(page.copy(blocks = next, modifiedAt = Instant.ofEpochMilli(now()), device = device))
+        removed.forEach { b ->
+            when (b) {
+                is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                is InkRef -> store.deletePage(b.id)
+                is ImageRef -> if (!store.isAhead) store.imageFile(b.uri).delete()
+                else -> Unit
+            }
+        }
+        refreshIndex(Change.STRUCTURAL)
+        onChange(Change.STRUCTURAL)
+        true
+    }
+
+    /** Both ends of a range on the one page they must share, or null. */
+    private suspend fun resolveRange(
+        startId: String, startOffset: Int, endId: String, endOffset: Int,
+    ): Triple<PageDoc, PageText.Point, PageText.Point>? {
+        val home = homePageOf(startId) ?: return null
+        if (homePageOf(endId) != home) return null
+        val page = loadPage(home) ?: return null
+        val i = indexOfBlock(page, startId)
+        val j = indexOfBlock(page, endId)
+        if (i < 0 || j < 0) return null
+        return Triple(page, PageText.Point(i, startOffset), PageText.Point(j, endOffset))
+    }
+
+    /** [nodeIds] grouped by the page whose lines they are, in the order the pages are first named. */
+    private suspend fun byHomePage(nodeIds: List<String>): Map<String, List<String>> {
+        val byPage = LinkedHashMap<String, MutableList<String>>()
+        nodeIds.distinct().forEach { id ->
+            val home = homePageOf(id) ?: return@forEach
+            byPage.getOrPut(home) { ArrayList() } += id
+        }
+        return byPage
+    }
+
     /** The lines leaving one page: where they are on it, and what they look like set flush left. */
     private class Leaving(val page: PageDoc, val at: Set<Int>, val lines: List<Block>, val heads: Int)
 
@@ -657,14 +852,17 @@ class WorkspaceWriter internal constructor(
      * under. Every operation that changes a run ends here.
      */
     suspend fun normalizeIndents(pageId: String) = editPage(pageId) { page ->
+        page.copy(blocks = normalized(page.blocks))
+    }
+
+    /** [normalizeIndents]'s rule, on lines in hand — for a write that has to apply it itself. */
+    private fun normalized(blocks: List<Block>): List<Block> {
         var ceiling = 0
-        page.copy(
-            blocks = page.blocks.map { b ->
-                val fixed = b.indent.coerceIn(0, ceiling)
-                ceiling = fixed + 1
-                if (fixed == b.indent) b else withIndent(b, fixed)
-            }
-        )
+        return blocks.map { b ->
+            val fixed = b.indent.coerceIn(0, ceiling)
+            ceiling = fixed + 1
+            if (fixed == b.indent) b else withIndent(b, fixed)
+        }
     }
 
     /**

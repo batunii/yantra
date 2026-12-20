@@ -1,5 +1,8 @@
 package ie.shoonya.yantra.ui.settings
 
+import ie.shoonya.yantra.ui.components.YantraSheet
+import ie.shoonya.yantra.ui.theme.label
+import ie.shoonya.yantra.ui.components.SwatchRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,8 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import ie.shoonya.yantra.ui.components.NavCircle
-import ie.shoonya.yantra.ui.components.rememberHeaderFold
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ie.shoonya.yantra.ui.components.rememberTitleScroll
+import ie.shoonya.yantra.ui.components.LargeTitle
 import ie.shoonya.yantra.ui.components.Line
 import ie.shoonya.yantra.ui.components.PageHeader
 import ie.shoonya.yantra.ui.components.SelectChip
@@ -79,9 +82,8 @@ import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.theme.YantraType
 import ie.shoonya.yantra.ui.theme.YantraRadius
+import ie.shoonya.yantra.ui.theme.YantraSpace
 import ie.shoonya.yantra.data.label.LabelPalette
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 
 @Composable
 fun SettingsScreen(nav: NavHostController) {
@@ -141,20 +143,22 @@ fun SettingsScreen(nav: NavHostController) {
             .background(y.page)
             .statusBarsPadding(),
     ) {
-        val fold = rememberHeaderFold()
-        PageHeader("Settings", onBack = { nav.popBackStack() }, collapsed = fold.collapsed)
+        val scroll = rememberScrollState()
+        val titleScroll = rememberTitleScroll(scroll)
+        PageHeader("Settings", onBack = { nav.popBackStack() }, collapsed = titleScroll.past, largeTitle = false)
 
         Column(
             Modifier
                 .fillMaxWidth()
-                .nestedScroll(fold.connection)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 // Inside the scroll, so the list still runs under a three-button bar and only its
                 // last card is lifted clear of it: nothing else on this screen absorbs that inset.
                 .navigationBarsPadding()
                 .padding(horizontal = PAGE_MARGIN)
-                .padding(top = 12.dp, bottom = 40.dp),
+                .padding(bottom = 40.dp),
         ) {
+            // The gap under it is the 20dp the band had plus the 12dp this column opened with.
+            LargeTitle("Settings", titleScroll, bottom = 32.dp)
             AppearanceSection()
 
             Spacer(Modifier.height(28.dp))
@@ -168,6 +172,13 @@ fun SettingsScreen(nav: NavHostController) {
                 subtitle = account?.let { "Signed in — tap to manage" }
                     ?: "Sync across devices, and share a list with other people",
                 onClick = { nav.navigate(Routes.GITHUB) },
+            )
+            // A laptop pairs by scanning its QR code here; it signs in to GitHub for itself.
+            Spacer(Modifier.height(8.dp))
+            SettingRow(
+                title = "Pair a laptop",
+                subtitle = "Open these workspaces in a browser",
+                onClick = { nav.navigate(Routes.PAIR_LAPTOP) },
             )
 
             Spacer(Modifier.height(28.dp))
@@ -193,19 +204,27 @@ fun SettingsScreen(nav: NavHostController) {
                         val swatch = LabelPalette.byName(
                             space.color ?: LabelPalette.defaultNameFor(space.name)
                         )
+                        // The dot stays small; the press round it is a thumb's (design-system C15).
                         Box(
                             Modifier
-                                .size(14.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    swatch?.let { Color(LabelPalette.display(it.light, y.isDark)) }
-                                        ?: y.checkOutline
-                                )
                                 .clickable(onClickLabel = "Change colour", role = Role.Button) {
                                     colouring = space
                                 }
                                 .semantics { contentDescription = "${space.name} colour" },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(16.dp)
+                                    .background(
+                                        swatch?.let { y.label(it.light) }
+                                            ?: y.checkOutline,
+                                        CircleShape,
+                                    ),
+                            )
+                        }
                     },
                     // Nothing to open yet — the switcher is Phase 5. Showing where each workspace
                     // points is the part that is useful now, and a row that navigated nowhere would
@@ -215,55 +234,33 @@ fun SettingsScreen(nav: NavHostController) {
                     // forgetWorkspace refuses it anyway. Everything else can be let go of — which
                     // it could not before, so a workspace joined by mistake was permanent.
                     trailing = if (space.id.isEmpty()) null else ({
-                        SelectChip("Forget", selected = false, size = ChipSize.Small) { forgetting = space }
+                        // An act, not a choice: a word on the raised surface, the way a destructive
+                        // act is said everywhere (design-system C4). A chip is a switch.
+                        ie.shoonya.yantra.ui.components.WordKey("Forget", onClick = { forgetting = space }, ground = y.tileWarm)
                     }),
                 )
                 Spacer(Modifier.height(8.dp))
             }
             colouring?.let { space ->
-                AlertDialog(
-                    onDismissRequest = { colouring = null },
-                    title = { Text(space.name) },
-                    text = {
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            // No "none" here, unlike a label or a list. This colour is the spine
-                            // everywhere the spine appears, so a workspace without one would leave
-                            // the widget with nothing to separate its rows by — which is the cue
-                            // this whole arrangement exists to keep.
-                            val current = space.color ?: LabelPalette.defaultNameFor(space.name)
-                            LabelPalette.swatches.forEach { swatch ->
-                                val on = swatch.name.equals(current, ignoreCase = true)
-                                Box(
-                                    Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .border(
-                                            if (on) 2.dp else 0.dp,
-                                            if (on) y.textPrimary else Color.Transparent,
-                                            CircleShape,
-                                        )
-                                        .padding(if (on) 4.dp else 0.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(LabelPalette.display(swatch.light, y.isDark)))
-                                        .selectable(selected = on, role = Role.RadioButton) {
-                                            container.registry.setColor(space.id, swatch.name)
-                                            spaces = spaces.map {
-                                                if (it.id == space.id) it.copy(color = swatch.name) else it
-                                            }
-                                            colouring = null
-                                        }
-                                        .semantics { contentDescription = swatch.name },
-                                )
+                // No "none" here, unlike a label or a list. This colour is the spine everywhere
+                // the spine appears, so a workspace without one would leave the widget with nothing
+                // to separate its rows by — which is the cue this whole arrangement exists to keep.
+                val current = space.color ?: LabelPalette.defaultNameFor(space.name)
+                YantraSheet(onDismiss = { colouring = null }, title = space.name) {
+                    SwatchRow(
+                        options = LabelPalette.swatches,
+                        selected = LabelPalette.swatches.firstOrNull { it.name.equals(current, ignoreCase = true) },
+                        colorOf = { y.label(it.light) },
+                        nameOf = { it.name },
+                        onPick = { swatch ->
+                            container.registry.setColor(space.id, swatch.name)
+                            spaces = spaces.map {
+                                if (it.id == space.id) it.copy(color = swatch.name) else it
                             }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = { TextButton(onClick = { colouring = null }) { Text("Cancel") } },
-                )
+                            colouring = null
+                        },
+                    )
+                }
             }
 
             forgetting?.let { space ->
@@ -296,6 +293,9 @@ fun SettingsScreen(nav: NavHostController) {
             SectionLabel("Calendars")
             Spacer(Modifier.height(2.dp))
             DeviceCalendarSetting()
+
+            Spacer(Modifier.height(28.dp))
+            NotificationSettings()
 
             Spacer(Modifier.height(28.dp))
             // Everything commits on its own — this is for when you want to know it has, which
@@ -411,17 +411,30 @@ fun SettingsScreen(nav: NavHostController) {
                 fontSize = YantraType.meta,
             )
             Spacer(Modifier.height(14.dp))
+            // On the page, like everything else on it: no card under the samples (design-system C4).
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-                    .padding(vertical = 18.dp),
+                    .padding(vertical = YantraSpace.s),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlyphSample("Open", TaskState.OPEN)
                 GlyphSample("On it", TaskState.IN_PROGRESS)
                 GlyphSample("Done", TaskState.DONE)
+            }
+
+            // Debug and fast builds only: every token and part of the design system, drawn by the
+            // real components (docs/design-system.md).
+            if (ie.shoonya.yantra.ui.debug.isCatalogueBuild()) {
+                Spacer(Modifier.height(28.dp))
+                SectionLabel("Debug")
+                Spacer(Modifier.height(10.dp))
+                SettingRow(
+                    title = "Design system",
+                    subtitle = "Every token and component, in its states",
+                    onClick = { nav.navigate(Routes.DESIGN_SYSTEM) },
+                )
             }
         }
     }

@@ -1,58 +1,95 @@
 /*
- * The typefaces, from app/src/main/res/font — the same subsets the Android build ships, so the two
- * clients are set in the same metal. See app/FONTS.md before replacing one: these are cut down to
- * Latin plus punctuation, and dropping a full upstream file in will quietly add back ~600 KB.
+ * The design system, in CSS — docs/design-system.md, Part 1.
  *
- * Bricolage is variable on weight only; the other axes were pinned when it was subset, which is
- * why one file covers the whole display range.
+ * One family, Plus Jakarta Sans, the same subset the Android build ships (app/FONTS.md). It plays
+ * all three voices — display, text and the small uppercase label — by weight alone, with tabular
+ * figures everywhere.
  */
 @font-face {
-  font-family: 'Bricolage Grotesque';
-  src: url('/fonts/bricolage_grotesque.ttf') format('truetype-variations');
+  font-family: 'Plus Jakarta Sans';
+  src: url('/fonts/plus_jakarta_sans.ttf') format('truetype-variations');
   font-weight: 200 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Space Mono';
-  src: url('/fonts/space_mono_regular.ttf') format('truetype');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Space Mono';
-  src: url('/fonts/space_mono_bold.ttf') format('truetype');
-  font-weight: 700;
   font-display: swap;
 }
 
 /*
- * The colour language, carried over from YantraColors.kt.
+ * The colour law: neutral is structure, the accent is your own effort, crimson is the world asking,
+ * grey is rest. There is no success green, and a destructive act is never crimson.
  *
- * The app's rule is that the accent means "your effort" and structure is neutral — so the accent
- * appears on things you did and things you can do, and nowhere else. Chrome, rules and dividers are
- * all neutral, which is why this file has one accent and five greys rather than a palette.
+ * Theme follows the system until the phone says otherwise (pairing carries `theme` and `accent`),
+ * set as data-theme / data-accent on <html>.
  */
 :root {
+  /* The four accents, a closed set — AccentColor.kt. */
+  --cobalt-light: #2456E6; --cobalt-dark: #86A8FF;
+  --rani-light: #C4166F;   --rani-dark: #FF70B4;
+  --emerald-light: #067A55; --emerald-dark: #3ED6A0;
+  --ocean-light: #007A92;  --ocean-dark: #00C5EA;
+  --accent-light: var(--cobalt-light);
+  --accent-dark: var(--cobalt-dark);
+
+  --radius: 16px;
+  --radius-key: 999px;
+  --display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: var(--display);
+}
+[data-accent='RANI'] { --accent-light: var(--rani-light); --accent-dark: var(--rani-dark); }
+[data-accent='EMERALD'] { --accent-light: var(--emerald-light); --accent-dark: var(--emerald-dark); }
+[data-accent='OCEAN'] { --accent-light: var(--ocean-light); --accent-dark: var(--ocean-dark); }
+
+/* Dark: the default, and what DARK and SYSTEM-at-night resolve to. */
+:root {
   color-scheme: dark;
-
-  --page: #0d0d0c;
-  --surface: #161615;
-  --surface-2: #1d1d1b;
-  --line: #3a3a37;
-  --text: #eceae4;
-  --text-dim: #a3a099;
-  --text-muted: #6e6c66;
-
-  /* Coral, the default ink. The app offers five; this is the one it ships enabled. */
-  --accent: #e8865f;
-  --accent-fill: rgba(232, 134, 95, 0.14);
-  --accent-border: rgba(232, 134, 95, 0.45);
-
-  --danger: #e24b4a;
-  --radius: 14px;
-
-  --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Space Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+  --page: #101216;
+  --surface: #181B20;      /* cardBg: floating surfaces */
+  --surface-2: #20242A;    /* tileWarm: the raised fill every control is found by */
+  --line: rgba(242, 243, 246, 0.10);
+  --text: #F2F3F6;
+  --text-secondary: #CDD1D8;
+  --text-dim: #A6ACB7;     /* textMuted */
+  --text-muted: #8A909B;   /* textDim */
+  --accent: var(--accent-dark);
+  --accent-fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 45%, transparent);
+  --on-accent: #101216;
+  --danger: #E24B4A;
+}
+[data-theme='OLED'] {
+  --page: #000000;
+  --surface: #14161A;
+  --surface-2: #1C1F24;
+}
+[data-theme='LIGHT'] {
+  color-scheme: light;
+  --page: #FFFFFF;
+  --surface: #F5F6F8;
+  --surface-2: #ECEEF2;
+  --line: rgba(21, 23, 28, 0.10);
+  --text: #15171C;
+  --text-secondary: #3D424B;
+  --text-dim: #5B616C;
+  --text-muted: #6E7480;
+  --accent: var(--accent-light);
+  --accent-fill: color-mix(in srgb, var(--accent) 11%, transparent);
+  --on-accent: #FFFFFF;
+  --danger: #A32D2D;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]), [data-theme='SYSTEM'] {
+    color-scheme: light;
+    --page: #FFFFFF;
+    --surface: #F5F6F8;
+    --surface-2: #ECEEF2;
+    --line: rgba(21, 23, 28, 0.10);
+    --text: #15171C;
+    --text-secondary: #3D424B;
+    --text-dim: #5B616C;
+    --text-muted: #6E7480;
+    --accent: var(--accent-light);
+    --accent-fill: color-mix(in srgb, var(--accent) 11%, transparent);
+    --on-accent: #FFFFFF;
+    --danger: #A32D2D;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -63,16 +100,19 @@ body {
   color: var(--text);
   font-family: var(--display);
   font-size: 15px;
+  font-feature-settings: 'tnum';
   -webkit-font-smoothing: antialiased;
 }
 
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
 input { font: inherit; }
 
+/* SectionLabel: 12, W700, uppercase, +1.4, muted. */
 .mono {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.09em;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.117em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-dim);
 }

@@ -1,0 +1,62 @@
+# Builds web/ and publishes it to GitHub Pages (https://<owner>.github.io/<repo>/).
+#
+# One-time setup, by hand (docs/laptop-strategy.md, "Deploying"):
+#   1. Settings → Pages → Source: "GitHub Actions".
+#   2. Settings → Secrets and variables → Actions → Variables → New repository variable:
+#        YANTRA_RELAY_URL = https://yantra-relay.<your-subdomain>.workers.dev
+#      Without it the site builds with no relay, and offers only the pasted-token sign-in.
+#
+# Nothing secret is used here: the relay URL is public, and the app holds no keys.
+
+name: Web app to Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'conformance/pair/**', '.github/workflows/web-pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          # "/<repo>/" — wherever Pages serves this repository from.
+          VITE_BASE: ${{ steps.pages.outputs.base_path }}/
+          VITE_RELAY_URL: ${{ vars.YANTRA_RELAY_URL }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

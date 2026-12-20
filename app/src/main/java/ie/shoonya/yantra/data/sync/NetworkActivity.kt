@@ -25,7 +25,10 @@ import kotlinx.coroutines.sync.withLock
  * report is a missing line on screen rather than a sync that does not run. That is deliberate: this
  * is the kind of bookkeeping that must never be able to break the thing it is describing.
  */
-class NetworkActivity {
+class NetworkActivity(
+    private val askWindowNanos: Long = ASK_WINDOW_MS * 1_000_000L,
+    private val now: () -> Long = System::nanoTime,
+) {
 
     private val lock = Mutex()
     private var depth = 0
@@ -34,6 +37,39 @@ class NetworkActivity {
 
     /** What is happening now, in words for a person, or null when nothing is. */
     val current: StateFlow<String?> = _current.asStateFlow()
+
+    private val _asked = MutableStateFlow(false)
+    private var askedAt = 0L
+
+    /**
+     * Whether the work now under way is work the person asked for and is waiting on — a pull to
+     * sync, "Sync now", linking a workspace — rather than work the app does on its own. The screen
+     * says the first in the accent and the second in the secondary ink (design system, "Accent").
+     *
+     * Set by [markAsked] just before the asked-for work starts. One ask is often several pieces of
+     * work in a row — a token check, then the sync — with idle moments between them, so the ask is
+     * not cleared when work goes idle; it lapses instead: work that starts from idle more than
+     * [ASK_WINDOW_MS] after the ask is the app's own again.
+     */
+    val asked: StateFlow<Boolean> = _asked.asStateFlow()
+
+    /** The person asked for the network work that is about to start. */
+    suspend fun markAsked() {
+        lock.withLock {
+            askedAt = now()
+            _asked.value = true
+        }
+    }
+
+    /** Called with [lock] held, as work starts from idle: an old ask doesn't colour new work. */
+    private fun startingFromIdle() {
+        if (_asked.value && now() - askedAt > askWindowNanos) _asked.value = false
+    }
+
+    /** Called with [lock] held, as the last piece of work ends: a lapsed ask ends with it. */
+    private fun allDone() {
+        if (_asked.value && now() - askedAt > askWindowNanos) _asked.value = false
+    }
 
     /**
      * Says [what] is happening, until a matching [leave].
@@ -45,6 +81,7 @@ class NetworkActivity {
      */
     suspend fun enter(what: String) {
         lock.withLock {
+            if (depth == 0) startingFromIdle()
             depth++
             _current.value = what
         }
@@ -54,7 +91,10 @@ class NetworkActivity {
     suspend fun leave() {
         lock.withLock {
             depth = (depth - 1).coerceAtLeast(0)
-            if (depth == 0) _current.value = null
+            if (depth == 0) {
+                _current.value = null
+                allDone()
+            }
         }
     }
 
@@ -70,6 +110,7 @@ class NetworkActivity {
     suspend fun <T> during(what: String, block: suspend () -> T): T {
         val previous = lock.withLock {
             val p = _current.value
+            if (depth == 0) startingFromIdle()
             depth++
             _current.value = what
             p
@@ -80,10 +121,14 @@ class NetworkActivity {
             lock.withLock {
                 depth--
                 _current.value = if (depth <= 0) null else previous ?: what
+                if (depth <= 0) allDone()
             }
         }
     }
 }
+
+/** How long an ask waits for its work to start before it stops counting as the person's. */
+const val ASK_WINDOW_MS = 10_000L
 
 /** The words the screen shows. Kept together so they read like one voice rather than five. */
 object NetworkWords {

@@ -51,7 +51,8 @@ class FocusRepository(
      */
     fun mine() = dao.all().map { all -> all.filter { isMine(it) } }
 
-    private fun isMine(s: FocusSessionEntity): Boolean {
+    /** Whether [s] was timed by you — the rule [mine] filters on, for a screen that reads [all]. */
+    fun isMine(s: FocusSessionEntity): Boolean {
         val by = s.by ?: return true
         return myLogins().any { it.equals(by, ignoreCase = true) }
     }

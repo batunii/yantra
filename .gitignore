@@ -22,3 +22,7 @@ build/
 /ios/build*
 /ios/**/.build
 /ios/**/.swiftpm
+
+# Build leftovers
+.kotlin/
+*.tsbuildinfo

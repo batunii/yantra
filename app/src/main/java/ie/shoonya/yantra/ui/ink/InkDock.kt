@@ -1,16 +1,22 @@
 package ie.shoonya.yantra.ui.ink
 
+import ie.shoonya.yantra.ui.components.YantraMenu
+import ie.shoonya.yantra.ui.components.YantraMenuItem
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import ie.shoonya.yantra.ui.components.PAGE_MARGIN
+import ie.shoonya.yantra.ui.components.swapThrough
+import ie.shoonya.yantra.ui.theme.YantraSpace
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,8 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +60,8 @@ import ie.shoonya.yantra.ui.theme.YantraType
  * whichever one is in hand. Picking a pen *is* opening it; changing a width is one tap, not two;
  * and nothing opens over the page, because the dock takes its own strip beside it instead.
  *
- * Horizontal along the top or bottom, vertical down either side. Where it sits, and whether it docks
+ * Horizontal along the top or bottom, vertical down either side — a capsule sized to its keys and
+ * centred on that edge, never a band stretched across it. Where it sits, and whether it docks
  * at all, is in the menu at its end.
  */
 @Composable
@@ -82,19 +87,18 @@ fun InkDock(
     onEdge: (KitDock) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val y = Yantra.colors
     val vertical = !edge.horizontal
     val menu: @Composable () -> Unit = {
         DockMenu(edge = edge, penButton = penButton, onEdge = onEdge, onPenButton = onPenButton)
     }
     val keys: @Composable () -> Unit = {
-        DockKey(YantraMark.Undo, "Undo", enabled = canUndo, onClick = onUndo)
-        DockKey(YantraMark.Redo, "Redo", enabled = canRedo, onClick = onRedo)
-        DockDivider(vertical = !vertical)
+        UndoKey(YantraMark.Undo, "Undo", enabled = canUndo, onClick = onUndo)
+        UndoKey(YantraMark.Redo, "Redo", enabled = canRedo, onClick = onRedo)
+        DockGap(vertical)
         slots.forEachIndexed { i, slot ->
-            DockSlot(slot, on = shownMode == InkMode.DRAW && i == active, onClick = { onSlot(i) })
+            DockSlot(slot, on = shownMode == InkMode.DRAW && i == active, vertical = vertical, onClick = { onSlot(i) })
         }
-        DockDivider(vertical = !vertical)
+        DockGap(vertical)
         KitTool(mark = YantraMark.Lasso, label = "Lasso", on = shownMode == InkMode.LASSO, onClick = onLasso)
         KitTool(
             mark = YantraMark.Shapes,
@@ -103,45 +107,60 @@ fun InkDock(
             onClick = onShapes,
         )
         KitTool(mark = YantraMark.Eraser, label = "Eraser", on = shownMode == InkMode.ERASE, onClick = onEraser)
-        DockDivider(vertical = !vertical)
+        DockGap(vertical)
     }
 
+    // The strip is still the dock's own — the paper ends where it begins, so nothing under the
+    // dock is ever hidden — but what stands in it is a capsule sized to what it holds, not a bar
+    // ruled edge to edge. A 1dp-bordered band across a 1200dp screen was the heaviest line in the
+    // app, and most of its length held nothing. Centred on its edge, because a dock that is a
+    // single object reads as one; scrolling only when the window is too small to show it whole.
     if (!vertical) {
-        // One thin row: the keys, then the settings of the one in hand, scrolling sideways only if
-        // a narrow screen runs out — the keys themselves never scroll away.
-        Row(
+        Box(
             modifier
                 .fillMaxWidth()
-                .background(y.cardBg)
-                .border(1.dp, y.tileBorder)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = PAGE_MARGIN, vertical = YantraSpace.s),
+            contentAlignment = Alignment.Center,
         ) {
-            keys()
             Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                Modifier
+                    .inkSurface(RailShape)
+                    .padding(YantraSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
-            ) { controls(false) }
-            menu()
+                horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+            ) {
+                keys()
+                // The settings of the one in hand, scrolling sideways only if a narrow window runs
+                // out — the keys themselves never scroll away.
+                Row(
+                    Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { controls(false) }
+                menu()
+            }
         }
     } else {
-        // A rail, not a sidebar: one column no wider than its keys, so the page keeps nearly all of
-        // the width it had.
-        Column(
+        // A rail, not a sidebar: one capsule no wider than its keys, centred down the edge, so the
+        // page keeps nearly all of the width it had and the keys sit where the hand rests rather
+        // than starting in the unreachable top corner.
+        Box(
             modifier
-                .width(64.dp)
                 .fillMaxHeight()
-                .background(y.cardBg)
-                .border(1.dp, y.tileBorder)
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = YantraSpace.s, vertical = YantraSpace.l),
+            contentAlignment = Alignment.Center,
         ) {
-            menu()
-            keys()
-            controls(true)
+            Column(
+                Modifier
+                    .inkSurface(RailShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(YantraSpace.xs),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+            ) {
+                menu()
+                keys()
+                controls(true)
+            }
         }
     }
 }
@@ -167,58 +186,55 @@ fun DockControls(
     onShapeKind: (ShapeKind) -> Unit,
     onCustomColor: () -> Unit,
 ) {
-    val y = Yantra.colors
     val line: @Composable (@Composable () -> Unit) -> Unit = { content ->
         if (vertical) Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(YantraSpace.xs),
         ) { content() }
         else Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs),
         ) { content() }
     }
-    when (panel) {
-        null -> Unit
-        is KitPanel.Slot -> if (slot != null) line {
-            val widths = if (slot.family == ie.shoonya.yantra.data.ink.StrokeCodec.FAMILY_HIGHLIGHTER) HIGHLIGHT_WIDTHS else PEN_WIDTHS
-            widths.forEach { w ->
-                WidthDot(w, dotSize = (4f + w * 0.8f).coerceAtMost(18f), on = nearest(widths, slot.width) == w) {
-                    onSlotChange(slot.copy(width = w))
+    // A change of tool swaps the dock's tail in place: the old settings fade before the new ones
+    // arrive, so two tools' settings are never legible on top of each other.
+    AnimatedContent(
+        targetState = panel,
+        transitionSpec = { swapThrough() },
+        contentKey = { it?.let { p -> p::class } },
+        label = "dockControls",
+    ) { shown ->
+        when (shown) {
+            null -> Box(Modifier)
+            is KitPanel.Slot -> if (slot != null) line {
+                val widths = if (slot.family == ie.shoonya.yantra.data.ink.StrokeCodec.FAMILY_HIGHLIGHTER) HIGHLIGHT_WIDTHS else PEN_WIDTHS
+                widths.forEach { w ->
+                    WidthDot(w, dotSize = (4f + w * 0.8f).coerceAtMost(18f), on = nearest(widths, slot.width) == w) {
+                        onSlotChange(slot.copy(width = w))
+                    }
                 }
-            }
-            DockDivider(vertical = !vertical)
-            (inkPresets(y.accent, y.isDark) + recents).distinct().take(9).forEach { c ->
-                Box(
-                    Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(Color(InkTheme.displayColor(c.toInt(), y.isDark)))
-                        .then(if (sameInk(c, slot.color)) Modifier.border(2.dp, ringFor(c, y.accent, y.textPrimary), CircleShape) else Modifier)
-                        .clickable { onSlotChange(slot.copy(color = c)) }
-                        .semantics {
-                            contentDescription = "Ink colour"
-                            selected = sameInk(c, slot.color)
-                        },
+                DockGap(vertical)
+                InkSwatchGrid(
+                    current = slot.color,
+                    recents = recents,
+                    onPick = { onSlotChange(slot.copy(color = it)) },
+                    onCustom = onCustomColor,
+                    column = vertical,
                 )
             }
-            Box(
-                Modifier.size(26.dp).clip(CircleShape).border(1.dp, y.tileBorder, CircleShape).clickable(onClick = onCustomColor),
-                contentAlignment = Alignment.Center,
-            ) { YantraIcon(YantraMark.Add, size = YantraIcons.Small, tint = y.textMuted, contentDescription = "Custom colour") }
-        }
-        KitPanel.Eraser -> line {
-            ERASER_WIDTHS.forEach { w ->
-                WidthDot(w, dotSize = w * 0.4f, on = nearest(ERASER_WIDTHS, eraserSize) == w) { onEraserSize(w) }
+            KitPanel.Eraser -> line {
+                ERASER_WIDTHS.forEach { w ->
+                    WidthDot(w, dotSize = w * 0.4f, on = nearest(ERASER_WIDTHS, eraserSize) == w) { onEraserSize(w) }
+                }
             }
-        }
-        KitPanel.Shape -> line {
-            DockWord("Off", on = !snap && !drawingShapes) { onShapeMode(ShapeMode.OFF) }
-            DockWord("Auto", on = snap) { onShapeMode(ShapeMode.RECOGNISE) }
-            DockWord("Draw", on = drawingShapes) { onShapeMode(ShapeMode.DRAW) }
-            if (drawingShapes) {
-                DockDivider(vertical = !vertical)
-                SHAPE_NAMES.forEach { (kind, label) -> DockWord(label, on = shapeKind == kind) { onShapeKind(kind) } }
+            KitPanel.Shape -> line {
+                DockWord("Off", on = !snap && !drawingShapes) { onShapeMode(ShapeMode.OFF) }
+                DockWord("Auto", on = snap) { onShapeMode(ShapeMode.RECOGNISE) }
+                DockWord("Draw", on = drawingShapes) { onShapeMode(ShapeMode.DRAW) }
+                if (drawingShapes) {
+                    DockGap(vertical)
+                    SHAPE_NAMES.forEach { (kind, label) -> DockWord(label, on = shapeKind == kind) { onShapeKind(kind) } }
+                }
             }
         }
     }
@@ -230,95 +246,73 @@ private val ERASER_WIDTHS = listOf(14f, 22f, 36f, 56f)
 
 private fun nearest(options: List<Float>, value: Float): Float = options.minBy { kotlin.math.abs(it - value) }
 
-/** A width as the dot it makes, lit when it is the one in use. */
+/** A width as the dot it makes, in a round key lit by the accent's wash when it is the one in use. */
 @Composable
 private fun WidthDot(width: Float, dotSize: Float, on: Boolean, onClick: () -> Unit) {
     val y = Yantra.colors
     Box(
         Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(YantraRadius.key))
-            .background(if (on) y.accentFill else Color.Transparent)
-            .then(if (on) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.key)) else Modifier)
+            .size(INK_KEY)
+            .clip(KeyShape)
+            .background(inkKeyGround(on))
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Width ${"%.1f".format(width)}" },
+            .semantics {
+                contentDescription = "Width ${"%.1f".format(width)}"
+                selected = on
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(dotSize.coerceIn(3f, 22f).dp).clip(CircleShape).background(if (on) y.accent else y.textSecondary))
     }
 }
 
-/** A short word to tap — Off, Auto, Draw, Line — for the settings that are choices, not sizes. */
+/**
+ * A short word to tap — Off, Auto, Draw, Line — for the settings that are choices, not sizes.
+ * The press is a full key's height; the word and its wash are smaller, as [ie.shoonya.yantra.ui.components.WordKey]
+ * does it, so a column of them on the rail does not read as a stack of buttons.
+ */
 @Composable
 private fun DockWord(label: String, on: Boolean, onClick: () -> Unit) {
     val y = Yantra.colors
     Box(
         Modifier
-            .clip(RoundedCornerShape(YantraRadius.key))
-            .background(if (on) y.accentFill else Color.Transparent)
-            .then(if (on) Modifier.border(1.dp, y.accent, RoundedCornerShape(YantraRadius.key)) else Modifier)
+            .heightIn(min = INK_KEY)
+            .widthIn(min = INK_KEY)
+            .clip(KeyShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .semantics { selected = on },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = YantraType.caption, fontWeight = FontWeight.W700, color = if (on) y.accentText else y.textMuted)
-    }
-}
-
-/** Undo or redo, sized for the dock. They never fade, like the floating pair. */
-@Composable
-private fun DockKey(mark: YantraMark, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(YantraRadius.card))
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        YantraIcon(
-            mark,
-            contentDescription = label,
-            tint = if (enabled) y.textSecondary else y.textDim.copy(alpha = 0.4f),
-            size = YantraIcons.Large,
-        )
-    }
-}
-
-/** A pen in the dock: the stroke it makes and its name, lit when it is the one in hand. */
-@Composable
-private fun DockSlot(slot: PenSlot, on: Boolean, onClick: () -> Unit) {
-    val y = Yantra.colors
-    Column(
-        Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(YantraRadius.card))
-            .background(if (on) y.accentFill else Color.Transparent)
-            .then(if (on) Modifier.border(1.5.dp, y.accent, RoundedCornerShape(YantraRadius.card)) else Modifier)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        SlotStroke(slot, Modifier.size(width = 30.dp, height = 14.dp))
         Text(
-            slot.label,
-            fontFamily = YantraMono,
+            label,
             fontSize = YantraType.section,
-            letterSpacing = 0.8.sp,
-            fontWeight = FontWeight.W700,
+            fontWeight = if (on) FontWeight.W700 else FontWeight.W600,
             color = if (on) y.accentText else y.textMuted,
-            modifier = Modifier.padding(top = 3.dp),
+            maxLines = 1,
+            modifier = Modifier
+                .background(inkKeyGround(on), KeyShape)
+                .padding(horizontal = YantraSpace.s, vertical = 7.dp),
         )
     }
 }
 
+/**
+ * A pen in the dock: [SlotKey], a capsule along the dock's own axis — taller on a rail, wider on a
+ * bar, so the dock keeps one thickness whichever edge it is on.
+ */
 @Composable
-private fun DockDivider(vertical: Boolean) {
-    val y = Yantra.colors
-    Box(
-        if (vertical) Modifier.width(1.dp).height(32.dp).background(y.hairline)
-        else Modifier.width(32.dp).height(1.dp).background(y.hairline)
+private fun DockSlot(slot: PenSlot, on: Boolean, vertical: Boolean, onClick: () -> Unit) =
+    SlotKey(
+        slot, on,
+        width = if (vertical) INK_KEY else 60.dp, height = if (vertical) 60.dp else INK_KEY,
+        strokeSize = androidx.compose.ui.unit.DpSize(28.dp, 12.dp), labelGap = 3.dp,
+        onClick = onClick,
     )
+
+/** Between two groups on the dock: space, where a hairline used to be. */
+@Composable
+private fun DockGap(vertical: Boolean) {
+    Spacer(if (vertical) Modifier.height(YantraSpace.s) else Modifier.width(YantraSpace.s))
 }
 
 /** Where the kit sits, and what the pen's button holds — the dock's own settings, at its end. */
@@ -334,36 +328,26 @@ private fun DockMenu(
     Box {
         Box(
             Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(YantraRadius.card))
+                .size(INK_KEY)
+                .clip(KeyShape)
                 .clickable { open = true },
             contentAlignment = Alignment.Center,
         ) {
             YantraIcon(YantraMark.More, contentDescription = "Where the kit sits", tint = y.textMuted)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        YantraMenu(expanded = open, onDismiss = { open = false }) {
             KitDock.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            option.label,
-                            fontWeight = if (option == edge) FontWeight.W700 else FontWeight.Normal,
-                            color = if (option == edge) y.accentText else y.textPrimary,
-                        )
-                    },
+                YantraMenuItem(
+                    text = option.label,
+                    selected = option == edge,
                     onClick = { open = false; onEdge(option) },
                 )
             }
             if (penButton != null) {
                 PenButton.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Pen button, held: ${option.label}",
-                                fontWeight = if (option == penButton) FontWeight.W700 else FontWeight.Normal,
-                                color = if (option == penButton) y.accentText else y.textPrimary,
-                            )
-                        },
+                    YantraMenuItem(
+                        text = "Pen button, held: ${option.label}",
+                        selected = option == penButton,
                         onClick = { open = false; onPenButton(option) },
                     )
                 }

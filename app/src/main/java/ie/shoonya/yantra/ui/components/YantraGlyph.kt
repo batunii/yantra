@@ -46,29 +46,22 @@ object YantraInk {
         if (darkTheme) Color(0xFFA6ACB7) else Color(0xFF5B616C)
 }
 
-/** The gated square (bhupura). Pass the target size in px; the path scales
- *  from the 28-unit design space. */
-internal fun bhupuraPath(s: Float): Path {
-    val u = s / 28f
+/**
+ * The app's one gate (bhupura) — the launcher icon's square corners and softly bent gates — sized
+ * to [s] px. The task tick, the player, the mark and every other bhupura draw this; geometry lives
+ * in [MarkGate]. Strokes stay each caller's own, because a tick has to read at 26dp where a splash
+ * mark does not.
+ */
+internal fun markGatePath(s: Float): Path {
+    val u = s / ie.shoonya.yantra.domain.MarkGate.UNITS
     return Path().apply {
-        moveTo(8 * u, 4 * u)
-        lineTo(11 * u, 4 * u); lineTo(11 * u, 2 * u)
-        lineTo(17 * u, 2 * u); lineTo(17 * u, 4 * u)
-        lineTo(20 * u, 4 * u)
-        quadraticTo(24 * u, 4 * u, 24 * u, 8 * u)
-        lineTo(24 * u, 11 * u); lineTo(26 * u, 11 * u)
-        lineTo(26 * u, 17 * u); lineTo(24 * u, 17 * u)
-        lineTo(24 * u, 20 * u)
-        quadraticTo(24 * u, 24 * u, 20 * u, 24 * u)
-        lineTo(17 * u, 24 * u); lineTo(17 * u, 26 * u)
-        lineTo(11 * u, 26 * u); lineTo(11 * u, 24 * u)
-        lineTo(8 * u, 24 * u)
-        quadraticTo(4 * u, 24 * u, 4 * u, 20 * u)
-        lineTo(4 * u, 17 * u); lineTo(2 * u, 17 * u)
-        lineTo(2 * u, 11 * u); lineTo(4 * u, 11 * u)
-        lineTo(4 * u, 8 * u)
-        quadraticTo(4 * u, 4 * u, 8 * u, 4 * u)
-        close()
+        ie.shoonya.yantra.domain.MarkGate.build(
+            u,
+            moveTo = this::moveTo,
+            lineTo = this::lineTo,
+            quadTo = this::quadraticTo,
+            close = this::close,
+        )
     }
 }
 

@@ -39,8 +39,8 @@ import ie.shoonya.yantra.data.sync.RepoRef
 import ie.shoonya.yantra.ui.appContainer
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
 import ie.shoonya.yantra.ui.components.NavCircle
-import ie.shoonya.yantra.ui.components.rememberHeaderFold
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ie.shoonya.yantra.ui.components.rememberTitleScroll
+import ie.shoonya.yantra.ui.components.LargeTitle
 import ie.shoonya.yantra.ui.components.PageHeader
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.SelectChip
@@ -117,21 +117,22 @@ fun AddWorkspaceScreen(nav: NavHostController) {
     }
 
     Column(Modifier.fillMaxSize().background(y.page).statusBarsPadding()) {
-        val fold = rememberHeaderFold()
-        PageHeader("Add a workspace", onBack = { nav.popBackStack() }, collapsed = fold.collapsed)
+        val scroll = rememberScrollState()
+        val titleScroll = rememberTitleScroll(scroll)
+        PageHeader("Add a workspace", onBack = { nav.popBackStack() }, collapsed = titleScroll.past, largeTitle = false)
 
         Column(
             Modifier
                 .fillMaxWidth()
-                .nestedScroll(fold.connection)
                 // The keyboard inset on the viewport and the nav-bar inset inside the scroll, for the
                 // reason SignInScreen gives: three fields sit above the one button that uses them.
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(horizontal = PAGE_MARGIN)
-                .padding(top = 8.dp, bottom = 40.dp),
+                .padding(bottom = 40.dp),
         ) {
+            LargeTitle("Add a workspace", titleScroll, bottom = 28.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 SelectChip(
                     "Existing repo", existing,

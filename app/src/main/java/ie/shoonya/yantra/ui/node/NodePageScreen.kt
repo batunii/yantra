@@ -1,5 +1,23 @@
 package ie.shoonya.yantra.ui.node
 
+import ie.shoonya.yantra.ui.components.TopBar
+import ie.shoonya.yantra.ui.components.WashJoin
+import ie.shoonya.yantra.ui.components.startedWash
+import ie.shoonya.yantra.ui.components.swipeToStart
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import ie.shoonya.yantra.ui.theme.YantraSpace
+import ie.shoonya.yantra.ui.components.carried
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import ie.shoonya.yantra.ui.components.sharedTitle
+import ie.shoonya.yantra.ui.components.TitleHints
+import ie.shoonya.yantra.ui.components.titleKey
 import ie.shoonya.yantra.data.db.startedByList
 
 import android.content.Intent
@@ -7,6 +25,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -34,6 +56,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedVisibility
+import ie.shoonya.yantra.ui.components.rememberTitleScroll
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextLayoutResult
@@ -43,8 +66,6 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import ie.shoonya.yantra.ui.calendar.EventSheet
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,8 +80,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,8 +93,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -98,9 +115,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -143,11 +157,17 @@ import ie.shoonya.yantra.ui.components.ChipData
 import ie.shoonya.yantra.ui.components.ChipStatus
 import ie.shoonya.yantra.ui.components.chipStyleFor
 import ie.shoonya.yantra.ui.components.ConfirmDialog
+import ie.shoonya.yantra.ui.components.YantraMenu
+import ie.shoonya.yantra.ui.components.Line
+import ie.shoonya.yantra.ui.components.Note
+import ie.shoonya.yantra.ui.components.YantraMenuItem
+import ie.shoonya.yantra.ui.components.YantraSheet
 import ie.shoonya.yantra.ui.components.InlineStyle
 import ie.shoonya.yantra.ui.components.inlinePlain
 import ie.shoonya.yantra.ui.components.InlineTransformation
 import ie.shoonya.yantra.data.capture.CaptureParse
 import ie.shoonya.yantra.data.format.Links
+import ie.shoonya.yantra.data.format.Markdown
 import ie.shoonya.yantra.data.label.LabelPalette
 import ie.shoonya.yantra.ui.components.LabelSuggestions
 import ie.shoonya.yantra.ui.components.LinkSuggestions
@@ -155,6 +175,8 @@ import ie.shoonya.yantra.ui.components.followLinks
 import ie.shoonya.yantra.ui.components.LocalLinkOpener
 import ie.shoonya.yantra.ui.components.LocalLinkResolver
 import ie.shoonya.yantra.ui.components.inlineAnnotated
+import ie.shoonya.yantra.ui.components.inlineMarks
+import ie.shoonya.yantra.ui.components.highlighterInk
 import ie.shoonya.yantra.ui.components.ListGroupRow
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
 import ie.shoonya.yantra.ui.components.appendWhere
@@ -174,7 +196,7 @@ import ie.shoonya.yantra.ui.components.NeutralChip
 import ie.shoonya.yantra.ui.components.ChipSize
 import ie.shoonya.yantra.ui.components.SelectChip
 import ie.shoonya.yantra.ui.components.FocusCount
-import ie.shoonya.yantra.ui.components.PropertyChip
+import ie.shoonya.yantra.ui.components.metaContext
 import ie.shoonya.yantra.ui.components.INK_STRIKE_MS
 import ie.shoonya.yantra.ui.components.InkStrike
 import ie.shoonya.yantra.ui.components.LocalCompletionTempo
@@ -217,7 +239,6 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     val allBlocks by vm.blocks.collectAsStateWithLifecycle()
     val chips by vm.chips.collectAsStateWithLifecycle()
     val pageEvents by vm.events.collectAsStateWithLifecycle()
-    val addedBy by vm.addedBy.collectAsStateWithLifecycle()
     val author by vm.author.collectAsStateWithLifecycle()
     val ownEvent by vm.ownEvent.collectAsStateWithLifecycle()
     val meeting by vm.meeting.collectAsStateWithLifecycle()
@@ -244,6 +265,10 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     // The block being typed in and what its field currently holds, so the `[[` strip can ask
     // whether a link is half-written and where. Only ever written by the focused row.
     var linkDraft by remember { mutableStateOf<Pair<String, TextFieldValue>?>(null) }
+    // The block whose field holds focus right now, or null. The draft above deliberately outlives
+    // a blur, which is right for a completion strip and wrong for Highlight/Underline: a selection
+    // left behind in a field you have walked away from is not something to act on.
+    var focusedBlockId by remember { mutableStateOf<String?>(null) }
     // The other direction: a link picked from the strip, on its way back into that field.
     var linkInsert by remember { mutableStateOf<Pair<String, TextFieldValue>?>(null) }
     var linkResults by remember { mutableStateOf<List<NodeEntity>>(emptyList()) }
@@ -270,6 +295,20 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     // serve the one row you actually want to act on, so a block earns its handle by being
     // touched: focused (text blocks) or long-pressed (anything).
     var activeBlockId by remember { mutableStateOf<String?>(null) }
+    // Selection — several blocks at once, for Move to…, Copy, Done and Delete. See DESIGN.md
+    // "Selection". A mode rather than a set that happens to be non-empty: emptying it by unticking
+    // the last row leaves you selecting, so "N selected" can say 0 instead of the bars vanishing
+    // under the finger that is about to tick the next one. Ids in page order are worked out when an
+    // action runs (see `selectedInOrder`), so the order things were ticked in never leaks into the
+    // file.
+    var selecting by remember(nodeId) { mutableStateOf(false) }
+    var selected by remember(nodeId) { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmingDeleteSelection by remember { mutableStateOf(false) }
+    // The move picker, opened for the selection rather than for the page.
+    var selectionMovePicker by remember(nodeId) { mutableStateOf<List<NodeEntity>?>(null) }
+    // The rows a selection can reach, in page order — what is drawn, so not a folded DONE half.
+    // Written after the rows are worked out, further down, and read by the bar above them.
+    val selectableRows = remember(nodeId) { mutableStateOf<List<String>>(emptyList()) }
     // The block the caret was last in, which is not the same as the active block: long-pressing a
     // row makes it active without putting a caret in it. Only a caret means "insert around here".
     //
@@ -293,7 +332,6 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     // A freshly-added task auto-focuses for typing (since tapping a row now opens it).
     var justCreatedId by remember { mutableStateOf<String?>(null) }
 
-    val imeVisible = WindowInsets.isImeVisible
     val panes = paneWidth()
     val siblings by vm.siblings.collectAsStateWithLifecycle()
     // Held as a State and read only inside the header: the session ticks every second, and reading
@@ -413,51 +451,71 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     LaunchedEffect(blocks) {
         val caret = lastCaretBlockId
         if (caret != null && blocks.none { it.id == caret }) lastCaretBlockId = null
+        // The same for a selection: a ticked row that has left the page (deleted elsewhere, moved
+        // by a sync) is not something an action should go looking for.
+        if (selected.isNotEmpty()) {
+            val here = blocks.mapTo(HashSet()) { it.id }
+            if (!here.containsAll(selected)) selected = selected.filterTo(LinkedHashSet()) { it in here }
+        }
     }
 
-    // Collapse the header once the user scrolls — the page feels immersive, like a note.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    /** Into selection, with [first] ticked if given. The caret and the keyboard go: nothing is typed here now. */
+    fun startSelecting(first: String? = null) {
+        focusManager.clearFocus()
+        activeBlockId = null
+        selecting = true
+        selected = listOfNotNull(first).toSet()
+    }
+    fun stopSelecting() {
+        selecting = false
+        selected = emptySet()
+    }
+    fun flipSelected(id: String) {
+        selected = if (id in selected) selected - id else selected + id
+    }
+    // Back leaves selection before it leaves the page.
+    androidx.activity.compose.BackHandler(enabled = selecting) { stopSelecting() }
+
+    // The page's name, glyph, meta and properties are the first item *of the list*, not a band
+    // above it. They scroll 1:1 with the finger and go under the bar like any other line; the bar
+    // (back · trail or name · actions) is one fixed height and never changes size.
     //
-    // The header's size MUST NOT be derived, even indirectly, from where the list ended up.
-    // Every such version of this oscillates: folding the header away hands ~150dp back to the
-    // list, the list then fits and clamps its offset to the top, whatever read that position
-    // expands the header again, the content overflows once more, and the next scroll — a finger,
-    // or bring-into-view on a focused field — collapses it. Several times a second. A previous
-    // attempt at this fix kept one such read (reset when the list is pinned at the top) and kept
-    // the loop with it.
+    // This used to be a band that sat above the list and folded with an animated height change.
+    // Folding resized the list's viewport in the middle of a gesture, so the content jumped under
+    // the finger and the page felt like it was scrolling itself. It also could not read where the
+    // list was without oscillating: folding handed ~150dp back to the list, the list clamped to the
+    // top, the band reopened, the next scroll folded it — several times a second. Every attempt to
+    // fix that fought the symptom (drag-delta accumulators, hysteresis); the cause was the resize.
     //
-    // So the only inputs here are the user's own drag deltas:
-    //  - accumulate from what the list actually consumed, so a page with nothing to scroll never
-    //    collapses;
-    //  - de-accumulate with the unconsumed downward remainder too, so a pull-down still expands
-    //    the header once the list has hit the top and has nothing left to give (without this the
-    //    header can latch collapsed with no way back);
-    //  - latch across a hysteresis band, so a finger resting near the threshold doesn't flutter.
-    // Whether the caret is in the page's *title*, which is the one field that lives inside the
-    // band. Folding the band while it is being typed into would take the field away mid-word.
-    var titleFocused by remember { mutableStateOf(false) }
+    // With nothing above the list changing height, the bar's name can be read straight off the
+    // list's position: fading a label in a fixed-height bar moves nothing that scrolls, so there is
+    // no loop to start.
+    //
+    // The keyboard no longer folds anything either. It folded the band so a document was not
+    // squeezed under it; with the header in the list, the keyboard and bring-into-view simply
+    // scroll the page.
     val listState = rememberLazyListState()
-    val collapsePx = with(LocalDensity.current) { 56.dp.toPx() }
-    var dragged by remember { mutableFloatStateOf(0f) }
-    var collapsed by remember { mutableStateOf(false) }
-    val headerScroll = remember(collapsePx) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                // Fling and bring-into-view arrive as SideEffect; only a real gesture counts.
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-                val delta = consumed.y + available.y.coerceAtLeast(0f)
-                dragged = (dragged - delta).coerceIn(0f, collapsePx * 1.5f)
-                collapsed = when {
-                    dragged >= collapsePx -> true
-                    dragged <= collapsePx * 0.35f -> false
-                    else -> collapsed
-                }
-                return Offset.Zero
-            }
-        }
+    // Text selected across blocks — a document page only. See PageTextSelection.
+    val blockGeometry = remember { BlockGeometry() }
+    val pageText = remember(listState) { PageTextSelection(blockGeometry, listState) }
+    pageText.order = if (isDocument) blocks.map { it.id } else emptyList()
+    var rewriteEpoch by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // A block it reaches having gone (a sync, a delete elsewhere) ends it rather than leaving it
+    // pointing at whatever now holds that line number.
+    LaunchedEffect(blocks) {
+        val ids = blocks.mapTo(HashSet()) { it.id }
+        if (pageText.live && (pageText.anchor?.id !in ids || pageText.focus?.id !in ids)) pageText.clear()
+    }
+    // Item 0 is the header; what it measures is the glyph-and-name row, so the bar takes the name
+    // as soon as the name itself has gone under it, not once every pill below it has.
+    val titleScroll = rememberTitleScroll(listState, titleIndex = 0, slack = 6.dp)
+    val collapsed = titleScroll.past
+    // The name, hoisted: the field in the list edits it and the bar shows it. Until the page's own
+    // node has been read, the words of the row that opened it — so the name that travelled here has
+    // somewhere to land on the first frame. See TitleHints.
+    var pageTitle by remember(current?.id) {
+        mutableStateOf(current?.title ?: TitleHints.of(titleKey(nodeId)).orEmpty())
     }
 
     // Direct-child task tallies for the list meta line.
@@ -503,27 +561,35 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             .fillMaxSize()
             .background(y.page),
     ) {
-        PageBand(
-            node = current,
-            loaded = nodeLoaded,
+        // Set below, once the page knows which rows it is drawing.
+        val selectableIds = selectableRows.value
+        // The bar becomes the selection's while selecting: the count, a way out, and Select all.
+        // Cross-faded in the same slot, at the same height, so the page under it does not move.
+        androidx.compose.animation.Crossfade(
+            targetState = selecting,
+            animationSpec = tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS),
+            label = "pageBar",
+        ) { selectingNow ->
+        if (selectingNow) {
+            // What can be seen, not what the file holds: a finished half that is folded away is
+            // not ticked by Select all, because nobody would know they had just deleted it.
+            val visibleIds = selectableIds
+            SelectionBar(
+                count = selected.size,
+                allSelected = visibleIds.isNotEmpty() && selected.containsAll(visibleIds),
+                onClose = { stopSelecting() },
+                onSelectAll = {
+                    selected = if (selected.containsAll(visibleIds)) emptySet() else visibleIds.toSet()
+                },
+            )
+        } else PageBar(
+            title = pageTitle,
             isTask = isTask,
-            // Folded by a scroll, and folded by the keyboard.
-            //
-            // The band and the document are siblings in one column, so the band's height is space
-            // the page does not get — and with the keyboard up there is very little to go round.
-            // On a task whose name runs to three lines the document was about two lines tall, and
-            // there was no way out of it: folding needs a scroll, and there was nothing left to
-            // scroll. Raising the keyboard is an unambiguous statement that you are writing in the
-            // page rather than reading its header, so the header gets out of the way.
-            //
-            // Safe against the oscillation the note above warns about: IME visibility is an input
-            // from outside the layout, not a reading of where the list ended up, so it cannot be
-            // changed by the thing it changes.
-            collapsed = collapsed || (imeVisible && !titleFocused),
+            // The name has scrolled away under the bar. Read off the list; see the note above
+            // `titleScroll` for why that is safe now.
+            collapsed = collapsed,
             crumbs = crumbs,
             workspace = workspaceName,
-            metaTotal = taskChildren,
-            metaDone = doneChildren,
             onBack = { nav.popBackStack() },
             // Only where there is a rail to put away. On a phone the page already has the window.
             onSolo = if (panes.isWide && siblings.size > 1) ({ soloed = !soloed }) else null,
@@ -540,18 +606,25 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             onMove = if (current?.parentId == null) null else ({
                 scope.launch { movePicker = vm.listsToMoveInto() }
             }),
-            onRename = vm::renamePage,
-            onTitleFocusChanged = { titleFocused = it },
+            // Only where there is something to pick.
+            onSelect = if (blocks.isEmpty()) null else ({ startSelecting() }),
+        )
+        }
+
+        // The header as a composable, drawn as the list's first item below. Declared here so the
+        // call reads as it did when it was a band.
+        val pageHeader: @Composable () -> Unit = { PageHeaderBlock(
+            node = current,
+            pageId = nodeId,
+            loaded = nodeLoaded,
+            isTask = isTask,
+            title = pageTitle,
+            measure = titleScroll.measure,
+            metaTotal = taskChildren,
+            metaDone = doneChildren,
+            onTitleChange = { pageTitle = it; vm.renamePage(it) },
             onToggleDone = { done -> vm.setDone(nodeId, done) },
             onToggleInProgress = { on -> vm.setInProgress(nodeId, on) },
-            // An event's details belong to the header, not to the page — CALENDAR_PLAN.md §28.
-            //
-            // Three places before this one, and the first two were both wrong for the same reason.
-            // In the band, it folded away the moment the keyboard came up. Moved into the page to
-            // dodge that, it sat below your notes and went further down with every line you typed
-            // — the same disappearance by a different route. It is back in the band, and the fold
-            // rule is what changed: an event folds to MeetingStrip rather than to nothing.
-            collapsedExtra = { ownEvent?.let { MeetingStrip(it, meeting) } },
             properties = {
                 ownEvent?.let { event ->
                     MeetingHeader(
@@ -611,7 +684,7 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     }
                 }
             },
-        )
+        ) }
 
         // The page reorders as you drag, rather than showing you a guess about where a drop would
         // land. `dragOrder` is the page as it currently reads under your finger; nothing is written
@@ -630,6 +703,10 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         // recycled, and the drop is "stop here" rather than a second calculation that has to agree
         // with the first.
         val shown = dragOrder ?: blocks
+        // A page opening on its blocks is not every block arriving: until the first real contents
+        // have been drawn, rows take their place without a fade, so they do not dissolve in one by
+        // one while the screen itself is still coming in. Added afterwards, a row fades in as ever.
+        val rowsSettled = ie.shoonya.yantra.ui.components.rememberSettled(shown.isNotEmpty())
 
         /**
          * The page as it stands right now, for the gesture to read.
@@ -754,6 +831,8 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             override fun activate(child: NodeEntity) { activeBlockId = child.id }
             override fun focusChanged(child: NodeEntity, focused: Boolean) {
                 if (focused) lastCaretBlockId = child.id
+                if (focused) focusedBlockId = child.id
+                else if (focusedBlockId == child.id) focusedBlockId = null
             }
             override fun caretClaimed(child: NodeEntity) {
                 if (caretTarget == child.id) caretTarget = null
@@ -805,19 +884,10 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 }
             }
             override fun dragStart(child: NodeEntity, pointerY: Float, grabOffset: Float) {
-                // Long-press selects as well as lifts **only for the two
-                // blocks that cannot take a caret**.
-                //
-                // Selection exists so ink and an image can reach the Delete
-                // chip, which they otherwise cannot: everything else is
-                // selected by putting the caret in it. Claiming it for every
-                // block meant a long-press that never moved — the gesture
-                // ends in onDragCancel, which puts the drag back but not
-                // this — left a task sitting under a 5% accent wash with
-                // nothing on screen to clear it.
-                if (child.type == NodeType.INK || child.type == NodeType.IMAGE) {
-                    activeBlockId = child.id
-                }
+                // Picking a block up no longer makes it active. It used to, for ink and an image
+                // only, so a long-press could reach the Delete chip they had no caret to reach it
+                // by; a long-press that lets go without moving is now selection (heldInPlace),
+                // which carries Delete for any block, and the half-measure went with it.
                 dragOrder = liveBlocks
                 drag.start(child.id, pointerY, grabOffset)
                 haptics?.tick()
@@ -833,6 +903,15 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 drag.stop()
                 dragOrder = null
             }
+            // Picked up and let go without going anywhere. That was a drag that did nothing; it is
+            // the way into selection now, with this block ticked — or, already selecting, a tick.
+            override fun heldInPlace(child: NodeEntity) {
+                drag.stop()
+                dragOrder = null
+                haptics?.tick()
+                if (selecting) flipSelected(child.id) else startSelecting(child.id)
+            }
+            override fun toggleSelected(child: NodeEntity) = flipSelected(child.id)
         })
 
         // One row of the page. Lifted out of the item lambda because a list now draws rows from
@@ -851,6 +930,7 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             PageRow(
                 child = child,
                 washJoin = join,
+                appear = rowsSettled,
                 lifted = drag.id == child.id,
                 anyDrag = drag.id != null,
                 active = child.id == activeBlockId,
@@ -872,7 +952,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 drag = drag,
                 vm = vm,
                 actions = rowActions,
-                addedBy = addedBy[child.id],
+                hasInside = (childCounts[child.id]?.total ?: 0) > 0,
+                selecting = selecting,
+                picked = child.id in selected,
             )
         }
 
@@ -909,24 +991,122 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         // group rather than two pills pinched together at the seam. Worked out once per change of
         // the rows, out here — inside the lazy content it was redone on every pass of it.
         val joins = remember(todoRows) { washJoins(todoRows) }
+        val reachable = remember(todoRows, doneRows, doneExpanded) {
+            todoRows.map { it.id } + if (doneExpanded) doneRows.map { it.id } else emptyList()
+        }
+        androidx.compose.runtime.SideEffect { selectableRows.value = reachable }
+        // Whether a block is being carried, for every field on the page — see LocalBlockCarried.
+        val carrying = drag.id != null
+        val textToolbar = androidx.compose.ui.platform.LocalTextToolbar.current
+        LaunchedEffect(carrying, selecting) { if (carrying || selecting) textToolbar.hide() }
 
+        // ---- the page's text selection: what it does ----
+        fun pageTextGone() {
+            pageText.clear()
+            textToolbar.hide()
+        }
+        /** Copies the selection as markdown, and lets it go. Then [after], if given. */
+        fun copyPageText(after: (suspend () -> Unit)? = null) {
+            val (s, e) = pageText.ordered() ?: return
+            scope.launch {
+                val text = vm.copyTextRange(s.id, s.offset, e.id, e.offset)
+                if (text.isNotEmpty()) {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Yantra", text))
+                }
+                if (after != null) after() else pageTextGone()
+            }
+        }
+        fun editPageText(edit: ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit) {
+            val (s, e) = pageText.ordered() ?: return
+            pageTextGone()
+            scope.launch {
+                if (vm.editTextRange(s.id, s.offset, e.id, e.offset, edit)) rewriteEpoch++
+            }
+        }
+        fun cutPageText() = copyPageText {
+            editPageText(ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit.DELETE)
+        }
+        fun selectAllPageText() {
+            // Live, not `blocks`: this is called from a gesture built once, which would otherwise
+            // be holding the page as it was when the gesture began.
+            val page = liveBlocks
+            val first = page.firstOrNull() ?: return
+            val last = page.last()
+            val end = if (last.type in NodeType.TEXTUAL) last.title.orEmpty().length else 1
+            pageText.start(TextPoint(first.id, 0), TextPoint(last.id, end))
+        }
+        /** The floating Copy · Cut · Select all, over the selection. Delete is in the bar below. */
+        fun showPageTextMenu() {
+            val box = pageText.bounds() ?: return
+            val root = pageText.container?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: return
+            textToolbar.showMenu(
+                rect = box.translate(root),
+                onCopyRequested = { copyPageText() },
+                onPasteRequested = null,
+                onCutRequested = { cutPageText() },
+                onSelectAllRequested = { selectAllPageText(); showPageTextMenu() },
+            )
+        }
+        androidx.activity.compose.BackHandler(enabled = pageText.live) { pageTextGone() }
+        val textHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalBlockCarried provides carrying,
+            LocalPageSelecting provides selecting,
+            LocalBlockGeometry provides blockGeometry.takeIf { isDocument },
+            LocalPageRewrite provides rewriteEpoch,
+        ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onGloballyPositioned { pageText.container = it }
+                .then(
+                    if (!isDocument || selecting) Modifier else Modifier.pageTextGestures(
+                        sel = pageText,
+                        nativeSelection = {
+                            val id = focusedBlockId
+                            linkDraft?.takeIf { it.first == id }?.let { (bid, v) -> bid to v.selection }
+                        },
+                        // The field's own selection, caret and keyboard go: the page's is drawn now,
+                        // and nothing is typed while it is up.
+                        onTakeover = {
+                            textToolbar.hide()
+                            focusManager.clearFocus()
+                        },
+                        onSettled = { showPageTextMenu() },
+                        onCleared = { textToolbar.hide() },
+                        onStep = {
+                            textHaptics.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                            )
+                        },
+                    )
+                ),
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .weight(1f)
+                .fillMaxHeight()
                 // The column stays a column. Given a tablet's width the page does not take it —
                 // prose set across 1300dp is prose nobody finishes a paragraph of, because the eye
                 // loses the line on the way back. See PAGE_MEASURE.
                 .then(
-                    if (panes.isWide) Modifier.width(PAGE_MEASURE).align(Alignment.CenterHorizontally)
+                    if (panes.isWide) Modifier.width(PAGE_MEASURE).align(Alignment.TopCenter)
                     else Modifier.fillMaxWidth()
-                )
-                .nestedScroll(headerScroll),
+                ),
             // A list and a document are laid out alike now that a list's rows are lines and not
             // cards: both run to the page edge, with the start inset living inside each block's
             // drag gutter so nothing shifts sideways and a task sits at the same place on either.
             contentPadding = PaddingValues(start = 2.dp, end = PAGE_MARGIN, top = 8.dp, bottom = 8.dp),
         ) {
+            // Index 0, always — `titleScroll` reads it by position. Every other computation on
+            // this list goes by key (the drag's `settleTarget`, a lifted row's slot), and this key
+            // is in no block order, so a drag passing over the header resolves to nothing.
+            // The list's own 2dp start padding plus this is the page margin; the end is the list's.
+            item(key = PAGE_HEADER_KEY, contentType = PAGE_HEADER_KEY) {
+                Box(Modifier.padding(start = PAGE_MARGIN - 2.dp)) { pageHeader() }
+            }
             items(todoRows, key = { it.id }) { child -> PageBlock(child, joins[child.id] ?: WashJoin.NONE) }
 
             // Collapsed until asked for: what is left is the list, what is finished is the
@@ -937,6 +1117,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                         count = doneRows.size,
                         expanded = doneExpanded,
                         onToggle = { doneExpanded = !doneExpanded },
+                        // The list's own 2dp of padding plus this is the page margin — where Today
+                        // puts it too.
+                        modifier = Modifier.padding(start = PAGE_MARGIN - 2.dp),
                     )
                 }
                 if (doneExpanded) {
@@ -983,6 +1166,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) {
+                                // Nothing is written while selecting; a tap below the last row
+                                // must not quietly start a new one.
+                                if (selecting) return@clickable
                                 if (endsBlank) caretTarget = tail.id
                                 else vm.addBlock(NodeType.PARAGRAPH, "") { id -> caretTarget = id }
                             },
@@ -990,6 +1176,31 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 }
             }
             item(key = "bottom-spacer") { Spacer(Modifier.height(12.dp)) }
+        }
+        // What an event keeps once its header has scrolled away — CALENDAR_PLAN.md §28. Laid
+        // *over* the top of the list rather than added to the bar, so its arriving changes the
+        // height of nothing the list is measured against.
+        if (isDocument && pageText.live) {
+            PageTextSelectionLayer(pageText, Modifier.matchParentSize())
+            PageTextAutoScroll(pageText) {
+                textHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            }
+        }
+        val extraEvent = ownEvent
+        androidx.compose.animation.AnimatedVisibility(
+            visible = collapsed && extraEvent != null,
+            enter = fadeIn(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
+            exit = fadeOut(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            if (extraEvent != null) Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(y.page)
+                    .padding(start = PAGE_MARGIN, end = PAGE_MARGIN, bottom = 10.dp),
+            ) { MeetingStrip(extraEvent, meeting) }
+        }
+        }
         }
 
         // The toolbar is a *type selector* for the block you are in, not an add button. Tapping
@@ -1059,7 +1270,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 // it would sit exactly where the words go on the one screen that is written into.
                 showNow = !isDocument,
             ) { bottomPadding ->
-                if (!isDocument) {
+                // Not while selecting: the selection's own bar is the bottom of the page then, and
+                // a field to type a new task into beside "Delete 4" is two minds at once.
+                if (!isDocument && !selecting) {
                     QuickAddBar(
                         labels = allLabels,
                         lists = listNames,
@@ -1155,7 +1368,84 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     settleLabel(blockId, value, span, name)
                 },
             )
-            BlockTypeBar(
+            // Words selected in a prose block: the bar offers to highlight or underline them.
+            // Prose only — a task title is a name, and names carry no marks (see Markdown).
+            val marking = linkDraft?.takeIf { (id, v) ->
+                isDocument && id == focusedBlockId && !v.selection.collapsed &&
+                    blocks.firstOrNull { it.id == id }?.type
+                        ?.let { it in NodeType.TEXTUAL && it != NodeType.TASK } == true
+            }
+            fun markable(kind: Markdown.Kind): (() -> Unit)? = marking?.let { (id, v) ->
+                {
+                    Markdown.toggleMark(v.text, v.selection.start, v.selection.end, kind)?.let { (next, words) ->
+                        // Through the same door a picked link takes, so the field, the file and
+                        // the draft all hear it — and the words stay selected for a second mark.
+                        linkInsert = id to TextFieldValue(next, TextRange(words.first, words.last + 1))
+                    }
+                }
+            }
+            if (selecting) {
+                // The selection, in page order — the order the file will be written in, whatever
+                // order the rows were ticked in.
+                val picked = blocks.filter { it.id in selected }
+                val ids = picked.map { it.id }
+                val canMove = picked.isNotEmpty() &&
+                    picked.all { it.type == NodeType.TASK || it.type == NodeType.EVENT }
+                val canCopy = picked.any { it.type != NodeType.INK && it.type != NodeType.IMAGE }
+                val canFinish = picked.any { it.type == NodeType.TASK && !it.done }
+                SelectionActionBar(
+                    // A list shows tasks and events and nothing else, so prose filed onto one
+                    // would vanish from sight the moment it arrived. Move is offered only for
+                    // what the list it lands on would draw.
+                    onMove = if (!canMove) null else ({
+                        scope.launch { selectionMovePicker = vm.listsToMoveInto() }
+                    }),
+                    // Sketches and pictures are not copied (see WorkspaceWriter.copyLines), so a
+                    // selection of nothing else has nothing to put on the clipboard.
+                    onCopy = if (!canCopy) null else ({
+                        scope.launch {
+                            val text = vm.copyBlocks(ids)
+                            if (text.isNotEmpty()) {
+                                context.getSystemService(android.content.ClipboardManager::class.java)
+                                    ?.setPrimaryClip(android.content.ClipData.newPlainText("Yantra", text))
+                            }
+                            stopSelecting()
+                        }
+                    }),
+                    // Shown wherever tasks can be: on a list always, on a document once one is
+                    // ticked. Offered only while there is an open one to finish.
+                    showDone = !isDocument || picked.any { it.type == NodeType.TASK },
+                    onDone = if (!canFinish) null else ({ vm.completeBlocks(ids); stopSelecting() }),
+                    onDelete = if (picked.isEmpty()) null else ({ confirmingDeleteSelection = true }),
+                )
+            } else if (isDocument && pageText.live) {
+                // The page's text selection, where the type bar was — the same five things the
+                // field's own selection would offer, across blocks.
+                PageTextBar(
+                    onCopy = { copyPageText() },
+                    onCut = { cutPageText() },
+                    onDelete = { editPageText(ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit.DELETE) },
+                    onHighlight = { editPageText(ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit.HIGHLIGHT) },
+                    onUnderline = { editPageText(ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit.UNDERLINE) },
+                )
+            } else BlockTypeBar(
+                // Each block is its own field, so the phone's Select all stops at the one the caret
+                // is in. With words selected, this takes the whole page into block selection, where
+                // Copy, Delete and Move to… reach all of it.
+                onSelectPage = linkDraft?.takeIf { (id, v) -> id == focusedBlockId && !v.selection.collapsed }?.let {
+                    {
+                        startSelecting()
+                        selected = selectableRows.value.toSet()
+                    }
+                },
+                onHighlight = markable(Markdown.Kind.HIGHLIGHT),
+                highlighted = marking?.let { (_, v) ->
+                    Markdown.isMarked(v.text, v.selection.start, v.selection.end, Markdown.Kind.HIGHLIGHT)
+                } == true,
+                onUnderline = markable(Markdown.Kind.UNDERLINE),
+                underlined = marking?.let { (_, v) ->
+                    Markdown.isMarked(v.text, v.selection.start, v.selection.end, Markdown.Kind.UNDERLINE)
+                } == true,
                 // Nothing to pick between on a list: every block on it is a task.
                 showTypes = isDocument,
                 currentType = caretBlock?.type?.takeIf { it in textTypes },
@@ -1268,6 +1558,46 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         )
     }
 
+    // The selection's two questions. Both read the selection in page order at the moment of the
+    // answer, so a row unticked while the sheet was up is not carried along.
+    selectionMovePicker?.let { lists ->
+        MoveToListDialog(
+            lists = lists,
+            currentParent = nodeId,
+            onDismiss = { selectionMovePicker = null },
+            onPick = { id ->
+                selectionMovePicker = null
+                vm.moveBlocks(blocks.filter { it.id in selected }.map { it.id }, id)
+                stopSelecting()
+            },
+        )
+    }
+
+    if (confirmingDeleteSelection) {
+        val doomed = blocks.filter { it.id in selected }
+        val n = doomed.size
+        // Named for what they are when they are all one thing, so the question reads as a sentence
+        // about this page rather than about "blocks".
+        val noun = when {
+            doomed.all { it.type == NodeType.TASK } -> if (n == 1) "task" else "tasks"
+            else -> if (n == 1) "block" else "blocks"
+        }
+        ConfirmDialog(
+            title = "Delete $n $noun?",
+            body = if (doomed.any { it.type == NodeType.TASK })
+                "Anything written inside a task goes with it. Lines indented under one stay."
+            else "Lines indented under these stay.",
+            onDismiss = { confirmingDeleteSelection = false },
+            onConfirm = {
+                confirmingDeleteSelection = false
+                if (activeBlockId in selected) activeBlockId = null
+                if (lastCaretBlockId in selected) lastCaretBlockId = null
+                vm.deleteBlocks(doomed.map { it.id })
+                stopSelecting()
+            },
+        )
+    }
+
     if (deletingPage && current != null) {
         ConfirmDialog(
             title = "Delete \"${current.title.orEmpty()}\"?",
@@ -1298,50 +1628,44 @@ private fun MoveToListDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    val y = Yantra.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Move to list") },
-        text = {
-            if (lists.isEmpty()) {
-                Text("There are no other lists to move this to.", color = y.textMuted)
-            } else {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    lists.forEach { list ->
-                        val here = list.id == currentParent
-                        Text(
-                            list.title.orEmpty().ifBlank { "Untitled list" },
-                            color = if (here) y.textDim else y.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // The list it is already on is shown and not offered: taking it out
-                                // of the picker would read as the list having been deleted.
-                                .clickable(enabled = !here) { onPick(list.id) }
-                                .padding(vertical = 13.dp),
-                        )
-                    }
-                }
+    // A sheet of rows rather than a dialog of them: a workspace can have dozens of lists, and a
+    // sheet is the surface that can hold a long list and still be dismissed by a thumb.
+    YantraSheet(onDismiss = onDismiss, title = "Move to list", inset = 0.dp, spacing = 0.dp, scrollable = true) {
+        if (lists.isEmpty()) {
+            Note("There are no other lists to move this to.", Modifier.padding(horizontal = PAGE_MARGIN, vertical = 12.dp))
+        } else {
+            lists.forEach { list ->
+                val here = list.id == currentParent
+                // The list it is already on is shown and not offered: taking it out of the picker
+                // would read as the list having been deleted.
+                Line(
+                    title = list.title.orEmpty().ifBlank { "Untitled list" },
+                    quiet = here,
+                    meta = if (here) "here" else null,
+                    onClick = if (here) null else ({ onPick(list.id) }),
+                )
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+        }
+    }
 }
 
+/**
+ * The node page's bar: back · trail (or, once the name has scrolled under it, the name) · actions.
+ *
+ * One fixed height, always — the row is as tall as its circles whichever label it shows, and the
+ * two labels only cross-fade. The page's name and everything under it are [PageHeaderBlock], the
+ * list's first item; see the note above `titleScroll` for why the header is not a band any more.
+ */
 @Composable
-private fun PageBand(
-    node: NodeEntity?,
-    /** Whether the node's row has arrived. Before it has, the page says nothing about itself. */
-    loaded: Boolean,
+private fun PageBar(
+    /** The page's name as it stands, for the bar to show once the field has gone under it. */
+    title: String,
     isTask: Boolean,
+    /** The name has scrolled away: show it here instead of the trail. */
     collapsed: Boolean,
     crumbs: List<String>,
     /** The repository this page is in, named. First step of the trail. */
     workspace: String,
-    metaTotal: Int,
-    metaDone: Int,
     onBack: () -> Unit,
     /** Puts the rail away so the page has the whole window. Null where there is no rail. */
     onSolo: (() -> Unit)?,
@@ -1350,67 +1674,106 @@ private fun PageBand(
     liveState: androidx.compose.runtime.State<FocusTimer.State?>,
     onFocus: () -> Unit,
     onDelete: (() -> Unit)?,
-    onRename: (String) -> Unit,
-    onTitleFocusChanged: (Boolean) -> Unit,
-    onToggleDone: (Boolean) -> Unit,
-    onToggleInProgress: (Boolean) -> Unit,
     /** Opens the list picker. Null on a page that has no line to move — a top-level list. */
     onMove: (() -> Unit)?,
-    properties: @Composable () -> Unit,
-    /**
-     * What survives the fold — CALENDAR_PLAN.md §28.
-     *
-     * Empty for almost everything, because a folded band is meant to be out of the way. An event
-     * is the exception: folding took away the one thing its page exists to be written against, so
-     * it folds to a line rather than to nothing.
-     */
-    collapsedExtra: @Composable () -> Unit = {},
+    /** Into selection. Null on a page with nothing on it to select. */
+    onSelect: (() -> Unit)? = null,
 ) {
     val live = liveState.value
     val y = Yantra.colors
     val crumbCurrent = y.textSecondary
     var menu by remember { mutableStateOf(false) }
-    var title by remember(node?.id) { mutableStateOf(node?.title.orEmpty()) }
-    // What a link in this title is called, for the places that show the name without a field to
-    // edit it in — see the collapsed row below.
+    // What a link in this title is called, for the bar, which shows the name without a field.
     val bandResolve = LocalLinkResolver.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            // On the page, like what is under it. It was a band of its own colour with a rounded
-            // foot — a box above the list. The page's name is the large word here, and that and
-            // the space under it are what say where the header ends.
-            .background(y.page)
-            .statusBarsPadding()
-            .padding(horizontal = PAGE_MARGIN)
-            .padding(top = 10.dp, bottom = if (collapsed) 10.dp else 22.dp),
-    ) {
-        // top row: back · (breadcrumb / collapsed title) · actions
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NavCircle(
-                mark = YantraMark.Back,
-                contentDescription = "Back",
-                onClick = onBack,
-                iconSize = 20.dp,
-            )
-            if (collapsed) {
-                Text(
-                    // Reduced to its words. This is a plain Text with no transformation on it, so
-                    // a title holding a link showed the brackets and the whole UUID — the one
-                    // thing the link design promises is never seen. It was rare while folding took
-                    // a deliberate scroll; the keyboard folds the band now, so every task with a
-                    // link in its name showed its id the moment you typed on its page.
-                    inlinePlain(title, bandResolve).ifBlank { "Untitled" },
-                    fontFamily = YantraDisplay,
-                    fontSize = YantraType.card, fontWeight = FontWeight.W700, letterSpacing = (-0.2).sp,
-                    color = y.textPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+    // The one top bar (TopBar): the back key at the same inset as every other screen's, the
+    // network pulse, and the page's own keys. The trail and the folded name share the title slot.
+    TopBar(
+        onBack = onBack,
+        showTitle = true,
+        modifier = Modifier.background(y.page).statusBarsPadding(),
+        actions = {
+            if (onSolo != null) {
+                NavCircle(
+                    mark = if (soloed) YantraMark.Collapse else YantraMark.Expand,
+                    contentDescription = if (soloed) "Show the list beside this page" else "Just this page",
+                    onClick = onSolo,
                 )
-            } else {
+                Spacer(Modifier.width(8.dp))
+            }
+            if (isTask) {
+                if (live != null) {
+                    // The clock, where the work is. A circle cannot hold four digits, so while a
+                    // session is running the control becomes a readout — and stays the same target,
+                    // in the same place, opening the same screen.
+                    //
+                    // It shows what the focus screen shows: a countdown reports what is left, a
+                    // stopwatch what has been given. Two surfaces reading the same session must not
+                    // disagree about the number on it.
+                    val shown = live.readingSecs
+                    Row(
+                        Modifier
+                            // A key, so round; told by its fill, with nothing drawn round it.
+                            .clip(RoundedCornerShape(YantraRadius.key))
+                            .background(y.accentFill)
+                            .clickable(onClick = onFocus)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        YantraIcon(YantraMark.Focus, tint = y.accent, contentDescription = "Open the running session")
+                        Text(
+                            sessionClock(shown),
+                            fontFamily = YantraMono,
+                            fontSize = YantraType.section,
+                            fontWeight = FontWeight.W700,
+                            letterSpacing = 0.5.sp,
+                            color = y.accentText,
+                            modifier = Modifier.padding(start = 5.dp),
+                        )
+                    }
+                } else {
+                    NavCircle(
+                        mark = YantraMark.Focus,
+                        contentDescription = "Focus on this task",
+                        onClick = onFocus,
+                        // Not the accent while idle: nothing is running yet. The readout above is
+                        // the accent, once it is (design-system C22).
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Box {
+                NavCircle(
+                    mark = YantraMark.More,
+                    contentDescription = "Page options",
+                    onClick = { menu = true },
+                )
+                YantraMenu(expanded = menu, onDismiss = { menu = false }) {
+                    // First: it is about what is on the page, and the two below are about the page.
+                    onSelect?.let { select ->
+                        YantraMenuItem(text = "Select", onClick = { menu = false; select() })
+                    }
+                    onMove?.let { move ->
+                        YantraMenuItem(text = "Move to list\u2026", onClick = { menu = false; move() })
+                    }
+                    if (onDelete != null) {
+                        YantraMenuItem(text = "Delete", onClick = { menu = false; onDelete() })
+                    }
+                }
+            }
+        },
+    ) {
+        // Both labels share one slot and only fade, so nothing beside them moves and the bar
+        // does not change height when one gives way to the other.
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !collapsed,
+                enter = fadeIn(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
+                exit = fadeOut(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
+            ) {
                 val segments = remember(crumbs, workspace) {
-                    val all = listOf(workspace) + crumbs
+                    // Blank until the page has been read: a trail that says nothing beats one that
+                    // says the word "Workspace" for a frame and then changes its mind.
+                    val all = (listOf(workspace) + crumbs).filter { it.isNotBlank() }
                     if (all.size <= 3) all else listOf("…") + all.takeLast(2)
                 }
                 // Body face, not tracked mono caps. The trail is a place you can read at a
@@ -1437,239 +1800,170 @@ private fun PageBand(
                     fontWeight = FontWeight.W500,
                     color = y.textMuted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (onSolo != null) {
-                NavCircle(
-                    mark = if (soloed) YantraMark.Collapse else YantraMark.Expand,
-                    contentDescription = if (soloed) "Show the list beside this page" else "Just this page",
-                    onClick = onSolo,
-                    iconSize = 17.dp,
+            androidx.compose.animation.AnimatedVisibility(
+                visible = collapsed,
+                enter = fadeIn(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
+                exit = fadeOut(tween(ie.shoonya.yantra.ui.components.BAR_TITLE_FADE_MS)),
+            ) {
+                Text(
+                    // Reduced to its words. This is a plain Text with no transformation on it, so
+                    // a title holding a link would otherwise show the brackets and the whole UUID —
+                    // the one thing the link design promises is never seen.
+                    inlinePlain(title, bandResolve).ifBlank { "Untitled" },
+                    fontFamily = YantraDisplay,
+                    fontSize = YantraType.card, fontWeight = FontWeight.W700, letterSpacing = (-0.2).sp,
+                    color = y.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.width(8.dp))
-            }
-            if (isTask) {
-                if (live != null) {
-                    // The clock, where the work is. A circle cannot hold four digits, so while a
-                    // session is running the control becomes a readout — and stays the same target,
-                    // in the same place, opening the same screen.
-                    //
-                    // It shows what the focus screen shows: a countdown reports what is left, a
-                    // stopwatch what has been given. Two surfaces reading the same session must not
-                    // disagree about the number on it.
-                    val shown = live.readingSecs
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(YantraRadius.card))
-                            .background(y.accentFill)
-                            .border(1.dp, y.accentBorder, RoundedCornerShape(YantraRadius.card))
-                            .clickable(onClick = onFocus)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        YantraIcon(YantraMark.Focus, tint = y.accent, contentDescription = "Open the running session")
-                        Text(
-                            sessionClock(shown),
-                            fontFamily = YantraMono,
-                            fontSize = YantraType.section,
-                            fontWeight = FontWeight.W700,
-                            letterSpacing = 0.5.sp,
-                            color = y.accentText,
-                            modifier = Modifier.padding(start = 5.dp),
-                        )
-                    }
-                } else {
-                    NavCircle(
-                        mark = YantraMark.Focus,
-                        contentDescription = "Focus on this task",
-                        onClick = onFocus,
-                        accent = true,
-                        iconSize = 18.dp,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-            Box {
-                NavCircle(
-                    mark = YantraMark.More,
-                    contentDescription = "Page options",
-                    onClick = { menu = true },
-                    iconSize = 18.dp,
-                )
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    onMove?.let { move ->
-                        DropdownMenuItem(
-                            text = { Text("Move to list\u2026") },
-                            onClick = { menu = false; move() },
-                        )
-                    }
-                    if (onDelete != null) {
-                        DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
-                    }
-                }
             }
         }
+    }
+}
 
-        if (collapsed) collapsedExtra()
+/** The key of the node page's header item — the list's first. */
+private const val PAGE_HEADER_KEY = "page-header"
 
-        // The big title, checkbox, meta and properties fold away as you scroll.
-        AnimatedVisibility(
-            visible = !collapsed,
-            enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-            exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+/**
+ * The page's glyph, name, meta line and properties: the first item of the page's list, so it
+ * scrolls with the page rather than folding above it. [measure] goes on the glyph-and-name row
+ * alone, so the bar takes the name when the name itself has gone, not once every pill has.
+ */
+@Composable
+private fun PageHeaderBlock(
+    /** This page's id, known before its node has been read — see [TitleHints]. */
+    pageId: String,
+    node: NodeEntity?,
+    /** Whether the node's row has arrived. Before it has, the page says nothing about itself. */
+    loaded: Boolean,
+    isTask: Boolean,
+    title: String,
+    measure: Modifier,
+    metaTotal: Int,
+    metaDone: Int,
+    onTitleChange: (String) -> Unit,
+    onToggleDone: (Boolean) -> Unit,
+    onToggleInProgress: (Boolean) -> Unit,
+    properties: @Composable () -> Unit,
+) {
+    val y = Yantra.colors
+    // The band's 22dp under its last line, plus the 8dp the list opens with.
+    Column(Modifier.fillMaxWidth().padding(bottom = 30.dp)) {
+    Column(measure) {
+        Row(
+            // The bar's 6dp under it and the list's 8dp over this make the 22dp the band
+            // had between its top row and the name.
+            Modifier.padding(top = 8.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Column {
-                Row(
-                    Modifier.padding(top = 22.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    if (isTask && node != null) {
-                        // The same glyph as the row that led here, so the task looks like itself on
-                        // its own page. Frame stays neutral: this is the task's page, not a list, and
-                        // priority is reported by its pill below.
-                        //
-                        // This page has no row to swipe, so the swipe lives on the glyph itself
-                        // here. Without it, removing the long-press would have left a task with no
-                        // way to be marked in progress from its own page — the one screen where you
-                        // are most likely to be deciding to start it.
-                        val bandScope = rememberCoroutineScope()
-                        val bandDensity = LocalDensity.current
-                        val bandSwipe = remember(node.id) { Animatable(0f) }
-                        val bandCommit = with(bandDensity) { 56.dp.toPx() }
-                        val bandHaptics = LocalYantraHaptics.current
-                        var bandArmed by remember(node.id) { mutableStateOf(false) }
-                        // Same stale-closure trap as the row swipe — see the note there.
-                        val bandInProgress by rememberUpdatedState(node.inProgress)
-                        Box(
-                            Modifier
-                                // Nothing slides here either — the ring traces inside the glyph.
-                                .pointerInput(node.id) {
-                                    detectHorizontalDragGestures(
-                                        onDragEnd = {
-                                            val commit = bandSwipe.value >= bandCommit
-                                            bandArmed = false
-                                            bandScope.launch {
-                                                if (!commit) {
-                                                    bandSwipe.animateTo(0f, spring(dampingRatio = 0.7f))
-                                                    return@launch
-                                                }
-                                                val starting = !bandInProgress
-                                                onToggleInProgress(starting)
-                                                if (starting) handOverRing(bandSwipe, bandCommit) { bandInProgress }
-                                                else bandSwipe.snapTo(0f)
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            bandArmed = false
-                                            bandScope.launch { bandSwipe.animateTo(0f, spring(dampingRatio = 0.7f)) }
-                                        },
-                                    ) { _, dragAmount ->
-                                        val next = (bandSwipe.value + dragAmount).coerceIn(0f, bandCommit * 1.25f)
-                                        if (!bandArmed && next >= bandCommit) {
-                                            bandArmed = true
-                                            bandHaptics?.tick()
-                                        } else if (bandArmed && next < bandCommit) {
-                                            bandArmed = false
-                                        }
-                                        bandScope.launch { bandSwipe.snapTo(next) }
-                                    }
-                                },
-                        ) {
-                        YantraCheckbox(
-                            state = when {
-                                node.done -> TaskState.DONE
-                                node.inProgress -> TaskState.IN_PROGRESS
-                                else -> TaskState.OPEN
-                            },
-                            taskId = node.id,
-                            onComplete = { onToggleDone(true) },
-                            onUndo = { onToggleDone(false) },
-                            tempo = LocalCompletionTempo.current,
-                            haptics = LocalYantraHaptics.current,
-                            darkTheme = y.isDark,
-                            size = 30.dp,
-                            swipeProgress = { (bandSwipe.value / bandCommit).coerceIn(0f, 1f) },
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    // The page's own name is a task line too — it can hold a link, and it has to
-                    // read the same way that line does everywhere else. Without this the one place
-                    // that names the task most loudly was also the only place still shouting a UUID.
-                    val titleStyle = remember(y.textDim, y.accent, y.textMuted) {
-                        InlineStyle(marker = y.textDim, link = y.accent, brokenLink = y.textMuted, token = y.textMuted)
-                    }
-                    val titleResolve = LocalLinkResolver.current
-                    val titleOpen = LocalLinkOpener.current
-                    var titleLayout by remember(node?.id) { mutableStateOf<TextLayoutResult?>(null) }
-                    val titleLinks = remember(title, titleResolve) {
-                        Links.collapse(title, titleResolve).shown
-                    }
-                    BasicTextField(
-                        value = title,
-                        onValueChange = { title = it; onRename(it) },
-                        // Inbox's name is fixed — see SystemKey.isProtected.
-                        readOnly = SystemKey.isProtected(node?.systemKey),
-                        textStyle = MaterialTheme.typography.headlineMedium.copy(color = y.textPrimary),
-                        cursorBrush = SolidColor(y.accent),
-                        // A page title is a name, so no emphasis — the same rule task rows follow.
-                        visualTransformation = remember(titleStyle, titleResolve) {
-                            InlineTransformation(
-                                style = titleStyle,
-                                emphasis = false,
-                                resolve = titleResolve,
-                            )
-                        },
-                        onTextLayout = { titleLayout = it },
-                        /**
-                         * A name is allowed three lines, and no more.
-                         *
-                         * The band is a sibling of the page in one column, and the page is what is
-                         * left over — so every line the title grows is a line the document loses.
-                         * At four lines of 32sp, with the keyboard up, the document you are typing
-                         * into was about one line tall: the band, the toolbar and the keyboard had
-                         * taken the screen between them, and there was no way out of it, because
-                         * folding the band needs a scroll and there was nothing left to scroll.
-                         *
-                         * The clamp is on the *field*, not on a Text, so nothing is lost: a longer
-                         * name still scrolls inside the three lines while it is being edited, and
-                         * the collapsed bar carries it whole. Three rather than two because two is
-                         * a tight allowance for something that is genuinely called this.
-                         */
-                        maxLines = 3,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { onTitleFocusChanged(it.isFocused) }
-                            .followLinks(node?.id, { titleLayout }, { titleLinks }, titleOpen),
-                        decorationBox = { inner ->
-                            Box {
-                                // "Untitled" is an answer, so it waits until there is one. Before
-                                // the row arrives this said the page had no name, which is how a
-                                // page that was sixty milliseconds behind came to look exactly like
-                                // a page that was not there — see NodePageViewModel.nodeLoaded.
-                                if (title.isEmpty() && loaded) {
-                                    Text("Untitled", style = MaterialTheme.typography.headlineMedium, color = y.textDim)
-                                }
-                                inner()
-                            }
-                        },
-                    )
+            if (isTask && node != null) {
+                // The same glyph as the row that led here, so the task looks like itself on
+                // its own page. Frame stays neutral: this is the task's page, not a list, and
+                // priority is reported by its pill below.
+                //
+                // This page has no row to swipe, so the swipe lives on the glyph itself
+                // here. Without it, removing the long-press would have left a task with no
+                // way to be marked in progress from its own page — the one screen where you
+                // are most likely to be deciding to start it.
+                // The one swipe-to-start, on the glyph itself, with a shorter 56dp throw: the
+                // glyph is the only thing on this band to swipe.
+                val bandSwipe = ie.shoonya.yantra.ui.components.rememberSwipeToStart(
+                    node.id, node.inProgress, onToggleInProgress, commitAt = 56.dp,
+                )
+                Box(Modifier.swipeToStart(bandSwipe)) {
+                // The one task glyph at a row's 26dp (C24 has two sizes, 26 and 20; this was 30).
+                // Priority stays off: it is reported by the page's pill below.
+                ie.shoonya.yantra.ui.components.TaskGlyph(
+                    taskId = node.id,
+                    done = node.done,
+                    inProgress = node.inProgress,
+                    onDone = onToggleDone,
+                    swipeProgress = bandSwipe.progress,
+                    priority = null,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
                 }
-
-                if (!isTask && metaTotal > 0) {
-                    // How far along, as a thing you can see at a glance and a few words for the
-                    // rest. The bar fills on a soft spring when you finish something, so ticking
-                    // a task off visibly moves the list forward — a small reward, said once.
-                    ListProgress(done = metaDone, total = metaTotal, modifier = Modifier.padding(top = 14.dp))
-                }
-
-                properties()
+                Spacer(Modifier.width(12.dp))
             }
+            // The page's own name is a task line too — it can hold a link, and it has to
+            // read the same way that line does everywhere else. Without this the one place
+            // that names the task most loudly was also the only place still shouting a UUID.
+            val titleStyle = remember(y.textDim, y.accent, y.textMuted) {
+                InlineStyle(marker = y.textDim, link = y.accent, brokenLink = y.textMuted, token = y.textMuted)
+            }
+            val titleResolve = LocalLinkResolver.current
+            val titleOpen = LocalLinkOpener.current
+            var titleLayout by remember(node?.id) { mutableStateOf<TextLayoutResult?>(null) }
+            val titleLinks = remember(title, titleResolve) {
+                Links.collapse(title, titleResolve).shown
+            }
+            BasicTextField(
+                value = title,
+                onValueChange = onTitleChange,
+                // Inbox's name is fixed — see SystemKey.isProtected.
+                readOnly = SystemKey.isProtected(node?.systemKey),
+                textStyle = MaterialTheme.typography.headlineMedium.copy(color = y.textPrimary),
+                cursorBrush = SolidColor(y.accent),
+                // A page title is a name, so no emphasis — the same rule task rows follow.
+                visualTransformation = remember(titleStyle, titleResolve) {
+                    InlineTransformation(
+                        style = titleStyle,
+                        emphasis = false,
+                        resolve = titleResolve,
+                    )
+                },
+                onTextLayout = { titleLayout = it },
+                /**
+                 * A name is allowed three lines, and no more.
+                 *
+                 * It was a band above the page, and every line the title grew was a line the
+                 * document lost: at four lines of 32sp with the keyboard up the document was
+                 * about one line tall. It scrolls with the page now, so that is no longer a
+                 * trap, but a name of more than three lines is a paragraph, not a name.
+                 *
+                 * The clamp is on the *field*, not on a Text, so nothing is lost: a longer
+                 * name still scrolls inside the three lines while it is being edited, and
+                 * the bar carries it whole once it has scrolled away. Three rather than two because two is
+                 * a tight allowance for something that is genuinely called this.
+                 */
+                maxLines = 3,
+                modifier = Modifier
+                    // Where the row that opened this page lands: its name travels here
+                    // and grows into this one — see sharedTitle.
+                    .sharedTitle(titleKey(pageId))
+                    .fillMaxWidth()
+                    .followLinks(node?.id, { titleLayout }, { titleLinks }, titleOpen),
+                decorationBox = { inner ->
+                    Box {
+                        // "Untitled" is an answer, so it waits until there is one. Before
+                        // the row arrives this said the page had no name, which is how a
+                        // page that was sixty milliseconds behind came to look exactly like
+                        // a page that was not there — see NodePageViewModel.nodeLoaded.
+                        if (title.isEmpty() && loaded) {
+                            Text("Untitled", style = MaterialTheme.typography.headlineMedium, color = y.textDim)
+                        }
+                        inner()
+                    }
+                },
+            )
         }
+
+    }
+
+        if (!isTask && metaTotal > 0) {
+            // How far along, as a thing you can see at a glance and a few words for the
+            // rest. The bar fills on a soft spring when you finish something, so ticking
+            // a task off visibly moves the list forward — a small reward, said once.
+            ListProgress(done = metaDone, total = metaTotal, modifier = Modifier.padding(top = 14.dp))
+        }
+
+        properties()
     }
 }
 
@@ -1699,6 +1993,10 @@ private interface PageRowActions {
     fun dragMove(dy: Float)
     fun dragEnd()
     fun dragCancel()
+    /** Picked up and let go without moving: into selection with this row, or a tick if already in it. */
+    fun heldInPlace(child: NodeEntity)
+    /** A tap on a row while selecting. */
+    fun toggleSelected(child: NodeEntity)
 }
 
 /**
@@ -1734,6 +2032,8 @@ private fun rememberRowActions(latest: PageRowActions): PageRowActions {
             override fun dragMove(dy: Float) = current.value.dragMove(dy)
             override fun dragEnd() = current.value.dragEnd()
             override fun dragCancel() = current.value.dragCancel()
+            override fun heldInPlace(child: NodeEntity) = current.value.heldInPlace(child)
+            override fun toggleSelected(child: NodeEntity) = current.value.toggleSelected(child)
         }
     }
 }
@@ -1762,8 +2062,14 @@ private fun LazyItemScope.PageRow(
     drag: BlockDrag,
     vm: NodePageViewModel,
     actions: PageRowActions,
-    addedBy: String? = null,
+    hasInside: Boolean = true,
     washJoin: WashJoin = WashJoin.NONE,
+    /** Whether a row that appears now fades in — false while the page is first filling. */
+    appear: Boolean = true,
+    /** The page is selecting: a tap ticks this row rather than reaching anything inside it. */
+    selecting: Boolean = false,
+    /** Ticked, while [selecting]. */
+    picked: Boolean = false,
 ) {
     val y = Yantra.colors
     // Tasks, sketches and images are carried; prose is not. A handle on every paragraph
@@ -1795,7 +2101,12 @@ private fun LazyItemScope.PageRow(
             // The rows that step aside do so because the block genuinely left, and the
             // list animates its own placement. The carried row is exempt: its slot has
             // to snap so that the finger, which is not animated, stays on it.
-            .then(if (lifted) Modifier else Modifier.animateItem())
+            .then(
+                if (lifted) Modifier
+                else Modifier.animateItem(
+                    fadeInSpec = if (appear) spring(stiffness = Spring.StiffnessMediumLow) else null,
+                )
+            )
             .graphicsLayer {
                 if (lifted) {
                     // Where this row currently sits, so the carried block can be held
@@ -1817,10 +2128,9 @@ private fun LazyItemScope.PageRow(
             }
             .then(
                 if (lifted) {
-                    Modifier
-                        .shadow(12.dp, RoundedCornerShape(YantraRadius.card))
-                        .background(y.tileWarm, RoundedCornerShape(YantraRadius.card))
-                        .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.card))
+                    // Lifted by its shadow, not outlined: the same carried look as the week
+                    // (design-system C11).
+                    Modifier.carried()
                 } else Modifier
             )
             // Long-press anywhere in the block's own space to pick it up. It cannot
@@ -1830,22 +2140,80 @@ private fun LazyItemScope.PageRow(
             // enough to hit, with a grip drawn in it once the block is selected.
             .then(
                 if (!draggable) Modifier else Modifier.pointerInput(child.id) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { local ->
-                            val top = listState.layoutInfo.visibleItemsInfo
-                                .firstOrNull { it.key == child.id }?.offset ?: 0
-                            actions.dragStart(child, top + local.y, local.y)
-                        },
-                        // The finger's own position, accumulated in viewport coordinates.
-                        // Not compensated for scrolling, deliberately: a scroll moves the
-                        // page under the finger, not the finger.
-                        onDrag = { _, amount -> actions.dragMove(amount.y) },
-                        onDragEnd = { actions.dragEnd() },
-                        onDragCancel = { actions.dragCancel() },
-                    )
+                    // Watched on the Initial pass — before the text field inside the row sees the
+                    // touch — and decided a little sooner than the system's long press. The field
+                    // claims a long press too, for selection, and children hear a touch first: it
+                    // used to win the race, put up Select all / Auto-fill, and cancel the carry
+                    // halfway (the row snapped home), or, with the caret already in it, keep the
+                    // row from moving at all. Once the block is picked up every event is consumed
+                    // here, so the field's own long press sees a consumed touch and stands down.
+                    val pickUpAfter = (viewConfiguration.longPressTimeoutMillis * 3 / 4).coerceAtLeast(250L)
+                    val slop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val held = withTimeoutOrNull(pickUpAfter) {
+                            while (true) {
+                                val e = awaitPointerEvent(PointerEventPass.Initial)
+                                val c = e.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                                if (!c.pressed) return@withTimeoutOrNull false
+                                if ((c.position - down.position).getDistance() > slop) return@withTimeoutOrNull false
+                                if (c.isConsumed) return@withTimeoutOrNull false
+                            }
+                            @Suppress("UNREACHABLE_CODE") false
+                        } == null
+                        if (!held) return@awaitEachGesture
+                        val top = listState.layoutInfo.visibleItemsInfo
+                            .firstOrNull { it.key == child.id }?.offset ?: 0
+                        actions.dragStart(child, top + down.position.y, down.position.y)
+                        var ended = false
+                        // Whether the finger has gone anywhere since the pick-up. Read from the
+                        // drag's own travel rather than from this row's coordinates, which ride
+                        // along with the lifted row and so barely change; sideways is the one axis
+                        // the lift does not move, so that one is read straight.
+                        var travelled = false
+                        while (!ended) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            val c = e.changes.firstOrNull { it.id == down.id }
+                            if (c == null) { actions.dragCancel(); return@awaitEachGesture }
+                            e.changes.forEach { it.consume() }
+                            if (!travelled) {
+                                travelled = drag.moved || drag.travel > slop ||
+                                    kotlin.math.abs(c.position.x - down.position.x) > slop
+                            }
+                            if (!c.pressed) {
+                                ended = true
+                                // Held and let go where it was picked up: that is a request to
+                                // select, not a drag that went nowhere. Anything that moved past
+                                // the slop is still a drag, exactly as before.
+                                if (travelled) actions.dragEnd() else actions.heldInPlace(child)
+                            }
+                            else {
+                                // The finger's own step, accumulated in viewport coordinates.
+                                // Not compensated for scrolling, deliberately: a scroll moves the
+                                // page under the finger, not the finger. The step and never the
+                                // difference of positions: positions are in this row's coordinates
+                                // and the row moves with the finger, so position minus last
+                                // position measured only part of each step and the row crawled.
+                                val dy = c.position.y - c.previousPosition.y
+                                if (dy != 0f) actions.dragMove(dy)
+                            }
+                        }
+                    }
                 }
             ),
     ) {
+    // The row's own box, for a selection across blocks to find this one under a finger (and to tint
+    // the whole of it when it is a sketch or a picture). See PageTextSelection.
+    val geometry = LocalBlockGeometry.current
+    val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    if (geometry != null) {
+        DisposableEffect(child.id, geometry) {
+            val get: () -> androidx.compose.ui.layout.LayoutCoordinates? = { rowCoords[0] }
+            geometry.rows[child.id] = get
+            onDispose { if (geometry.rows[child.id] === get) geometry.rows.remove(child.id) }
+        }
+        Spacer(Modifier.matchParentSize().onGloballyPositioned { rowCoords[0] = it })
+    }
     // Visible on the block you are working on, and on every block once a drag starts —
     // mid-drag you want to see where the other handles are. Faded rather than
     // switched, so it never pops.
@@ -1853,6 +2221,8 @@ private fun LazyItemScope.PageRow(
         targetValue = when {
             !draggable -> 0f
             lifted -> 1f
+            // The gutter holds the check while selecting; a grip beside it would be two marks.
+            selecting -> 0f
             active -> 0.75f
             anyDrag -> 0.35f
             else -> 0f
@@ -1877,9 +2247,17 @@ private fun LazyItemScope.PageRow(
     // images can be picked up — so reserving the strip for them just pushed every
     // paragraph a thumb's width off the margin and made a document look like a stack of
     // widgets. They keep the indent, which is theirs.
+    // While selecting every block takes the full gutter, prose included, so the checks stand in one
+    // column down the page. Prose steps right by the difference and back when selection ends,
+    // animated so the page does not jump.
+    val lead by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (draggable || selecting) BLOCK_GUTTER else PROSE_MARGIN,
+        animationSpec = YantraMotion.spatial(),
+        label = "blockLead",
+    )
     Wrapper(
         grouped = !isDocument,
-        inset = (if (draggable) BLOCK_GUTTER else PROSE_MARGIN) + NEST_STEP * child.indent,
+        inset = lead + NEST_STEP * child.indent,
         // Completion supersedes it and the repository clears the flag, so a finished
         // task never arrives here still lit.
         started = child.inProgress,
@@ -1913,9 +2291,85 @@ private fun LazyItemScope.PageRow(
         replaceWith = replaceWith,
         onReplaced = { actions.replaced() },
         onOpen = { actions.open(child) },
-        addedBy = addedBy,
+        hasInside = hasInside,
     )
     }
+    // Selecting: the whole row is one target that ticks it, laid over everything inside — the
+    // words, the glyph, the chevron — so a tap cannot open the task, tick it done or put a caret in
+    // it. The long-press above is on the Initial pass and still sees the finger first, so a block
+    // can still be carried mid-selection. A toggle with the checkbox role, so it is read out as
+    // ticked or not.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = selecting,
+        enter = fadeIn(YantraMotion.effects()),
+        exit = fadeOut(YantraMotion.effects()),
+        modifier = Modifier.matchParentSize(),
+    ) {
+        val wash by androidx.compose.animation.animateColorAsState(
+            // The chosen wash every chosen thing wears (design-system C23); 6% was barely visible.
+            if (picked) y.accentFill else Color.Transparent,
+            animationSpec = YantraMotion.effects(),
+            label = "pickedWash",
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(wash, RoundedCornerShape(YantraRadius.control))
+                .toggleable(
+                    value = picked,
+                    role = Role.Checkbox,
+                    onValueChange = { actions.toggleSelected(child) },
+                )
+                .semantics { contentDescription = selectionLabel(child) },
+        ) {
+            SelectionCheck(
+                picked = picked,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 5.dp),
+            )
+        }
+    }
+    }
+}
+
+/** What a row is called when read out while selecting. */
+private fun selectionLabel(child: NodeEntity): String = when (child.type) {
+    NodeType.INK -> "Sketch"
+    NodeType.IMAGE -> "Picture"
+    else -> child.title?.takeIf { it.isNotBlank() }?.let { inlinePlain(it) { null } } ?: "Empty line"
+}
+
+/**
+ * The round tick a row wears while selecting. Ticked, the accent's solid disc with the check in
+ * it — selecting is something you are doing, so it is your colour; unticked, a quiet ring in the
+ * frame's ink, the same weight as an open task's frame so it reads as "not yet" and not as absent.
+ */
+@Composable
+private fun SelectionCheck(picked: Boolean, modifier: Modifier = Modifier) {
+    val y = Yantra.colors
+    val fill by androidx.compose.animation.animateColorAsState(
+        if (picked) y.accent else Color.Transparent,
+        animationSpec = YantraMotion.effects(),
+        label = "checkFill",
+    )
+    // Unticked is the raised surface's disc rather than a drawn ring: the system has no rings
+    // except the chosen one (design-system C23).
+    val ground = if (picked) fill else y.tileWarm
+    Box(
+        modifier
+            .size(20.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(ground),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = picked,
+            enter = fadeIn(YantraMotion.effects()) + androidx.compose.animation.scaleIn(
+                YantraMotion.fastSpatial(), initialScale = 0.6f,
+            ),
+            exit = fadeOut(YantraMotion.effects()),
+        ) {
+            YantraIcon(YantraMark.Check, size = YantraIcons.Small, tint = y.onAccent)
+        }
     }
 }
 
@@ -1946,7 +2400,7 @@ private fun BlockRow(
     onDraft: (TextFieldValue) -> Unit = {},
     replaceWith: TextFieldValue? = null,
     onReplaced: () -> Unit = {},
-    addedBy: String? = null,
+    hasInside: Boolean = true,
 ) {
     when (child.type) {
         // Task, note and heading all go through the SAME composable so that converting between
@@ -1971,7 +2425,7 @@ private fun BlockRow(
             onDraft = onDraft,
             replaceWith = replaceWith,
             onReplaced = onReplaced,
-            addedBy = addedBy,
+            hasInside = hasInside,
             written = child.id in vm.written.collectAsStateWithLifecycle().value,
             onLeave = { vm.leaveLine(child.id, it) },
         )
@@ -2035,18 +2489,7 @@ private fun Wrapper(
         Box(
             Modifier
                 .padding(start = (inset - WASH_LEAD).coerceAtLeast(0.dp))
-                .then(
-                    if (started) Modifier.background(
-                        y.startedWash,
-                        RoundedCornerShape(
-                            topStart = if (join.above) 0.dp else YantraRadius.control,
-                            topEnd = if (join.above) 0.dp else YantraRadius.control,
-                            bottomStart = if (join.below) 0.dp else YantraRadius.control,
-                            bottomEnd = if (join.below) 0.dp else YantraRadius.control,
-                        ),
-                    )
-                    else Modifier
-                )
+                .startedWash(started, join)
                 .padding(start = WASH_LEAD.coerceAtMost(inset), end = 4.dp)
         ) { content() }
     } else {
@@ -2054,10 +2497,7 @@ private fun Wrapper(
             Modifier
                 .padding(start = inset)
                 // After the inset, so the wash lines up with the block and not with the gutter.
-                .then(
-                    if (started) Modifier.background(y.startedWash, RoundedCornerShape(YantraRadius.control))
-                    else Modifier
-                )
+                .startedWash(started)
         ) { content() }
     }
 }
@@ -2065,30 +2505,6 @@ private fun Wrapper(
 /** How far each level of nesting steps in. */
 private val NEST_STEP = 20.dp
 
-/**
- * Hands a committed swipe over to the glyph without letting go of the ring in between.
- *
- * The drag and the state each drive the same circle — the glyph draws whichever is further along —
- * so the ring only ever has to be drawn once per swipe. It was being drawn three times: the finger
- * traced it, releasing reset the drag value and un-drew it, and then the state landed and animated
- * it back in from zero. Reversing the preview is right for a swipe that did *not* commit and wrong
- * for one that did.
- *
- * So on commit the traced value is held at full while the write goes round the database and comes
- * back as state; the glyph snaps its own ring to full on arrival (see YantraCheckbox), and only
- * then is the drag released — with both at 1f, nothing on screen moves. The timeout is the failure
- * case: if the write never lands, the ring lets go rather than staying lit for a state that is not
- * there.
- */
-private suspend fun handOverRing(swipe: Animatable<Float, *>, commitAt: Float, started: () -> Boolean) {
-    swipe.snapTo(commitAt)
-    kotlinx.coroutines.withTimeoutOrNull(1_500) {
-        snapshotFlow(started).first { it }
-        // One frame for the glyph's own transition effect to run and take the ring over.
-        withFrameNanos { }
-    }
-    swipe.snapTo(0f)
-}
 
 /**
  * A block being carried.
@@ -2277,11 +2693,12 @@ internal fun TextualBlockRow(
     replaceWith: TextFieldValue? = null,
     onReplaced: () -> Unit = {},
     /**
-     * Who added this task, when it was somebody other than you — null for your own and for one
-     * nobody can name. On a list you share that is the news; your own name on every row would
-     * bury it.
+     * Whether the task has anything inside it — subtasks, notes, any block. On a list the chevron
+     * is drawn only then: the whole row already opens the task, so an arrow on an empty one is a
+     * second way to the same blank page. Who added a task is not a row's business any more; the
+     * task's own page says it.
      */
-    addedBy: String? = null,
+    hasInside: Boolean = true,
     /** A task line written in this sitting, read like capture when the caret leaves it. */
     written: Boolean = false,
     onLeave: (String) -> Unit = {},
@@ -2315,8 +2732,17 @@ internal fun TextualBlockRow(
     }
     val resolveLink = LocalLinkResolver.current
     val onOpenLink = LocalLinkOpener.current
+    // Where the caret is, for the field's transformation: the markers of the run it touches show,
+    // every other marker is hidden (see InlineText). Null off focus, so a row you are not in reads
+    // like the finished page. Prose only — a task title renders no markdown, so its caret is moot.
+    val caretShown = if (hasFocus && !isTask) field.selection else null
+    // The same transformation the field draws with, so taps and the caret rect are measured in the
+    // string actually laid out — markers hidden and links collapsed — not the stored one.
+    val shownAs = remember(inlineStyle, isTask, resolveLink, caretShown) {
+        InlineTransformation(style = inlineStyle, emphasis = !isTask, resolve = resolveLink, caret = caretShown)
+    }
     // Where the links ended up in the text as drawn, for the tap that follows one.
-    val linkSpans = remember(text, resolveLink) { Links.collapse(text, resolveLink).shown }
+    val linkSpans = remember(text, shownAs) { shownAs.shownLinks(text) }
 
     // Every task is reachable, whether or not anything is under it yet — the chevron is always
     // there. And the text is always editable in place. Those are two different targets on one row
@@ -2348,13 +2774,49 @@ internal fun TextualBlockRow(
         onCaretClaimed()
     }
 
+    // Where this field is and how its text is laid out, for a selection that runs across blocks
+    // (see PageTextSelection). Only on a page, and only while the words are editable — the one
+    // place such a selection exists.
+    val geometry = LocalBlockGeometry.current
+    val fieldCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val latestShownAs by rememberUpdatedState(shownAs)
+    val latestText by rememberUpdatedState(text)
+    if (geometry != null && editable) {
+        DisposableEffect(child.id, geometry) {
+            val geo = BlockGeometry.TextGeo(
+                coords = { fieldCoords[0] },
+                layout = { titleLayout },
+                mapping = { latestShownAs.filter(AnnotatedString(latestText)).offsetMapping },
+                length = { latestText.length },
+            )
+            geometry.text[child.id] = geo
+            onDispose { if (geometry.text[child.id] === geo) geometry.text.remove(child.id) }
+        }
+    }
+    // After a selection's Delete or mark has rewritten this block from outside, read the stored
+    // text again — see LocalPageRewrite. For a few seconds, because the write reaches the row a
+    // moment after it is made, and never while the caret is here: a field being typed in is the
+    // newest copy of its own text.
+    val rewrite = LocalPageRewrite.current
+    val storedTitle by rememberUpdatedState(child.title.orEmpty())
+    LaunchedEffect(rewrite) {
+        if (rewrite == 0) return@LaunchedEffect
+        kotlinx.coroutines.withTimeoutOrNull(3_000) {
+            snapshotFlow { storedTitle }.collect { t ->
+                if (!hasFocus && t != field.text) field = TextFieldValue(t, TextRange(t.length))
+            }
+        }
+    }
+
     val caretDensity = LocalDensity.current
     LaunchedEffect(field.selection, field.text, hasFocus) {
         if (!hasFocus) return@LaunchedEffect
         // After layout, or the rect belongs to the text as it was before this keystroke.
         withFrameNanos { }
         val layout = titleLayout ?: return@LaunchedEffect
-        val at = field.selection.end.coerceIn(0, layout.layoutInput.text.length)
+        val at = shownAs.filter(AnnotatedString(field.text)).offsetMapping
+            .originalToTransformed(field.selection.end)
+            .coerceIn(0, layout.layoutInput.text.length)
         val cursor = runCatching { layout.getCursorRect(at) }.getOrNull() ?: return@LaunchedEffect
         val air = with(caretDensity) { 28.dp.toPx() }
         runCatching {
@@ -2433,57 +2895,19 @@ internal fun TextualBlockRow(
      * schedule chip, so the chip stays.
      */
     val timing = isTask && child.id == timingTaskId()
-    // What this row is allowed to say, given the view it is being read in — ROW_SALIENCE.md.
-    //
-    // The recipe this replaced was written for Today and pinned due to the title slot, the
-    // deadline and the tags to the sub-line, and the assignee nowhere at all. That was right on
-    // one screen and wrong on every other: on a list page a task assigned to somebody else said
-    // nothing whatsoever. Which field earns its place is a property of the *view*, and the view is
-    // a Filter, so the decision is made by `planRow` and arrives here already made.
+    // What this row says under its title: one quiet line of words (`rowMetaParts`), asked of the
+    // view it is read in — the list is said only where the rule leaves it free, a date the view
+    // already implies is not repeated, and while a clock runs on the task the date steps aside.
     val rowContext = ie.shoonya.yantra.ui.components.LocalRowContext.current
-    val plan = remember(rowContext, chips, origin, child.workspaceId, child.done, timing) {
-        ie.shoonya.yantra.ui.components.planRow(
-            grammar = rowContext.grammar,
-            expected = rowContext.expected,
-            chips = chips,
-            origin = origin,
-            workspaceId = child.workspaceId,
-            done = child.done,
-            timing = timing,
+    val meta = remember(rowContext, chips, origin, child.workspaceId, child.done, timing) {
+        ie.shoonya.yantra.ui.format.rowMetaParts(
+            ie.shoonya.yantra.ui.components.metaTaskOf(
+                chips, child.workspaceId, child.done,
+                list = origin?.list, listColour = origin?.listHue,
+            ),
+            rowContext.metaContext(chips, child.workspaceId, timing),
         )
     }
-    // While the clock runs the trailing slot belongs to it, and the schedule steps aside rather
-    // than sharing the space — effort outranks schedule for exactly as long as effort is being
-    // spent. Whatever the slot took is gone from the whole row, so a date can never print twice.
-    val shownChips = chips - plan.consumed
-    /**
-     * Whether the grammar has left this row's second line with nothing on it.
-     *
-     * The engine's whole job is subtraction, and on a quiet view it subtracts everything: the row
-     * was drawing a hair space to hold a line open under a title it had truncated to fit a slot.
-     * So the line goes to the title instead — it is the most important thing on the row and the
-     * only one that was paying.
-     *
-     * The **date does not move**. It is always at the end of the title line, which is the one
-     * fixed place an eye learns scanning a list; dropping it to the sub-line on quiet rows would
-     * put the same fact top-right on one row and bottom-left on the next, diagonally across a
-     * column — the ragged pile DESIGN.md §6 already fixed once, in a different axis.
-     */
-    // Who else is on it. The ring on the glyph says somebody is; this says who, and says nothing
-    // when it is only you — the player is where your own started tasks already are.
-    val othersOn = if (isTask && child.inProgress) {
-        val me = rowContext.expected.me(child.workspaceId)
-        child.startedByList.filterNot { me != null && it.equals(me, ignoreCase = true) }
-    } else emptyList()
-    val quietMeta = isTask && !editable &&
-        plan.tags.isEmpty() && plan.props.isEmpty() && !plan.unassigned && plan.place == null &&
-        addedBy == null && othersOn.isEmpty()
-    // A row on a list is two lines, always — the grammar both handoffs specify. It used to be
-    // whatever its contents made it: one chip rode up onto the title line, two or three sat in a
-    // wrapping cloud beneath it, and a long title took a second line of its own. Five tasks in a
-    // day could be five different heights, and a list of them read as a ragged pile rather than a
-    // list. The meta is one line now and it ellipsises; nothing wraps.
-    val inlineChips = false
 
     val titleColor = if (isTask && child.done) y.textDim else y.textPrimary
     // No strikethrough. A finished task is struck through with the ink strike below — a pen mark in
@@ -2493,14 +2917,7 @@ internal fun TextualBlockRow(
         // A heading, not bold body text. It was 15.5 sp against a 14.5 sp paragraph — one point and
         // a weight apart, which reads as emphasis, not as a heading. The page title's face, at the
         // size the app uses for screen titles, so it heads the text under it.
-        isHeading -> TextStyle(
-            fontFamily = YantraDisplay,
-            fontSize = YantraType.title,
-            lineHeight = 28.sp,
-            fontWeight = FontWeight.W700,
-            letterSpacing = (-0.3).sp,
-            color = y.textPrimary,
-        )
+        isHeading -> YantraTextStyles.title.copy(color = y.textPrimary)
         isTask -> MaterialTheme.typography.bodyLarge.copy(color = titleColor)
         // Primary, not secondary. Prose on a task's page IS the page — it is the thing you came
         // here to read — and it was being drawn in the colour reserved for supporting text, thin
@@ -2545,58 +2962,14 @@ internal fun TextualBlockRow(
     //
     // detectHorizontalDragGestures only claims the pointer after horizontal slop, so vertical
     // scrolling and the row's own tap both still work.
-    val swipeScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val swipeX = remember(child.id) { Animatable(0f) }
-    val commitAt = with(density) { 72.dp.toPx() }
-    val swipeCeiling = commitAt * 1.25f
-    val swipeHaptics = LocalYantraHaptics.current
-    var armed by remember(child.id) { mutableStateOf(false) }
-    // pointerInput keys on child.id, so its gesture block is NOT rebuilt when in_progress changes —
-    // it closes over whichever `child` was current when the row first composed. Reading the flag
-    // straight from that closure meant every swipe computed !false and wrote "in progress" again,
-    // so the state could be entered and never left. rememberUpdatedState is the fix: the gesture
-    // keeps its identity, the value it reads stays current.
-    val nowInProgress by rememberUpdatedState(child.inProgress)
+    val swipe = ie.shoonya.yantra.ui.components.rememberSwipeToStart(child.id, child.inProgress, onToggleInProgress)
 
     Column(
         Modifier
             .then(
-                if (!isTask) Modifier else Modifier.pointerInput(child.id) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            val commit = swipeX.value >= commitAt
-                            armed = false
-                            swipeScope.launch {
-                                if (!commit) {
-                                    // Nothing was claimed, so the mark is taken back — this is the
-                                    // one case the reverse belongs to.
-                                    swipeX.animateTo(0f, spring(dampingRatio = 0.7f))
-                                    return@launch
-                                }
-                                val starting = !nowInProgress
-                                onToggleInProgress(starting)
-                                if (starting) handOverRing(swipeX, commitAt) { nowInProgress }
-                                else swipeX.snapTo(0f)
-                            }
-                        },
-                        onDragCancel = {
-                            armed = false
-                            swipeScope.launch { swipeX.animateTo(0f, spring(dampingRatio = 0.7f)) }
-                        },
-                    ) { _, dragAmount ->
-                        // Rightward only. Left is deliberately left free rather than given a second
-                        // meaning nobody asked for.
-                        val next = (swipeX.value + dragAmount).coerceIn(0f, swipeCeiling)
-                        if (!armed && next >= commitAt) {
-                            armed = true
-                            swipeHaptics?.tick()
-                        } else if (armed && next < commitAt) {
-                            armed = false
-                        }
-                        swipeScope.launch { swipeX.snapTo(next) }
-                    }
-                }
+                // The one swipe-to-start (components/SwipeToStart.kt): rightward, 72dp, the ring
+                // traced in the glyph and handed over on commit.
+                Modifier.swipeToStart(swipe, enabled = isTask)
             )
             // Only on a task. The wash says "this is the block the handle belongs to", and prose
             // has no handle — on a paragraph it just made the line you were writing look selected.
@@ -2606,23 +2979,14 @@ internal fun TextualBlockRow(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (isTask) {
-                YantraCheckbox(
-                    state = when {
-                        child.done -> TaskState.DONE
-                        child.inProgress -> TaskState.IN_PROGRESS
-                        else -> TaskState.OPEN
-                    },
+                // Priority draws the enclosure and nothing else; a done task loses it.
+                ie.shoonya.yantra.ui.components.TaskGlyph(
                     taskId = child.id,
-                    onComplete = { onToggleDone(true) },
-                    onUndo = { onToggleDone(false) },
-                    tempo = LocalCompletionTempo.current,
-                    haptics = LocalYantraHaptics.current,
-                    darkTheme = y.isDark,
-                    size = 26.dp,
-                    // Priority draws the enclosure and nothing else. A done task loses it: there is
-                    // no urgency left to report, and the law keeps crimson off completion.
-                    frameTint = if (child.done) null else chips.firstOrNull { it.isPriority }?.color,
-                    swipeProgress = { (swipeX.value / commitAt).coerceIn(0f, 1f) },
+                    done = child.done,
+                    inProgress = child.inProgress,
+                    onDone = onToggleDone,
+                    swipeProgress = swipe.progress,
+                    priority = chips.firstOrNull { it.isPriority }?.label,
                     modifier = Modifier.padding(top = 1.dp),
                 )
                 Spacer(Modifier.width(11.dp))
@@ -2645,43 +3009,105 @@ internal fun TextualBlockRow(
             // The title, with the ink strike over it. Boxed together so the strike can be measured
             // against the words rather than the row: a mark that ran the full width would float off
             // the end of every short title.
-            Box(Modifier.weight(1f)) {
-            if (!editable) {
+            // Opening the row's tail — a running clock, then the way in — as one slot, so a read-only
+            // task row (TaskRowBody) and an editable line put it in the same place.
+            val tail: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                // While a clock runs on this task its elapsed count rides the title line; the date it
+                // displaced is consumed by the plan, so it does not reappear in the chips below.
+                if (isTask && timing) {
+                    Spacer(Modifier.width(6.dp))
+                    ElapsedSlot(child.id, Modifier.padding(top = 2.dp))
+                }
+                // The way in. On a page you type into, always — tapping the words there puts a caret in
+                // them, so the arrow is the only way into the task. On a list, only when there is
+                // something inside: the whole row opens the task already. It carries the open-subtask
+                // count when there is one.
+                if (isTask && (editable || hasInside)) {
+                    // Centred on the title's first line as the text actually laid it out — the middle of
+                    // that line, plus the 1dp the title sits down by. The row lays its parts out from the
+                    // top, and an estimate from the style's line height put the arrow above the words.
+                    val oneDp = with(LocalDensity.current) { 1.dp.toPx() }
+                    val lineCentre = titleLayout?.takeIf { it.lineCount > 0 }?.let {
+                        (it.getLineTop(0) + it.getLineBottom(0)) / 2f + oneDp
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .layout { measurable, constraints ->
+                                val p = measurable.measure(constraints)
+                                val y = lineCentre?.let { (it - p.height / 2f).roundToInt().coerceAtLeast(0) } ?: 0
+                                layout(p.width, p.height + y) { p.place(0, y) }
+                            }
+                            .focusProperties { canFocus = false }
+                            .clickable(onClick = onOpen),
+                    ) {
+                        if (childCount > 0) {
+                            Text("$childCount", fontSize = YantraType.section, fontWeight = FontWeight.W600, color = y.textMuted)
+                        }
+                        // Quiet unless there is something inside: a column of full-size arrows down the
+                        // right edge of every list was the loudest thing on the page.
+                        YantraIcon(
+                            YantraMark.Forward,
+                            size = 16.dp,
+                            tint = if (childCount > 0) y.textMuted else y.textDim.copy(alpha = 0.55f),
+                            contentDescription = "Open as page",
+                        )
+                    }
+                }
+            }
+            if (isTask && !editable) {
+                // A read-only task: the shared task row body — title of up to two lines, its strike,
+                // the tail on the title line, and one line of chips (ui/components/TaskRow.kt).
                 // Read straight from the entity, not from the field's cached text: that cache is
                 // keyed on the block id alone, so a title renamed on its own page would come back
-                // here stale. Nothing types into this row, so there is no caret to protect.
+                // here stale. Markers go and links collapse — nothing types here.
                 val shown = child.title.orEmpty()
-                val textMod = Modifier.fillMaxWidth().padding(top = 1.dp)
+                ie.shoonya.yantra.ui.components.TaskRowBody(
+                    taskId = child.id,
+                    title = if (shown.isBlank()) AnnotatedString(placeholder) else inlineAnnotated(
+                        text = shown,
+                        style = inlineStyle,
+                        resolve = resolveLink,
+                        emphasis = false,
+                        onOpen = onOpenLink,
+                    ),
+                    style = if (shown.isBlank()) style.copy(color = y.textDim) else style,
+                    done = child.done,
+                    meta = meta,
+                    placeholder = shown.isBlank(),
+                    titleModifier = Modifier.padding(top = 1.dp),
+                    onTitleLayout = { titleLayout = it },
+                    trailing = tail,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+            Box(Modifier.weight(1f)) {
+            // Highlight and underline, drawn from the laid-out text in both branches below. Prose
+            // only, like emphasis: a task title is a name (see InlineText), so it never carries
+            // the annotations this reads, and is spared the work of looking.
+            val marks = if (isTask) Modifier else Modifier.inlineMarks(
+                layout = { titleLayout },
+                highlight = highlighterInk(y),
+                underline = y.accent,
+            )
+            if (!editable) {
+                // Read-only prose or a heading on a list: markers hidden, links collapsed.
+                val shown = child.title.orEmpty()
+                val textMod = Modifier.fillMaxWidth().padding(top = 1.dp).then(marks)
                 if (shown.isBlank()) {
                     Text(placeholder, style = style, color = y.textDim, modifier = textMod)
                 } else {
                     Text(
-                        // Read-only, so the markers can go and the links can collapse. The *stored*
-                        // text stays literal — see the note on the editable branch below, which is
-                        // about what a title means, not about what a row should look like. A row
-                        // that cannot be typed into has no caret to keep honest, and printing
-                        // `does *it*` or `[[Bob|^9f1e…]]` verbatim in a list reads as the app
-                        // failing to render rather than as the characters somebody typed.
                         inlineAnnotated(
                             text = shown,
                             style = inlineStyle,
                             resolve = resolveLink,
-                            // A task title is a name, not prose. Links are the one exception it
-                            // makes, and they earn it by reducing to plain words everywhere.
                             emphasis = !isTask,
                             onOpen = onOpenLink,
                         ),
                         style = style,
-                        // One line on a list, where every row must be the same height and the
-                        // meta line below carries the rest — unless the meta line has nothing to
-                        // carry, in which case the title takes it. A document always gets two:
-                        // there the block *is* the content, and truncating it would hide it.
-                        //
-                        // `minLines` as well as `maxLines`, and that is the whole trick: `maxLines`
-                        // only *permits* a second line, so a short title on a quiet row would
-                        // collapse the row to one line and break the guarantee this is protecting.
-                        minLines = if (quietMeta) 2 else 1,
-                        maxLines = if (isTask && !editable && !quietMeta) 1 else 2,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         onTextLayout = { titleLayout = it },
                         modifier = textMod,
@@ -2694,10 +3120,19 @@ internal fun TextualBlockRow(
                     editing.onValueChange(v.text)
                     onDraft(v)
                 },
+                // Out of the way while a block is being carried: a text field keeps its own
+                // long-press timer running from the moment the finger lands, and if it fires
+                // under a held finger it puts up Select all / Auto-fill, takes focus and raises
+                // the keyboard in the middle of the move. Disabled, its gestures are gone and the
+                // pending press with them. See LocalBlockCarried.
+                // Selecting too: a tap there ticks the row, and nothing on the page is typed into.
+                // See LocalPageSelecting.
+                enabled = !LocalBlockCarried.current && !LocalPageSelecting.current,
                 textStyle = style,
                 cursorBrush = SolidColor(y.accent),
-                // Prose only. **bold**, *italic* and `code` render as you type, markers staying
-                // put and merely dimmed — see InlineText for why that matters.
+                // Prose only. **bold**, *italic*, `code`, ==highlight== and <u>underline</u> render
+                // as you type, their markers hidden except on the run the caret touches, where
+                // they show dimmed — see InlineText for why the caret can stay honest.
                 //
                 // A task title is deliberately not prose. It is a name, and it is shown in places
                 // that cannot style anything at all: a widget, a notification, the archive, the
@@ -2709,7 +3144,7 @@ internal fun TextualBlockRow(
                 // plain-text reading and emphasis does not: a widget can show "Call Bob", it
                 // cannot show bold. They collapse to that reading the moment the caret leaves,
                 // and show their real characters while it is here — see InlineText.
-                visualTransformation = remember(inlineStyle, isTask, resolveLink, written) {
+                visualTransformation = remember(inlineStyle, isTask, resolveLink, written, caretShown) {
                     InlineTransformation(
                         style = inlineStyle,
                         emphasis = !isTask,
@@ -2722,15 +3157,22 @@ internal fun TextualBlockRow(
                         // subtasks are actually written, did not.
                         taskTokens = isTask,
                         spoken = isTask && written,
+                        caret = caretShown,
                     )
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 1.dp)
+                    // A subtask is a way into its own page like a row on a list is, so its name
+                    // travels too. Every place a task's name is shown and opens it does this; one
+                    // that didn't made the motion look like a glitch rather than a rule.
+                    .sharedTitle(titleKey(child.id), enabled = isTask, text = field.text.takeIf { isTask })
                     // Before the field's own gestures, so a tap on a link opens it instead of
                     // dropping a caret into the middle of a name.
                     .followLinks(child.id, { titleLayout }, { linkSpans }, onOpenLink)
+                    .then(marks)
                     .bringIntoViewRequester(caretView)
+                    .onGloballyPositioned { fieldCoords[0] = it }
                     .focusRequester(focusRequester)
                     .onPreviewKeyEvent { ev -> eatLink(ev) || editing.onKey(ev) }
                     .onFocusChanged {
@@ -2752,182 +3194,11 @@ internal fun TextualBlockRow(
                     }
                 },
             )
-            // Struck across **every** line's actual glyph run, each measured on its own.
-            //
-            // This used to mark the first line only, on the stated grounds that a task title was
-            // never more than one — and the moment a quiet row started giving its second line to
-            // the title, a finished two-word task read as half crossed out and half not.
-            //
-            // The pen travels: line *i* owns the slice of `strike` from `i/n` to `(i+1)/n`, so the
-            // stroke runs down the title the way a hand would, rather than all lines filling in at
-            // once. Each line seeds its own squiggle from the task id, so two struck lines are not
-            // the same wobble printed twice.
-            val layout = titleLayout
-            if (isTask && strike > 0f && layout != null && layout.lineCount > 0) {
-                val density = LocalDensity.current
-                val lines = layout.lineCount
-                repeat(lines) { i ->
-                    val local = ((strike - i.toFloat() / lines) * lines).coerceIn(0f, 1f)
-                    if (local > 0f) {
-                        val left = layout.getLineLeft(i)
-                        val right = layout.getLineRight(i).coerceAtMost(layout.size.width.toFloat())
-                        val lineTop = layout.getLineTop(i)
-                        val lineHeight = layout.getLineBottom(i) - lineTop
-                        InkStrike(
-                            taskId = if (i == 0) child.id else "${child.id}#$i",
-                            progress = local,
-                            darkTheme = y.isDark,
-                            modifier = Modifier
-                                .offset { IntOffset(left.roundToInt(), lineTop.roundToInt()) }
-                                .width(with(density) { (right - left).coerceAtLeast(0f).toDp() })
-                                .height(with(density) { lineHeight.toDp() }),
-                        )
-                    }
-                }
+            // The same per-line pen mark a read-only row draws (TitleStrike).
+            if (isTask) ie.shoonya.yantra.ui.components.TitleStrike(child.id, titleLayout, strike)
             }
+            tail()
             }
-            // One chip rides on the title row instead of opening a second line under it.
-            //
-            // A list where a task with a due date is twice the height of the task above it has no
-            // rhythm at all — you read the gaps rather than the tasks. The common case is exactly
-            // one mark (overdue, tomorrow, a session count), and there is room for it beside the
-            // title. More than one still gets its own line, where wrapping is honest; and a row you
-            // can type into never does this, because a chip must not narrow the field the caret is
-            // in as you type.
-            if (isTask && timing) {
-                Spacer(Modifier.width(6.dp))
-                ElapsedSlot(child.id, Modifier.padding(top = 2.dp))
-            } else if (isTask && inlineChips) {
-                Spacer(Modifier.width(6.dp))
-                Box(Modifier.padding(top = 1.dp)) {
-                    shownChips.firstOrNull()?.let { PropertyChip(it) } ?: FocusCount(pomoCount)
-                }
-            }
-            // The date, at the end of the line the eye is already on: the one thing a day list is
-            // scanned for, so it gets a slot of its own rather than a place in the queue of meta
-            // below — and it is crimson when it is late, which is the whole message.
-            //
-            // *Which* date, and whether there is one at all, is the grammar's call. On Today an
-            // on-time task leaves this empty, because "due today" on a row in Today is a sentence
-            // that ends where it began.
-            if (isTask && !editable) {
-                plan.slot?.let { due ->
-                    Text(
-                        ie.shoonya.yantra.ui.components.slotText(due),
-                        fontFamily = YantraMono,
-                        fontSize = YantraType.caption,
-                        fontWeight = FontWeight.W700,
-                        // The chip's own voice: crimson past, accent today, neutral further out.
-                        // Read through chipStyleFor so this slot cannot drift from the chip the
-                        // same date wears anywhere else.
-                        color = chipStyleFor(due).text,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
-            // The way in, always available on a task. It carries the child count when there is
-            // one, so it doubles as "there is something inside" rather than only "tappable".
-            if (isTask) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .focusProperties { canFocus = false }
-                        .clickable(onClick = onOpen),
-                ) {
-                    if (childCount > 0) {
-                        Text("$childCount", fontSize = YantraType.section, fontWeight = FontWeight.W600, color = y.textMuted)
-                    }
-                    // Quiet unless there is something inside: a column of full-size arrows down the
-                    // right edge of every list was the loudest thing on the page.
-                    YantraIcon(
-                        YantraMark.Forward,
-                        size = 16.dp,
-                        tint = if (childCount > 0) y.textMuted else y.textDim.copy(alpha = 0.55f),
-                        contentDescription = "Open as page",
-                    )
-                }
-            }
-        }
-        if (isTask && !editable) {
-            // The sub-line, and the design's own grammar for it: the workspace as one short word in
-            // the instrument voice, then the things that are *about* this task, each in the colour
-            // that already means what it is. Character comes from the colour, not from a box drawn
-            // round every value — a row of five chips reads as five buttons.
-            // Resolved outside the builder: chipStyleFor is composable, and a label's ink depends
-            // on the theme it is being read on.
-            val tagInks = plan.tags.associateWith { chipStyleFor(it).text }
-            val propInks = plan.props.associateWith { chipStyleFor(it).text }
-            val meta = buildAnnotatedString {
-                fun sep() { if (length > 0) withStyle(SpanStyle(color = y.textDim)) { append("  ") } }
-                // Tags lead, and on an OR of tags the matched one leads them — by position alone.
-                // No ink change, no weight, no marker: a task must not change *shape* between two
-                // screens, only what it says.
-                plan.tags.forEach { chip ->
-                    sep()
-                    withStyle(SpanStyle(color = tagInks[chip] ?: y.textMuted)) {
-                        append("#" + chip.label)
-                    }
-                }
-                // Drawn on exactly one kind of view: the one whose question *is* who has this.
-                // Everywhere else an unclaimed task says nothing and reserves no room to say it.
-                if (plan.unassigned) {
-                    sep()
-                    withStyle(SpanStyle(color = y.textDim)) {
-                        append(ie.shoonya.yantra.ui.components.UNASSIGNED)
-                    }
-                }
-                plan.props.forEach { chip ->
-                    sep()
-                    withStyle(SpanStyle(color = propInks[chip] ?: y.textMuted)) { append(chip.label) }
-                }
-                // Who added it: after what it is about, before where it lives. Structure ink — a
-                // person is not a property of the task, and giving one a hue would open a layer
-                // the colour law has no room for.
-                // Who is on it leads who added it: it is the one that is true right now.
-                if (othersOn.isNotEmpty()) {
-                    sep()
-                    withStyle(SpanStyle(color = y.textMuted)) {
-                        append("on @" + othersOn.first())
-                        if (othersOn.size > 1) append(" +${othersOn.size - 1}")
-                    }
-                }
-                addedBy?.let { login ->
-                    sep()
-                    withStyle(SpanStyle(color = y.textMuted)) { append("by @$login") }
-                }
-                // The list last, because it is the least urgent of what is left — and so the first
-                // thing that should pay when the line runs out of room.
-                plan.place?.let { place ->
-                    sep()
-                    // The repository's dot and the list in the quiet ink — WhereMark, the one way
-                    // every screen says where a task lives.
-                    val dot = place.hue?.let { Color(LabelPalette.display(it, y.isDark).toInt()) }
-                    appendWhere(place.text, dot, y.textMuted)
-                }
-            }
-            // Drawn only when it has something to say. A row with nothing left to add gave its
-            // second line to the title above (see `quietMeta`), and drawing a hair space here as
-            // well would make that row three lines tall.
-            if (!quietMeta) Text(
-                meta,
-                inlineContent = ie.shoonya.yantra.ui.components.whereInline(
-                    plan.place?.hue?.let { Color(LabelPalette.display(it, y.isDark).toInt()) }
-                ),
-                fontFamily = YantraMono,
-                fontSize = YantraType.caption,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // A line height, not a box height. Clamping the box to 15dp cropped every
-                // descender on it — `#grocery` read as `#groceru` — because a fixed height cuts the
-                // glyphs, not the layout. Setting the line height instead reserves the same space
-                // on an empty row and still leaves room under the baseline for a y.
-                lineHeight = 15.sp,
-                // 37 = the 26dp glyph plus the 11dp spacer beside it, so the line under a title
-                // starts on the title's own left edge rather than a hair outside it.
-                modifier = Modifier.padding(start = 37.dp, top = 4.dp, end = 4.dp),
-            )
         }
     }
 }
@@ -2982,23 +3253,30 @@ private fun InkBlockRow(
                     // Fold or unfold, in the corner of the sketch itself. Offered only when there is
                     // something to fold: a sketch shorter than its folded height has nothing to hide.
                     if (foldable) {
+                        // A 48dp press round the same 32dp key (design-system C15).
                         Box(
                             Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
+                                .size(48.dp)
                                 .clip(RoundedCornerShape(YantraRadius.key))
-                                .background(y.cardBg.copy(alpha = 0.85f))
                                 .clickable {
                                     collapsed = !collapsed
                                     ie.shoonya.yantra.ui.ink.InkPrefs.setInkCollapsed(context, child.id, collapsed)
-                                }
-                                .padding(6.dp),
+                                },
+                            contentAlignment = Alignment.Center,
                         ) {
+                          Box(
+                            Modifier
+                                .clip(RoundedCornerShape(YantraRadius.key))
+                                .background(y.cardBg.copy(alpha = 0.85f))
+                                .padding(6.dp),
+                          ) {
                             YantraIcon(
                                 if (collapsed) YantraMark.Expand else YantraMark.Collapse,
                                 contentDescription = if (collapsed) "Show the whole sketch" else "Fold the sketch",
                                 tint = y.textMuted,
                             )
+                          }
                         }
                     }
                 }
@@ -3033,12 +3311,13 @@ private fun ImageBlockRow(
     }
 
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 6.dp)) {
-        Surface(
+        // The raised surface at the surface corner, not Material's Surface (design-system C30).
+        Box(
             modifier = Modifier
                 .weight(1f)
+                .clip(RoundedCornerShape(YantraRadius.surface))
+                .background(Yantra.colors.tileWarm)
                 .clickable(onClick = { onActivate() }),
-            shape = RoundedCornerShape(YantraRadius.card),
-            color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
             AsyncImage(
                 model = model,
@@ -3073,6 +3352,14 @@ private fun BlockTypeBar(
     onProperties: (() -> Unit)? = null,
     onFocusTask: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    /** Non-null while words are selected in a prose block: toggles a highlight over them. */
+    onHighlight: (() -> Unit)? = null,
+    highlighted: Boolean = false,
+    /** The same, for an underline. */
+    onUnderline: (() -> Unit)? = null,
+    underlined: Boolean = false,
+    /** Non-null while words are selected: selects every block on the page. */
+    onSelectPage: (() -> Unit)? = null,
 ) {
     val y = Yantra.colors
     // On a list with nothing selected the bar has nothing to offer, so it does not sit there as a
@@ -3090,6 +3377,16 @@ private fun BlockTypeBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val noFocus = Modifier.focusProperties { canFocus = false }
+        // First, while there is a selection: it is what the hand that just selected the words is
+        // reaching for. Toggles, so "chosen" reads as "these words already wear it" and a tap
+        // takes it off. Gone again the moment the selection collapses.
+        if (onSelectPage != null) SelectChip("Whole page", selected = false, onClick = onSelectPage)
+        if (onHighlight != null && onUnderline != null) {
+            SelectChip("Highlight", selected = highlighted, onClick = onHighlight)
+            SelectChip("Underline", selected = underlined, onClick = onUnderline)
+            // Space between the groups, not a rule (design-system C14).
+            Spacer(Modifier.width(YantraSpace.s))
+        }
         if (showTypes) {
             SelectChip("Task", selected = currentType == NodeType.TASK, onClick = onTask)
             SelectChip("Note", selected = currentType == NodeType.PARAGRAPH, onClick = onText)
@@ -3106,13 +3403,8 @@ private fun BlockTypeBar(
                 onClick = onNumbered,
                 mark = YantraMark.Numbered,
             )
-            Box(
-                Modifier
-                    .padding(horizontal = 4.dp)
-                    .height(22.dp)
-                    .width(1.dp)
-                    .background(y.hairline),
-            )
+            // Space between the groups, not a rule (design-system C14).
+            Spacer(Modifier.width(YantraSpace.s))
             NeutralChip("Ink", onInk, mark = YantraMark.Ink, modifier = noFocus)
             NeutralChip("Image", onImage, mark = YantraMark.Image, modifier = noFocus)
         }
@@ -3121,13 +3413,8 @@ private fun BlockTypeBar(
         // Moving a block is the drag; indenting is a button, because it changes how a line reads
         // rather than where it is.
         if (onDelete != null) {
-            Box(
-                Modifier
-                    .padding(horizontal = 4.dp)
-                    .height(22.dp)
-                    .width(1.dp)
-                    .background(y.hairline),
-            )
+            // Space between the groups, not a rule (design-system C14).
+            Spacer(Modifier.width(YantraSpace.s))
             if (onOutdent != null) {
                 NeutralChip("Outdent", onOutdent, mark = YantraMark.IndentOut, modifier = noFocus)
             }
@@ -3140,29 +3427,145 @@ private fun BlockTypeBar(
             if (onFocusTask != null) {
                 NeutralChip("Focus", onFocusTask, mark = YantraMark.Focus, modifier = noFocus)
             }
-            DangerChip("Delete", onDelete, modifier = noFocus)
+            // The quiet chip, as Delete is in the selection bar: a destructive act is never coloured;
+            // the confirmation carries the weight (design-system C2).
+            NeutralChip("Delete", onDelete, mark = YantraMark.Delete, quiet = true, modifier = noFocus)
         }
     }
 }
 
-/** Destructive twin of [NeutralChip] — the one chip in the bar that needs to look like a warning. */
+/**
+ * The page bar while selecting: close · "N selected" · Select all.
+ *
+ * Laid out as [PageBar] is — same insets, same 38dp circle — so swapping one for the other moves
+ * nothing on the page. The close is the bar's leading circle, where Back was: it is the way back.
+ */
 @Composable
-private fun DangerChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SelectionBar(
+    count: Int,
+    allSelected: Boolean,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+) {
     val y = Yantra.colors
-    val shape = RoundedCornerShape(YantraRadius.key)
     Row(
-        modifier
-            .background(y.overdueChipBg, shape)
-            .border(1.dp, y.overdue.copy(alpha = 0.35f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(y.page)
+            .statusBarsPadding()
+            .padding(horizontal = PAGE_MARGIN)
+            .padding(top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YantraIcon(YantraMark.Delete, tint = y.overdue, contentDescription = null)
-        Spacer(Modifier.width(6.dp))
-        Text(text, color = y.overdue, fontSize = YantraType.label, fontWeight = FontWeight.W600)
+        NavCircle(
+            mark = YantraMark.Close,
+            contentDescription = "Stop selecting",
+            onClick = onClose,
+        )
+        Text(
+            "$count selected",
+            fontFamily = YantraDisplay,
+            fontSize = YantraType.card,
+            fontWeight = FontWeight.W700,
+            letterSpacing = (-0.2).sp,
+            color = if (count == 0) y.textMuted else y.textPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+                // Said again whenever it changes, so ticking a row by ear is confirmed by ear.
+                .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        )
+        // The bar's own height and no more: a word key's 48dp press would make this bar taller
+        // than the one it replaces, and the page would jump on the way in.
+        ie.shoonya.yantra.ui.components.WordKey(
+            label = if (allSelected) "Select none" else "Select all",
+            onClick = onSelectAll,
+            modifier = Modifier.height(38.dp),
+        )
     }
 }
+
+/**
+ * What a selection can have done to it, where the block-type bar sits — same ground, same insets,
+ * same chips, so the bottom of the page changes what it offers and not what it looks like.
+ *
+ * An action that does not apply to what is ticked is shown dimmed rather than removed: the bar
+ * keeps its shape as rows are ticked, and "why can't I move this" has an answer on screen. Delete
+ * is the ordinary chip in the quiet ink — crimson is the world asking (DESIGN.md §2.1), and the
+ * confirmation that follows is where the weight of it belongs.
+ */
+@Composable
+private fun SelectionActionBar(
+    onMove: (() -> Unit)?,
+    onCopy: (() -> Unit)?,
+    showDone: Boolean,
+    onDone: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+) {
+    val y = Yantra.colors
+    val scroll = rememberScrollState()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(y.page)
+            .let { if (scroll.maxValue > 0) it.horizontalFadingEdge(36.dp) else it }
+            .horizontalScroll(scroll)
+            .padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 10.dp, bottom = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectionChip("Move to\u2026", YantraMark.Forward, onMove)
+        SelectionChip("Copy", YantraMark.Copy, onCopy)
+        if (showDone) SelectionChip("Done", YantraMark.Check, onDone)
+        SelectionChip("Delete", YantraMark.Delete, onDelete, quiet = true)
+    }
+}
+
+/**
+ * What text selected across blocks can have done to it: Copy · Cut · Delete · Highlight · Underline,
+ * on the type bar's ground. Delete is the quiet chip, as it is for a block selection.
+ */
+@Composable
+private fun PageTextBar(
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onDelete: () -> Unit,
+    onHighlight: () -> Unit,
+    onUnderline: () -> Unit,
+) {
+    val y = Yantra.colors
+    val scroll = rememberScrollState()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(y.page)
+            .let { if (scroll.maxValue > 0) it.horizontalFadingEdge(36.dp) else it }
+            .horizontalScroll(scroll)
+            .padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 10.dp, bottom = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectionChip("Copy", YantraMark.Copy, onCopy)
+        SelectionChip("Cut", null, onCut)
+        SelectionChip("Highlight", null, onHighlight)
+        SelectionChip("Underline", null, onUnderline)
+        SelectionChip("Delete", YantraMark.Delete, onDelete, quiet = true)
+    }
+}
+
+/** A [NeutralChip] that can be off (its `enabled`), and never takes focus from the block being edited. */
+@Composable
+private fun SelectionChip(text: String, mark: YantraMark?, onClick: (() -> Unit)?, quiet: Boolean = false) =
+    NeutralChip(
+        text,
+        onClick = { onClick?.invoke() },
+        mark = mark,
+        quiet = quiet,
+        enabled = onClick != null,
+        modifier = Modifier.focusProperties { canFocus = false },
+    )
 
 /**
  * A chip in the type bar. Explicitly not focusable: `clickable` makes a node focusable, so tapping
@@ -3280,7 +3683,8 @@ private fun TaskRail(
                         .clip(RoundedCornerShape(YantraRadius.panel))
                         // The page you are on is marked, not selected: it is where you are, and a
                         // selection would imply it could be deselected.
-                        .background(if (here) y.startedWash else Color.Transparent)
+                        // Neutral: startedWash means "in progress", and this means "here" (design-system C23).
+                        .background(if (here) y.neutralChipBg else Color.Transparent)
                         .clickable { onOpen(task.id) }
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3295,7 +3699,8 @@ private fun TaskRail(
                         onComplete = {},
                         onUndo = {},
                         tempo = LocalCompletionTempo.current,
-                        size = 23.dp,
+                        // The row size (design-system C24).
+                        size = 26.dp,
                     )
                     Text(
                         inlinePlain(task.title.orEmpty(), resolve).ifBlank { "Untitled" },
@@ -3313,66 +3718,35 @@ private fun TaskRail(
 }
 
 
-/** How much of a list is done: "5 to go" and a thin bar in the accent that fills as things finish. */
+/**
+ * How much of a list is done, as one line: "5 to go · 3 done", or "All done".
+ *
+ * Words only. A thin accent bar used to sit under the same sentence and say it a second time; the
+ * page law draws a thing once, and the sentence is the half that carries both numbers.
+ */
 @Composable
 private fun ListProgress(done: Int, total: Int, modifier: Modifier = Modifier) {
     val y = Yantra.colors
     val left = (total - done).coerceAtLeast(0)
-    // A State, not a delegate: read only in the bar's draw, so the spring runs without
-    // recomposing or re-measuring the header on every frame of it.
-    val fraction = animateFloatAsState(
-        targetValue = if (total == 0) 0f else done.toFloat() / total,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = 0.8f,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
-        ),
-        label = "listProgress",
-    )
-    // The moment the last one goes: the bar takes one breath, once. Not on opening a list that was
-    // already finished — only on finishing it here.
-    val finished = left == 0 && total > 0
-    val breath = ie.shoonya.yantra.ui.components.rememberPulse(finished, peak = 1.9f)
-    Column(modifier.fillMaxWidth()) {
-        // The words cross-fade rather than swap, so "1 to go" becoming "All done" is a change you
-        // see happen.
-        androidx.compose.animation.Crossfade(
-            targetState = if (left == 0) "All done" else "$left to go · $done of $total done",
-            animationSpec = androidx.compose.animation.core.tween(ie.shoonya.yantra.ui.components.ARRIVE_MS),
-            label = "listProgressWords",
-        ) { words ->
-            Text(
-                words,
-                fontSize = YantraType.meta,
-                fontWeight = FontWeight.W500,
-                color = if (words == "All done") y.accentText else y.textMuted,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        val track = y.neutralChipBg
-        val fill = y.accent
-        Box(
-            Modifier
-                .fillMaxWidth(0.42f)
-                .height(4.dp)
-                .graphicsLayer {
-                    scaleY = breath.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                }
-                .drawBehind {
-                    val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
-                    drawRoundRect(track, cornerRadius = r)
-                    val w = size.width * fraction.value.coerceIn(0f, 1f)
-                    if (w > 0f) drawRoundRect(fill, size = androidx.compose.ui.geometry.Size(w, size.height), cornerRadius = r)
-                },
+    // The words cross-fade rather than swap, so "1 to go" becoming "All done" is a change you see
+    // happen.
+    androidx.compose.animation.Crossfade(
+        targetState = ie.shoonya.yantra.ui.format.Progress.words(left, done),
+        animationSpec = androidx.compose.animation.core.tween(ie.shoonya.yantra.ui.components.ARRIVE_MS),
+        label = "listProgressWords",
+        modifier = modifier.fillMaxWidth(),
+    ) { words ->
+        Text(
+            words,
+            fontSize = YantraType.meta,
+            fontWeight = FontWeight.W500,
+            color = if (words == "All done") y.accentText else y.textMuted,
         )
     }
 }
 
 
 /** Whether a started row's wash runs on into the row above and the row below — see [washJoins]. */
-data class WashJoin(val above: Boolean, val below: Boolean) {
-    companion object { val NONE = WashJoin(false, false) }
-}
 
 /**
  * For each started row, whether its neighbours are started too. A run of them is drawn as one wash,
@@ -3386,3 +3760,18 @@ fun washJoins(rows: List<NodeEntity>): Map<String, WashJoin> = buildMap {
         if (above || below) put(n.id, WashJoin(above, below))
     }
 }
+
+/**
+ * True while a block on the page is being carried. Fields read it to stand down — no selection, no
+ * caret, no keyboard — for the length of the move.
+ */
+private val LocalBlockCarried = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * Whether the page is selecting, for every field on it — [LocalBlockCarried]'s sibling, for the
+ * same reason: a field is many layers inside the row, and the row's own overlay stops taps reaching
+ * it but not the field's long-press timer or a caret already there. Internal because a smart list
+ * draws [TextualBlockRow] too, and there it is never set.
+ */
+internal val LocalPageSelecting = androidx.compose.runtime.compositionLocalOf { false }
+

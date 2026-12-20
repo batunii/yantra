@@ -1,7 +1,8 @@
 package ie.shoonya.yantra.ui.components
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ie.shoonya.yantra.ui.theme.Yantra
@@ -35,17 +37,74 @@ import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.theme.YantraRadius
 
+/** Whether a started row's neighbours are started too: a run of them is one wash, square where they meet. */
+data class WashJoin(val above: Boolean, val below: Boolean) {
+    companion object { val NONE = WashJoin(false, false) }
+}
+
+/**
+ * **The one in-progress wash** (R5): the `startedWash` band behind a task you are on, on every
+ * task row — the Week's lines, list and smart-list rows, a task page's subtasks.
+ *
+ * - It **fades in** over 220ms and out over 160ms, never pops.
+ * - Under a swipe-to-start ([swipe], from [SwipeToStartState.progress]) it grows in as the finger
+ *   travels, which is what makes the gesture read as picking the task up, and eases away under a
+ *   swipe to stop.
+ * - [join] squares the corners that meet a started neighbour, so a run reads as one band.
+ * - [insetStart] / [insetEnd] pull the band in from the row's edges (the Week insets it to the page
+ *   margin less 10dp; a page row starts it inside the drag gutter).
+ * - Drawn in draw, so a swipe repaints and never recomposes the row.
+ */
+@Composable
+fun Modifier.startedWash(
+    started: Boolean,
+    join: WashJoin = WashJoin.NONE,
+    swipe: (() -> Float)? = null,
+    insetStart: Dp = 0.dp,
+    insetEnd: Dp = 0.dp,
+): Modifier {
+    val y = Yantra.colors
+    val held = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (started) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(if (started) 220 else 160),
+        label = "startedWash",
+    )
+    val nowStarted = androidx.compose.runtime.rememberUpdatedState(started)
+    val wash = y.startedWash
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val start = with(density) { insetStart.toPx() }
+    val end = with(density) { insetEnd.toPx() }
+    val corner = with(density) { YantraRadius.surface.toPx() }
+    return drawBehind {
+        val swiped = swipe?.invoke() ?: 0f
+        val shown = if (nowStarted.value) held.value * (1f - 0.7f * swiped) else maxOf(held.value, swiped * 0.85f)
+        if (shown <= 0.01f) return@drawBehind
+        val r = androidx.compose.ui.geometry.CornerRadius(corner, corner)
+        val sq = androidx.compose.ui.geometry.CornerRadius.Zero
+        val rect = androidx.compose.ui.geometry.RoundRect(
+            left = start, top = 0f, right = size.width - end, bottom = size.height,
+            topLeftCornerRadius = if (join.above) sq else r,
+            topRightCornerRadius = if (join.above) sq else r,
+            bottomRightCornerRadius = if (join.below) sq else r,
+            bottomLeftCornerRadius = if (join.below) sq else r,
+        )
+        drawPath(
+            androidx.compose.ui.graphics.Path().apply { addRoundRect(rect) },
+            color = wash.copy(alpha = wash.alpha * shown),
+        )
+    }
+}
+
 /**
  * One task, one line on the page.
  *
  * It has been a slab of rows divided by hairlines, and then a card per row with a few dp between
  * them. Both drew something around every task, and on a list of twenty that is twenty boxes: the
- * page read as furniture with words in it. The week Home showed what a list is without any of it —
- * a line is its glyph and its words, and the space between two lines is what separates them — and
- * a list reads the same way now. Nothing is drawn round a row.
+ * page read as furniture with words in it. A line is its glyph and its words, and the space between
+ * two lines is what separates them. Nothing is drawn round a row.
  *
- * The one thing a row can still wear is [started]: the wash that says you are on this task. That
- * is state, not structure, and it is the only fill on the list.
+ * The one thing a row can still wear is [started]: the [startedWash] that says you are on this
+ * task. That is state, not structure, and it is the only fill on the list.
  */
 @Composable
 fun ListGroupRow(
@@ -54,13 +113,7 @@ fun ListGroupRow(
     started: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val y = Yantra.colors
-    val shape = RoundedCornerShape(YantraRadius.card)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .then(if (started) Modifier.background(y.startedWash, shape) else Modifier),
-    ) {
+    Column(modifier.fillMaxWidth().startedWash(started)) {
         content()
     }
 }
@@ -140,7 +193,7 @@ fun QuickAddBar(
                     // A fill one step above the page and no outline: a field is found by its
                     // ground, the way every control here is.
                     .background(y.tileWarm, RoundedCornerShape(YantraRadius.key))
-                    .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 16.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
@@ -163,17 +216,11 @@ fun QuickAddBar(
                         }
                     },
                 )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .background(y.accentFill, RoundedCornerShape(YantraRadius.panel))
-                        .border(1.dp, y.accentBorder, RoundedCornerShape(YantraRadius.panel))
-                        .clickable(onClick = send),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    YantraIcon(YantraMark.Send, tint = y.accent, contentDescription = "Add task")
-                }
+                Spacer(Modifier.width(4.dp))
+                // A key, so a capsule (a circle at this size), filled and not outlined — the shape
+                // law (design-system C10). 40dp drawn inside a 48dp press; the bar's own padding gave
+                // up the 4dp each side so the bar is the same height it was.
+                IconKey(YantraMark.Send, "Add task", onClick = send, fill = KeyFill.Accent, drawn = 40.dp, tint = y.accent)
             }
         }
     }

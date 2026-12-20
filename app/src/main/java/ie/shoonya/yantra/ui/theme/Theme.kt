@@ -339,6 +339,44 @@ val MonoBreadcrumb = TextStyle(
 )
 
 /**
+ * The named text styles: every display title and the mono instrument label, each a whole
+ * [TextStyle] (face, size, weight, tracking, line height, tabular figures). A component or a
+ * screen that draws one of these reads it from here, so a title changes in one place (R11, R12).
+ */
+object YantraTextStyles {
+    /** The one large word: `ScreenTitle`, Home's and the Week's hero, Focus's task name. 32 W800. */
+    val hero = TextStyle(
+        fontFamily = YantraDisplay, fontSize = YantraType.hero, fontWeight = FontWeight.W800,
+        letterSpacing = (-0.8).sp, lineHeight = 38.sp, fontFeatureSettings = TABULAR,
+    )
+    /** A screen landmark: `Heading(large)`, `Stat`. 24 W800. */
+    val screen = TextStyle(
+        fontFamily = YantraDisplay, fontSize = YantraType.screen, fontWeight = FontWeight.W800,
+        letterSpacing = (-0.6).sp, lineHeight = 29.sp, fontFeatureSettings = TABULAR,
+    )
+    /** A page's own title under its band: a task page, a smart list, a meeting, a Stats day. 22 W700. */
+    val title = TextStyle(
+        fontFamily = YantraDisplay, fontSize = YantraType.title, fontWeight = FontWeight.W700,
+        letterSpacing = (-0.3).sp, lineHeight = 28.sp, fontFeatureSettings = TABULAR,
+    )
+    /** The name at the top of a sheet, dialog or bar: `SheetTitle`, `BarTitle`. 19 W700. */
+    val sheetTitle = TextStyle(
+        fontFamily = YantraDisplay, fontSize = YantraType.sheetTitle, fontWeight = FontWeight.W700,
+        letterSpacing = (-0.3).sp, fontFeatureSettings = TABULAR,
+    )
+    /** A card or small heading. 15.5 W700. */
+    val card = TextStyle(
+        fontFamily = YantraDisplay, fontSize = YantraType.card, fontWeight = FontWeight.W700,
+        fontFeatureSettings = TABULAR,
+    )
+    /** The mono instrument label: a readout's caption, a slot key, an eyebrow. 11 W700, +1.4 (C37). */
+    val instrument = TextStyle(
+        fontFamily = YantraMono, fontSize = YantraType.caption, fontWeight = FontWeight.W700,
+        letterSpacing = 1.4.sp, fontFeatureSettings = TABULAR,
+    )
+}
+
+/**
  * Expressive-style motion language (M3 Expressive's MotionScheme is still internal in
  * material3 1.4.0, so the spec values live here): spatial springs with a hint of bounce for
  * things that move/scale, quick tweens for color/alpha. Swap for MotionScheme when it goes public.

@@ -54,6 +54,16 @@ class WidgetConfigActivity : ComponentActivity() {
             return
         }
 
+        // Already showing something: the launcher's "Settings" on a placed list widget lands here
+        // (this is its configure activity), and the settings screen is where its list, opacity
+        // and done count are all changed. Placement still gets the picker below.
+        if (WidgetPrefs.nodeId(this, appWidgetId) != null) {
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+            startActivity(WidgetIntents.intent(this, WidgetIntents.Target.Settings(appWidgetId)))
+            finish()
+            return
+        }
+
         val container = (application as App).container
 
         setContent {

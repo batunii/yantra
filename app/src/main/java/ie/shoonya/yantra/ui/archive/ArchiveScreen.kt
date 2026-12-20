@@ -1,5 +1,11 @@
 package ie.shoonya.yantra.ui.archive
 
+import ie.shoonya.yantra.ui.format.Dates
+import androidx.compose.animation.AnimatedContent
+import ie.shoonya.yantra.ui.components.arrives
+import ie.shoonya.yantra.ui.components.rememberSettled
+import ie.shoonya.yantra.ui.components.swapThrough
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -40,8 +46,9 @@ import ie.shoonya.yantra.ui.appContainer
 import ie.shoonya.yantra.ui.components.ComposedEmpty
 import ie.shoonya.yantra.ui.components.Line
 import ie.shoonya.yantra.ui.components.NavCircle
-import ie.shoonya.yantra.ui.components.rememberHeaderFold
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ie.shoonya.yantra.ui.components.rememberTitleScroll
+import ie.shoonya.yantra.ui.components.LargeTitle
+import androidx.compose.foundation.lazy.rememberLazyListState
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
 import ie.shoonya.yantra.ui.components.PageHeader
 import ie.shoonya.yantra.ui.components.SectionLabel
@@ -93,20 +100,34 @@ fun ArchiveScreen(nav: NavHostController) {
     }
 
     Column(Modifier.fillMaxSize().background(y.page).statusBarsPadding()) {
-        val fold = rememberHeaderFold()
-        PageHeader("Archive", onBack = { nav.popBackStack() }, collapsed = fold.collapsed)
+        val list = rememberLazyListState()
+        val titleScroll = rememberTitleScroll(list)
+        PageHeader("Archive", onBack = { nav.popBackStack() }, collapsed = titleScroll.past, largeTitle = false)
 
-        if (loaded && groups.isEmpty()) {
-            ComposedEmpty("Nothing archived yet")
-            return@Column
+        // Rows that were there when the screen opened are simply there; one put back leaves.
+        val settled = rememberSettled(loaded)
+        // The last one put back takes the list with it: the list goes, then the empty page comes.
+        AnimatedContent(
+            targetState = loaded && groups.isEmpty(),
+            transitionSpec = { swapThrough(rise = 16, sizeAnimated = false) },
+            modifier = Modifier.weight(1f),
+            label = "archiveEmpty",
+        ) { empty ->
+        if (empty) {
+            Column(Modifier.fillMaxSize().padding(horizontal = PAGE_MARGIN)) {
+                LargeTitle("Archive", titleScroll)
+                ComposedEmpty("Nothing archived yet")
+            }
+            return@AnimatedContent
         }
 
         LazyColumn(
             Modifier
                 .fillMaxWidth()
-                .nestedScroll(fold.connection)
                 .padding(horizontal = PAGE_MARGIN),
+            state = list,
         ) {
+            item(key = "title") { LargeTitle("Archive", titleScroll) }
             item(key = "why") {
                 Text(
                     "Finished tasks that left your lists. They are still in the repository — putting " +
@@ -118,55 +139,53 @@ fun ArchiveScreen(nav: NavHostController) {
             }
             groups.forEach { group ->
                 item(key = "h-${group.pageId}") {
-                    SectionLabel(group.listTitle)
-                    Spacer(Modifier.height(8.dp))
+                    Column(arrives(fadeIn = settled)) {
+                        SectionLabel(group.listTitle)
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
                 items(group.tasks, key = { "${group.pageId}-${it.id}" }) { task ->
-                    ArchivedRow(task) { restore(group, task) }
+                    // Put back, the row fades and the ones under it close the gap.
+                    ArchivedRow(task, group.listTitle, arrives(fadeIn = settled)) { restore(group, task) }
                 }
-                item(key = "s-${group.pageId}") { Spacer(Modifier.height(20.dp)) }
+                item(key = "s-${group.pageId}") { Spacer(arrives(fadeIn = settled).height(20.dp)) }
             }
             item(key = "bottom") { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
+        }
         }
     }
 }
 
 @Composable
-private fun ArchivedRow(task: ArchivedTask, onRestore: () -> Unit) {
-    // A line on the page like every other list in the app, finished and so struck and dim. Each
-    // was a card of its own, which made the archive look busier than the lists it came from.
-    Line(
-        title = Links.plain(task.title).ifBlank { "Untitled task" },
-        note = task.doneAt?.let { "Finished ${finishedLabel(it)}" },
-        struck = true,
-        titleLines = 2,
-        // The list's column is already inset the page margin.
-        inset = 0.dp,
+private fun ArchivedRow(task: ArchivedTask, list: String, modifier: Modifier = Modifier, onRestore: () -> Unit) {
+    val y = Yantra.colors
+    // The task row every screen draws, finished: struck, dim, and a record — where it lived and
+    // the day it was done, as words (RowMetaContext.history), nothing that asks.
+    val meta = remember(task.doneAt, list) {
+        ie.shoonya.yantra.ui.format.rowMetaParts(
+            ie.shoonya.yantra.ui.format.RowMetaTask(list = list, done = true, doneOn = task.doneAt),
+            ie.shoonya.yantra.ui.format.RowMetaContext(today = java.time.LocalDate.now(), history = true),
+        )
+    }
+    ie.shoonya.yantra.ui.components.TaskRowBody(
+        taskId = task.id,
+        title = androidx.compose.ui.text.AnnotatedString(Links.plain(task.title).ifBlank { "Untitled task" }),
+        style = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = ie.shoonya.yantra.ui.theme.YantraType.row,
+            fontWeight = FontWeight.W500,
+            color = y.textDim,
+        ),
+        done = true,
+        meta = meta,
+        // Archived tasks have no page to travel to until they are put back.
+        travels = false,
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
         trailing = {
             // The way back, on the row itself. Restoring one thing should not require
             // understanding the archive as a whole, which a single "restore everything" demanded.
-            NavCircle(
-                mark = YantraMark.Undo,
-                contentDescription = "Put back",
-                onClick = onRestore,
-                accent = true,
-                size = 34.dp,
-                iconSize = 17.dp,
-            )
+            // Not the accent: putting a thing back is housekeeping (design-system C22).
+            NavCircle(mark = YantraMark.Undo, contentDescription = "Put back", onClick = onRestore)
         },
     )
 }
 
-/** How long ago, in the units a person would use for something they finished. */
-private fun finishedLabel(date: LocalDate): String {
-    val days = java.time.temporal.ChronoUnit.DAYS.between(date, LocalDate.now())
-    return when {
-        days < 1 -> "today"
-        days == 1L -> "yesterday"
-        days < 30 -> "$days days ago"
-        days < 365 -> "${days / 30} months ago"
-        else -> date.format(archiveDateFmt)
-    }
-}
-
-private val archiveDateFmt = DateTimeFormatter.ofPattern("MMM yyyy")

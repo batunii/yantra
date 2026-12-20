@@ -77,12 +77,6 @@ class NodePageViewModel(
     val node: StateFlow<NodeEntity?> =
         nodes.observe(nodeId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Who added each task on this page, by id — only where it was somebody other than you. */
-    val addedBy: StateFlow<Map<String, String>> =
-        container.db.originDao().authorsUnder(nodeId)
-            .map { rows -> ie.shoonya.yantra.data.people.addedByOthers(rows, container.credentials::login) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
     /**
      * Who added the task this page is, and whether that was you. The page says either — it is the
      * one place the question is being asked directly — where a row only speaks up for somebody else.
@@ -195,9 +189,11 @@ class NodePageViewModel(
      */
     val workspaceName: StateFlow<String> =
         node.map { current ->
-            val id = current?.workspaceId ?: return@map "Workspace"
+            // Blank until the node is read; the trail leaves a blank out. "Workspace" here showed
+            // as the page's whole trail for the frames a page takes to load.
+            val id = current?.workspaceId ?: return@map ""
             container.openWorkspaces().firstOrNull { it.id == id }?.name ?: "Workspace"
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Workspace")
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     /** Titles of this page's ancestors, root → parent, for the header breadcrumb. */
     val breadcrumb: StateFlow<List<String>> =
@@ -360,7 +356,12 @@ class NodePageViewModel(
                 merged[id] = merged[id].orEmpty() + chips
             }
             merged
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+        }
+        // Built off the main thread: every value and label attachment in scope turned into a chip,
+        // dates formatted, on every change to any of them — on the main thread that was a stall each
+        // time a property or label changed anywhere the page could see, mid-animation included.
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /** Raw values of the page node itself, keyed by def — feeds the always-visible pills. */
     val ownValues: StateFlow<Map<String, PropertyValueEntity>> =
@@ -427,6 +428,11 @@ class NodePageViewModel(
                     val key = list.map { (it.rank.hashCode().toLong() shl 32) xor it.data.contentHashCode().toLong() }
                     decodedInk[id]?.takeIf { it.first == key }?.second
                         ?: list.mapNotNull { row -> StrokeCodec.decodeOrNull(row.data) }
+                            // Measured here, off the main thread, while they are decoded: the page
+                            // lays a sketch out from every stroke's box, and a box measured the first
+                            // time the page asked for it cost ~20 ms of the main thread in the middle
+                            // of the page sliding in. StrokeCodec keeps them, so the page only reads.
+                            .onEach { StrokeCodec.bbox(it) }
                             .also { decodedInk[id] = key to it }
                 }
             }
@@ -583,6 +589,39 @@ class NodePageViewModel(
             if (parent != null) nodes.normalizeIndents(parent)
         }
     }
+
+    // ---- a selection ----
+    //
+    // Each of these is one call to the repository and not a loop over the single-block ones: a
+    // selection is one change — one write per page, one index rebuild, one commit — and its ids,
+    // some of them line numbers, are all resolved against the page before any of them moves.
+
+    /** Files the selected blocks, each with what is indented under it, at the end of [listId]. */
+    fun moveBlocks(ids: List<String>, listId: String) {
+        viewModelScope.launch { nodes.moveNodes(ids, listId) }
+    }
+
+    fun deleteBlocks(ids: List<String>) {
+        viewModelScope.launch { nodes.deleteNodes(ids) }
+    }
+
+    fun completeBlocks(ids: List<String>) {
+        viewModelScope.launch { nodes.completeTasks(ids) }
+    }
+
+    /** The selected blocks as the markdown lines the file holds. */
+    suspend fun copyBlocks(ids: List<String>): String = nodes.copyLines(ids)
+
+    // ---- text selected across blocks ----
+
+    suspend fun copyTextRange(startId: String, startOffset: Int, endId: String, endOffset: Int): String =
+        nodes.copyTextRange(startId, startOffset, endId, endOffset)
+
+    /** Suspends until written, so the screen can tell the fields to read their text again. */
+    suspend fun editTextRange(
+        startId: String, startOffset: Int, endId: String, endOffset: Int,
+        edit: ie.shoonya.yantra.data.workspace.WorkspaceWriter.RangeEdit,
+    ): Boolean = nodes.editTextRange(startId, startOffset, endId, endOffset, edit)
 
     fun moveUp(node: NodeEntity) {
         viewModelScope.launch { nodes.moveUp(node) }

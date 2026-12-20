@@ -17,9 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import ie.shoonya.yantra.App
 import ie.shoonya.yantra.MainActivity
 import ie.shoonya.yantra.R
-import ie.shoonya.yantra.ui.theme.ThemeMode
 import ie.shoonya.yantra.ui.theme.loadThemeController
-import ie.shoonya.yantra.ui.theme.resolve
 import ie.shoonya.yantra.widget.ListWidgetProvider
 import ie.shoonya.yantra.widget.WidgetIntents
 import kotlinx.coroutines.launch
@@ -172,7 +170,9 @@ object SessionNotification {
         val theme = loadThemeController(context)
         val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        return theme.accent.ink(theme.mode.resolve(systemDark) != ThemeMode.LIGHT).toArgb()
+        // The shade is drawn in the system's mode, not the app's: an app set to dark on a light
+        // phone still gets a light shade, and the dark ink washes out on it (design-system C29).
+        return theme.accent.ink(systemDark).toArgb()
     }
 
     /**

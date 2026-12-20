@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The focus widget, as the picker shows it: a session running. Static. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_preview_panel"
+    android:padding="16dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="FOCUSING" android:textSize="11sp" android:textStyle="bold"
+        android:textColor="@color/widget_preview_accent" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="2dp" android:text="Draft the launch note" android:textSize="15sp"
+        android:textColor="@color/widget_preview_text" android:singleLine="true" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="34dp" android:layout_height="34dp"
+            android:src="@drawable/ic_widget_mark" android:tint="@color/widget_preview_accent" />
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="10dp" android:text="18:42" android:textSize="40sp"
+            android:fontFamily="@font/jakarta_bold" android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false" android:textColor="@color/widget_preview_accent" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:orientation="horizontal">
+        <FrameLayout android:layout_width="46dp" android:layout_height="46dp"
+            android:background="@drawable/widget_preview_key">
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                android:src="@drawable/ic_widget_pause" android:tint="@color/widget_preview_accent" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="46dp" android:layout_height="46dp"
+            android:layout_marginStart="10dp" android:background="@drawable/widget_preview_key">
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                android:src="@drawable/ic_widget_stop" android:tint="@color/widget_preview_accent" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

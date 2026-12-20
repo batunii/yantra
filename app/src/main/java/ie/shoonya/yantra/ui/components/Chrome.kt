@@ -1,16 +1,21 @@
 package ie.shoonya.yantra.ui.components
 
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Stable
 import ie.shoonya.yantra.ui.theme.YantraDisplay
@@ -56,10 +61,73 @@ import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.AppMark
 import ie.shoonya.yantra.ui.theme.YantraType
 
+/** What is behind an [IconKey]'s mark. */
+enum class KeyFill {
+    /** A bare mark; the press shows as a round ripple. */
+    None,
+    /** The raised `tileWarm` disc every control is found by (NavCircle). */
+    Quiet,
+    /** The accent's wash (`accentFill`): a key that is on, or the one act. */
+    Accent,
+}
+
 /**
- * The app's one nav/action button: a small translucent circle. Round rather than a rounded
- * square so header chrome reads as chrome — the squares competed with the cards and chips,
- * which are the things that actually hold content.
+ * **The one round key**: a mark in a circular press area (R14). Every "mark you press" is this —
+ * the nav circle, the bar keys, a row's remove ×, a month arrow, a play key.
+ *
+ * - [drawn] is the visible disc (only drawn when [fill] is not [KeyFill.None]); [target] is the
+ *   press, at least 48dp unless the host lays a smaller one out on purpose (the 38dp nav circle in
+ *   a bar that widens its press itself).
+ * - The mark is [markSize] (one of [YantraIcons]' three) in [tint], which defaults to
+ *   `textSecondary` on a Quiet disc, the accent on an Accent one, and `textMuted` bare.
+ * - [on] says "selected" to TalkBack; [onClick] null makes it a picture of a key.
+ */
+@Composable
+fun IconKey(
+    mark: YantraMark,
+    contentDescription: String?,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    fill: KeyFill = KeyFill.None,
+    drawn: Dp = 38.dp,
+    target: Dp = 48.dp,
+    markSize: Dp = YantraIcons.Medium,
+    tint: Color? = null,
+    onClickLabel: String? = null,
+    on: Boolean = false,
+) {
+    val y = Yantra.colors
+    val ground = when (fill) {
+        KeyFill.None -> Color.Transparent
+        // The system's two fills, not a third and fourth of its own (design-system C25).
+        KeyFill.Quiet -> y.tileWarm
+        KeyFill.Accent -> y.accentFill
+    }
+    val ink = tint ?: when (fill) {
+        KeyFill.None -> y.textMuted
+        KeyFill.Quiet -> y.textSecondary
+        KeyFill.Accent -> y.accentGlow
+    }
+    Box(
+        modifier
+            .size(maxOf(target, drawn))
+            // Clipped, so the press ripple is the circle and not the square it is drawn in.
+            .clip(CircleShape)
+            .let {
+                if (onClick != null) it.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else it
+            }
+            .let { if (on) it.semantics { selected = true } else it },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (fill != KeyFill.None) Box(Modifier.size(drawn).background(ground, CircleShape))
+        YantraIcon(mark, size = markSize, tint = ink, contentDescription = contentDescription)
+    }
+}
+
+/**
+ * The app's one nav/action button: a small `tileWarm` circle — [IconKey] with a Quiet 38dp disc
+ * whose press is the disc itself. Round rather than a rounded square so header chrome reads as
+ * chrome.
  */
 @Composable
 fun NavCircle(
@@ -67,7 +135,8 @@ fun NavCircle(
     onClick: (() -> Unit)? = null,
     accent: Boolean = false,
     size: Dp = 38.dp,
-    iconSize: Dp = 19.dp,
+    /** Ignored: a circle's mark is always Medium (§2). Kept for positional callers. */
+    @Suppress("UNUSED_PARAMETER") iconSize: Dp = 19.dp,
     /**
      * The mark, where one exists for it — ICONS.md §1.
      *
@@ -76,25 +145,19 @@ fun NavCircle(
     mark: YantraMark? = null,
     modifier: Modifier = Modifier,
 ) {
-    val y = Yantra.colors
-    Box(
-        modifier
-            .size(size)
-            // Clipped, so the press ripple is the circle and not the square it is drawn in. It was
-            // a square all along; at 38dp on a dark page nobody saw the corners.
-            .clip(CircleShape)
-            .background(
-                if (accent) y.accent.copy(alpha = 0.12f) else y.textPrimary.copy(alpha = 0.05f),
-                CircleShape,
-            )
-            .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
-        contentAlignment = Alignment.Center,
-    ) {
-        val ink = if (accent) y.accentGlow else y.textSecondary
-        // A circle is a row-scale target, so its mark is §2's Medium. `iconSize` stays for the
-        // Material path, which still has callers passing 19dp and 22dp.
-        if (mark != null) YantraIcon(mark, size = YantraIcons.Medium, tint = ink, contentDescription = contentDescription)
+    if (mark == null) {
+        NavCircleSurface(onClick = onClick, accent = accent, size = size, modifier = modifier) {}
+        return
     }
+    IconKey(
+        mark = mark,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        modifier = modifier,
+        fill = if (accent) KeyFill.Accent else KeyFill.Quiet,
+        drawn = size,
+        target = size,
+    )
 }
 
 /** [NavCircle]'s surface with arbitrary content — for glyphs that aren't an [ImageVector]. */
@@ -114,7 +177,8 @@ fun NavCircleSurface(
             // a square all along; at 38dp on a dark page nobody saw the corners.
             .clip(CircleShape)
             .background(
-                if (accent) y.accent.copy(alpha = 0.12f) else y.textPrimary.copy(alpha = 0.05f),
+                // The system's two fills, not a third and fourth of its own (design-system C25).
+                if (accent) y.accentFill else y.tileWarm,
                 CircleShape,
             )
             .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
@@ -153,6 +217,11 @@ fun ComposedEmpty(
     modifier: Modifier = Modifier,
     action: String? = null,
     onAction: (() -> Unit)? = null,
+    /**
+     * The drawing above the sentence. The quiet app mark unless a screen has a reason for its own
+     * (Focus draws the mark larger, because the screen is otherwise empty) — design-system C17.
+     */
+    mark: (@Composable () -> Unit)? = null,
 ) {
     val y = Yantra.colors
     Column(
@@ -162,7 +231,7 @@ fun ComposedEmpty(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AppMark(
+        if (mark != null) mark() else AppMark(
             Modifier.size(34.dp),
             tint = y.checkOutline.copy(alpha = 0.55f),
             checkTint = y.accent.copy(alpha = 0.45f),
@@ -185,43 +254,7 @@ fun ComposedEmpty(
 }
 
 /**
- * Hairline separator sized to sit *inside* a grouped card — inset so it never touches the
- * card's rounded edge, which is what makes stacked rows read as one surface rather than a
- * stack of slabs.
- */
-@Composable
-fun GroupDivider(inset: Dp = 16.dp) {
-    val y = Yantra.colors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = inset)
-            .height(1.dp)
-            .background(y.hairline),
-    )
-}
-
-/**
- * A hairline under a header band, inset past its rounded corners.
- *
- * The band briefly ended in the bhupura's gate. A mark that appears above every screen is not
- * cosmetic any more — you cannot look away from it — so what is left is this: a fold line, the
- * width of the content and no darker than the dividers, doing nothing but separating two sheets.
- */
-@Composable
-fun HeaderFold(inset: Dp = 22.dp) {
-    val y = Yantra.colors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = inset)
-            .height(1.dp)
-            .background(y.hairline),
-    )
-}
-
-/**
- * The large title a screen opens with, and the compact bar it becomes.
+ * The bar at the top of a screen, and — for a screen that does not scroll — its large title.
  *
  * ## Why the top of the screen is mostly empty
  *
@@ -237,13 +270,25 @@ fun HeaderFold(inset: Dp = 22.dp) {
  *    the real way back is the system gesture, which needs no target at all.
  *  - **Actions live at the bottom**, in the bar or the cluster, where the thumb already is.
  *
- * [collapsed] is the screen's own answer, because only the screen knows what it scrolls: a list
- * hands over its `firstVisibleItemIndex`, a `verticalScroll` its offset. Folding is a one-shot
- * transition either way — the band is never mid-animation at rest, which the motion law requires.
+ * ## Nothing above a scrolling list changes height during a scroll
  *
- * The node page keeps its own `PageBand` rather than using this. A page's title is editable, it
- * carries a task glyph, a breadcrumb, property pills and a linked row, and it folds all of them —
- * it is this pattern with a document's worth of extra furniture, not a variant of this component.
+ * The bar is one fixed height, always. A screen that scrolls does not let this draw the large
+ * title ([largeTitle] = false): it puts [LargeTitle] in as the first thing *in* its scrolling
+ * content, so the title moves 1:1 with the finger and goes away under the bar like anything else.
+ * [collapsed] then only fades the small title in the bar — from [TitleScroll.past].
+ *
+ * The large title used to sit here and fold with an animated height change, driven by drag deltas.
+ * That resized the scroll viewport mid-gesture: the content jumped under the finger and the page
+ * felt like it was scrolling itself. It is also why the fold could not simply read the list's
+ * position (folding gave height back, the content clamped, the fold reopened, several times a
+ * second). With the title inside the list and the bar a constant height, there is no such loop:
+ * the small title's fade changes nothing anything scrolls, so reading the position is safe.
+ *
+ * A screen that does not scroll under its header (the calendar's month, a widget's settings)
+ * keeps [largeTitle] = true, and may fold it on something that is not a scroll — the calendar
+ * folds it for the hour views.
+ *
+ * The node page keeps its own band rather than using this, built on the same rule.
  */
 @Composable
 fun PageHeader(
@@ -252,112 +297,158 @@ fun PageHeader(
     collapsed: Boolean = false,
     /** The half of the name that is true but not the headline: the year after a month. */
     note: String? = null,
+    /** False when the screen draws [LargeTitle] in its own scrolling content. */
+    largeTitle: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val y = Yantra.colors
     Column(Modifier.fillMaxWidth().background(y.page)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        TopBar(
+            onBack = onBack,
+            showTitle = collapsed,
+            actions = actions,
         ) {
-            if (onBack != null) {
-                NavCircle(
-                    mark = YantraMark.Back,
-                    contentDescription = "Back",
-                    onClick = onBack,
-                    iconSize = 22.dp,
-                )
-            }
-            // Collapsed, the name moves up here so the screen never goes unlabelled. It is the
-            // same string at a size that fits a bar, not a second title.
-            AnimatedVisibility(
-                visible = collapsed,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    if (note == null) title else "$title $note",
-                    fontFamily = YantraDisplay,
-                    fontSize = YantraType.sheetTitle,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = (-0.3).sp,
-                    color = y.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
-            if (!collapsed) Spacer(Modifier.weight(1f))
-            // Before the screen's own actions, so it never displaces them and never moves them by
-            // appearing. Every screen that has a header gets it for free, which is the point: the
-            // question "is it doing anything" is not about the screen you happen to be on.
-            NetworkPulse(Modifier.padding(end = 6.dp))
-            actions()
+            BarTitle(if (note == null) title else "$title $note")
         }
-        AnimatedVisibility(
-            visible = !collapsed,
-            enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-            exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
-        ) {
-            ScreenTitle(title, note = note, modifier = Modifier.fillMaxWidth().padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 14.dp, bottom = 20.dp))
+        if (largeTitle) {
+            AnimatedVisibility(
+                visible = !collapsed,
+                enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+            ) {
+                ScreenTitle(title, note = note, modifier = Modifier.fillMaxWidth().padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 14.dp, bottom = 20.dp))
+            }
         }
     }
+}
+
+/** How long the bar's small title takes to come and go. Quick: it is a label, not an event. */
+internal const val BAR_TITLE_FADE_MS = 150
+
+/**
+ * The fixed-height row at the top of a screen: back · small title · actions. The small title only
+ * ever fades — it is in a slot that is always there, so nothing beside it moves when it appears.
+ */
+
+/** How far the back key sits in from the screen's edge, on every screen (R13): TopBar's, and the ink bar's. */
+val BAR_INSET = 12.dp
+
+@Composable
+fun TopBar(
+    onBack: (() -> Unit)?,
+    showTitle: Boolean,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+    title: @Composable () -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = BAR_INSET, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            NavCircle(
+                mark = YantraMark.Back,
+                contentDescription = "Back",
+                onClick = onBack,
+                iconSize = 22.dp,
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showTitle,
+                enter = fadeIn(tween(BAR_TITLE_FADE_MS)),
+                exit = fadeOut(tween(BAR_TITLE_FADE_MS)),
+            ) { title() }
+        }
+        // Before the screen's own actions, so it never displaces them and never moves them by
+        // appearing. Every screen that has a header gets it for free, which is the point: the
+        // question "is it doing anything" is not about the screen you happen to be on.
+        NetworkPulse(Modifier.padding(end = 6.dp))
+        actions()
+    }
+}
+
+/** The screen's name at a size that fits a bar — the same string, not a second title. */
+@Composable
+fun BarTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = YantraTextStyles.sheetTitle,
+        color = Yantra.colors.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.padding(start = 4.dp),
+    )
 }
 
 /**
- * Whether the large title has folded away, driven by the user's own scrolling.
+ * The large title as the first thing in a screen's scrolling content. Give it the same
+ * [TitleScroll] the bar reads, so the bar knows when it has gone. Horizontal margins are the
+ * caller's — it sits inside content that already has them.
+ */
+@Composable
+fun LargeTitle(
+    title: String,
+    scroll: TitleScroll,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    bottom: Dp = 20.dp,
+) {
+    ScreenTitle(
+        title,
+        note = note,
+        modifier = modifier.fillMaxWidth().then(scroll.measure).padding(top = 14.dp, bottom = bottom),
+    )
+}
+
+/**
+ * Whether a screen's large title has scrolled away under its bar — what the bar's small title
+ * fades on. Read straight from the scroll position: see [PageHeader] for why that is safe now and
+ * was not when the title folded.
  *
- * ## Why this is not `firstVisibleItemIndex > 0`
- *
- * Because a first item can be tall. The focus stats page opens with a 208dp glyph and its caption,
- * so scrolling through all of that never changes the index and the title sat there expanded the
- * whole way down — the fold looked broken because it had nothing to react to.
- *
- * ## Why it is not the scroll offset either
- *
- * That is the trap this exists to avoid, and `PageBand` carries the long version of the note. The
- * header's size must not be derived, even indirectly, from where the content ended up: folding the
- * title hands its height back to the scroller, the content then fits and clamps to the top,
- * whatever read that position expands the header again, the content overflows, the next scroll
- * collapses it. Several times a second.
- *
- * So the only input is what the finger actually did. Deltas are accumulated from what the scroller
- * consumed plus any unconsumed *downward* remainder — the latter so a pull-down still expands the
- * title once the content has hit the top and has nothing left to give, without which the header can
- * latch collapsed with no way back. The threshold latches across a hysteresis band so a finger
- * resting near it does not flutter.
+ * "Away" is once all but the last [slackPx] of what [measure] is on has gone, which is about where
+ * the words themselves have passed under the bar ([LargeTitle] ends in 20dp of air). [measure] must
+ * sit at the very top of the title item, since its height is read as a distance from that top.
  */
 @Stable
-class HeaderFold internal constructor(private val collapsePx: Float) {
-    var collapsed by mutableStateOf(false)
-        internal set
+class TitleScroll internal constructor(
+    private val slackPx: Float,
+    /** How far the title block has scrolled, or null when it is plainly gone (a later item is first). */
+    private val scrolled: () -> Float?,
+) {
+    internal var heightPx by mutableFloatStateOf(0f)
 
-    private var dragged = 0f
+    val measure: Modifier = Modifier.onSizeChanged { heightPx = it.height.toFloat() }
 
-    val connection: NestedScrollConnection = object : NestedScrollConnection {
-        override fun onPostScroll(
-            consumed: Offset,
-            available: Offset,
-            source: NestedScrollSource,
-        ): Offset {
-            // Fling and bring-into-view arrive as SideEffect; only a real gesture counts.
-            if (source != NestedScrollSource.UserInput) return Offset.Zero
-            val delta = consumed.y + available.y.coerceAtLeast(0f)
-            dragged = (dragged - delta).coerceIn(0f, collapsePx * 1.5f)
-            collapsed = when {
-                dragged >= collapsePx -> true
-                dragged <= collapsePx * 0.35f -> false
-                else -> collapsed
-            }
-            return Offset.Zero
+    val past: Boolean by derivedStateOf {
+        val s = scrolled()
+        when {
+            s == null -> true
+            heightPx <= 0f -> false
+            else -> s >= (heightPx - slackPx).coerceAtLeast(1f)
         }
     }
 }
 
-/** A [HeaderFold] for this screen. Attach [HeaderFold.connection] to whatever scrolls. */
+/** A [TitleScroll] for a lazy list whose item [titleIndex] is the [LargeTitle]. */
 @Composable
-fun rememberHeaderFold(): HeaderFold {
-    val px = with(LocalDensity.current) { 56.dp.toPx() }
-    return remember(px) { HeaderFold(px) }
+fun rememberTitleScroll(state: LazyListState, titleIndex: Int = 0, slack: Dp = 28.dp): TitleScroll {
+    val slackPx = with(LocalDensity.current) { slack.toPx() }
+    return remember(state, titleIndex, slackPx) {
+        TitleScroll(slackPx) {
+            val i = state.firstVisibleItemIndex
+            when {
+                i < titleIndex -> 0f
+                i > titleIndex -> null
+                else -> state.firstVisibleItemScrollOffset.toFloat()
+            }
+        }
+    }
+}
+
+/** A [TitleScroll] for a `verticalScroll` whose content opens with the [LargeTitle]. */
+@Composable
+fun rememberTitleScroll(state: ScrollState, slack: Dp = 28.dp): TitleScroll {
+    val slackPx = with(LocalDensity.current) { slack.toPx() }
+    return remember(state, slackPx) { TitleScroll(slackPx) { state.value.toFloat() } }
 }

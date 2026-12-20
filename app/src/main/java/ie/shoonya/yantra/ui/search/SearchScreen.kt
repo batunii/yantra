@@ -1,5 +1,20 @@
 package ie.shoonya.yantra.ui.search
 
+import ie.shoonya.yantra.ui.components.sharedTitle
+import ie.shoonya.yantra.ui.components.titleKey
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import ie.shoonya.yantra.ui.components.ARRIVE_MS
+import ie.shoonya.yantra.ui.components.LEAVE_MS
+import ie.shoonya.yantra.ui.components.arrives
+import ie.shoonya.yantra.ui.components.rememberSettled
+import ie.shoonya.yantra.ui.components.swapThrough
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -31,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -55,7 +69,6 @@ import ie.shoonya.yantra.ui.components.PageHeader
 import ie.shoonya.yantra.ui.components.SectionLabel
 import ie.shoonya.yantra.ui.components.YantraField
 import ie.shoonya.yantra.ui.components.YantraMark
-import ie.shoonya.yantra.ui.components.rememberHeaderFold
 import ie.shoonya.yantra.ui.container
 import ie.shoonya.yantra.ui.theme.Yantra
 import ie.shoonya.yantra.ui.theme.YantraType
@@ -80,9 +93,15 @@ import ie.shoonya.yantra.ui.theme.YantraType
  *
  * With nothing typed the page holds what you last searched for, or nothing at all.
  */
+private enum class SearchPhase { Recent, Waiting, Nothing, Results }
+
+/** The phase, with the results it was showing — kept by the outgoing phase while it fades. */
+private data class SearchView(val phase: SearchPhase, val found: SearchFound?)
+
 @Composable
 fun SearchScreen(nav: NavHostController) {
     val vm: SearchViewModel = viewModel { SearchViewModel(container()) }
+    val rowMeta by vm.rowMeta.collectAsStateWithLifecycle()
     val found by vm.found.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     val y = Yantra.colors
@@ -119,23 +138,43 @@ fun SearchScreen(nav: NavHostController) {
     }
 
     Column(Modifier.fillMaxSize().background(y.page).statusBarsPadding()) {
-        val fold = rememberHeaderFold()
         // The large word is for arriving. Once there is something typed it folds into the bar and
-        // gives its height to the results, which with the keyboard up have little enough.
-        PageHeader("Search", onBack = { nav.popBackStack() }, collapsed = fold.collapsed || typing)
+        // gives its height to the results, which with the keyboard up have little enough. Typing,
+        // never scrolling: the results are only ever scrolled with the title already folded, and
+        // nothing above a list may change height while the list is under a finger.
+        PageHeader("Search", onBack = { nav.popBackStack() }, collapsed = typing)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val shown = found
-            when {
-                !typing -> Recent(recent, onPick = vm::onQuery, onClear = vm::clearRecent)
+            // Four states, and moving between them is a fade-through: what was there goes, what is
+            // there now comes up a few dp. Keyed by state alone, so typing within the results does
+            // not fade the page on each letter — the rows themselves move as the list narrows.
+            val phase = when {
+                !typing -> SearchPhase.Recent
                 // Typed, and the first search has not come back: nothing, rather than a spinner
                 // that would be gone before it was read.
-                shown == null -> Unit
-                shown.rows.isEmpty() -> ComposedEmpty("Nothing matches “${shown.query.take(40)}”")
-                // A new list per query, so each starts at its top rather than wherever the last
-                // one had been scrolled to.
-                else -> key(shown.query) {
+                shown == null -> SearchPhase.Waiting
+                shown.rows.isEmpty() -> SearchPhase.Nothing
+                else -> SearchPhase.Results
+            }
+            AnimatedContent(
+                targetState = SearchView(phase, shown),
+                contentKey = { it.phase },
+                transitionSpec = { swapThrough(rise = 16, sizeAnimated = false) },
+                modifier = Modifier.fillMaxSize(),
+                label = "searchPhase",
+            ) { view ->
+                val now = view.found
+                when (view.phase) {
+                SearchPhase.Recent -> Recent(recent, onPick = vm::onQuery, onClear = vm::clearRecent)
+                SearchPhase.Waiting -> Box(Modifier.fillMaxSize())
+                SearchPhase.Nothing -> ComposedEmpty("Nothing matches “${now?.query.orEmpty().take(40)}”")
+                SearchPhase.Results -> if (now != null) {
                     val list = rememberLazyListState()
+                    // Each new query reads from its top rather than wherever the last one had been
+                    // scrolled to. One list across queries (it used to be a new one per letter), so
+                    // a row that still matches stays and slides, and one that no longer does goes.
+                    LaunchedEffect(now.query) { list.scrollToItem(0) }
                     // Dragging the results puts the keyboard away: you have stopped typing and
                     // started reading, and it is covering half of what there is to read.
                     LaunchedEffect(list) {
@@ -144,11 +183,11 @@ fun SearchScreen(nav: NavHostController) {
                         }
                     }
                     LazyColumn(
-                        Modifier.fillMaxSize().nestedScroll(fold.connection).testTag("searchResults"),
+                        Modifier.fillMaxSize().testTag("searchResults"),
                         state = list,
                     ) {
                         var state: SearchState? = null
-                        shown.rows.forEach { row ->
+                        now.rows.forEach { row ->
                             if (row.hit.state != state) {
                                 state = row.hit.state
                                 // Open results need no heading: they are what was asked for.
@@ -161,17 +200,18 @@ fun SearchScreen(nav: NavHostController) {
                                 if (label != null) item(key = "label-$label") {
                                     SectionLabel(
                                         label,
-                                        Modifier.padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 24.dp, bottom = 4.dp),
+                                        Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                                            .padding(start = PAGE_MARGIN, end = PAGE_MARGIN, top = 24.dp, bottom = 4.dp),
                                     )
                                 }
                             }
                             item(key = "${row.hit.state}-${row.hit.id}") {
-                                ResultRow(row) { open(row) }
+                                ResultRow(row, rowMeta[row.hit.id], arrives()) { open(row) }
                             }
                         }
-                        if (shown.total > shown.rows.size) item(key = "more") {
+                        if (now.total > now.rows.size) item(key = "more") {
                             Text(
-                                "The first ${shown.rows.size} of ${shown.total}. Another word will narrow it.",
+                                "The first ${now.rows.size} of ${now.total}. Another word will narrow it.",
                                 fontSize = YantraType.meta,
                                 color = y.textDim,
                                 modifier = Modifier.padding(horizontal = PAGE_MARGIN, vertical = 16.dp),
@@ -179,6 +219,7 @@ fun SearchScreen(nav: NavHostController) {
                         }
                         item(key = "bottom") { Spacer(Modifier.height(16.dp)) }
                     }
+                }
                 }
             }
         }
@@ -198,15 +239,21 @@ fun SearchScreen(nav: NavHostController) {
                 // The requester sits on the field's box and finds the text field inside it.
                 modifier = Modifier.weight(1f).focusRequester(focus).testTag("searchField"),
             )
-            // Only while there is something to clear — a key that does nothing is not drawn.
-            if (text.isNotEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                NavCircle(
-                    mark = YantraMark.Close,
-                    contentDescription = "Clear",
-                    onClick = { vm.onQuery("") },
-                    size = 44.dp,
-                )
+            // Only while there is something to clear — a key that does nothing is not drawn. It
+            // comes and goes sideways, the field giving it room, rather than in one frame.
+            AnimatedVisibility(
+                visible = text.isNotEmpty(),
+                enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(tween(ARRIVE_MS, delayMillis = 40)),
+                exit = fadeOut(tween(LEAVE_MS)) + shrinkHorizontally(shrinkTowards = Alignment.Start),
+            ) {
+                Row {
+                    Spacer(Modifier.width(8.dp))
+                    NavCircle(
+                        mark = YantraMark.Close,
+                        contentDescription = "Clear",
+                        onClick = { vm.onQuery("") },
+                    )
+                }
             }
         }
     }
@@ -221,20 +268,50 @@ fun SearchScreen(nav: NavHostController) {
  * above them says why.
  */
 @Composable
-private fun ResultRow(row: SearchRow, onOpen: () -> Unit) {
+private fun ResultRow(
+    row: SearchRow,
+    /** A task hit's row facts: its line is a smart list's, the list included. */
+    meta: ie.shoonya.yantra.ui.components.RowMetaEntry?,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit,
+) {
     val y = Yantra.colors
     val hit = row.hit
     val open = hit.state == SearchState.OPEN
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(onClick = onOpen)
             .padding(horizontal = PAGE_MARGIN, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            if (hit.title.isBlank()) AnnotatedString(untitled(hit.kind)) else marked(hit.title, hit.titleMarks, null),
+        val title = if (hit.title.isBlank()) AnnotatedString(untitled(hit.kind)) else marked(hit.title, hit.titleMarks, null)
+        if (hit.kind == SearchKind.TASK) {
+            // A task hit is the one task row's words: struck with the pen when it is finished, as
+            // it is on its list — not merely greyed. No glyph: a result opens, it does not tick.
+            ie.shoonya.yantra.ui.components.TaskRowBody(
+                taskId = hit.id,
+                title = title,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyLarge.copy(
+                    color = if (hit.title.isBlank() || !open) y.textDim else y.textPrimary,
+                ),
+                done = !open,
+                meta = androidx.compose.runtime.remember(meta, open) {
+                    meta?.let {
+                        ie.shoonya.yantra.ui.format.rowMetaParts(
+                            it.task.copy(done = !open),
+                            ie.shoonya.yantra.ui.format.RowMetaContext(
+                                today = java.time.LocalDate.now(),
+                                now = java.time.LocalTime.now(),
+                                me = it.me,
+                            ),
+                        )
+                    }.orEmpty()
+                },
+            )
+        } else Text(
+            title,
             fontSize = YantraType.row,
             lineHeight = 20.sp,
             fontWeight = FontWeight.W500,
@@ -246,6 +323,12 @@ private fun ResultRow(row: SearchRow, onOpen: () -> Unit) {
             // Two, so a match late in a long title is still on screen.
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            // A result is a way into its page like any row is: the name goes with it.
+            modifier = Modifier.sharedTitle(
+                titleKey(hit.id),
+                enabled = hit.kind != SearchKind.EVENT,
+                text = hit.title.takeIf { hit.kind != SearchKind.EVENT },
+            ),
         )
         hit.snippet?.let { snippet ->
             Text(
@@ -257,15 +340,10 @@ private fun ResultRow(row: SearchRow, onOpen: () -> Unit) {
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        if (row.where.isNotEmpty()) {
-            Text(
-                row.where,
-                fontSize = YantraType.meta,
-                color = y.textDim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+        // A task with a line already says where it lives, in it.
+        if (row.where.isNotEmpty() && !(hit.kind == SearchKind.TASK && meta != null)) {
+            // Where it lives, said the one way (WhereMark). Search knows the name, not the hue.
+            ie.shoonya.yantra.ui.components.WhereMark(row.where, workspace = null, dim = true, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -296,12 +374,14 @@ private fun marked(text: String, marks: List<IntRange>, ink: Color?): AnnotatedS
 /** What was searched for before, to search for again. Nothing at all when there is nothing. */
 @Composable
 private fun Recent(recent: List<String>, onPick: (String) -> Unit, onClear: () -> Unit) {
-    if (recent.isEmpty()) return
     val y = Yantra.colors
+    // Kept even when empty, so "Clear" lets the rows go rather than cutting the list in one frame.
+    // What was there on arrival is simply there.
+    val settled = rememberSettled(recent.isNotEmpty())
     LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "label") {
+        if (recent.isNotEmpty()) item(key = "label") {
             Row(
-                Modifier.fillMaxWidth().padding(start = PAGE_MARGIN),
+                arrives(fadeIn = settled).fillMaxWidth().padding(start = PAGE_MARGIN),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionLabel("Recent", Modifier.weight(1f))
@@ -319,7 +399,7 @@ private fun Recent(recent: List<String>, onPick: (String) -> Unit, onClear: () -
         }
         items(recent, key = { it }) { query ->
             Row(
-                Modifier
+                arrives(fadeIn = settled)
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clickable { onPick(query) }

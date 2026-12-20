@@ -551,10 +551,19 @@ object PageCodec {
         page.device?.let { append("device: ").append(it).append('\n') }
         page.unknownKeys.forEach { (k, v) -> append(k).append(": ").append(v).append('\n') }
         append(FENCE).append('\n')
+        append(encodeLines(page.blocks))
+    }
 
-        page.blocks.forEachIndexed { i, block ->
-            if (i > 0 && needsBlankBefore(page.blocks[i - 1], block)) append('\n')
-            val ordinal = ordinalOf(page.blocks, i)
+    /**
+     * A run of blocks as the body of a page would hold them — the lines, the blank lines prose
+     * breathes with, and numbered items counted within the run. [encode] writes a page's body with
+     * it, and copying a selection off a page uses it too, so what lands on the clipboard is exactly
+     * what the file would say.
+     */
+    fun encodeLines(blocks: List<Block>): String = buildString {
+        blocks.forEachIndexed { i, block ->
+            if (i > 0 && needsBlankBefore(blocks[i - 1], block)) append('\n')
+            val ordinal = ordinalOf(blocks, i)
             val text = if (rawStillDescribes(block, ordinal)) block.raw!! else render(block, ordinal)
             // An empty block still has to occupy a line, or reading the file back would lose it.
             append(text.ifEmpty { " " })

@@ -26,7 +26,7 @@ import ie.shoonya.yantra.ui.theme.YantraType
  * How loudly a button speaks. Three, because the app already spoke in three.
  *
  * [Solid] is the one thing this screen is for — filled with the accent, at most one per screen.
- * [Soft] is an affirmative that is not the only way out: accent-tinted, bordered, the voice most of
+ * [Soft] is an affirmative that is not the only way out: accent-tinted, no outline, the voice most of
  * the app already uses. [Quiet] is the alternative beside it, carrying no accent at all.
  */
 enum class ButtonTone { Solid, Soft, Quiet }

@@ -24,7 +24,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.remember
-import ie.shoonya.yantra.ui.components.bhupuraPath
+import ie.shoonya.yantra.domain.MarkGate
+import ie.shoonya.yantra.ui.components.markGatePath
 import ie.shoonya.yantra.ui.components.drawPartialPath
 import ie.shoonya.yantra.ui.theme.Yantra
 import ie.shoonya.yantra.ui.theme.YantraDisplay
@@ -69,7 +70,7 @@ fun SplashScreen(nav: NavHostController) {
             }
             Canvas(Modifier.size(96.dp)) {
                 val s = size.minDimension
-                drawPartialPath(bhupuraPath(s), draw.value, y.checkOutline, s * 1.6f / 28f)
+                drawPartialPath(markGatePath(s), draw.value, y.checkOutline, s * MarkGate.STROKE_PAGE / MarkGate.UNITS)
                 if (bindu.value > 0f) {
                     drawCircle(y.accent, radius = s * 3.6f / 28f * bindu.value, center = center)
                 }

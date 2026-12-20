@@ -1,13 +1,25 @@
 package ie.shoonya.yantra.ui.ink
 
+import ie.shoonya.yantra.ui.theme.YantraTextStyles
+import ie.shoonya.yantra.ui.components.YantraSheet
 import android.app.Activity
 import android.content.ContextWrapper
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Dp
+import ie.shoonya.yantra.ui.components.SheetActions
+import ie.shoonya.yantra.ui.components.WordKey
+import ie.shoonya.yantra.ui.components.appearIn
+import ie.shoonya.yantra.ui.components.appearOut
+import ie.shoonya.yantra.ui.components.swapThrough
+import ie.shoonya.yantra.ui.theme.YantraSpace
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -34,11 +46,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -91,10 +98,7 @@ import ie.shoonya.yantra.ui.container
 import ie.shoonya.yantra.ui.Routes
 import ie.shoonya.yantra.ui.components.NavCircle
 import ie.shoonya.yantra.ui.components.SectionLabel
-import ie.shoonya.yantra.ui.components.ChipSize
 import ie.shoonya.yantra.ui.components.SelectChip
-import ie.shoonya.yantra.ui.components.ButtonTone
-import ie.shoonya.yantra.ui.components.YantraButton
 import ie.shoonya.yantra.ui.theme.Yantra
 import ie.shoonya.yantra.ui.theme.YantraMono
 import kotlinx.coroutines.Dispatchers
@@ -214,6 +218,9 @@ class InkViewModel(
                             // the canvas needs every stroke's box and path the moment it is handed
                             // the page, and on a full page that is a fifth of a second of points.
                             StrokeCodec.bbox(stroke)
+                            // And recoloured for the paper here too, after the box so the copy
+                            // shares it — see InkTheme.warm.
+                            InkTheme.warm(stroke)
                             Held(StrokeItem(row.id, stroke), row.data)
                         }
                     }
@@ -460,21 +467,19 @@ internal fun sameInk(a: Long, b: Long): Boolean =
 
 private fun isPaperInk(c: Long) = c == InkTheme.BLACK_INK || c == InkTheme.WHITE_INK
 
-/**
- * The ring that marks the swatch in use. The accent, except on the accent's own swatch, where an
- * accent ring on an accent disc is no ring at all and the selection simply vanished.
- */
-internal fun ringFor(swatch: Long, accent: Color, other: Color): Color =
-    if (Color(swatch.toInt()).toArgb() == accent.toArgb()) other else accent
+// There was a `ringFor` here, picking the colour of the ring round the chosen swatch so it did not
+// vanish on the accent's own disc. The swatches are the app's `Swatch` now, which marks the chosen
+// one by growing it and putting a tick on it — readable on any colour, so nothing to pick.
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InkScreen(nav: NavHostController, nodeId: String) {
     val vm: InkViewModel = viewModel(key = "ink-$nodeId") { InkViewModel(container(), nodeId) }
     val strokes by vm.strokes.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val placeholder by vm.placeholder.collectAsStateWithLifecycle()
-    val liveOwner by vm.liveOnOwner.collectAsStateWithLifecycle()
+    // Held as a State and read only by the clock in the header (see InkHeaderCorner): the session
+    // ticks every second, and read here it recomposed the whole editor once a second while you drew.
+    val liveOwner = vm.liveOnOwner.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
     val node by vm.node.collectAsStateWithLifecycle()
 
@@ -496,6 +501,8 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
     var active by remember { mutableIntStateOf(0) }
     var mode by remember { mutableStateOf(InkMode.DRAW) }
     var panel by remember { mutableStateOf<KitPanel?>(null) }
+    // Back closes an open panel first, as it closes a sheet anywhere else; only then the sketch.
+    androidx.activity.compose.BackHandler(enabled = panel != null) { panel = null }
     var eraserSize by remember { mutableFloatStateOf(22f) }
     var snap by remember { mutableStateOf(false) }
     var shapeKind by remember { mutableStateOf(ShapeKind.LINE) }
@@ -583,9 +590,17 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
             // not paper, and a page that ends where the drawing area ends is the honest shape.
             .navigationBarsPadding(),
     ) {
-        // header: back · editable name · mode hint
+        // header: back · editable name · the clock or the input hint.
+        //
+        // One fixed height, as every bar in the app is (TopBar, the task page's PageBar): the corner
+        // swaps between a clock and a word, and a bar that took the height of whichever it held
+        // nudged the whole page by a few dp when a session started.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            Modifier
+                .fillMaxWidth()
+                .height(INK_BAR)
+                // TopBar's inset, so the back key is where it is on every other screen.
+                .padding(horizontal = ie.shoonya.yantra.ui.components.BAR_INSET),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NavCircle(
@@ -594,28 +609,19 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
                 onClick = { nav.popBackStack() },
                 iconSize = 20.dp,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(YantraSpace.m))
             BasicTextField(
                 value = title,
                 onValueChange = { title = it; vm.rename(it) },
                 singleLine = true,
-                textStyle = TextStyle(
-                    fontFamily = YantraDisplay,
-                    fontSize = YantraType.sheetTitle,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = (-0.3).sp,
-                    color = y.textPrimary,
-                ),
+                textStyle = YantraTextStyles.sheetTitle.copy(color = y.textPrimary),
                 cursorBrush = SolidColor(y.accent),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(end = YantraSpace.m),
                 decorationBox = { inner ->
                     Box {
                         if (title.isEmpty()) Text(
                             placeholder,
-                            fontFamily = YantraDisplay,
-                            fontSize = YantraType.sheetTitle,
-                            fontWeight = FontWeight.W700,
-                            letterSpacing = (-0.3).sp,
+                            style = YantraTextStyles.sheetTitle,
                             color = y.textDim,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -626,46 +632,21 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
             )
             // The clock takes the corner while a session runs. The input hint is a standing
             // nicety and the elapsed time is the news, and there is room for exactly one of them.
-            val live = liveOwner
-            if (live != null) {
-                val shown = live.readingSecs
-                // The same pill as the task page's band, and it goes to the same place. A clock on
-                // screen that cannot be tapped is a clock you have to navigate back out of the
-                // sketch to reach, which is the one thing you were avoiding by drawing here.
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(YantraRadius.card))
-                        .background(y.accentFill)
-                        .border(1.dp, y.accentBorder, RoundedCornerShape(YantraRadius.card))
-                        .clickable { nav.navigate(Routes.FOCUS_CURRENT) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    YantraIcon(YantraMark.Focus, tint = y.accent, contentDescription = "Open the running session")
-                    Text(
-                        sessionClock(shown),
-                        fontFamily = YantraMono,
-                        fontSize = YantraType.section,
-                        fontWeight = FontWeight.W700,
-                        letterSpacing = 0.5.sp,
-                        color = y.accentText,
-                        modifier = Modifier.padding(start = 5.dp),
-                    )
-                }
-            } else {
-                Text(
-                    if (stylusMode) "Pen draws" else "1 finger draws",
-                    fontSize = YantraType.caption, color = y.textDim,
-                )
-            }
+            InkHeaderCorner(liveOwner, stylusMode, onOpen = { nav.navigate(Routes.FOCUS_CURRENT) })
         }
 
         // The page and everything that floats over it. The kit and the undo pair are *on* the
         // canvas rather than in a tray beneath it, because a tray takes a strip of paper away for
         // as long as the screen is open and the page is the reason you are here.
-        val pageArea: @Composable (Modifier) -> Unit = { area -> Box(
+        val pageArea: @Composable (Modifier) -> Unit = { area -> BoxWithConstraints(
             area.onSizeChanged { canvasSize = it },
         ) {
+            // A page too short for the kit to stand up the side of it — a phone on its side. Read
+            // from the constraints, not from a measured size, so the first frame is already right
+            // and the kit never flips from a column to a row in front of you.
+            val shortPage = maxHeight < SHORT_PAGE
+            // Room the kit's panel has above the bottom margin and the undo pair it must clear.
+            val panelRoom = (maxHeight - PAGE_MARGIN * 2 - PANEL_LIFT).coerceAtLeast(120.dp)
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -743,7 +724,8 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
                     .fillMaxWidth()
                     .height(112.dp)
                     .background(
-                        Brush.verticalGradient(listOf(Color.Transparent, y.page)),
+                        // Into the paper the strokes are on, not the app's page (design-system C28).
+                        Brush.verticalGradient(listOf(Color.Transparent, y.inkPaper)),
                     ),
             )
 
@@ -776,8 +758,8 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
                         leftHanded = leftHanded,
                         penButton = penButton.takeIf { stylusMode },
                         onPenButton = {
-                            penButton = penButton.next()
-                            InkPrefs.setPenButton(context, penButton)
+                            penButton = it
+                            InkPrefs.setPenButton(context, it)
                         },
                         onSlotChange = { next -> (open as? KitPanel.Slot)?.let { setSlot(it.index) { next } } },
                         onEraserSize = { eraserSize = it },
@@ -793,10 +775,12 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
                             colorTarget = (open as? KitPanel.Slot)?.index ?: active
                             colorSheet = true
                         },
-                        onHanded = { leftHanded = !leftHanded },
+                        onHanded = { leftHanded = it },
                         onDock = if (tablet) ({ placeKit(KitDock.BOTTOM) }) else null,
+                        maxHeight = panelRoom,
                     )
                 },
+                horizontal = shortPage,
                 modifier = Modifier
                     .align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
                     .padding(PAGE_MARGIN),
@@ -806,52 +790,74 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
             // The bar that acts on a catch, placed under it rather than in a corner: it is about
             // *those* strokes, and a menu that appears somewhere fixed reads as a menu about the
             // screen. Clamped so a selection near an edge still gets a reachable bar.
-            if (selection.isNotEmpty()) {
-                SelectionBar(
-                    count = selection.size,
-                    at = selectionAt,
-                    bounds = canvasSize,
-                    onDelete = {
-                        vm.eraseAll(selection)
-                        selection = emptyList()
-                        canvasRef?.clearSelection()
-                    },
-                    onDismiss = {
-                        selection = emptyList()
-                        canvasRef?.clearSelection()
-                    },
-                )
+            //
+            // It fades in and out rather than blinking, and keeps the last catch's count and place
+            // while it fades, so the bar never says "0" or jumps to the corner on its way out.
+            val lastCount = remember { intArrayOf(0) }
+            val lastAt = remember { arrayOf(Offset.Zero) }
+            if (selection.isNotEmpty()) { lastCount[0] = selection.size; lastAt[0] = selectionAt }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selection.isNotEmpty(),
+                enter = appearIn,
+                exit = appearOut,
+                modifier = Modifier.matchParentSize(),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    SelectionBar(
+                        count = lastCount[0],
+                        at = lastAt[0],
+                        bounds = canvasSize,
+                        onDelete = {
+                            vm.eraseAll(selection)
+                            selection = emptyList()
+                            canvasRef?.clearSelection()
+                        },
+                        onDismiss = {
+                            selection = emptyList()
+                            canvasRef?.clearSelection()
+                        },
+                    )
+                }
             }
 
             // Bottom-centre, the one stretch of the bottom edge the kit and the undo pair leave free:
             // this is the way back from a pinch you did not mean, so it goes where the thumb is,
             // not in the corner at the top that the hand has to leave the page to reach.
-            if (zoomPercent != 100) {
+            //
+            // A capsule floating like the kit, with the number in the instrument voice — it is a
+            // reading — and the word that undoes it beside it. It fades rather than blinking in on the
+            // first frame of a pinch, and keeps its last reading while it goes so it never says 100%.
+            val lastZoom = remember { intArrayOf(100) }
+            if (zoomPercent != 100) lastZoom[0] = zoomPercent
+            androidx.compose.animation.AnimatedVisibility(
+                visible = zoomPercent != 100,
+                enter = appearIn,
+                exit = appearOut,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = PAGE_MARGIN + YantraSpace.xs),
+            ) {
                 Row(
                     Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = PAGE_MARGIN)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(YantraRadius.panel))
-                        .background(y.cardBg)
-                        .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.panel))
-                        .clickable { canvasRef?.fitWidth() }
-                        .padding(horizontal = 10.dp),
+                        .height(INK_KEY)
+                        .inkSurface(RailShape)
+                        .clickable(onClickLabel = "Fit the page to the width") { canvasRef?.fitWidth() }
+                        .padding(horizontal = YantraSpace.l),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(YantraSpace.s),
                 ) {
                     Text(
-                        "$zoomPercent%",
+                        "${lastZoom[0]}%",
                         fontFamily = YantraMono,
-                        fontSize = YantraType.caption,
+                        fontSize = YantraType.label,
                         fontWeight = FontWeight.W700,
-                        color = y.textMuted,
+                        color = y.textPrimary,
                     )
                     Text(
-                        "fit",
-                        fontSize = YantraType.caption,
-                        fontWeight = FontWeight.W700,
-                        color = y.accentText,
-                        modifier = Modifier.padding(start = 8.dp),
+                        "Fit",
+                        fontSize = YantraType.label,
+                        fontWeight = FontWeight.W600,
+                        color = y.textMuted,
                     )
                 }
             }
@@ -966,8 +972,11 @@ fun InkScreen(nav: NavHostController, nodeId: String) {
  * and puts the thing you are adjusting behind the thing adjusting it — which is the wrong way round
  * when the only way to judge a pen width is to look at the stroke next to it. This sits beside the
  * kit, on the hand-free side, and closes on the same tap that opened it.
+ *
+ * A panel, so the surface corner and a fill that floats — no outline. It scrolls inside [maxHeight]
+ * rather than running off the top of a short page; on a phone held sideways it otherwise lost its
+ * top half, which was the half with the pen's name and width in it.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun KitControls(
     panel: KitPanel,
@@ -980,72 +989,76 @@ private fun KitControls(
     leftHanded: Boolean,
     /** Null until a pen has touched the page — a phone with no pen has no button to configure. */
     penButton: PenButton?,
-    onPenButton: () -> Unit,
+    onPenButton: (PenButton) -> Unit,
     onSlotChange: (PenSlot) -> Unit,
     onEraserSize: (Float) -> Unit,
     onShapeMode: (ShapeMode) -> Unit,
     onShapeKind: (ShapeKind) -> Unit,
     onCustomColor: () -> Unit,
-    onHanded: () -> Unit,
+    onHanded: (Boolean) -> Unit,
     /** Offered on a tablet only: puts the kit back in a dock along an edge. */
     onDock: (() -> Unit)? = null,
+    maxHeight: Dp,
 ) {
-    val y = Yantra.colors
     Column(
         Modifier
             // Clear of the undo pair, which shares this edge and must never be covered — those are
             // the two keys reached for mid-stroke, and a panel sitting on them is a panel that
             // costs you the thing you opened it to fix.
-            .padding(bottom = 78.dp)
-            .width(232.dp)
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.panel))
-            .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.panel))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(bottom = PANEL_LIFT)
+            .width(PANEL_WIDTH)
+            .heightIn(max = maxHeight)
+            .inkSurface(PanelShape)
+            .verticalScroll(rememberScrollState())
+            .padding(YantraSpace.m),
+        verticalArrangement = Arrangement.spacedBy(YantraSpace.xs),
     ) {
         KitControlsBody(
             panel = panel, slot = slot, recents = recents, eraserSize = eraserSize, snap = snap,
-            drawingShapes = drawingShapes, shapeKind = shapeKind, horizontal = false,
+            drawingShapes = drawingShapes, shapeKind = shapeKind,
             onSlotChange = onSlotChange, onEraserSize = onEraserSize, onShapeMode = onShapeMode,
             onShapeKind = onShapeKind, onCustomColor = onCustomColor,
         )
-        KitSettingRow(
-            label = if (leftHanded) "Kit on the left" else "Kit on the right",
-            value = "Swap",
-            onClick = onHanded,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-        if (penButton != null) {
-            // Stepped in place rather than opened as a list: three choices, and the one you want is
-            // at most two taps away without anything covering the page.
-            KitSettingRow(label = "Pen button, held", value = penButton.label, onClick = onPenButton)
+        // The kit's own settings, after the tool's. Each is a choice between named things, so each
+        // is a row of chips with the one in force lit (DESIGN §2.4: on/off is a switch; a choice,
+        // even of two, is chips). They were a label and an accent word — "Swap", "Eraser" — that
+        // stepped through the options in place, which showed one answer and hid the others.
+        KitGroup("Kit sits") {
+            SelectChip("On the left", selected = leftHanded) { onHanded(true) }
+            SelectChip("On the right", selected = !leftHanded) { onHanded(false) }
         }
-        if (onDock != null) KitSettingRow(label = "Kit floating", value = "Dock", onClick = onDock)
+        if (penButton != null) {
+            KitGroup("Pen button, held") {
+                PenButton.entries.forEach { option ->
+                    SelectChip(option.label, selected = option == penButton) { onPenButton(option) }
+                }
+            }
+        }
+        if (onDock != null) {
+            WordKey(
+                "Dock the kit",
+                onClick = onDock,
+                ground = Yantra.colors.tileWarm,
+                modifier = Modifier.padding(top = YantraSpace.s),
+            )
+        }
     }
 }
 
-/** One line of the kit's own settings: what it is, and the word that changes it. */
+/** A group in the kit's panel: its label, then its chips, with a group's worth of space above. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun KitSettingRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val y = Yantra.colors
-    Row(
-        modifier
-            .clip(RoundedCornerShape(YantraRadius.control))
-            .clickable(onClick = onClick)
-            .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = YantraType.meta, color = y.textMuted, modifier = Modifier.weight(1f))
-        Text(value, fontSize = YantraType.meta, fontWeight = FontWeight.W700, color = y.accentText)
-    }
+private fun KitGroup(label: String, content: @Composable () -> Unit) {
+    SectionLabel(label, Modifier.padding(top = YantraSpace.m, bottom = YantraSpace.xs))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(YantraSpace.s),
+        verticalArrangement = Arrangement.spacedBy(YantraSpace.s),
+    ) { content() }
 }
 
 /**
  * What a tool lets you set — a pen's width and ink, the eraser's width, the shape key's two jobs —
- * without the card around it, so the floating kit's panel and the tablet dock show the same thing.
- *
- * [horizontal] lays a pen's width and ink side by side, for a dock along the top or bottom edge
- * where height is the scarce thing.
+ * without the panel around it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1057,7 +1070,6 @@ internal fun KitControlsBody(
     snap: Boolean,
     drawingShapes: Boolean,
     shapeKind: ShapeKind,
-    horizontal: Boolean,
     onSlotChange: (PenSlot) -> Unit,
     onEraserSize: (Float) -> Unit,
     onShapeMode: (ShapeMode) -> Unit,
@@ -1065,150 +1077,64 @@ internal fun KitControlsBody(
     onCustomColor: () -> Unit,
 ) {
     val y = Yantra.colors
-    if (horizontal && panel is KitPanel.Slot && slot != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.width(180.dp)) {
-                SectionLabel(slot.label)
-                WidthRow(slot.width, 1f..24f) { onSlotChange(slot.copy(width = it)) }
-            }
-            Box(Modifier.width(190.dp)) {
-                InkSwatches(
-                    current = slot.color,
-                    recents = recents,
-                    onPick = { onSlotChange(slot.copy(color = it)) },
-                    onCustom = onCustomColor,
-                )
-            }
-        }
-        return
-    }
-    Column(
-        if (horizontal) Modifier.width(260.dp) else Modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        when (panel) {
-            is KitPanel.Slot -> {
-                if (slot == null) return@Column
-                SectionLabel(slot.label)
-                WidthRow(slot.width, 1f..24f) { onSlotChange(slot.copy(width = it)) }
-                SectionLabel("Ink", Modifier.padding(top = 6.dp))
-                InkSwatches(
-                    current = slot.color,
-                    recents = recents,
-                    onPick = { onSlotChange(slot.copy(color = it)) },
-                    onCustom = onCustomColor,
-                )
-            }
-            KitPanel.Eraser -> {
-                SectionLabel("Eraser")
-                WidthRow(eraserSize, 12f..64f, onEraserSize)
-            }
-            KitPanel.Shape -> {
-                SectionLabel("Shapes")
-                // Two jobs, said plainly, with off in the same row so it is never missing.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SelectChip("Off", selected = !snap && !drawingShapes, size = ChipSize.Small) {
-                        onShapeMode(ShapeMode.OFF)
-                    }
-                    SelectChip("Recognise", selected = snap, size = ChipSize.Small) {
-                        onShapeMode(ShapeMode.RECOGNISE)
-                    }
-                    SelectChip("Draw", selected = drawingShapes, size = ChipSize.Small) {
-                        onShapeMode(ShapeMode.DRAW)
-                    }
-                }
-                Text(
-                    if (drawingShapes) "Drag to place the shape."
-                    else "Draw freehand; it settles into a shape when you lift.",
-                    fontSize = YantraType.meta,
-                    color = y.textMuted,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                if (drawingShapes) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 10.dp),
-                    ) {
-                        SHAPE_NAMES.forEach { (kind, label) ->
-                            SelectChip(label, selected = shapeKind == kind, size = ChipSize.Small) {
-                                onShapeKind(kind)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A width, shown as the line it draws rather than as a number nobody can picture. */
-@Composable
-internal fun WidthRow(value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
-    val y = Yantra.colors
-    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
-        drawLine(
-            color = y.textSecondary,
-            start = Offset(0f, size.height / 2f),
-            end = Offset(size.width, size.height / 2f),
-            strokeWidth = value.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-    }
-    Slider(
-        value = value,
-        onValueChange = onChange,
-        valueRange = range,
-        colors = SliderDefaults.colors(
-            thumbColor = y.accent,
-            activeTrackColor = y.accent,
-            inactiveTrackColor = y.tileWarm,
-        ),
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun InkSwatches(
-    current: Long,
-    recents: List<Long>,
-    onPick: (Long) -> Unit,
-    onCustom: () -> Unit,
-) {
-    val y = Yantra.colors
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        (inkPresets(y.accent, y.isDark) + recents).distinct().take(9).forEach { c ->
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Color(InkTheme.displayColor(c.toInt(), y.isDark)))
-                    .then(if (sameInk(c, current)) Modifier.border(2.dp, ringFor(c, y.accent, y.textPrimary), CircleShape) else Modifier)
-                    .clickable { onPick(c) }
-                    .semantics {
-                        contentDescription = "Ink colour"
-                        selected = sameInk(c, current)
-                    },
+    when (panel) {
+        is KitPanel.Slot -> {
+            if (slot == null) return
+            SectionLabel(slot.label)
+            WidthSample(slot.width, Modifier.padding(top = YantraSpace.s))
+            InkWidthTrack(slot.width, 1f..24f, onChange = { onSlotChange(slot.copy(width = it)) }, label = "${slot.label} width")
+            SectionLabel("Ink", Modifier.padding(top = YantraSpace.xs, bottom = YantraSpace.xs))
+            InkSwatchGrid(
+                current = slot.color,
+                recents = recents,
+                onPick = { onSlotChange(slot.copy(color = it)) },
+                onCustom = onCustomColor,
             )
         }
-        Box(
-            Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .border(1.dp, y.tileBorder, CircleShape)
-                .clickable(onClick = onCustom),
-            contentAlignment = Alignment.Center,
-        ) { YantraIcon(YantraMark.Add, size = YantraIcons.Small, tint = y.textMuted, contentDescription = "Custom colour") }
+        KitPanel.Eraser -> {
+            SectionLabel("Eraser")
+            WidthSample(eraserSize, Modifier.padding(top = YantraSpace.s))
+            InkWidthTrack(eraserSize, 12f..64f, onChange = onEraserSize, label = "Eraser width")
+        }
+        KitPanel.Shape -> {
+            SectionLabel("Shapes", Modifier.padding(bottom = YantraSpace.xs))
+            // Two jobs, said plainly, with off in the same row so it is never missing.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(YantraSpace.s),
+                verticalArrangement = Arrangement.spacedBy(YantraSpace.s),
+            ) {
+                SelectChip("Off", selected = !snap && !drawingShapes) { onShapeMode(ShapeMode.OFF) }
+                SelectChip("Recognise", selected = snap) { onShapeMode(ShapeMode.RECOGNISE) }
+                SelectChip("Draw", selected = drawingShapes) { onShapeMode(ShapeMode.DRAW) }
+            }
+            Text(
+                if (drawingShapes) "Drag to place the shape."
+                else "Draw freehand; it settles into a shape when you lift.",
+                fontSize = YantraType.meta,
+                color = y.textMuted,
+                modifier = Modifier.padding(top = YantraSpace.s),
+            )
+            if (drawingShapes) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(YantraSpace.s),
+                    verticalArrangement = Arrangement.spacedBy(YantraSpace.s),
+                    modifier = Modifier.padding(top = YantraSpace.s),
+                ) {
+                    SHAPE_NAMES.forEach { (kind, label) ->
+                        SelectChip(label, selected = shapeKind == kind) { onShapeKind(kind) }
+                    }
+                }
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A colour of your own, on the sheet kit: a field of saturation and brightness, a hue track, and
+ * the sheet's foot — the way out as a word, the act as the one solid key.
+ */
 @Composable
 private fun ColorPickerSheet(initial: Long, onDismiss: () -> Unit, onPick: (Long) -> Unit) {
-    val y = Yantra.colors
     val hsv = remember {
         val out = FloatArray(3)
         android.graphics.Color.colorToHSV(initial.toInt(), out)
@@ -1219,73 +1145,60 @@ private fun ColorPickerSheet(initial: Long, onDismiss: () -> Unit, onPick: (Long
     var value by remember { mutableFloatStateOf(hsv[2]) }
     val current = Color.hsv(hue, sat, value)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = y.cardBg) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN, vertical = 20.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // A sheet title, as the due, assignee and property sheets set theirs.
-            Text(
-                "Custom colour",
-                fontFamily = YantraDisplay,
-                fontSize = YantraType.sheetTitle,
-                fontWeight = FontWeight.W700,
-                letterSpacing = (-0.3).sp,
-                color = y.textPrimary,
-            )
-
-            // saturation / value square
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.6f)
-                    .clip(RoundedCornerShape(YantraRadius.card))
-                    .background(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue, 1f, 1f))))
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-                    .pointerInput(Unit) {
-                        fun set(o: Offset) {
-                            sat = (o.x / size.width).coerceIn(0f, 1f)
-                            value = (1f - o.y / size.height).coerceIn(0f, 1f)
-                        }
-                        detectTapGestures { set(it) }
+    YantraSheet(
+        onDismiss = onDismiss,
+        title = "Custom colour",
+        spacing = YantraSpace.l,
+        // What you are making, at the end of the title's line, where the eye already is.
+        action = { Box(Modifier.size(32.dp).background(current, CircleShape)) },
+    ) {
+        // saturation / value field
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.6f)
+                .clip(RoundedCornerShape(YantraRadius.surface))
+                .background(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue, 1f, 1f))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                .pointerInput(Unit) {
+                    fun set(o: Offset) {
+                        sat = (o.x / size.width).coerceIn(0f, 1f)
+                        value = (1f - o.y / size.height).coerceIn(0f, 1f)
                     }
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, _ ->
-                            sat = (change.position.x / size.width).coerceIn(0f, 1f)
-                            value = (1f - change.position.y / size.height).coerceIn(0f, 1f)
-                        }
-                    },
-            )
+                    detectTapGestures { set(it) }
+                }
+                .pointerInput(Unit) {
+                    detectDragGestures { change, _ ->
+                        sat = (change.position.x / size.width).coerceIn(0f, 1f)
+                        value = (1f - change.position.y / size.height).coerceIn(0f, 1f)
+                    }
+                },
+        )
 
-            // hue slider
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(26.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            (0..6).map { Color.hsv(it * 60f, 1f, 1f) }
-                        )
+        // hue track: a key, so a capsule, and a thumb's height
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .clip(RoundedCornerShape(YantraRadius.key))
+                .background(
+                    Brush.horizontalGradient(
+                        (0..6).map { Color.hsv(it * 60f, 1f, 1f) }
                     )
-                    .pointerInput(Unit) {
-                        detectTapGestures { hue = (it.x / size.width).coerceIn(0f, 1f) * 360f }
-                    }
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, _ -> hue = (change.position.x / size.width).coerceIn(0f, 1f) * 360f }
-                    },
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).background(current, RoundedCornerShape(YantraRadius.control)).border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.control)))
-                Spacer(Modifier.weight(1f))
-                YantraButton(
-                    label = "Use colour",
-                    tone = ButtonTone.Soft,
-                    onClick = { onPick(current.toArgb().toLong() and 0xFFFFFFFFL) },
                 )
-            }
-        }
+                .pointerInput(Unit) {
+                    detectTapGestures { hue = (it.x / size.width).coerceIn(0f, 1f) * 360f }
+                }
+                .pointerInput(Unit) {
+                    detectDragGestures { change, _ -> hue = (change.position.x / size.width).coerceIn(0f, 1f) * 360f }
+                },
+        )
+
+        SheetActions(
+            confirmLabel = "Use colour",
+            onConfirm = { onPick(current.toArgb().toLong() and 0xFFFFFFFFL) },
+            onDismiss = onDismiss,
+        )
     }
 }
 
@@ -1300,6 +1213,10 @@ private fun ColorPickerSheet(initial: Long, onDismiss: () -> Unit, onPick: (Long
  * writing and named the task. Without recognition it could only mint an untitled task and hide the
  * strokes a page below it, so pressing it looked like nothing had happened — it had simply happened
  * somewhere you were not.
+ *
+ * Delete was crimson. It is the sheet kit's destructive act now — its word on the raised surface,
+ * no colour (DESIGN §2.4, SheetActions): crimson is the world asking, on a task row, and erasing your
+ * own strokes is neither.
  */
 @Composable
 private fun BoxScope.SelectionBar(
@@ -1310,66 +1227,45 @@ private fun BoxScope.SelectionBar(
     onDismiss: () -> Unit,
 ) {
     val y = Yantra.colors
-    val density = LocalDensity.current
+    val gap = YantraSpace.l.px()
+    // Its own measured size, not a guess: it used to clamp as if it were 320dp wide whatever it
+    // held, so near the right edge it stopped short and near the left it hung over.
+    var size by remember { mutableStateOf(IntSize.Zero) }
     Row(
         Modifier
             .align(Alignment.TopStart)
             .offset {
                 // Under the catch, then pulled back inside the screen. A bar half off the edge is
                 // a bar you cannot press, and the selection it belongs to is often near one.
-                val w = with(density) { 320.dp.toPx() }
-                val gap = with(density) { 16.dp.toPx() }
-                val barH = with(density) { 62.dp.toPx() }
                 IntOffset(
-                    (at.x - w / 2f).coerceIn(0f, (bounds.width - w).coerceAtLeast(0f)).toInt(),
-                    (at.y + gap).coerceIn(0f, (bounds.height - barH).coerceAtLeast(0f)).toInt(),
+                    (at.x - size.width / 2f).coerceIn(0f, (bounds.width - size.width).coerceAtLeast(0).toFloat()).toInt(),
+                    (at.y + gap).coerceIn(0f, (bounds.height - size.height).coerceAtLeast(0).toFloat()).toInt(),
                 )
             }
-            .background(y.cardBg, RoundedCornerShape(YantraRadius.card))
-            .border(1.dp, y.tileBorder, RoundedCornerShape(YantraRadius.card))
-            .padding(6.dp),
+            .onSizeChanged { size = it }
+            .inkSurface(RailShape)
+            .padding(horizontal = YantraSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // The count large and the instruction quiet beside it — one figure to see, a few words to
+        // read once.
         Text(
             "$count",
-            fontSize = YantraType.section,
+            fontFamily = YantraMono,
+            fontSize = YantraType.card,
             fontWeight = FontWeight.W700,
-            color = y.textMuted,
-            modifier = Modifier.padding(horizontal = 8.dp),
+            color = y.textPrimary,
+            modifier = Modifier.padding(start = YantraSpace.m),
         )
         Text(
             "drag to move",
-            fontSize = YantraType.section,
-            color = y.textMuted,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-        BarAction("Delete", danger = true, onClick = onDelete)
-        BarAction("Cancel", onClick = onDismiss)
-    }
-}
-
-@Composable
-private fun BarAction(
-    label: String,
-    danger: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val y = Yantra.colors
-    Box(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(YantraRadius.control))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
             fontSize = YantraType.meta,
-            fontWeight = FontWeight.W700,
-            color = if (danger) y.overdue else y.textMuted,
+            color = y.textMuted,
+            maxLines = 1,
+            modifier = Modifier.padding(start = YantraSpace.s, end = YantraSpace.xs),
         )
+        WordKey("Delete", onClick = onDelete, ground = y.tileWarm)
+        WordKey("Cancel", onClick = onDismiss, ink = y.textMuted)
     }
 }
 
@@ -1415,3 +1311,76 @@ private fun FullBleedWhileDrawing() {
         onDispose { controller?.show(WindowInsetsCompat.Type.navigationBars()) }
     }
 }
+
+/**
+ * The header's corner: the owner's running clock, or the input hint. Its own composable so that the
+ * once-a-second tick recomposes this and nothing else of the editor.
+ */
+@Composable
+private fun InkHeaderCorner(
+    liveState: androidx.compose.runtime.State<FocusTimer.State?>,
+    stylusMode: Boolean,
+    onOpen: () -> Unit,
+) {
+    val y = Yantra.colors
+    // Keyed on whether a session is running, not on the reading, so the tick itself never animates —
+    // only a session starting or ending swaps the corner, and the old word is gone before the new
+    // one arrives.
+    AnimatedContent(
+        targetState = liveState.value != null,
+        transitionSpec = { swapThrough() },
+        contentAlignment = Alignment.CenterEnd,
+        label = "inkCorner",
+    ) { running ->
+        val live = liveState.value
+        if (running && live != null) {
+            // The same pill as the task page's band, and it goes to the same place. A clock on
+            // screen that cannot be tapped is a clock you have to navigate back out of the
+            // sketch to reach, which is the one thing you were avoiding by drawing here.
+            //
+            // A key, so a capsule, lit by the accent's wash with no outline round it — a running
+            // clock is one of the things the accent is spent on.
+            Box(Modifier.heightIn(min = INK_KEY), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier
+                        .clip(KeyShape)
+                        .background(y.accentFill)
+                        .clickable(onClickLabel = "Open the running session", onClick = onOpen)
+                        .padding(horizontal = YantraSpace.m, vertical = YantraSpace.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    YantraIcon(YantraMark.Focus, size = YantraIcons.Small, tint = y.accent, contentDescription = null)
+                    Text(
+                        sessionClock(live.readingSecs),
+                        fontFamily = YantraMono,
+                        fontSize = YantraType.section,
+                        fontWeight = FontWeight.W700,
+                        letterSpacing = 0.5.sp,
+                        color = y.accentText,
+                        modifier = Modifier.padding(start = YantraSpace.xs + 2.dp),
+                    )
+                }
+            }
+        } else {
+            // What a touch does on this page, said once and quietly: a fact about the input, not a
+            // control, so it is the dim meta voice and nothing to press.
+            Text(
+                if (stylusMode) "Pen draws" else "1 finger draws",
+                fontSize = YantraType.meta,
+                color = y.textDim,
+            )
+        }
+    }
+}
+
+/** The header's one height, whatever its corner holds: a back circle's 38dp plus its air. */
+private val INK_BAR = 52.dp
+
+/** Under this the kit lies along the bottom instead of standing up the side (see [PenKit]). */
+private val SHORT_PAGE = 480.dp
+
+/** The panel beside the kit: five swatches across at the app's swatch size, inside its padding. */
+private val PANEL_WIDTH = 240.dp
+
+/** How far the panel stands off the bottom: over the undo pair (a key plus its rim) and a gap. */
+private val PANEL_LIFT = INK_KEY + YantraSpace.s + YantraSpace.m

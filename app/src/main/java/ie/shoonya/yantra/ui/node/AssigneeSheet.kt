@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,10 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -37,6 +35,11 @@ import ie.shoonya.yantra.ui.components.YantraMark
 import ie.shoonya.yantra.ui.components.YantraIcon
 import ie.shoonya.yantra.ui.components.YantraIcons
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
+import ie.shoonya.yantra.ui.components.NeutralChip
+import ie.shoonya.yantra.ui.components.SheetActions
+import ie.shoonya.yantra.ui.components.WordKey
+import ie.shoonya.yantra.ui.components.YantraField
+import ie.shoonya.yantra.ui.components.YantraSheet
 import ie.shoonya.yantra.ui.theme.YantraDisplay
 import ie.shoonya.yantra.ui.theme.YantraType
 
@@ -118,43 +121,23 @@ fun AssigneeSheet(
     val novel = !rosterKnown && query.isNotEmpty() &&
         people.none { it.login.equals(query, ignoreCase = true) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PAGE_MARGIN)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Assign to",
-                    fontFamily = YantraDisplay,
-                    fontSize = YantraType.sheetTitle,
-                    fontWeight = FontWeight.W700,
-                    letterSpacing = (-0.3).sp,
-                    color = y.textPrimary,
-                )
-                Spacer(Modifier.weight(1f))
-                if (refreshing) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else if (onRefresh != null) {
-                    TextButton(onClick = onRefresh) {
-                        YantraIcon(YantraMark.Refresh, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Collaborators")
-                    }
-                }
+    YantraSheet(
+        onDismiss = onDismiss,
+        title = "Assign to",
+        scrollable = true,
+        spacing = 10.dp,
+        action = {
+            if (refreshing) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = y.textMuted, strokeWidth = 2.dp)
+            } else if (onRefresh != null) {
+                NeutralChip(text = "Collaborators", onClick = onRefresh, mark = YantraMark.Refresh)
             }
-
-            OutlinedTextField(
+        },
+    ) {
+            YantraField(
                 value = typed,
-                onValueChange = { typed = it },
-                placeholder = {
-                    Text(if (rosterKnown) "Search collaborators…" else "Type a GitHub login…")
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                onValue = { typed = it },
+                placeholder = if (rosterKnown) "Search collaborators…" else "Type a GitHub login…",
             )
 
             // Said plainly and left there, at label weight. A roster that could not be fetched
@@ -210,11 +193,13 @@ fun AssigneeSheet(
             }
 
             if (current != null) {
-                TextButton(onClick = onClear) {
-                    Text("Clear", color = MaterialTheme.colorScheme.error)
-                }
+                SheetActions(
+                    confirmLabel = null,
+                    onConfirm = null,
+                    dismissLabel = null,
+                    extra = { WordKey("Clear", onClick = onClear) },
+                )
             }
-        }
     }
 }
 
@@ -241,11 +226,14 @@ private fun PersonRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
-            .padding(vertical = 10.dp),
+            .heightIn(min = 48.dp)
+            .padding(vertical = 6.dp),
     ) {
-        val tint = if (stranger) y.textMuted else y.accent
+        // The raised surface, not the accent: a person is not the user's own effort, and the
+        // accent here is kept for the tick that says who is chosen.
+        val tint = if (stranger) y.textMuted else y.textSecondary
         Box(
-            Modifier.size(26.dp).background(tint.copy(alpha = 0.18f), CircleShape),
+            Modifier.size(28.dp).background(y.tileWarm, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             YantraIcon(if (stranger) YantraMark.PersonOff else YantraMark.Person,
@@ -266,7 +254,7 @@ private fun PersonRow(
         }
         if (stranger) {
             Spacer(Modifier.width(8.dp))
-            Text("can't see this repo", fontSize = YantraType.caption, color = y.warning)
+            Text("can't see this repo", fontSize = YantraType.caption, fontWeight = androidx.compose.ui.text.font.FontWeight.W600, color = y.textSecondary)
         }
         Spacer(Modifier.weight(1f))
         if (selected) {

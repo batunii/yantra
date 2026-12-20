@@ -1202,7 +1202,7 @@ private class DocumentStrokesView(context: Context, private val viewport: Viewpo
     }
 
     private val matrixScratch = FloatArray(9)
-    private val stillNode = InkRecording("ink-still")
+    private val stillNode = InkRecording("ink-still", cached = true)
     private val movingNode = InkRecording("ink-moving")
 
     private fun visible(b: FloatArray?): Boolean {
@@ -1326,8 +1326,15 @@ private class DocumentStrokesView(context: Context, private val viewport: Viewpo
 
 
 /** One recorded pass of strokes, and what it was recorded from, so it is only redone when that changes. */
-private class InkRecording(name: String) {
-    val node = android.graphics.RenderNode(name)
+private class InkRecording(name: String, cached: Boolean = false) {
+    val node = android.graphics.RenderNode(name).apply {
+        // A recording is replayed, not reused: every frame the window redraws — the kit folding,
+        // a panel fading, the clock — the GPU drew every stroke mesh of the page again, 8–11 ms a
+        // frame on a full page, past a 120 Hz frame on its own. As a compositing layer the page is
+        // rasterised once per recording and each later frame is a copy, until the strokes, the
+        // camera or the size change and it is recorded again anyway.
+        if (cached) setUseCompositingLayer(true, null)
+    }
     private var items: List<StrokeItem>? = null
     private var extras: List<Stroke>? = null
     private var set: Set<String>? = null

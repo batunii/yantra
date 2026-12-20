@@ -106,9 +106,7 @@ class BhupuraWidget : GlanceAppWidget() {
                         ?.let { container.focus.nodeTitle(it.nodeId) }
                 }
             }
-            val custom = yantraGlanceColors(context)
-            if (custom != null) GlanceTheme(colors = custom) { BhupuraContent(state, last) }
-            else GlanceTheme { BhupuraContent(state, last) }
+            YantraWidgetTheme(context) { BhupuraContent(state, last) }
         }
     }
 }
@@ -126,11 +124,7 @@ private fun BhupuraContent(state: FocusTimer.State?, lastTitle: String?) {
     // and a countdown ticking into negative time.
     val live = state?.takeIf { !it.isFinished && !it.isSpent }
 
-    val openFocus = Intent(context, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        putExtra(WidgetIntents.EXTRA_OPEN_FOCUS, true)
-        data = Uri.parse("yantra://focus")
-    }
+    val openFocus = WidgetIntents.intent(context, WidgetIntents.Target.Focus)
 
     // **The ground is the mark.**
     //
@@ -156,14 +150,14 @@ private fun BhupuraContent(state: FocusTimer.State?, lastTitle: String?) {
         Image(
             provider = ImageProvider(R.drawable.ic_widget_bhupura_solid),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.surface),
+            colorFilter = ColorFilter.tint(LocalWidgetPalette.current.ground()),
             contentScale = ContentScale.Fit,
             modifier = GlanceModifier.fillMaxSize(),
         )
         Image(
             provider = ImageProvider(R.drawable.ic_widget_bhupura_outline),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurface),
+            colorFilter = ColorFilter.tint(LocalWidgetPalette.current.frame),
             contentScale = ContentScale.Fit,
             modifier = GlanceModifier.fillMaxSize(),
         )
@@ -214,18 +208,10 @@ private fun BhupuraContent(state: FocusTimer.State?, lastTitle: String?) {
 @Composable
 private fun TaskName(title: String, side: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
-    Text(
-        title,
-        style = TextStyle(
-            color = ColorProvider(
-                GlanceTheme.colors.onSurface.getColor(context).copy(alpha = 0.65f)
-            ),
-            // Floored at the family's caption: at the default 2x2 the proportion alone came to 9sp,
-            // the smallest text anywhere in the app, on a ground next to wallpaper.
-            fontSize = (side.value * 0.062f).coerceIn(YantraType.caption.value, YantraType.label.value).sp,
-            fontWeight = FontWeight.Medium,
-        ),
-        maxLines = 1,
+    // Floored at the family's caption: at the default 2x2 the proportion alone came to 9sp.
+    WText(
+        title, (side.value * 0.062f).coerceIn(YantraType.caption.value, YantraType.label.value).sp,
+        WWeight.Medium, center = true, pick = { it.textMuted },
     )
 }
 
@@ -238,12 +224,12 @@ private fun TaskName(title: String, side: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun Clock(state: FocusTimer.State, side: androidx.compose.ui.unit.Dp) {
     val context = LocalContext.current
-    val ink = GlanceTheme.colors.primary.getColor(context).toArgb()
+    val (inkDay, inkNight) = LocalWidgetPalette.current.argb { it.accent }
     val clockSp = (side.value * 0.125f).coerceIn(11f, 30f)
 
     val rv = RemoteViews(context.packageName, R.layout.widget_focus_clock).apply {
-        setTextColor(R.id.focus_clock_running, ink)
-        setTextColor(R.id.focus_clock_frozen, ink)
+        setColorInt(R.id.focus_clock_running, "setTextColor", inkDay, inkNight)
+        setColorInt(R.id.focus_clock_frozen, "setTextColor", inkDay, inkNight)
         setTextViewTextSize(R.id.focus_clock_running, TypedValue.COMPLEX_UNIT_SP, clockSp)
         setTextViewTextSize(R.id.focus_clock_frozen, TypedValue.COMPLEX_UNIT_SP, clockSp)
         if (state.isRunning) {
@@ -319,13 +305,13 @@ private fun TransportBindu(state: FocusTimer.State?, side: androidx.compose.ui.u
         Image(
             provider = ImageProvider(R.drawable.ic_widget_bhupura_solid),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+            colorFilter = ColorFilter.tint(LocalWidgetPalette.current.accent),
             modifier = GlanceModifier.size(key),
         )
         Image(
             provider = ImageProvider(icon),
             contentDescription = label,
-            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
+            colorFilter = ColorFilter.tint(LocalWidgetPalette.current.onAccent),
             modifier = GlanceModifier.size(key * 0.48f),
         )
     }

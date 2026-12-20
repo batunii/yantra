@@ -69,6 +69,8 @@ class App : Application() {
         // Before anything else that could throw, or the first crash of a session is the one crash
         // with nowhere to be written down.
         Diagnostics.install(this)
+        // The phone's 12/24-hour setting, for every time the app says without a Context at hand.
+        ie.shoonya.yantra.ui.format.Clock.phone24 = android.text.format.DateFormat.is24HourFormat(this)
         // First line of every session, so a log somebody sends is anchored to a build. It also
         // proves the channel works: a trace that is stripped or retagged by R8 is worse than none,
         // because it reads as "nothing happened".
@@ -85,8 +87,24 @@ class App : Application() {
         // its own setup — and lost silently, because posting to a channel that is not there yet is
         // not an error, it is nothing happening.
         val notifications = getSystemService(NotificationManager::class.java)
+        // Three channels for three kinds of news, named in plain words so each can be muted in
+        // system settings on its own. Re-creating a channel only updates its name and description,
+        // never what the person has set on it — so the old "Reminders" channel keeps its settings
+        // and is simply called what it is now.
         notifications.createNotificationChannel(
-            NotificationChannel(Reminders.CHANNEL_ID, "Reminders", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(Reminders.CHANNEL_ID, "Starting now", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "When a sitting, a timed task or an event begins, and reminders you set before them"
+            }
+        )
+        notifications.createNotificationChannel(
+            NotificationChannel(Reminders.CHANNEL_TODAY_ID, "Planned for today", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "One quiet note each morning with what is on today"
+            }
+        )
+        notifications.createNotificationChannel(
+            NotificationChannel(Reminders.CHANNEL_DEADLINES_ID, "Deadlines", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "The day before a deadline, and the morning of it"
+            }
         )
         // Low, and deliberately so: a reminder interrupts you, a running session only reports. See
         // SessionNotification.
@@ -128,6 +146,8 @@ class App : Application() {
         SyncWorker.schedule(this)
         // Once a day, and a no-op for every workspace that has not asked for it.
         ie.shoonya.yantra.data.sync.ArchiveWorker.schedule(this)
+        // Widgets follow every write to the index (the app, sync, receivers) and every midnight.
+        ie.shoonya.yantra.widget.WidgetRefresh.watch(this, container.db, container.appScope)
     }
 }
 
@@ -319,7 +339,14 @@ class AppContainer(val app: Application) {
     val network = ie.shoonya.yantra.data.sync.NetworkActivity()
 
     /** Commit and sync everything now, without waiting — app shutdown, and the Settings button. */
-    fun syncNow(reason: String = "asked to sync") = commits.values.forEach { it.requestFlush(reason) }
+    fun syncNow(reason: String = "asked to sync") {
+        // Asked for by the person ("Sync now"), so the word is said in the accent while it runs.
+        // Marked before the flushes start, in order, so the first "syncing" is already the person's.
+        appScope.launch {
+            network.markAsked()
+            commits.values.forEach { it.requestFlush(reason) }
+        }
+    }
 
     /**
      * The same, waited on, one pass per workspace.
@@ -421,7 +448,8 @@ class AppContainer(val app: Application) {
         },
     )
     val reminderScheduler = ReminderScheduler(app)
-    val reminders = ReminderManager(db, reminderScheduler, appScope)
+    val notifySettings = ie.shoonya.yantra.reminders.NotifySettingsStore(app)
+    val reminders = ReminderManager(db, reminderScheduler, notifySettings, appScope)
 
     /**
      * Opens the local workspace and builds the index from it. The splash joins this.
@@ -547,7 +575,7 @@ class AppContainer(val app: Application) {
             // over somebody's mobile connection. It was the most silent thing in the app and the
             // one most likely to leave a person wondering whether the button had worked.
             when (
-                val result = network.during(ie.shoonya.yantra.data.sync.NetworkWords.LINKING) {
+                val result = network.also { it.markAsked() }.during(ie.shoonya.yantra.data.sync.NetworkWords.LINKING) {
                     linker.link(dir, id, label, urlOrSlug, token) { store ->
                         WorkspaceSeeder.seedLinked(store, label)
                     }
@@ -625,7 +653,7 @@ class AppContainer(val app: Application) {
                 ?: return@withContext AddResult.Refused("That workspace is not open")
 
             when (
-                val result = network.during(ie.shoonya.yantra.data.sync.NetworkWords.LINKING) {
+                val result = network.also { it.markAsked() }.during(ie.shoonya.yantra.data.sync.NetworkWords.LINKING) {
                     linker.attach(store, urlOrSlug, token, adopt)
                 }
             ) {
