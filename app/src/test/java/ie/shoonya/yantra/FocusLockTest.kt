@@ -91,4 +91,13 @@ class FocusLockTest {
         assertEquals(listOf(early), FocusLog.collapse(listOf(late, start, early), { it.id }, { it.endedAt }))
         assertEquals(listOf(early), FocusLog.collapse(listOf(early, late), { it.id }, { it.endedAt }))
     }
+
+    @Test fun `the device it ran on is the tenth field, kept to one line`() {
+        val s = FocusSessionEntity(
+            id = "d", nodeId = "n", startedAt = 1_000, plannedSecs = 0, by = null,
+            device = "Galaxy\tS24\n", createdAt = 1_000, updatedAt = 1_000,
+        )
+        assertEquals("d\tn\t1000\t\t0\t\t1\tran_out\t\tGalaxy S24", ie.shoonya.yantra.data.workspace.WorkspaceReconciler.sessionLine(s))
+        assertEquals("d\tn\t1000\t\t0\t\t1\tran_out", ie.shoonya.yantra.data.workspace.WorkspaceReconciler.sessionLine(s.copy(device = null)))
+    }
 }

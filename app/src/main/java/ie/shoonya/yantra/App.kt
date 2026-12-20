@@ -66,6 +66,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ie.shoonya.yantra.domain.ThisDevice.read(this)
         // Before anything else that could throw, or the first crash of a session is the one crash
         // with nowhere to be written down.
         Diagnostics.install(this)

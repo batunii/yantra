@@ -851,7 +851,7 @@ fun RunningElsewhereHost() {
         val y = Yantra.colors
         YantraDialog(
             onDismiss = { timer.dismissElsewhere() },
-            title = "Running on another device",
+            title = "Running on ${e.session.device ?: "another device"}",
             confirmLabel = "Stop it here",
             onConfirm = { timer.stopElsewhereAndStart() },
             dismissLabel = "Leave it running",

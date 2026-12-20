@@ -203,7 +203,7 @@ function FocusDock() {
   return (
     <div className="focus-dock away" role="region" aria-label="Focus on another device">
       <div className="dock-body">
-        <span className="mono dock-eyebrow">Running on another device</span>
+        <span className="mono dock-eyebrow">Running on {s.device ?? 'another device'}</span>
         <span className="dock-title">{title}</span>
       </div>
       <span className="dock-clock dim">{s.plannedSecs > 0 ? `${minutesIn(s, now)} of ${s.plannedSecs / 60} min` : `${minutesIn(s, now)} min`}</span>
@@ -397,7 +397,7 @@ function ElsewhereDialog() {
   const title = ctx.nameOf(b.ws, b.session.nodeId) || 'Untitled'
   return (
     <Dialog
-      title="Running on another device"
+      title={`Running on ${b.session.device ?? 'another device'}`}
       confirm="Stop it here"
       dismiss="Leave it running"
       onConfirm={() => { void ctx.store.stopElsewhereAndStart(); ctx.open({ kind: 'live' }) }}

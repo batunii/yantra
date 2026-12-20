@@ -648,6 +648,13 @@ val MIGRATION_23_24 = object : Migration(23, 24) {
     }
 }
 
+/** Focus time says which device it ran on: `focus_session.device`, from the log's tenth field. */
+val MIGRATION_24_25 = object : Migration(24, 25) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        if (!hasColumn(db, "focus_session", "device")) db.execSQL("ALTER TABLE `focus_session` ADD COLUMN `device` TEXT")
+    }
+}
+
 private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean =
     db.query("PRAGMA table_info(`$table`)").use { c ->
         val name = c.getColumnIndex("name")

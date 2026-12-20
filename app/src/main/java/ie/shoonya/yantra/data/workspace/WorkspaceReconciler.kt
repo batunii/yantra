@@ -289,6 +289,8 @@ object WorkspaceReconciler {
                 ?: if (f[6] == "1") FocusOutcome.RAN_OUT else FocusOutcome.STOPPED,
             // Field 9, who timed it. Absent on every line written before, and on Personal's.
             by = f.getOrNull(8)?.takeIf { it.isNotEmpty() },
+            // Field 10, the device it ran on.
+            device = f.getOrNull(9)?.takeIf { it.isNotBlank() },
             createdAt = started, updatedAt = f[3].toLongOrNull() ?: started,
         )
     }
@@ -308,6 +310,9 @@ object WorkspaceReconciler {
         // Last, so every older build — which reads up to field 8 and ignores the rest — still reads
         // the line exactly as it did.
         s.by.orEmpty(),
+        // Tenth, after `by` for the same reason: the device it ran on, so a clock running elsewhere
+        // can be named. Tabs and line breaks would split the line, so they never reach it.
+        s.device.orEmpty().replace(Regex("[\\t\\r\\n]"), " ").trim(),
     ).joinToString("\t").trimEnd('\t')
 
     private fun strokesFor(

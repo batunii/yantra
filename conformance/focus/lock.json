@@ -1,41 +1,114 @@
 {
-    "about": "The focus log's one-line-per-id rule and the cross-device timer lock. Read by app/src/test/.../FocusLockTest.kt and web/src/focus/log.test.ts; both must agree. Fields: id, nodeId, startedMs, endedMs, plannedSecs, actualSecs, finished(0/1), outcome, by.",
+    "about": "The focus log's one-line-per-id rule and the cross-device timer lock. Read by app/src/test/.../FocusLockTest.kt and web/src/focus/log.test.ts; both must agree. Fields: id, nodeId, startedMs, endedMs, plannedSecs, actualSecs, finished(0/1), outcome, by, device.",
     "collapse": [
         {
             "name": "start then end: the end",
-            "lines": ["a\tn1\t1000\t\t1500\t\t0\tran_out\tme", "a\tn1\t1000\t1501000\t1500\t1500\t1\tran_out\tme"],
-            "expect": ["a\tn1\t1000\t1501000\t1500\t1500\t1\tran_out\tme"]
+            "lines": [
+                "a\tn1\t1000\t\t1500\t\t0\tran_out\tme",
+                "a\tn1\t1000\t1501000\t1500\t1500\t1\tran_out\tme"
+            ],
+            "expect": [
+                "a\tn1\t1000\t1501000\t1500\t1500\t1\tran_out\tme"
+            ]
         },
         {
             "name": "end then a late start line: still the end",
-            "lines": ["a\tn1\t1000\t61000\t0\t60\t0\tstopped", "a\tn1\t1000\t\t0\t\t0\tran_out"],
-            "expect": ["a\tn1\t1000\t61000\t0\t60\t0\tstopped"]
+            "lines": [
+                "a\tn1\t1000\t61000\t0\t60\t0\tstopped",
+                "a\tn1\t1000\t\t0\t\t0\tran_out"
+            ],
+            "expect": [
+                "a\tn1\t1000\t61000\t0\t60\t0\tstopped"
+            ]
         },
         {
             "name": "two ends: the earliest, either order",
-            "lines": ["a\tn1\t1000\t900000\t0\t899\t0\tstopped\tme", "a\tn1\t1000\t\t0\t\t0\tran_out\tme", "a\tn1\t1000\t300000\t0\t299\t0\tstopped\tme"],
-            "expect": ["a\tn1\t1000\t300000\t0\t299\t0\tstopped\tme"]
+            "lines": [
+                "a\tn1\t1000\t900000\t0\t899\t0\tstopped\tme",
+                "a\tn1\t1000\t\t0\t\t0\tran_out\tme",
+                "a\tn1\t1000\t300000\t0\t299\t0\tstopped\tme"
+            ],
+            "expect": [
+                "a\tn1\t1000\t300000\t0\t299\t0\tstopped\tme"
+            ]
         },
         {
             "name": "only starts: the last",
-            "lines": ["b\tn2\t5000\t\t600\t\t0\tran_out", "b\tn2\t5000\t\t900\t\t0\tran_out"],
-            "expect": ["b\tn2\t5000\t\t900\t\t0\tran_out"]
+            "lines": [
+                "b\tn2\t5000\t\t600\t\t0\tran_out",
+                "b\tn2\t5000\t\t900\t\t0\tran_out"
+            ],
+            "expect": [
+                "b\tn2\t5000\t\t900\t\t0\tran_out"
+            ]
         },
         {
             "name": "ids keep their first position",
-            "lines": ["a\tn1\t1000\t\t0\t\t0\tran_out", "b\tn2\t2000\t\t0\t\t0\tran_out", "a\tn1\t1000\t9000\t0\t8\t0\tstopped"],
-            "expect": ["a\tn1\t1000\t9000\t0\t8\t0\tstopped", "b\tn2\t2000\t\t0\t\t0\tran_out"]
+            "lines": [
+                "a\tn1\t1000\t\t0\t\t0\tran_out",
+                "b\tn2\t2000\t\t0\t\t0\tran_out",
+                "a\tn1\t1000\t9000\t0\t8\t0\tstopped"
+            ],
+            "expect": [
+                "a\tn1\t1000\t9000\t0\t8\t0\tstopped",
+                "b\tn2\t2000\t\t0\t\t0\tran_out"
+            ]
+        },
+        {
+            "name": "the tenth field, the device, rides along",
+            "lines": [
+                "c\tn3\t1000\t\t0\t\t1\tran_out\t\tGalaxy S24",
+                "c\tn3\t1000\t61000\t0\t60\t0\tstopped\t\tGalaxy S24"
+            ],
+            "expect": [
+                "c\tn3\t1000\t61000\t0\t60\t0\tstopped\t\tGalaxy S24"
+            ]
         }
     ],
     "lock": {
-        "graceMs": 3600000,
-        "openStaleMs": 14400000,
+        "graceMs": 0,
+        "openStaleMs": 5400000,
         "cases": [
-            { "name": "committed, mid-session", "plannedSecs": 1500, "startedMs": 0, "now": 600000, "stale": false, "credit": 600 },
-            { "name": "committed, past its end but within the grace", "plannedSecs": 1500, "startedMs": 0, "now": 3000000, "stale": false, "credit": 1500 },
-            { "name": "committed, past end and grace", "plannedSecs": 1500, "startedMs": 0, "now": 5100001, "stale": true, "credit": 1500 },
-            { "name": "open, two hours in", "plannedSecs": 0, "startedMs": 0, "now": 7200000, "stale": false, "credit": 7200 },
-            { "name": "open, past four hours", "plannedSecs": 0, "startedMs": 0, "now": 14400001, "stale": true, "credit": 14400 }
+            {
+                "name": "committed, mid-session",
+                "plannedSecs": 1500,
+                "startedMs": 0,
+                "now": 600000,
+                "stale": false,
+                "credit": 600
+            },
+            {
+                "name": "committed, at its end",
+                "plannedSecs": 1500,
+                "startedMs": 0,
+                "now": 1500000,
+                "stale": false,
+                "credit": 1500
+            },
+            {
+                "name": "committed, past its end",
+                "plannedSecs": 1500,
+                "startedMs": 0,
+                "now": 1500001,
+                "stale": true,
+                "credit": 1500
+            },
+            {
+                "name": "open, an hour in",
+                "plannedSecs": 0,
+                "startedMs": 0,
+                "now": 3600000,
+                "stale": false,
+                "credit": 3600
+            },
+            {
+                "name": "open, past ninety minutes",
+                "plannedSecs": 0,
+                "startedMs": 0,
+                "now": 5400001,
+                "stale": true,
+                "credit": 5400
+            }
         ]
     }
 }

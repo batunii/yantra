@@ -3,14 +3,14 @@
  *
  * One session per line, tab-separated, appended and never rewritten (`WorkspaceStore.appendFocus`):
  *
- *     id · nodeId · startedMs · endedMs · plannedSecs · actualSecs · finished(0/1) · outcome · by
+ *     id · nodeId · startedMs · endedMs · plannedSecs · actualSecs · finished(0/1) · outcome · by · device
  *
  * A session is written twice: once when it starts (no end, no actual) and once when it ends. That is
  * what lets another device see a clock is running without anything live between them — the opening
  * line syncs while the session is still going. Which line is current is [collapse]'s rule, shared
  * with Android's `FocusLog` and pinned by `conformance/focus/lock.json`.
  *
- * Fields past the ninth are ignored, and a line written before the outcome existed (seven fields)
+ * Fields past the tenth are ignored, and a line written before the outcome existed (seven fields)
  * reads its boolean the way that build meant it (`WorkspaceReconciler.readSessions`).
  */
 
@@ -40,6 +40,8 @@ export interface FocusSession {
   outcome: string
   /** The login it was timed by; null in Personal and on every line from before it was written. */
   by: string | null
+  /** The device it ran on ("Galaxy S24", "Chrome on Mac"); absent on older lines. */
+  device?: string | null
 }
 
 const num = (s: string | undefined): number | null => {
@@ -61,6 +63,7 @@ export function parseLine(line: string): FocusSession | null {
     actualSecs: num(f[5]),
     outcome: f[7] ? f[7] : f[6] === '1' ? OUTCOME.RAN_OUT : OUTCOME.STOPPED,
     by: f[8] ? f[8] : null,
+    device: f[9] && f[9].trim() ? f[9] : null,
   }
 }
 
@@ -74,6 +77,7 @@ export function sessionLine(s: FocusSession): string {
     s.outcome === OUTCOME.RAN_OUT ? '1' : '0',
     s.outcome,
     s.by ?? '',
+    (s.device ?? '').replace(/[\t\r\n]/g, ' ').trim(),
   ].join('\t').replace(/\t+$/, '')
 }
 

@@ -18,11 +18,11 @@ import ie.shoonya.yantra.data.db.FocusSessionEntity
  * **When a lock stops counting.** A device that died, or went offline, with a clock open leaves its
  * opening line behind and nothing to close it. Such a session stops locking:
  *
- * - **Committed** (it has a planned length): [GRACE_MS] after its planned end. The device that owns
- *   it would itself close it as run out on its next start; the hour is for pauses, which the log
- *   cannot see, so a long-paused pomodoro is not freed while it may still be on screen.
- * - **Open** (a stopwatch): [OPEN_STALE_MS] after it started. Nobody times one sitting longer than
- *   that, and four hours is short enough that a phone left in a bag does not lock the laptop all day.
+ * - **Committed** (it has a planned length): at its planned end ([GRACE_MS] is none). The device
+ *   that owns it would itself close it as run out; past its end it is over, and the owner's choice
+ *   was that a paused one should not hold the other devices beyond that.
+ * - **Open** (a stopwatch): [OPEN_STALE_MS], ninety minutes, after it started — the owner's call on
+ *   how long a sitting runs before a stopwatch left going is taken to be forgotten.
  *
  * A stale session is left as it is in the log — it is not this device's to close silently. "Stop it
  * here" is still how it gets an end.
@@ -30,8 +30,8 @@ import ie.shoonya.yantra.data.db.FocusSessionEntity
  * The same rules are in `web/src/focus/lock.ts`. Change both.
  */
 object FocusLock {
-    const val GRACE_MS = 60 * 60 * 1000L
-    const val OPEN_STALE_MS = 4 * 60 * 60 * 1000L
+    const val GRACE_MS = 0L
+    const val OPEN_STALE_MS = 90 * 60 * 1000L
 
     fun isStale(s: FocusSessionEntity, now: Long): Boolean =
         if (s.plannedSecs > 0) now > s.startedAt + s.plannedSecs * 1000L + GRACE_MS
@@ -63,6 +63,6 @@ object FocusLock {
         return if (s.plannedSecs > 0) minOf(elapsed, s.plannedSecs) else elapsed
     }
 
-    /** How long it has been going, in whole minutes, for "Running on another device · 25 min". */
+    /** How long it has been going, in whole minutes, for "Running on Galaxy S24 · 25 min". */
     fun minutesIn(s: FocusSessionEntity, now: Long): Int = ((now - s.startedAt) / 60_000).coerceAtLeast(0).toInt()
 }

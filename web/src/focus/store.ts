@@ -4,6 +4,7 @@ import {
 } from './log'
 import type { FocusSession } from './log'
 import { credit, elsewhere, minutesIn } from './lock'
+import { thisDevice } from './device'
 
 /**
  * The laptop's focus timer: one session at a time, written to the workspace's log the way the phone
@@ -252,7 +253,7 @@ export class FocusStore {
     }
     const s: FocusSession = {
       id: this.newId(), nodeId, startedMs: now, endedMs: null, plannedSecs,
-      actualSecs: null, outcome: OUTCOME.RAN_OUT, by: this.me ?? null,
+      actualSecs: null, outcome: OUTCOME.RAN_OUT, by: this.me ?? null, device: thisDevice(),
     }
     // Recorded here before the write, so a reload mid-write still knows what it was timing.
     this.save({ id: s.id, ws, nodeId, title, startedMs: now, plannedSecs, pausedAt: null, pausedMs: 0 })
@@ -284,7 +285,7 @@ export class FocusStore {
   private sessionOf(h: Here): FocusSession {
     return {
       id: h.id, nodeId: h.nodeId, startedMs: h.startedMs, endedMs: null, plannedSecs: h.plannedSecs,
-      actualSecs: null, outcome: OUTCOME.RAN_OUT, by: this.me ?? null,
+      actualSecs: null, outcome: OUTCOME.RAN_OUT, by: this.me ?? null, device: thisDevice(),
     }
   }
 

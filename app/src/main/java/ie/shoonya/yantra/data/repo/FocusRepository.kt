@@ -126,6 +126,7 @@ class FocusRepository(
                 id = id, nodeId = nodeId, startedAt = ts, plannedSecs = plannedSecs,
                 // The same login a task's `by:` is stamped with, and null in the same places.
                 by = ws.writerFor(nodeId).signedIn(),
+                device = ie.shoonya.yantra.domain.ThisDevice.name,
                 createdAt = ts, updatedAt = ts,
             )
         )

@@ -10,13 +10,12 @@ import type { FocusSession } from './log'
  *
  * **When a lock stops counting.** A phone that died or went offline with a clock open leaves an
  * opening line and nothing to close it. Such a session stops locking:
- * - committed (has a planned length): an hour after its planned end — the hour is for pauses, which
- *   the log cannot see;
- * - open (a stopwatch): four hours after it started.
+ * - committed (has a planned length): at its planned end — past it, it is over;
+ * - open (a stopwatch): ninety minutes after it started.
  * A stale session is left in the log as it is; "Stop it here" is still how it gets an end.
  */
-export const GRACE_MS = 60 * 60 * 1000
-export const OPEN_STALE_MS = 4 * 60 * 60 * 1000
+export const GRACE_MS = 0
+export const OPEN_STALE_MS = 90 * 60 * 1000
 
 export function isStale(s: FocusSession, now: number): boolean {
   return s.plannedSecs > 0

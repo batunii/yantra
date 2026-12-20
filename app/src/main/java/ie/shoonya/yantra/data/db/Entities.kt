@@ -360,6 +360,11 @@ data class FocusSessionEntity(
      * now every session anybody could see on this phone was taken to be.
      */
     val by: String? = null,
+    /**
+     * The device it ran on, by the name its owner gave it ("Galaxy S24", "Chrome on Mac"), so a
+     * clock running elsewhere can say where. The log's tenth field; null on older lines.
+     */
+    val device: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
