@@ -1,5 +1,6 @@
 package ie.shoonya.yantra.ui
 
+import ie.shoonya.yantra.ui.components.pageReveal
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,7 +48,12 @@ private fun NavGraphBuilder.screen(
     content: @Composable (NavBackStackEntry) -> Unit,
 ) = composable(route, arguments = arguments) { entry ->
     CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-        androidx.compose.foundation.layout.Box {
+        // A page opens out of its row (pageReveal); where that row was is read once, as it opens.
+        val pageId = entry.arguments?.getString("nodeId")?.takeIf { route.startsWith("node/") || route.startsWith("smart/") }
+        val origin = androidx.compose.runtime.remember(entry.id) { pageId?.let { ie.shoonya.yantra.ui.components.RowOrigin.opening(it) } }
+        androidx.compose.foundation.layout.Box(
+            if (origin != null) androidx.compose.ui.Modifier.pageReveal(transition, origin, entry.id) else androidx.compose.ui.Modifier,
+        ) {
             content(entry)
             TouchCover(transition)
         }
@@ -218,7 +224,8 @@ fun AppNav(
     // when the screen being left or the one arriving is one.
     androidx.compose.runtime.DisposableEffect(navController) {
         var from: String? = null
-        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { controller, destination, _ ->
+            controller.currentBackStackEntry?.id?.let(ie.shoonya.yantra.ui.components.RowOrigin::arrived)
             val to = destination.route
             ie.shoonya.yantra.ui.components.TitleTravel.pageMove =
                 ie.shoonya.yantra.ui.components.TitleTravel.isPage(from) || ie.shoonya.yantra.ui.components.TitleTravel.isPage(to)

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.expandIn
@@ -85,6 +86,10 @@ object ScreenMotion {
         return tools.any { route == it || route.startsWith("$it/") || route.startsWith("$it?") }
     }
 
+    /** A task's or a smart list's page: opens out of its row (pageReveal). */
+    private fun NavBackStackEntry.isPage(): Boolean =
+        destination.route?.let { it.startsWith("node/") || it.startsWith("smart/") } == true
+
     private fun NavBackStackEntry.isSplash(): Boolean = destination.route == "splash"
 
     // ---- Drill: the shared x-axis -----------------------------------------------------------
@@ -114,6 +119,8 @@ object ScreenMotion {
         when {
             initialState.isSplash() -> fadeIn(tween(IN_MS, easing = LinearEasing))
             targetState.isTool() -> riseIn
+            // A page draws its own opening (pageReveal); this only holds it on screen meanwhile.
+            targetState.isPage() -> fadeIn(tween(PAGE_HOLD_MS, easing = LinearEasing), initialAlpha = 0.99f)
             else -> drillIn(forward = true)
         }
     }
@@ -122,6 +129,8 @@ object ScreenMotion {
         when {
             initialState.isSplash() -> fadeOut(fadeAway)
             targetState.isTool() -> underOut
+            // What a page opens over stays exactly where it was until the page has opened.
+            targetState.isPage() -> fadeOut(tween(PAGE_HOLD_MS, easing = LinearEasing), targetAlpha = 0.99f)
             else -> drillOut(forward = true)
         }
     }
@@ -129,6 +138,7 @@ object ScreenMotion {
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when {
             initialState.isTool() -> underIn
+            initialState.isPage() -> fadeIn(tween(PAGE_CLOSE_HOLD_MS, easing = LinearEasing), initialAlpha = 0.99f)
             else -> drillIn(forward = false)
         }
     }
@@ -136,6 +146,7 @@ object ScreenMotion {
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when {
             initialState.isTool() -> sinkOut
+            initialState.isPage() -> fadeOut(tween(PAGE_CLOSE_HOLD_MS, easing = LinearEasing), targetAlpha = 0.99f)
             else -> drillOut(forward = false)
         }
     }
@@ -264,6 +275,29 @@ object RowOrigin {
     private val at = HashMap<String, Float>()
     private val opened = HashMap<String, Float>()
 
+    /**
+     * Whether the screen change under way opened something (true) or closed it (false). Set by the
+     * NavHost's destination listener (AppNav) before either screen is composed for the move.
+     */
+    private val shown = HashSet<String>()
+    // Snapshot state, so a screen recomposes the moment a back gesture is committed.
+    private var stack by androidx.compose.runtime.mutableStateOf(listOf<String>())
+
+    /** True the first time an entry is drawn, false after. */
+    fun firstShow(entryId: String): Boolean = shown.add(entryId)
+
+    /** Whether an entry is still on the back stack: covered by another screen, not closed. */
+    fun inStack(entryId: String): Boolean = entryId in stack
+
+    /** Told by the NavHost's destination listener (AppNav) which entry is now on top. */
+    fun arrived(entryId: String) {
+        val i = stack.indexOf(entryId)
+        stack = if (i >= 0) stack.subList(0, i + 1).toList() else stack + entryId
+    }
+
+    /** Whether this entry is the one on top: being left without having been closed is a back gesture. */
+    fun onTop(entryId: String): Boolean = stack.lastOrNull() == entryId
+
     fun note(key: String, fraction: Float) { at[key] = fraction.coerceIn(0f, 1f) }
 
     /** Called as a page opens: where its row was, remembered for the way back. */
@@ -287,49 +321,134 @@ object RowOrigin {
 fun Modifier.pageReveal(
     transition: androidx.compose.animation.core.Transition<androidx.compose.animation.EnterExitState>,
     originY: Float,
+    entryId: String,
 ): Modifier {
-    // Opening runs on its own clock, started once the page has drawn: a page's first composition
-    // can take a quarter of a second, and an animation tied to the screen change was 88% over by
-    // the time its first frame showed — the page appeared to pop in.
-    val opening = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        androidx.compose.runtime.withFrameNanos { }
-        androidx.compose.runtime.withFrameNanos { }
-        opening.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 300f))
+    // Both directions run on their own clock, started once a frame has been drawn. Drawing the
+    // other screen — the page on the way in, the Week on the way out — can take a quarter of a
+    // second, and an animation tied to the screen change had nearly finished before its first
+    // frame showed: the page popped in and cut out. ScreenMotion holds both screens on screen
+    // long enough for these to play (PAGE_HOLD_MS).
+    // Only a page being opened opens, and only a page being closed folds. A list page that a task
+    // opens over, or that a closed task returns to, never went anywhere: it used to fold away and
+    // open again too, so going into a task from a list played the card twice.
+    val root = androidx.compose.runtime.remember(transition) {
+        generateSequence<androidx.compose.animation.core.Transition<*>>(transition) { it.parentTransition }.last()
     }
-    // Closing runs on the screen change, so the back swipe can scrub it and a let-go reverses it.
-    // The page is kept on screen for it by ScreenMotion's exit for pages.
-    val closing by transition.animateFloat(
+    // A back swipe composes the screen it reveals before the move is decided: that is not an opening.
+    // An entry opens the first time it is ever drawn and never again: a list a task closes back
+    // onto, or one a back swipe reveals, was drawn before.
+    val openedNow = androidx.compose.runtime.remember { RowOrigin.firstShow(entryId) }
+    val opening = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (openedNow) 0f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!openedNow) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        opening.animateTo(1f, tween(PAGE_OPEN_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    // A back swipe scrubs the screen change by hand. Then the fold follows the finger — the screen
+    // beneath was drawn when the swipe began, so there is no long frame to lose — and a let-go
+    // reverses it or finishes it from wherever it was. A swipe that began is remembered until the
+    // page is gone, so its last stretch is not handed to the other clock mid-move.
+    val scrubbed = androidx.compose.runtime.remember { BooleanArray(1) }
+    if (root.isSeeking) scrubbed[0] = true
+    // Covered by a page opening over it, as opposed to being closed or swiped away by hand.
+    val goingOut = transition.targetState == androidx.compose.animation.EnterExitState.PostExit
+    // Covered: something newer was opened over it. Previewing: a back gesture is under way and has
+    // not been committed — the page is still on top, and the fold follows the system's back progress.
+    val covered = goingOut && RowOrigin.inStack(entryId) && !RowOrigin.onTop(entryId)
+    val previewing = goingOut && RowOrigin.onTop(entryId)
+    val wasPreview = androidx.compose.runtime.remember { BooleanArray(1) }
+    if (previewing || root.isSeeking) wasPreview[0] = true
+    // Set once the fold's own clock has taken over from the gesture; until then the gesture's value
+    // is drawn, so the frame between a commit and that hand-over doesn't flash the page back open.
+    val handedOver = androidx.compose.runtime.remember { BooleanArray(1) }
+    val byHand by transition.animateFloat(
         transitionSpec = { tween(PAGE_FOLD_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing) },
         label = "page fold",
     ) { if (it == androidx.compose.animation.EnterExitState.PostExit) 0f else 1f }
-    return this.graphicsLayer {
-        val p = minOf(opening.value, closing)
-        if (p >= 0.999f) return@graphicsLayer
-        val h = size.height
-        val w = size.width
-        val half = 36.dp.toPx()
-        val cy = originY * h
-        val top = androidx.compose.ui.util.lerp(cy - half, 0f, p).coerceAtLeast(0f)
-        val bottom = androidx.compose.ui.util.lerp(cy + half, h, p).coerceAtMost(h)
-        val inset = androidx.compose.ui.util.lerp(12.dp.toPx(), 0f, p)
-        val radius = androidx.compose.ui.util.lerp(18.dp.toPx(), 0f, p)
-        shape = object : androidx.compose.ui.graphics.Shape {
-            override fun createOutline(
-                size: androidx.compose.ui.geometry.Size,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                density: androidx.compose.ui.unit.Density,
-            ) = androidx.compose.ui.graphics.Outline.Rounded(
-                androidx.compose.ui.geometry.RoundRect(
-                    inset, top, w - inset, bottom,
-                    androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                ),
-            )
-        }
-        clip = true
-        alpha = ((p - 0.12f) / 0.4f).coerceIn(0f, 1f)
+    val fold = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    // Leaving because it was closed (a pop), not because something opened over it.
+    val leaving = goingOut && !RowOrigin.inStack(entryId)
+    // The finger drives the fold only while it is down. Once it lets go the fold finishes on its own
+    // clock from wherever the finger left it — the screen change itself ends in a few frames after
+    // a swipe, which cut the card off half-closed.
+    val byFinger = previewing || root.isSeeking
+    androidx.compose.runtime.LaunchedEffect(leaving, byFinger) {
+        if (byFinger) return@LaunchedEffect
+        if (leaving) {
+            val from = if (wasPreview[0]) minOf(byHand, fold.value) else fold.value
+            fold.snapTo(from)
+            handedOver[0] = true
+            if (!wasPreview[0]) androidx.compose.runtime.withFrameNanos { }
+            fold.animateTo(0f, tween((PAGE_OWN_FOLD_MS * from).toInt().coerceAtLeast(120), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        } else if (wasPreview[0]) {
+            // Cancelled: open back up from where the finger left it.
+            fold.snapTo(byHand)
+            wasPreview[0] = false
+            handedOver[0] = false
+            fold.animateTo(1f, tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        } else fold.snapTo(1f)
     }
+    val progress = {
+        if (covered) 1f
+        else minOf(opening.value, if (byFinger || (wasPreview[0] && !handedOver[0])) byHand else fold.value)
+    }
+    val y = ie.shoonya.yantra.ui.theme.Yantra.colors
+    return this
+        .graphicsLayer {
+            val p = progress()
+            if (p >= 0.999f) return@graphicsLayer
+            val h = size.height
+            val w = size.width
+            val half = 36.dp.toPx()
+            val cy = originY * h
+            val top = androidx.compose.ui.util.lerp(cy - half, 0f, p).coerceAtLeast(0f)
+            val bottom = androidx.compose.ui.util.lerp(cy + half, h, p).coerceAtMost(h)
+            val inset = androidx.compose.ui.util.lerp(12.dp.toPx(), 0f, p)
+            val radius = androidx.compose.ui.util.lerp(18.dp.toPx(), 0f, p)
+            shape = object : androidx.compose.ui.graphics.Shape {
+                override fun createOutline(
+                    size: androidx.compose.ui.geometry.Size,
+                    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                    density: androidx.compose.ui.unit.Density,
+                ) = androidx.compose.ui.graphics.Outline.Rounded(
+                    androidx.compose.ui.geometry.RoundRect(
+                        inset, top, w - inset, bottom,
+                        androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                    ),
+                )
+            }
+            clip = true
+        }
+        // The card itself is solid the whole way, a raised surface that becomes the page: it is
+        // what you watch open out of the row and fold back into it.
+        .drawBehind {
+            val p = progress()
+            // …and fades in the last stretch either way, so it never sits over the row it came from.
+            if (p < 0.999f) drawRect(androidx.compose.ui.graphics.lerp(y.cardBg, y.page, p), alpha = (p / 0.18f).coerceIn(0f, 1f))
+        }
+        // Only the page's words fade: in once the card is well open, out before it closes.
+        .graphicsLayer { alpha = ((progress() - 0.3f) / 0.45f).coerceIn(0f, 1f) }
 }
 
+/** How long a page takes to open out of its row. */
+const val PAGE_OPEN_MS = 480
+
+/**
+ * How long either screen is kept while a page opens or folds — longer than the animation itself,
+ * because its clock starts only after the first drawn frame (see pageReveal).
+ */
+const val PAGE_HOLD_MS = 700
+
+/** The same on the way back: only as long as the fold, so the screen beneath answers taps at once. */
+const val PAGE_CLOSE_HOLD_MS = 700
+
+/**
+ * The fold's own length, from fully open. The screen change is held PAGE_CLOSE_HOLD_MS from when a
+ * back gesture begins; the finger's fold (PAGE_FOLD_MS) is over by about half of that, and whatever
+ * is left of the card when the gesture is committed folds in this, well inside what remains.
+ */
+const val PAGE_OWN_FOLD_MS = 320
+
 /** How long a page takes to fold back into its row. */
-const val PAGE_FOLD_MS = 320
+const val PAGE_FOLD_MS = 380
