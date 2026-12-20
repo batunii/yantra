@@ -108,49 +108,12 @@ object ScreenMotion {
     private val underIn: EnterTransition =
         fadeIn(fadeUp) + scaleIn(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f)
 
-    // ---- Grow: a page out of its row ----------------------------------------------------------
-
-    private fun NavBackStackEntry.pageId(): String? {
-        val route = destination.route ?: return null
-        if (!route.startsWith("node/") && !route.startsWith("smart/")) return null
-        return arguments?.getString("nodeId")
-    }
-
-    /** The card a page opens from: the row's band, a little in from the screen's sides. */
-    private const val BAND_DP = 72
-    private const val INSET = 0.94f
-
-    private val open = spring<IntSize>(dampingRatio = 0.86f, stiffness = 380f, visibilityThreshold = IntSize(1, 1))
-
-    /** Where the row sat, as an alignment: the band opens from there and closes back into it. */
-    private fun at(fraction: Float) = BiasAlignment(0f, (fraction * 2f - 1f).coerceIn(-1f, 1f))
-
-    private fun band(full: IntSize) = IntSize((full.width * INSET).toInt(), (BAND_DP * density).toInt().coerceAtMost(full.height))
-
-    /** The display density, for [BAND_DP]; the transitions are built outside composition. */
-    private val density get() = android.content.res.Resources.getSystem().displayMetrics.density
-
-    /**
-     * A page opening out of its row: the page is shown through a rectangle that starts as the row's
-     * band and opens to the whole screen, so the row seems to open up into its page. Built from the
-     * stock expandIn/shrinkOut so the predictive back swipe can scrub it like any screen move, and so
-     * nothing is drawn in an overlay that a cancelled swipe could leave behind (see [RowOrigin]).
-     */
-    private fun growIn(id: String): EnterTransition =
-        expandIn(open, expandFrom = at(RowOrigin.opening(id)), clip = true) { band(it) } +
-            fadeIn(tween(160, delayMillis = 60, easing = LinearEasing))
-
-    private fun shrinkOut(id: String): ExitTransition =
-        shrinkOut(open, shrinkTowards = at(RowOrigin.closing(id)), clip = true) { band(it) } +
-            fadeOut(tween(140, delayMillis = 120, easing = LinearEasing))
-
     // ---- The four NavHost hooks -------------------------------------------------------------
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when {
             initialState.isSplash() -> fadeIn(tween(IN_MS, easing = LinearEasing))
             targetState.isTool() -> riseIn
-            targetState.pageId() != null -> EnterTransition.None
             else -> drillIn(forward = true)
         }
     }
@@ -159,7 +122,6 @@ object ScreenMotion {
         when {
             initialState.isSplash() -> fadeOut(fadeAway)
             targetState.isTool() -> underOut
-            targetState.pageId() != null -> ExitTransition.KeepUntilTransitionsFinished
             else -> drillOut(forward = true)
         }
     }
@@ -167,17 +129,13 @@ object ScreenMotion {
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when {
             initialState.isTool() -> underIn
-            initialState.pageId() != null -> EnterTransition.None
             else -> drillIn(forward = false)
         }
     }
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        val page = initialState.pageId()
         when {
             initialState.isTool() -> sinkOut
-            // Not a visible fade: it only keeps the page on screen while it folds (pageReveal).
-            page != null -> fadeOut(tween(PAGE_FOLD_MS, easing = LinearEasing), targetAlpha = 0.99f)
             else -> drillOut(forward = false)
         }
     }
