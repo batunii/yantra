@@ -256,6 +256,7 @@ dependencies {
     // services, so the app needs no CAMERA permission and ships no ML model: a few hundred KB,
     // against megabytes for CameraX plus bundled ML Kit barcode.
     implementation(libs.play.services.code.scanner)
+    implementation(libs.play.services.base)
 
     testImplementation(libs.junit)
     // A real SQLite on the JVM, for one reason: a smart list's rule is compiled to SQL, and whether

@@ -57,6 +57,7 @@ are part of the system from here on:
 
 One function decides which is which for every surface: `rowMetaParts` (`ui/format/RowMeta.kt`).
 Widgets and notifications call it too.
+The laptop web app follows the same rule: `web/src/format/rowMeta.ts` is a port with the same test cases, drawn by `web/src/ui/TaskRow.tsx`.
 
 ## Part 1 — Foundations
 

@@ -287,3 +287,41 @@ describe('rendering is deterministic', () => {
     expect(out).toContain('1. c')
   })
 })
+
+describe('tokens Android added since the first port', () => {
+  it('reads by:, on: and ext: out of the title', () => {
+    const t = one('- [~] look into it ^a1 ext:abc@2026-09-01T10:00 !high on:sai on:batunii by:me%20too')
+    expect(t.title).toBe('look into it')
+    expect(t.id).toBe('a1')
+    expect(t.external).toBe('abc@2026-09-01T10:00')
+    expect(t.startedBy).toEqual(['sai', 'batunii'])
+    expect(t.author).toBe('me too')
+  })
+
+  it('stops the scan at the id, as PageCodec.kt does', () => {
+    const t = one('- [ ] Buy milk #later ^a1')
+    expect(t.title).toBe('Buy milk #later')
+    expect(t.labels).toEqual([])
+  })
+
+  it('takes by: and on: stranded in front of the id back out of the title', () => {
+    const t = one('- [ ] water the plants by:batunii ^a1')
+    expect(t.title).toBe('water the plants')
+    expect(t.author).toBe('batunii')
+  })
+
+  it('reads a timed due with a length and several reminders', () => {
+    const due = one('- [ ] x ^i due:2026-08-26T09:00:00Z/PT1H30M+r30,15').due
+    expect(due).toEqual({ value: { kind: 'at', instant: '2026-08-26T09:00:00Z' }, duration: 'PT1H30M', reminderMin: 30, moreReminders: [15] })
+  })
+
+  it('refuses a length on an all-day due', () => {
+    expect(one('- [ ] x ^i due:2026-08-26/PT1H').due).toBeUndefined()
+  })
+
+  it('renders every token in the Kotlin order', () => {
+    const line = '- [~] x ^i due:2026-08-26T09:00:00Z/PT1H+r30,15 ext:u1 !high #a @sai on:sai by:me'
+    const t = one(line)
+    expect(encodeBlock({ ...t, raw: undefined })).toBe(line)
+  })
+})

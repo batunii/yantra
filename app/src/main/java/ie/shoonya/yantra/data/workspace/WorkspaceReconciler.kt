@@ -292,9 +292,10 @@ object WorkspaceReconciler {
             createdAt = started, updatedAt = f[3].toLongOrNull() ?: started,
         )
     }
-        // A session is appended once when it starts and again when it ends, so the last line for an
-        // id is the current one. Keeping both would leave every finished session looking open.
-        .associateBy { it.id }.values.toList()
+        // A session is appended once when it starts and again when it ends, so the closing line for
+        // an id is the current one — and with two closing lines (stopped on two devices), the
+        // earliest. Keeping both would leave every finished session looking open. See [FocusLog].
+        .let { FocusLog.collapse(it, { s -> s.id }, { s -> s.endedAt }) }
 
     /** The inverse of [readSessions]; the writer appends whatever this returns. */
     fun sessionLine(s: FocusSessionEntity): String = listOf(

@@ -1,0 +1,24 @@
+/*
+ * A sketch on a page. Graphite (#23211C) and chalk (#F1EEE7) are the theme's own ink and swap with
+ * the paper, as `InkTheme.displayColor` does on the phone; every other colour is drawn as stored.
+ * Chalk first, for a browser without light-dark(): dark is the default paper.
+ */
+.ink-view {
+  --ink-theme: #F1EEE7;
+  --ink-theme: light-dark(#23211C, #F1EEE7);
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+  overflow: visible;
+}
+
+.ink-fold {
+  stroke: var(--line);
+  stroke-width: 1px;
+  stroke-dasharray: 4 6;
+}
+
+.ink-loading {
+  min-height: 48px;
+}

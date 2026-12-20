@@ -698,6 +698,10 @@ interface FocusDao {
     @Query("SELECT * FROM focus_session WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1")
     suspend fun openSession(): FocusSessionEntity?
 
+    /** Every session nobody has closed yet, anyone's — what the cross-device lock reads. */
+    @Query("SELECT * FROM focus_session WHERE ended_at IS NULL")
+    suspend fun openSessions(): List<FocusSessionEntity>
+
     @Query("SELECT * FROM focus_session ORDER BY started_at DESC LIMIT 1")
     suspend fun lastSession(): FocusSessionEntity?
 

@@ -1,4 +1,5 @@
 import type { PageSource } from './workspace/workspace'
+import { addDays, localDay } from './format/rowMeta'
 
 /**
  * A workspace made of nothing, for looking at the client without a token.
@@ -6,39 +7,77 @@ import type { PageSource } from './workspace/workspace'
  * Deliberately synthetic rather than a copy of anyone's real pages: it is checked into a public
  * repository. The shapes are the ones that matter — an indented subtask, every trailing token, a
  * task whose child page has a body, prose and a heading between list items, a smart list that is
- * computed and therefore empty here.
+ * computed from the rows around it.
+ *
+ * Dates are written relative to the day the demo is opened, so it always shows each kind a row can
+ * say: overdue, due today (and at a time today), tomorrow, a later day, a deadline. It is a shared
+ * workspace read as `batunii` (see App.tsx), so "You" and "@sai" both appear.
  */
+
+const today = localDay(new Date())
+const day = (n: number) => addDays(today, n)
+/** A moment today at `h`:00 local, as the instant the file stores. */
+const todayAt = (h: number) => {
+  const d = new Date(); d.setHours(h, 0, 0, 0)
+  return d.toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
 
 const page = (front: string, body = '') => `---\n${front}\n---\n${body}`
 
 const files: Record<string, string> = {
   '.yantra/manifest.json': '{"name":"Demo","createdAt":1787674492642}',
+  // Chosen colours for two tags; the rest wear the palette's seed for their name, as on the phone.
+  '.yantra/meta/labels.json': JSON.stringify([
+    { id: ':label:reading', name: 'reading', color: 0xFF8075BA },
+    { id: ':label:release', name: 'release', color: 0xFF00948E },
+  ]),
 
   'pages/inbox.md': page(
     'id: inbox\ntype: list\ntitle: Inbox\nsystem_key: inbox\nmodified_at: 2026-09-06T09:00:00Z',
     [
-      '- [ ] Read the format notes ^p-format due:2026-09-08 #reading',
-      '- [ ] Overdue since March ^p-old due:2026-03-01 !high',
-      '- [~] Draft the release checklist ^p-release !high @batunii',
+      `- [ ] Read the format notes ^p-format due:${day(9)} #reading`,
+      `- [ ] Renew the domain before it lapses ^p-old due:${day(-3)} !high @batunii`,
+      `- [~] Draft the release checklist ^p-release due:${day(0)} !high @batunii #release`,
+      `- [ ] Review the pairing copy ^p-copy due:${todayAt(17)} !medium @sai`,
       '- [x] Register the GitHub App ^p-ghapp done:2026-09-05',
       '',
     ].join('\n'),
   ),
 
   'pages/work.md': page(
-    'id: work\ntype: list\ntitle: September Tasks\nmodified_at: 2026-09-06T09:00:00Z',
+    'id: work\ntype: list\ntitle: September Tasks\ncolor: Teal\nmodified_at: 2026-09-06T09:00:00Z',
     [
       '# This week',
       '',
       'Everything below is one file. The order of these lines *is* the list.',
       '',
-      '- [ ] Ship the beta ^p-beta due:2026-09-12 !high #release',
-      '» - [ ] Write the privacy policy ^p-privacy',
+      `- [ ] Ship the beta ^p-beta due:${day(1)} deadline:${day(4)} !high #release #android #ios #web`,
+      `» - [ ] Write the privacy policy ^p-privacy due:${day(-1)} @sai #legal`,
+      `- [ ] Send the testers a note about what changed since the last build went out to everybody ^p-note due:${day(0)} #release`,
       '» - [x] Regenerate the signing key ^p-key done:2026-09-06',
       '- [ ] Buy #2 pencils ^p-pencils',
       '',
       'That last one keeps its hash: trailing tokens are scanned right to left, so the scan stops',
       'at "pencils" and never reaches it.',
+      '',
+    ].join('\n'),
+  ),
+
+  // The calendar's: appointments, two that clash, a sitting for a task (it draws with the task's
+  // title), a coloured one, an all-day span and a moment. Relative to today, like the rest.
+  'pages/plans.md': page(
+    'id: plans\ntype: list\ntitle: Plans\ncolor: Violet\nmodified_at: 2026-09-06T09:00:00Z',
+    [
+      `@ ${day(0)}T09:30/PT30M Standup ^d-standup rrule:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`,
+      `@ ${day(0)}T11:00/PT1H30M Design review ^d-review loc:Room%204`,
+      `@ ${day(0)}T12:00/PT1H Lunch with Sai ^d-lunch col:teal`,
+      `@ ${day(0)}T14:00/PT1H30M ^d-sit1 for:p-release`,
+      `@ ${day(1)}T10:00/PT2H ^d-sit2 for:p-beta`,
+      `@ ${day(1)}T15:00/PT45M Dentist ^d-dentist`,
+      `@ ${day(2)}/${day(4)} Offsite ^d-offsite`,
+      `@ ${day(-1)} Sai's birthday ^d-bday`,
+      `@ ${day(3)}T08:00 Book the train ^d-train`,
+      `- [ ] Pack for the offsite ^p-pack due:${day(1)}`,
       '',
     ].join('\n'),
   ),
@@ -76,7 +115,7 @@ const files: Record<string, string> = {
   ),
 }
 
-for (const id of ['p-ghapp', 'p-privacy', 'p-key', 'p-pencils', 'p-port', 'p-real', 'p-testing', 'p-old']) {
+for (const id of ['p-ghapp', 'p-privacy', 'p-key', 'p-pencils', 'p-port', 'p-real', 'p-testing', 'p-old', 'p-copy', 'p-note', 'p-pack']) {
   files[`pages/${id}.md`] = page(`id: ${id}\ntype: task\nmodified_at: 2026-09-06T09:00:00Z`)
 }
 

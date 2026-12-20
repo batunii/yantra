@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plain, runs, spans } from './markdown'
+import { isMark, plain, runs, spans } from './markdown'
 
 /** Ported from `MarkdownTest.kt`. Same reason as the codec suite: the two clients must agree. */
 
@@ -131,6 +131,62 @@ describe('spans for drawing', () => {
       ss.map((s) => ('text' in s ? s.text : flat(s.children))).join('')
     for (const line of ['**a *b* c**', '`a *b* c`', 'x **y** z', '***both***', '2 * 3']) {
       expect(flat(spans(line))).toBe(plain(line))
+    }
+  })
+})
+
+/** Ported from `HighlightAndUnderlineTest.kt`. */
+describe('highlight and underline', () => {
+  const kinds = (text: string) => runs(text).map((r) => `${r.kind}:${text.slice(r.innerStart, r.innerEnd)}`)
+
+  it('finds both marks with their words', () => {
+    expect(kinds('now ==look here== please')).toEqual(['highlight:look here'])
+    expect(kinds('not that, <u>this one</u>')).toEqual(['underline:this one'])
+  })
+
+  it('treats unmatched or spaced markers as content', () => {
+    for (const line of ['a == b', 'x == y == z', '==open', '<u>open', 'close</u>', '=====', '== x ==', '<u> x </u>', 'a=b']) {
+      expect(runs(line).filter((r) => isMark(r.kind)), `claimed something in: ${line}`).toEqual([])
+    }
+  })
+
+  it('treats a marker inside code as content', () => {
+    expect(kinds('`a ==b== <u>c</u>`')).toEqual(['code:a ==b== <u>c</u>'])
+    expect(kinds('`x ==` ==y==')).toEqual(['code:x ==', 'highlight:y'])
+  })
+
+  it('nests either way round with emphasis', () => {
+    expect(kinds('==**ship it**==')).toEqual(['highlight:**ship it**', 'bold:ship it'])
+    expect(kinds('**ship ==now==**')).toEqual(['bold:ship ==now==', 'highlight:now'])
+    expect(kinds('==<u>both</u>==')).toEqual(['highlight:<u>both</u>', 'underline:both'])
+  })
+
+  it('takes every mark out in plain and keeps the emphasis rule', () => {
+    expect(plain('==look here==')).toBe('look here')
+    expect(plain('<u>this one</u>')).toBe('this one')
+    expect(plain('==**ship it**==')).toBe('ship it')
+    expect(plain('**ship ==now==**')).toBe('ship now')
+    expect(plain('==<u>both</u>==')).toBe('both')
+    expect(plain('==**a *b* c**==')).toBe('a *b* c')
+    expect(plain('a == b')).toBe('a == b')
+  })
+
+  it('draws marks around and inside emphasis', () => {
+    expect(spans('read ==**this**== now')).toEqual([
+      { text: 'read ' },
+      { kind: 'highlight', children: [{ kind: 'bold', children: [{ text: 'this' }] }] },
+      { text: ' now' },
+    ])
+    expect(spans('**ship <u>now</u>**')).toEqual([
+      { kind: 'bold', children: [{ text: 'ship ' }, { kind: 'underline', children: [{ text: 'now' }] }] },
+    ])
+  })
+
+  it('still draws exactly what plain() says, crossing runs included', () => {
+    const flat = (ss: ReturnType<typeof spans>): string =>
+      ss.map((s) => ('text' in s ? s.text : flat(s.children))).join('')
+    for (const line of ['==a **b== c**', '<u>x ==y</u> z==', '==**a *b* c**==', 'a == b', '`==x==` ==y==']) {
+      expect(flat(spans(line)), line).toBe(plain(line))
     }
   })
 })

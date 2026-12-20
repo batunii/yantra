@@ -15,6 +15,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -26,6 +27,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.shrinkOut
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntOffset
@@ -95,12 +108,49 @@ object ScreenMotion {
     private val underIn: EnterTransition =
         fadeIn(fadeUp) + scaleIn(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.96f)
 
+    // ---- Grow: a page out of its row ----------------------------------------------------------
+
+    private fun NavBackStackEntry.pageId(): String? {
+        val route = destination.route ?: return null
+        if (!route.startsWith("node/") && !route.startsWith("smart/")) return null
+        return arguments?.getString("nodeId")
+    }
+
+    /** The card a page opens from: the row's band, a little in from the screen's sides. */
+    private const val BAND_DP = 72
+    private const val INSET = 0.94f
+
+    private val open = spring<IntSize>(dampingRatio = 0.86f, stiffness = 380f, visibilityThreshold = IntSize(1, 1))
+
+    /** Where the row sat, as an alignment: the band opens from there and closes back into it. */
+    private fun at(fraction: Float) = BiasAlignment(0f, (fraction * 2f - 1f).coerceIn(-1f, 1f))
+
+    private fun band(full: IntSize) = IntSize((full.width * INSET).toInt(), (BAND_DP * density).toInt().coerceAtMost(full.height))
+
+    /** The display density, for [BAND_DP]; the transitions are built outside composition. */
+    private val density get() = android.content.res.Resources.getSystem().displayMetrics.density
+
+    /**
+     * A page opening out of its row: the page is shown through a rectangle that starts as the row's
+     * band and opens to the whole screen, so the row seems to open up into its page. Built from the
+     * stock expandIn/shrinkOut so the predictive back swipe can scrub it like any screen move, and so
+     * nothing is drawn in an overlay that a cancelled swipe could leave behind (see [RowOrigin]).
+     */
+    private fun growIn(id: String): EnterTransition =
+        expandIn(open, expandFrom = at(RowOrigin.opening(id)), clip = true) { band(it) } +
+            fadeIn(tween(160, delayMillis = 60, easing = LinearEasing))
+
+    private fun shrinkOut(id: String): ExitTransition =
+        shrinkOut(open, shrinkTowards = at(RowOrigin.closing(id)), clip = true) { band(it) } +
+            fadeOut(tween(140, delayMillis = 120, easing = LinearEasing))
+
     // ---- The four NavHost hooks -------------------------------------------------------------
 
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when {
             initialState.isSplash() -> fadeIn(tween(IN_MS, easing = LinearEasing))
             targetState.isTool() -> riseIn
+            targetState.pageId() != null -> EnterTransition.None
             else -> drillIn(forward = true)
         }
     }
@@ -109,16 +159,27 @@ object ScreenMotion {
         when {
             initialState.isSplash() -> fadeOut(fadeAway)
             targetState.isTool() -> underOut
+            targetState.pageId() != null -> ExitTransition.KeepUntilTransitionsFinished
             else -> drillOut(forward = true)
         }
     }
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-        if (initialState.isTool()) underIn else drillIn(forward = false)
+        when {
+            initialState.isTool() -> underIn
+            initialState.pageId() != null -> EnterTransition.None
+            else -> drillIn(forward = false)
+        }
     }
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-        if (initialState.isTool()) sinkOut else drillOut(forward = false)
+        val page = initialState.pageId()
+        when {
+            initialState.isTool() -> sinkOut
+            // Not a visible fade: it only keeps the page on screen while it folds (pageReveal).
+            page != null -> fadeOut(tween(PAGE_FOLD_MS, easing = LinearEasing), targetAlpha = 0.99f)
+            else -> drillOut(forward = false)
+        }
     }
 
     // ---- A name carried from a row to its page ----------------------------------------------
@@ -163,18 +224,12 @@ fun Modifier.sharedTitle(key: String, enabled: Boolean = true, text: String? = n
     if (text != null && text.isNotBlank()) {
         androidx.compose.runtime.SideEffect { TitleHints.note(key, text) }
     }
-    if (!enabled || !LocalTitlesTravel.current || !TitleTravel.pageMove) return this
-    val shared = LocalSharedTransitionScope.current ?: return this
-    val scope = LocalNavAnimatedScope.current ?: return this
-    return with(shared) {
-        this@sharedTitle.sharedBounds(
-            sharedContentState = rememberSharedContentState(key),
-            animatedVisibilityScope = scope,
-            enter = ScreenMotion.titleIn,
-            exit = ScreenMotion.titleOut,
-            boundsTransform = ScreenMotion.titleBounds,
-            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, Alignment.TopStart),
-        )
+    // The name no longer flies between screens (see RowOrigin): it only says where it is, so the
+    // page it opens can grow out of that spot and shrink back into it.
+    if (!enabled || !LocalTitlesTravel.current) return this
+    return this.onGloballyPositioned { c ->
+        val root = c.findRootCoordinates().size.height
+        if (root > 0) RowOrigin.note(key, c.boundsInWindow().center.y / root)
     }
 }
 
@@ -231,3 +286,92 @@ object TitleHints {
     @Synchronized
     fun of(key: String): String? = seen[key]
 }
+
+
+/**
+ * Where on the screen each row last stood, so a page can open out of its row and close back into it.
+ *
+ * This replaced a title that flew from the row to the page in the shared-element overlay. That
+ * flight could not survive the predictive back swipe: a swipe let go of halfway, or a fast one,
+ * left the name stranded over the page or jumping across the Week, on navigation 2.8 and 2.9 alike.
+ * Growing the page from the row's height keeps the sense of where it came from, and every frame of
+ * it belongs to the page itself — so a swipe can scrub it, cancel it or finish it like any other
+ * screen move, and nothing is ever left behind.
+ *
+ * Fractions of the window's height, 0 at the top. [opened] keeps the origin a page was opened from,
+ * captured as it opens: by the time it closes, its own large title has reported a position under
+ * the same key, and the row it came from is no longer laid out.
+ */
+object RowOrigin {
+    private val at = HashMap<String, Float>()
+    private val opened = HashMap<String, Float>()
+
+    fun note(key: String, fraction: Float) { at[key] = fraction.coerceIn(0f, 1f) }
+
+    /** Called as a page opens: where its row was, remembered for the way back. */
+    fun opening(nodeId: String): Float = (at[titleKey(nodeId)] ?: 0.5f).also { opened[nodeId] = it }
+
+    /** Where a page that is closing should shrink back to. */
+    fun closing(nodeId: String): Float = opened[nodeId] ?: at[titleKey(nodeId)] ?: 0.5f
+}
+
+
+/**
+ * A page opening out of the row it was tapped on, and closing back into it.
+ *
+ * The screen beneath stays exactly where it is. The page is drawn clipped to a card that starts as
+ * a band at the row's height, inset from the sides with round corners, and opens to the whole
+ * screen as the corners square off; going back folds it into that band again. Every frame belongs
+ * to the page itself — nothing is drawn in an overlay — so the predictive back swipe can scrub it,
+ * let go of it or finish it, and there is nothing to strand.
+ */
+@Composable
+fun Modifier.pageReveal(
+    transition: androidx.compose.animation.core.Transition<androidx.compose.animation.EnterExitState>,
+    originY: Float,
+): Modifier {
+    // Opening runs on its own clock, started once the page has drawn: a page's first composition
+    // can take a quarter of a second, and an animation tied to the screen change was 88% over by
+    // the time its first frame showed — the page appeared to pop in.
+    val opening = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        opening.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 300f))
+    }
+    // Closing runs on the screen change, so the back swipe can scrub it and a let-go reverses it.
+    // The page is kept on screen for it by ScreenMotion's exit for pages.
+    val closing by transition.animateFloat(
+        transitionSpec = { tween(PAGE_FOLD_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing) },
+        label = "page fold",
+    ) { if (it == androidx.compose.animation.EnterExitState.PostExit) 0f else 1f }
+    return this.graphicsLayer {
+        val p = minOf(opening.value, closing)
+        if (p >= 0.999f) return@graphicsLayer
+        val h = size.height
+        val w = size.width
+        val half = 36.dp.toPx()
+        val cy = originY * h
+        val top = androidx.compose.ui.util.lerp(cy - half, 0f, p).coerceAtLeast(0f)
+        val bottom = androidx.compose.ui.util.lerp(cy + half, h, p).coerceAtMost(h)
+        val inset = androidx.compose.ui.util.lerp(12.dp.toPx(), 0f, p)
+        val radius = androidx.compose.ui.util.lerp(18.dp.toPx(), 0f, p)
+        shape = object : androidx.compose.ui.graphics.Shape {
+            override fun createOutline(
+                size: androidx.compose.ui.geometry.Size,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                density: androidx.compose.ui.unit.Density,
+            ) = androidx.compose.ui.graphics.Outline.Rounded(
+                androidx.compose.ui.geometry.RoundRect(
+                    inset, top, w - inset, bottom,
+                    androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                ),
+            )
+        }
+        clip = true
+        alpha = ((p - 0.12f) / 0.4f).coerceIn(0f, 1f)
+    }
+}
+
+/** How long a page takes to fold back into its row. */
+const val PAGE_FOLD_MS = 320

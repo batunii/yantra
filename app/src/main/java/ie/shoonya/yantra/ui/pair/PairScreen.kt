@@ -98,6 +98,18 @@ fun PairScreen(nav: NavHostController) {
     var stage by remember { mutableStateOf<Stage>(Stage.Intro) }
     var scanning by remember { mutableStateOf(false) }
     val debuggable = (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    // Every step, into the diagnostics file (Trace): stage names, counts, hosts and reasons only —
+    // never the GitHub code, a workspace's name or anything sealed for the laptop.
+    androidx.compose.runtime.LaunchedEffect(stage) {
+        val s = stage
+        ie.shoonya.yantra.Trace.log(
+            "pair",
+            when (s) {
+                is Stage.Failed -> "stage Failed: ${s.reason}"
+                else -> "stage ${s::class.simpleName}"
+            },
+        )
+    }
 
     fun copy(code: String) {
         ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("code", code))
@@ -120,32 +132,86 @@ fun PairScreen(nav: NavHostController) {
                 )
             },
             settings = PairSettings(theme = theme.mode.name, accent = theme.accent.name),
-        )
+        ).also {
+            ie.shoonya.yantra.Trace.log(
+                "pair",
+                "bundle: ${it.workspaces.size} of ${container.workspaces.all.size} workspaces, " +
+                    "signed in ${it.login != null}, method ${it.method}",
+            )
+        }
     }
 
-    fun scan() {
-        scanning = true
+    fun startScan() {
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         GmsBarcodeScanning.getClient(ctx, options).startScan()
             .addOnSuccessListener { code ->
                 scanning = false
                 when (val parsed = PairPayload.parse(code.rawValue.orEmpty(), allowLocalHttp = debuggable)) {
-                    is ParsedInvite.Bad -> stage = Stage.Failed(parsed.reason)
+                    is ParsedInvite.Bad -> {
+                        ie.shoonya.yantra.Trace.warn("pair", "scanned code refused (${code.rawValue.orEmpty().length} chars): ${parsed.reason}")
+                        stage = Stage.Failed(parsed.reason)
+                    }
                     is ParsedInvite.Ok -> scope.launch {
                         val invite = parsed.invite
+                        ie.shoonya.yantra.Trace.log("pair", "scanned: relay ${java.net.URI(invite.relay).host}")
                         stage = runCatching {
                             Stage.Confirm(invite, PairCrypto.confirmationCode(invite.laptopKey), bundleFor(invite))
                         }.getOrElse { Stage.Failed("Could not read this phone's workspaces: ${it.message}") }
                     }
                 }
             }
-            .addOnCanceledListener { scanning = false }
+            .addOnCanceledListener { scanning = false; ie.shoonya.yantra.Trace.log("pair", "scan cancelled") }
             .addOnFailureListener {
+                val code = (it as? com.google.mlkit.common.MlKitException)?.errorCode
+                ie.shoonya.yantra.Trace.warn("pair", "scanner failed (code $code): ${it.javaClass.simpleName}: ${it.message?.take(120)}")
                 scanning = false
                 stage = Stage.Failed(
-                    "The code scanner is not available on this phone. It comes with Google Play " +
-                        "services; update them from the Play Store and try again.",
+                    "The code scanner didn't open (${it.message ?: "no reason given"}). Check you're " +
+                        "online and try again; it comes with Google Play services.",
                 )
+            }
+    }
+
+    /**
+     * The scanner is a Play services module, fetched on first use. The manifest asks for it at
+     * install, but only an install from the Play Store honours that: on a sideloaded build the
+     * first scan failed with "Failed to scan code" and the app blamed Play services. So: is it
+     * there? If not, fetch it, then scan.
+     */
+    fun scan() {
+        scanning = true
+        val scanner = GmsBarcodeScanning.getClient(ctx)
+        val modules = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(ctx)
+        modules.areModulesAvailable(scanner)
+            .addOnSuccessListener { available ->
+                if (available.areModulesAvailable()) {
+                    ie.shoonya.yantra.Trace.log("pair", "scanner ready")
+                    startScan()
+                } else {
+                    ie.shoonya.yantra.Trace.log("pair", "scanner missing; fetching it")
+                    val request = com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
+                        .addApi(scanner)
+                        .build()
+                    modules.installModules(request)
+                        .addOnSuccessListener { r ->
+                            ie.shoonya.yantra.Trace.log("pair", "scanner fetch: already=${r.areModulesAlreadyInstalled()}")
+                            // A fresh module can need a moment before it opens; the listener above
+                            // reports any failure honestly if it still isn't ready.
+                            startScan()
+                        }
+                        .addOnFailureListener { e ->
+                            ie.shoonya.yantra.Trace.warn("pair", "scanner fetch failed: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
+                            scanning = false
+                            stage = Stage.Failed(
+                                "Couldn't download the code scanner from Google Play services " +
+                                    "(${e.message ?: "no reason given"}). Check you're online and try again.",
+                            )
+                        }
+                }
+            }
+            .addOnFailureListener { e ->
+                ie.shoonya.yantra.Trace.warn("pair", "scanner check failed: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
+                startScan()
             }
     }
 
@@ -157,6 +223,7 @@ fun PairScreen(nav: NavHostController) {
                     PairRelay.post(s.invite, PairCrypto.seal(s.invite.laptopKey, s.invite.sessionId, s.bundle.encode()))
                 }.getOrElse { PairPost.Failed("Could not seal the workspaces for that laptop: ${it.message}") }
             }
+            ie.shoonya.yantra.Trace.log("pair", "post to relay: ${if (result is PairPost.Failed) "failed: " + result.reason else "sent"}")
             stage = when (result) {
                 PairPost.Sent -> Stage.Approve(s.invite, copied = false)
                 is PairPost.Failed -> Stage.Failed(result.reason)
@@ -264,6 +331,7 @@ fun PairScreen(nav: NavHostController) {
                         onClick = {
                             copy(s.invite.userCode)
                             stage = s.copy(copied = true)
+                            ie.shoonya.yantra.Trace.log("pair", "code copied, opening github.com/login/device")
                             uri.openUri("https://github.com/login/device")
                         },
                     )

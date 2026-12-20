@@ -1,0 +1,190 @@
+/* Scheduling: the property pills, their editors, and the tinted capture field.
+   Values from docs/design-system.md — pill = key capsule 10/5 caption W600; SelectChip small 9/5;
+   floating surfaces on cardBg (--surface) with no border, found by their fill. */
+
+/* ---- the pill: round = tap to change ---- */
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 2px; align-items: center; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: var(--radius-key);
+  font-size: 11px; font-weight: 600; line-height: 1.45; white-space: nowrap;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-secondary);
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+.pill .mark { flex: none; color: var(--text-dim); }
+.pill:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
+.pill:active { transform: scale(0.97); }
+.pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pill.ghost { background: var(--surface-2); color: var(--text-muted); }
+.pill.ghost:hover { color: var(--text-secondary); }
+.pill.tone-today { background: var(--accent-fill); color: var(--accent); }
+.pill.tone-late, .pill.tone-high {
+  background: light-dark(color-mix(in srgb, var(--danger) 13%, transparent), color-mix(in srgb, var(--danger) 16%, transparent));
+  color: var(--danger);
+}
+.pill.tone-warn, .pill.tone-medium {
+  background: light-dark(color-mix(in srgb, var(--warning) 13%, transparent), color-mix(in srgb, var(--warning) 16%, transparent));
+  color: var(--warning);
+}
+.pill.tone-today .mark, .pill.tone-late .mark, .pill.tone-high .mark,
+.pill.tone-warn .mark, .pill.tone-medium .mark { color: inherit; }
+.pills-who { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-dim); }
+
+/* ---- the floating surface ---- */
+.sched-pop {
+  position: fixed; z-index: 50;
+  background: var(--surface); color: var(--text);
+  border-radius: 18px; padding: 14px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.12);
+  animation: sched-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  transform-origin: top left;
+}
+@keyframes sched-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .sched-pop { animation: none; } }
+
+.sched-editor { width: 316px; display: flex; flex-direction: column; gap: 8px; }
+.sched-editor.wide { width: 612px; }
+.sched-cols { display: grid; grid-template-columns: 300px 1fr; gap: 18px; }
+.sched-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sched-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; }
+.sched-foot .sched-summary { flex: 1; margin: 0 6px; }
+.sched-foot .sched-actions { margin-top: 0; }
+.sched-pop { max-height: calc(100vh - 24px); overflow-y: auto; }
+.sched-title { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; margin: 2px 2px 2px; }
+
+/* Typing a date */
+.sched-type {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface-2); border-radius: var(--radius-key); padding: 0 12px;
+}
+.sched-type input {
+  flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text);
+  padding: 9px 0; font-size: 13.5px;
+}
+.sched-type input::placeholder { color: var(--text-muted); }
+.sched-type:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+.sched-read { font-size: 11px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.sched-read.none { color: var(--text-muted); }
+
+/* SelectChip, small */
+.sched-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sched-chips.tight { margin: -2px 0 4px 30px; }
+.sched-choice {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: var(--radius-key);
+  font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-secondary);
+}
+.sched-choice:hover { color: var(--text); }
+.sched-choice.on { background: var(--accent-fill); color: var(--accent); }
+.sched-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The month */
+.sched-month { margin-top: 2px; }
+.sched-month-head { display: flex; align-items: center; gap: 2px; margin: 0 0 4px 4px; }
+.sched-month-name { flex: 1; font-size: 15.5px; font-weight: 700; letter-spacing: -0.1px; }
+.sched-key {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--text-secondary);
+}
+.sched-key:hover { background: var(--surface-2); }
+.sched-week-letters { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 2px; }
+.sched-week-letters span { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.sched-days { display: grid; grid-template-columns: repeat(7, 1fr); outline: none; border-radius: 10px; }
+.sched-days:focus-visible { box-shadow: 0 0 0 2px var(--accent-border); }
+.sched-day { height: 38px; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--text); }
+.sched-day span {
+  min-width: 32px; height: 30px; border-radius: 15px; display: grid; place-items: center;
+  transition: background-color 120ms ease, transform 160ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.sched-day:hover span { background: var(--surface-2); }
+.sched-day.faded { color: var(--text-muted); font-weight: 500; }
+.sched-day.chosen span { background: color-mix(in srgb, var(--text) 12%, transparent); transform: scale(1.08); }
+.sched-day.today span { background: var(--accent); color: var(--on-accent); }
+.sched-day.today.chosen span { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+
+/* A line: a mark, a name, its value on the right */
+.sched-line { display: flex; align-items: center; gap: 2px; }
+.sched-line-main {
+  flex: 1; display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 10px;
+  text-align: left; color: var(--text);
+}
+.sched-line-main:not(:disabled):hover { background: var(--surface-2); }
+.sched-line-main:disabled { cursor: default; color: var(--text); }
+.sched-line-main .mark { color: var(--text-secondary); width: 14px; height: 14px; }
+.sched-line-title { flex: 1; font-size: 13.5px; font-weight: 600; }
+.sched-line-meta { font-size: 12.5px; color: var(--text-dim); }
+.sched-x { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text-dim); }
+.sched-x:hover { background: var(--surface-2); color: var(--text); }
+
+/* A time: typed, or picked from the half hours */
+.sched-time { display: flex; gap: 8px; margin: -2px 0 4px 30px; }
+.sched-time-field {
+  width: 96px; align-self: flex-start; text-align: center;
+  background: var(--surface-2); border: none; border-radius: 12px; color: var(--text);
+  font-size: 17px; font-weight: 700; letter-spacing: -0.3px; padding: 9px 4px; outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.sched-time-field:focus { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+.sched-slots {
+  flex: 1; height: 148px; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px;
+  align-content: start; scrollbar-width: thin; position: relative;
+}
+.sched-slot {
+  padding: 6px 0; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.sched-slot:hover { background: var(--surface-2); }
+.sched-slot.on { background: var(--accent-fill); color: var(--accent); }
+
+.sched-summary { margin: 2px 6px 0; font-size: 12px; color: var(--text-dim); }
+
+.sched-actions { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.sched-gap { flex: 1; }
+.sched-word { padding: 9px 12px; border-radius: var(--radius-key); font-size: 13.5px; font-weight: 600; color: var(--text-secondary); }
+.sched-word:hover { background: var(--surface-2); color: var(--text); }
+.sched-set {
+  padding: 9px 18px; border-radius: var(--radius-key); font-size: 13.5px; font-weight: 700;
+  background: var(--accent); color: var(--on-accent);
+}
+.sched-set:disabled { opacity: 0.4; cursor: default; }
+
+/* Menus */
+.sched-menu { min-width: 236px; display: flex; flex-direction: column; margin: -6px; }
+.sched-menu-head {
+  margin: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--text-muted); display: flex; align-items: center; gap: 8px;
+}
+.sched-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+  font-size: 13.5px; text-align: left; color: var(--text);
+}
+.sched-item:hover, .sched-item:focus-visible { background: var(--surface-2); outline: none; }
+.sched-item .mark { color: var(--text-dim); }
+.sched-item > span:nth-child(2) { flex: 1; }
+.sched-item.quiet { color: var(--text-dim); }
+.sched-hint { font-size: 12px; color: var(--text-muted); }
+.sched-menu kbd {
+  font: inherit; font-size: 10.5px; font-weight: 600; color: var(--text-muted);
+  border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; line-height: 16px;
+}
+.sched-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.sched-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.menu-chips { padding: 2px 10px 8px; }
+
+/* ---- capture, tinted ----
+   Colour only: the phone also bolds, but here the words sit under a transparent input, and a
+   heavier weight would move every letter after it away from the caret. */
+.capture-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.capture-field input { position: relative; color: transparent !important; caret-color: var(--text); width: 100%; }
+.capture-field input::selection { color: transparent; background: var(--highlighter); }
+.capture-mirror {
+  position: absolute; inset: 0; padding: 11px 0; white-space: pre; overflow: hidden; pointer-events: none;
+  color: var(--text); font: inherit;
+}
+.cap-date, .cap-time { color: var(--accent); }
+.cap-priority { color: var(--danger); }
+.cap-list, .cap-link { color: var(--accent); }
+.cap-assignee { color: var(--text-secondary); }
+.cap-label { color: light-dark(color-mix(in srgb, var(--hue-l) 65%, #000), color-mix(in srgb, var(--hue-d) 55%, #fff)); }
+
+/* A row being carried to the calendar */
+.task-row.sched-carry { opacity: 0.55; }

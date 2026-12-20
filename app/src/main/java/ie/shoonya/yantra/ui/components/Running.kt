@@ -831,3 +831,44 @@ fun SwitchHereDialog(
         )
     }
 }
+
+/**
+ * The offer made when your clock is already running on another device — see
+ * [ie.shoonya.yantra.domain.FocusLock].
+ *
+ * The cross-device twin of [SwitchHereDialog], and worded like it: one clock, and the way to move it
+ * here is to stop it there. "Stop it here" writes the other session's end now, as though it had been
+ * stopped where it runs — that device stops its own clock when it next syncs. It is also how a lock
+ * left by a phone that died with a clock open is cleared.
+ *
+ * Drawn once for the whole app (in AppNav), because a start can come from any screen or a widget.
+ */
+@Composable
+fun RunningElsewhereHost() {
+    val timer = ie.shoonya.yantra.ui.appContainer().timer
+    val blocked by timer.elsewhere.collectAsStateWithLifecycle()
+    blocked?.let { e ->
+        val y = Yantra.colors
+        YantraDialog(
+            onDismiss = { timer.dismissElsewhere() },
+            title = "Running on another device",
+            confirmLabel = "Stop it here",
+            onConfirm = { timer.stopElsewhereAndStart() },
+            dismissLabel = "Leave it running",
+        ) {
+            Text(
+                "“${e.title.ifBlank { "Untitled" }}” · ${e.minutes} min. Stopping it here ends that " +
+                    "session now and starts this one — the time it has had still counts.",
+                fontSize = YantraType.body,
+                color = y.textSecondary,
+            )
+        }
+    }
+    val notice by timer.notice.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(notice) {
+        val text = notice ?: return@LaunchedEffect
+        android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+        timer.noticeShown()
+    }
+}

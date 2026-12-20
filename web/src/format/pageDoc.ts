@@ -18,8 +18,12 @@ export type DueValue =
 
 export interface DueSpec {
   value: DueValue
-  /** Minutes before the due moment to remind. Negative means after. */
+  /** Minutes before the due moment to remind. Negative means after. The largest, when several. */
   reminderMin?: number
+  /** Any further reminders (`+r30,15`), after [reminderMin], largest first — as Kotlin orders them. */
+  moreReminders?: number[]
+  /** How long a timed task takes, as the ISO duration written after a slash: `PT1H`. */
+  duration?: string
 }
 
 interface BlockBase {
@@ -51,6 +55,12 @@ export type Block =
       priority?: string
       labels: string[]
       assignee?: string
+      /** `ext:` — the calendar event this task came off, kept exactly as written. */
+      external?: string
+      /** `by:` — who added it, in a shared workspace. */
+      author?: string
+      /** `on:` — who is working on it. Only ever on an in-progress task; absent when nobody. */
+      startedBy?: string[]
     } & BlockBase)
 
 export interface PageDoc {

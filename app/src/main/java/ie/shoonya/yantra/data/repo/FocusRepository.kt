@@ -76,6 +76,36 @@ class FocusRepository(
         return dao.byId(id)?.takeIf { it.endedAt == null }
     }
 
+    /** The id of the session this device is timing, closed or not — see [local] and [openSession]. */
+    private suspend fun hereId(): String? {
+        val prefs = local ?: return dao.openSession()?.id
+        if (!prefs.contains(OPEN_KEY)) return dao.openSession()?.takeIf { isMine(it) }?.id
+        return prefs.getString(OPEN_KEY, null)?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Your clock running on another device, if the synced log shows one. See [FocusLock]. */
+    suspend fun runningElsewhere(now: Long = System.currentTimeMillis()): FocusSessionEntity? =
+        ie.shoonya.yantra.domain.FocusLock.elsewhere(dao.openSessions(), hereId(), ::isMine, now)
+
+    /**
+     * "Stop it here": closes another device's session now, as though it had been stopped there.
+     * Its device finds the closing line on its next sync and stops its own clock.
+     */
+    suspend fun stopElsewhere(s: FocusSessionEntity, now: Long = System.currentTimeMillis()) =
+        endSession(s.id, ie.shoonya.yantra.domain.FocusLock.credit(s, now), FocusOutcome.STOPPED)
+
+    /**
+     * Whether the session this device is timing has been closed somewhere else — its closing line
+     * arrived by sync. This device's own stop clears its state before it writes, so a closed row
+     * for a session still on this device's clock can only have come from another one.
+     */
+    suspend fun closedElsewhere(sessionId: String): Boolean = dao.byId(sessionId)?.endedAt != null
+
+    /** Forgets this device's open session without writing anything — somebody else closed it. */
+    fun forgetHere(sessionId: String) {
+        if (local?.getString(OPEN_KEY, null) == sessionId) local.edit().putString(OPEN_KEY, "").apply()
+    }
+
     /** Your last session, for "start the last thing again". Somebody else's is not yours to resume. */
     suspend fun lastSession(): FocusSessionEntity? =
         dao.lastSession()?.takeIf { isMine(it) } ?: dao.all().first().firstOrNull { isMine(it) }

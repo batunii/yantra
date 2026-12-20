@@ -13,10 +13,22 @@ import {
 import type { WorkspaceRef } from './prefs'
 import { Pair } from './ui/Pair'
 import { WorkspaceView } from './ui/WorkspaceView'
+import { FocusHost } from './ui/Focus'
+import type { Space } from './focus/store'
+import { clearBlobs } from './github/blobCache'
+import { localBackend } from './dev/localBackend'
 import './ui/app.css'
 
 /** `?demo` opens a synthetic workspace with no token and no network. */
 const DEMO = new URLSearchParams(location.search).has('demo')
+/** `?dev` (dev server only) opens the folder named by `YANTRA_DEV_WS` — see src/dev/localBackend.ts. */
+const LOCAL = import.meta.env.DEV && new URLSearchParams(location.search).has('dev')
+const LOCAL_BACKEND = LOCAL ? localBackend() : null
+/** Who the demo pretends you are, so its shared tasks can say "You". */
+const DEMO_LOGIN = 'batunii'
+/** The workspaces the focus timer watches in the demo and the local dev build (one each). */
+const DEMO_SPACES: Space[] = [{ key: demoBackend.label, backend: demoBackend }]
+const LOCAL_SPACES: Space[] = LOCAL_BACKEND ? [{ key: LOCAL_BACKEND.label, backend: LOCAL_BACKEND }] : []
 
 applyAppearance()
 
@@ -46,6 +58,10 @@ export function App() {
     }
     const held = await loadCredential()
     if (!held) { setAuth({ kind: 'signedOut', notice: null }); return }
+    // Open the workspace on the stored sign-in straight away and confirm it alongside: waiting
+    // for `/user` first put a whole round trip in front of every page load. A refusal still signs
+    // out below; the workspace's own reads would fail the same way meanwhile.
+    if (held.login) setAuth((a) => (a.kind === 'signedIn' ? a : { kind: 'signedIn', login: held.login, avatarUrl: '' }))
     try {
       const u = await client.login()
       if (u.login !== held.login) await saveCredential({ ...held, login: u.login })
@@ -54,6 +70,7 @@ export function App() {
       if (e instanceof GitHubError && e.status === 401) {
         // Revoked or expired with nothing to renew it: the credential is scrap.
         await clearCredential()
+        await clearBlobs()
         setAuth({ kind: 'signedOut', notice: 'GitHub no longer accepts this laptop’s sign-in. Pair again, or paste a new token.' })
       } else {
         // Offline or GitHub unwell. Keep the credential and open the app: a sign-in screen here
@@ -63,7 +80,7 @@ export function App() {
     }
   }, [keeper, client])
 
-  useEffect(() => { if (!DEMO) void check() }, [check])
+  useEffect(() => { if (!DEMO && !LOCAL) void check() }, [check])
 
   // Renew in the background as well, so a tab left open overnight is still signed in.
   useEffect(() => {
@@ -91,6 +108,8 @@ export function App() {
 
   const signOut = useCallback(async () => {
     await clearCredential()
+    // The cached pages are this person's; they go with the sign-in.
+    await clearBlobs()
     setAuth({ kind: 'signedOut', notice: null })
   }, [])
 
@@ -108,6 +127,28 @@ export function App() {
     () => (current ? githubBackend(client, current.slug, current.branch) : null),
     [client, current?.slug, current?.branch], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  // Every workspace, for the focus timer: one clock across them all, as on the phone.
+  const focusSpaces = useMemo<Space[]>(
+    () => workspaces.map((w) => ({ key: w.slug, name: w.name, backend: githubBackend(client, w.slug, w.branch) })),
+    [client, workspaces],
+  )
+
+  if (LOCAL_BACKEND) {
+    return (
+      <div className="app">
+        <header className="chrome">
+          <div className="brand">
+            <span className="wordmark">Yantra</span>
+            <span className="chrome-sep">/</span>
+            <span className="repo on">local</span>
+          </div>
+        </header>
+        <FocusHost spaces={LOCAL_SPACES} me={new URLSearchParams(location.search).get('me') ?? undefined}>
+          <WorkspaceView backend={LOCAL_BACKEND} me={new URLSearchParams(location.search).get('me') ?? undefined} />
+        </FocusHost>
+      </div>
+    )
+  }
 
   if (DEMO) {
     return (
@@ -120,7 +161,9 @@ export function App() {
           </div>
           <a className="ghost" href={location.pathname}>Leave the demo</a>
         </header>
-        <WorkspaceView backend={demoBackend} />
+        <FocusHost spaces={DEMO_SPACES} me={DEMO_LOGIN}>
+          <WorkspaceView backend={demoBackend} me={DEMO_LOGIN} />
+        </FocusHost>
       </div>
     )
   }
@@ -144,9 +187,11 @@ export function App() {
           Sign out
         </button>
       </header>
-      {current && backend
-        ? <WorkspaceView key={current.slug} backend={backend} />
-        : <Empty onAdd={addRepo} />}
+      <FocusHost spaces={focusSpaces} me={auth.login}>
+        {current && backend
+          ? <WorkspaceView key={current.slug} backend={backend} me={auth.login} owner={current.slug.split('/')[0]} />
+          : <Empty onAdd={addRepo} />}
+      </FocusHost>
     </div>
   )
 }

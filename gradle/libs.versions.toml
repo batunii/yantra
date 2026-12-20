@@ -20,6 +20,7 @@ junit = "4.13.2"
 sqliteJdbc = "3.41.2.2"
 jgit = "7.3.0.202506031305-r"
 codeScanner = "16.1.0"
+playServicesBase = "18.5.0"
 androidxJunit = "1.2.1"
 testRunner = "1.6.2"
 
@@ -68,6 +69,8 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "a
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "testRunner" }
 room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "codeScanner" }
+# ModuleInstallClient: fetch the scanner before the first scan on a build not installed from Play.
+play-services-base = { group = "com.google.android.gms", name = "play-services-base", version.ref = "playServicesBase" }
 jgit = { group = "org.eclipse.jgit", name = "org.eclipse.jgit", version.ref = "jgit" }
 
 [plugins]

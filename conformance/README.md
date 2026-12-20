@@ -11,6 +11,7 @@ change for iOS; nothing here is written by a modified Android.
 | --- | --- | --- | --- |
 | `rank/` | `Rank.between` vectors, and a built chain | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `focus/` | the session clock table | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
+| `focus/lock.json` | the log's one-line-per-id rule (earliest end wins) and the cross-device timer lock | by hand | Android (`FocusLockTest`), web (`focus/log.test.ts`) |
 | `capture/` | the quick-capture grammar | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `labels/` | the label palette and list icons | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `pages/lines.json` | 204 lines through `decodeBlock`: kind, rebuilt line, raw passthrough | `tools/oracle.sh` | iOS |

@@ -1,6 +1,67 @@
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+
+/**
+ * Development only (`apply: 'serve'`): serves a workspace folder named by `YANTRA_DEV_WS` to
+ * `src/dev/localBackend.ts`, so the app can be run against a local clone. Nothing of it exists in
+ * a build.
+ */
+function devWorkspace(dir: string | undefined): Plugin {
+  return {
+    name: 'yantra-dev-workspace',
+    apply: 'serve',
+    configureServer(server) {
+      if (!dir) return
+      const root = resolve(dir)
+      const inside = (p: string) => {
+        const full = resolve(root, p)
+        if (!full.startsWith(root + '/')) throw new Error('outside the workspace')
+        return full
+      }
+      const sha = (bytes: Buffer) => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+      server.middlewares.use('/__ws', (req, res) => {
+        try {
+          const url = new URL(req.url ?? '/', 'http://x')
+          if (url.pathname === '/list') {
+            const out: Array<{ path: string; sha: string }> = []
+            const walk = (d: string) => {
+              for (const e of readdirSync(d)) {
+                if (e === '.git') continue
+                const p = join(d, e)
+                if (statSync(p).isDirectory()) walk(p)
+                else out.push({ path: relative(root, p), sha: sha(readFileSync(p)) })
+              }
+            }
+            walk(root)
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify(out))
+          } else if (url.pathname === '/read') {
+            res.end(readFileSync(inside(url.searchParams.get('path') ?? '')))
+          } else if (url.pathname === '/write' && req.method === 'PUT') {
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              const body = Buffer.concat(chunks)
+              writeFileSync(inside(url.searchParams.get('path') ?? ''), body)
+              res.setHeader('content-type', 'application/json')
+              res.end(JSON.stringify({ sha: sha(body) }))
+            })
+          } else {
+            res.statusCode = 404
+            res.end()
+          }
+        } catch (e) {
+          res.statusCode = 400
+          res.end(String(e))
+        }
+      })
+    },
+  }
+}
 
 /**
  * The Content-Security-Policy, added to the built page only.
@@ -21,7 +82,7 @@ function csp(relay: string | undefined): Plugin {
     "script-src 'self'",
     "style-src 'self'",
     "font-src 'self'",
-    "img-src 'self' data: https://avatars.githubusercontent.com",
+    "img-src 'self' data: blob: https://avatars.githubusercontent.com",
     `connect-src ${connect.join(' ')}`,
     "manifest-src 'self'",
     "base-uri 'none'",
@@ -41,5 +102,5 @@ function csp(relay: string | undefined): Plugin {
 export default defineConfig({
   // `/YANTRA/` (or whatever the repository is called) on GitHub Pages — the workflow sets it.
   base: process.env.VITE_BASE ?? '/',
-  plugins: [react(), csp(process.env.VITE_RELAY_URL)],
+  plugins: [react(), csp(process.env.VITE_RELAY_URL), devWorkspace(process.env.YANTRA_DEV_WS)],
 })

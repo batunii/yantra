@@ -166,6 +166,11 @@ ordinary commit and merges as it always does. What is **not** there yet, in orde
    (today they are positional prose; nothing is lost, but order can differ from the phone's).
 5. A "kept both" / conflict note in the UI; periodic pull while the tab is open.
 
+**Rows, left:** task rows follow the phone's "Shape means" rule (`web/src/format/rowMeta.ts`, ported
+with `RowMetaTest.kt`'s cases). The laptop is not told which workspace is Personal, so "You" is a
+chip only where the repository is someone else's or names someone else (`isShared`); there is no
+12-hour setting yet (times are 24-hour); the task page has no property pills yet.
+
 **Pairing, left:** iOS has no "Pair a laptop" yet; the phone's QR scanner needs Play services; a
 paired laptop does not yet re-pair to pick up workspaces added later (pairing again merges them in).
 The real approved device-flow exchange and a real refresh still need one human run (CLAUDE.md §4).

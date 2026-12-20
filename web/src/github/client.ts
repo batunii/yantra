@@ -105,6 +105,16 @@ export class GitHubClient {
   }
 
   /**
+   * A blob's raw bytes — for binary files such as a sketch's `.ink`. Addressed by blob sha, so the
+   * caller may cache it forever.
+   */
+  async blobBytes(owner: string, repo: string, sha: string): Promise<Uint8Array> {
+    const j = await (await this.call(`/repos/${owner}/${repo}/git/blobs/${sha}`)).json()
+    if (j.encoding !== 'base64') throw new GitHubError(200, `Unexpected blob encoding ${j.encoding}`)
+    return decodeBase64Bytes(j.content)
+  }
+
+  /**
    * A file as it is on the branch right now: its blob sha and text, or null if it does not exist.
    * Used to fetch the "theirs" side when a write is refused.
    */
@@ -172,6 +182,14 @@ function safeMessage(body: string): string | null {
   } catch {
     return null
   }
+}
+
+/** base64 → bytes, for files that are not text. */
+export function decodeBase64Bytes(b64: string): Uint8Array {
+  const binary = atob(b64.replace(/\n/g, ''))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 /** base64 → UTF-8. `atob` yields bytes-as-code-units, which is not a string until decoded. */

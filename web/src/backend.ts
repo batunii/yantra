@@ -2,6 +2,8 @@ import type { PageSource } from './workspace/workspace'
 import { GitHubClient, GitHubError } from './github/client'
 import { demoSource } from './demo'
 import { mergePage } from './sync/merge'
+import { isFocusLog, mergeLog } from './focus/log'
+import { cachedText, prune, rememberText } from './github/blobCache'
 
 /**
  * Where a workspace's pages come from and go back to.
@@ -27,7 +29,6 @@ const MERGE_ATTEMPTS = 3
 
 export function githubBackend(client: GitHubClient, slug: string, branch: string): Backend {
   const [owner, repo] = slug.split('/') as [string, string]
-  let entries: Array<{ path: string; sha: string }> | null = null
   /**
    * Every page text this tab has read or written, by blob sha — the *base* of a three-way merge.
    * A blob sha names its content forever, so this cannot go stale.
@@ -38,12 +39,20 @@ export function githubBackend(client: GitHubClient, slug: string, branch: string
     label: slug,
     readOnly: false,
     source: {
-      list: async () => (entries ??= await client.tree(owner, repo, branch)),
+      list: async () => {
+        // Fresh each time: a reload after a refused write has to see the branch as it is now.
+        const entries = await client.tree(owner, repo, branch)
+        void prune(slug, new Set(entries.map((e) => e.sha)))
+        return entries
+      },
+      // Through the blob cache: a reload fetches the tree and only the pages that changed.
       read: async (_path, sha) => {
-        const text = await client.blobText(owner, repo, sha)
+        const text = await cachedText(slug, sha, () => client.blobText(owner, repo, sha))
         seen.set(sha, text)
         return text
       },
+      // Binary files (a sketch's strokes) are read only when something asks: never part of the load.
+      readBytes: (_path, sha) => client.blobBytes(owner, repo, sha),
     },
     /**
      * Writes one page, and if the phone changed it first, merges rather than refusing.
@@ -62,6 +71,7 @@ export function githubBackend(client: GitHubClient, slug: string, branch: string
         try {
           const res = await client.putFile({ owner, repo, path, branch, text: ours, sha: precondition, message })
           seen.set(res.sha, ours)
+          rememberText(slug, res.sha, ours)
           return merged === undefined ? { sha: res.sha } : { sha: res.sha, merged }
         } catch (e) {
           const conflict = e instanceof GitHubError && (e.status === 409 || e.status === 422)
@@ -70,7 +80,8 @@ export function githubBackend(client: GitHubClient, slug: string, branch: string
           if (!theirs) throw e   // deleted on the other side: leave it to a reload, not a guess
           const base = precondition ? seen.get(precondition) ?? null : null
           seen.set(theirs.sha, theirs.text)
-          const result = mergePage(base, ours, theirs.text)
+          // A focus log is append-only and merges as a union of lines, as on the phone.
+          const result = isFocusLog(path) ? mergeLog(ours, theirs.text) : mergePage(base, ours, theirs.text)
           if (result === null) throw e
           if (result === theirs.text) return { sha: theirs.sha, merged: result }
           ours = result

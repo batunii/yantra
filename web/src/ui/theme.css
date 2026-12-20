@@ -52,7 +52,12 @@
   --accent-fill: color-mix(in srgb, var(--accent) 18%, transparent);
   --accent-border: color-mix(in srgb, var(--accent) 45%, transparent);
   --on-accent: #101216;
-  --danger: #E24B4A;
+  --danger: #E24B4A;       /* crimson: overdue, High priority */
+  --warning: #EF9F27;      /* amber: Medium priority */
+  /* The glyph frame's neutral ink: the muted text grey, so a bhupura and its words match. */
+  --frame: var(--text-dim);
+  /* highlighterInk: the accent at 55% on dark, 30% on light — the Today band and ==highlight==. */
+  --highlighter: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 [data-theme='OLED'] {
   --page: #000000;
@@ -73,6 +78,8 @@
   --accent-fill: color-mix(in srgb, var(--accent) 11%, transparent);
   --on-accent: #FFFFFF;
   --danger: #A32D2D;
+  --warning: #B06C10;
+  --highlighter: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]), [data-theme='SYSTEM'] {
@@ -89,6 +96,8 @@
     --accent-fill: color-mix(in srgb, var(--accent) 11%, transparent);
     --on-accent: #FFFFFF;
     --danger: #A32D2D;
+    --warning: #B06C10;
+    --highlighter: color-mix(in srgb, var(--accent) 30%, transparent);
   }
 }
 

@@ -250,3 +250,14 @@ describe('the indent clamp', () => {
     expect(pageText(withIndent(d, 1, +1, now, 'dev'))).toContain('» - [ ] b ^2')
   })
 })
+
+describe('retitling keeps what the title did not mention', () => {
+  it('keeps due, priority, labels and the author', () => {
+    const doc = decode(page(
+      'id: x\ntype: list\nmodified_at: 2026-09-01T00:00:00Z',
+      '- [ ] old ^a due:2026-09-09 !high #one @sai by:batunii\n',
+    ))
+    const next = withTaskTitle(doc, 0, 'new name #two', new Date('2026-09-06T10:00:00Z'), 'd')
+    expect(pageText(next)).toContain('- [ ] new name ^a due:2026-09-09 !high #one #two @sai by:batunii\n')
+  })
+})

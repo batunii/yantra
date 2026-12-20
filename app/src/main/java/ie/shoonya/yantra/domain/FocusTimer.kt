@@ -92,6 +92,30 @@ class FocusTimer(
     private val _state = MutableStateFlow<State?>(null)
     val state: StateFlow<State?> = _state
 
+    /**
+     * A start that was refused because your clock is running on another device — see [FocusLock].
+     *
+     * Held here rather than returned, because a start is fire-and-forget from half a dozen places
+     * (the player, the focus screen, a widget) and the offer must look the same from all of them.
+     * One host in the app draws it.
+     */
+    data class Elsewhere(
+        val session: ie.shoonya.yantra.data.db.FocusSessionEntity,
+        val title: String,
+        val minutes: Int,
+        val wantNodeId: String,
+        val wantTitle: String,
+        val wantPlannedSecs: Int,
+    )
+
+    private val _elsewhere = MutableStateFlow<Elsewhere?>(null)
+    val elsewhere: StateFlow<Elsewhere?> = _elsewhere
+
+    /** Something this device has to say once — a clock stopped from another device. */
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice
+    fun noticeShown() { _notice.value = null }
+
     private var ticker: Job? = null
     private val restoreMutex = Mutex()
 
@@ -143,24 +167,70 @@ class FocusTimer(
      */
     fun start(nodeId: String, nodeTitle: String, plannedSecs: Int) {
         scope.launch {
-            _state.value?.let { s ->
-                if (!s.isFinished) repo.endSession(s.sessionId, s.elapsedSecs, FocusOutcome.INTERRUPTED)
+            val now = System.currentTimeMillis()
+            val other = repo.runningElsewhere(now)
+            if (other != null) {
+                _elsewhere.value = Elsewhere(
+                    session = other,
+                    title = Links.plain(repo.nodeTitle(other.nodeId).orEmpty()),
+                    minutes = FocusLock.minutesIn(other, now),
+                    wantNodeId = nodeId, wantTitle = nodeTitle, wantPlannedSecs = plannedSecs,
+                )
+                return@launch
             }
-            ticker?.cancel()
-            val sessionId = repo.startSession(nodeId, plannedSecs)
-            _state.value = State(
-                // Reduced here rather than at each call site, and there are four. Everything
-                // downstream of this — the focus screen, the widget, the notification — is a
-                // surface that cannot render a link, so the snapshot they all read from holds
-                // what the link says rather than how it is written.
-                sessionId = sessionId, nodeId = nodeId, nodeTitle = Links.plain(nodeTitle),
-                plannedSecs = plannedSecs,
-                remainingSecs = plannedSecs.coerceAtLeast(0),
-                elapsedSecs = 0,
-                isRunning = true,
-            )
-            startTicker()
+            begin(nodeId, nodeTitle, plannedSecs)
         }
+    }
+
+    /** "Stop it here": closes the other device's session now, then starts what was asked for. */
+    fun stopElsewhereAndStart() {
+        val e = _elsewhere.value ?: return
+        _elsewhere.value = null
+        scope.launch {
+            repo.stopElsewhere(e.session)
+            begin(e.wantNodeId, e.wantTitle, e.wantPlannedSecs)
+        }
+    }
+
+    /** Leaves the other device's clock alone and starts nothing. */
+    fun dismissElsewhere() { _elsewhere.value = null }
+
+    /**
+     * Stops this device's clock if its session was closed on another device.
+     *
+     * Called on the ticker and after a sync; the closing line only reaches the index by sync, so
+     * that is the soonest this device can know. Nothing is written — the session is already closed,
+     * by whoever pressed stop first ([ie.shoonya.yantra.data.workspace.FocusLog]).
+     */
+    suspend fun checkClosedElsewhere() {
+        val s = _state.value ?: return
+        if (s.isFinished) return
+        if (!repo.closedElsewhere(s.sessionId)) return
+        if (_state.value?.sessionId != s.sessionId) return
+        ticker?.cancel()
+        _state.value = null
+        repo.forgetHere(s.sessionId)
+        _notice.value = "Stopped on another device"
+    }
+
+    private suspend fun begin(nodeId: String, nodeTitle: String, plannedSecs: Int) {
+        _state.value?.let { s ->
+            if (!s.isFinished) repo.endSession(s.sessionId, s.elapsedSecs, FocusOutcome.INTERRUPTED)
+        }
+        ticker?.cancel()
+        val sessionId = repo.startSession(nodeId, plannedSecs)
+        _state.value = State(
+            // Reduced here rather than at each call site, and there are four. Everything
+            // downstream of this — the focus screen, the widget, the notification — is a
+            // surface that cannot render a link, so the snapshot they all read from holds
+            // what the link says rather than how it is written.
+            sessionId = sessionId, nodeId = nodeId, nodeTitle = Links.plain(nodeTitle),
+            plannedSecs = plannedSecs,
+            remainingSecs = plannedSecs.coerceAtLeast(0),
+            elapsedSecs = 0,
+            isRunning = true,
+        )
+        startTicker()
     }
 
     /** A stopwatch: start now, stop when you stop. */
@@ -169,8 +239,12 @@ class FocusTimer(
     private fun startTicker() {
         ticker?.cancel()
         ticker = scope.launch {
+            var beats = 0
             while (true) {
                 delay(1000)
+                // Every fifteen seconds, whether running or paused: a cheap read of the index, which
+                // is where another device's "Stop it here" arrives after a sync.
+                if (++beats % 15 == 0) checkClosedElsewhere()
                 val s = _state.value ?: break
                 if (!s.isRunning || s.isFinished) continue
                 val next = s.copy(

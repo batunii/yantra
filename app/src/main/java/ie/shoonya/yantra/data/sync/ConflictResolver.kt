@@ -251,17 +251,18 @@ object ConflictResolver {
             .getOrDefault(0L)
 
     /**
-     * Both sides' lines, with the last line for any repeated id winning.
+     * Both sides' lines, one per id, by the rule every reader uses ([FocusLog]).
      *
-     * A session is appended once when it starts and again when it ends, so "last wins" is what
-     * turns two partial views into one complete one: the device that finished the session has the
-     * closing line, the other only has the opening one, and taking both in order lands on the
-     * closing one whichever way round they arrive.
+     * A session is appended once when it starts and again when it ends, so the closing line is what
+     * turns two partial views into one complete one: the device that finished the session has it,
+     * the other only has the opening one. When both devices closed it — one of them with "Stop it
+     * here" — the earliest end wins, which is the same answer whichever side is local.
      */
     private fun mergeLog(local: ByteArray, remote: ByteArray): ByteArray {
         val seen = LinkedHashMap<String, String>()
         (remote.decodeToString().lines() + local.decodeToString().lines())
             .filter { it.isNotBlank() && !it.startsWith("<<<") && !it.startsWith("===") && !it.startsWith(">>>") }
+            .let { ie.shoonya.yantra.data.workspace.FocusLog.collapseLines(it) }
             .forEach { seen[it.substringBefore('\t')] = it }
         return (seen.values.joinToString("\n") + "\n").toByteArray()
     }

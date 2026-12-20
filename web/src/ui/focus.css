@@ -1,0 +1,203 @@
+/*
+ * Focus (Focus.tsx): the phone's FocusScreen, its player and the cross-device lock.
+ * Sizes are the design system's tokens (docs/design-system.md §1.2, §1.6): hero 32 W800, screen 24
+ * W800, MonoLarge 46 W700, instrument 11 W700 +1.4, YantraButton 15 W700 in a key capsule.
+ */
+
+/* ---- the row key and the page chip ---- */
+.focus-key {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: var(--radius-key);
+  color: var(--accent); opacity: 0; transition: opacity 120ms linear, background 120ms linear;
+}
+.row:hover .focus-key, .focus-key:focus-visible, .focus-key.live { opacity: 1; }
+.focus-key:hover { background: var(--accent-fill); }
+
+.focus-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  border-radius: var(--radius-key); background: var(--surface-2); color: var(--text-secondary);
+  font-size: 13.5px; font-weight: 600;
+}
+.focus-chip svg { color: var(--accent); }
+.focus-chip:hover { color: var(--text); }
+.focus-chip.on { background: var(--accent-fill); color: var(--accent); }
+
+/* ---- the dock (the player) ---- */
+.focus-dock {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30;
+  width: min(460px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px;
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  animation: focus-dock-rise 210ms cubic-bezier(0.2, 0, 0, 1);
+}
+.dock-body {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; padding: 4px 0;
+}
+.dock-eyebrow { font-size: 11px; color: var(--accent); }
+.focus-dock.away .dock-eyebrow { color: var(--text-dim); }
+.dock-title {
+  max-width: 100%; font-size: 15px; font-weight: 600; color: var(--text);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.dock-clock { font-size: 15px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.dock-clock.dim { color: var(--text-muted); font-size: 13px; }
+.transport {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-fill); color: var(--accent);
+}
+.transport:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+/* ---- the panel ---- */
+.focus-scrim {
+  position: fixed; inset: 0; z-index: 40;
+  background: color-mix(in srgb, var(--page) 62%, transparent);
+  backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.focus-scrim.top { z-index: 50; }
+.focus-panel {
+  position: relative; width: min(480px, 100%); max-height: calc(100vh - 48px); overflow: auto;
+  background: var(--page); border: 1px solid var(--line); border-radius: 24px;
+  padding: 28px 32px 32px; outline: none;
+}
+/* ScreenMotion's rise: in over 210 ms from a tenth below. */
+.rises { animation: focus-rise 210ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes focus-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes focus-dock-rise { from { opacity: 0; transform: translate(-50%, 16px); } }
+.focus-close { position: absolute; top: 16px; right: 16px; }
+
+.mono.accent { color: var(--accent); }
+.focus-nothing { text-align: center; color: var(--text-muted); font-size: 14.5px; line-height: 22px; padding: 60px 0; }
+
+/* setup */
+.focus-setup { display: flex; flex-direction: column; }
+.focus-hero {
+  margin-top: 6px; text-align: left; padding: 4px 0;
+  font-size: 32px; font-weight: 800; letter-spacing: -0.8px; line-height: 38px; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.focus-hero:hover { color: var(--accent); }
+.focus-setup .focus-glyph { align-self: center; margin-top: 22px; }
+.focus-tally { text-align: center; margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.focus-how { margin-top: 28px; margin-bottom: 12px; }
+.duration-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.duration {
+  min-height: 48px; border-radius: var(--radius-key); background: var(--surface-2);
+  color: var(--text-secondary); font-size: 15px; font-weight: 700;
+  transition: background 200ms linear, color 200ms linear;
+}
+.duration:hover { color: var(--text); }
+.duration.on { background: var(--accent-fill); color: var(--accent); }
+/* revealIn: the height opens, then the field fades up into the room it made. */
+.reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms cubic-bezier(0.2, 0, 0, 1); }
+.reveal > div { overflow: hidden; opacity: 0; transition: opacity 180ms linear; }
+.reveal.open { grid-template-rows: 1fr; }
+.reveal.open > div { opacity: 1; transition-delay: 120ms; }
+.custom-row { display: flex; gap: 10px; margin-top: 12px; }
+.custom-row input {
+  flex: 1; min-height: 46px; padding: 0 18px; border-radius: var(--radius-key);
+  border: none; background: var(--surface-2); color: var(--text); outline: none;
+}
+.custom-row input:focus { box-shadow: 0 0 0 1.5px var(--accent-border, var(--accent)); }
+.focus-note { margin: 10px 0 0; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+
+/* the one button (YantraButton) */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 20px; border-radius: var(--radius-key);
+  font-size: 15px; font-weight: 700; transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), background 150ms linear;
+}
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.solid { background: var(--accent); color: var(--on-accent); }
+.btn.soft { background: var(--accent-fill); color: var(--accent); }
+.btn.soft:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.btn.quiet { background: var(--surface-2); color: var(--text-secondary); }
+.btn.quiet:hover:not(:disabled) { color: var(--text); }
+.btn.wide { width: 100%; margin-top: 10px; }
+.focus-setup .btn.soft.wide { margin-top: 24px; }
+.word-key {
+  min-height: 36px; padding: 0 12px; border-radius: var(--radius-key);
+  font-size: 13.5px; font-weight: 600; color: var(--text-secondary);
+}
+.word-key:hover { color: var(--text); background: var(--surface-2); }
+.focus-dock .word-key { color: var(--accent); background: var(--accent-fill); white-space: nowrap; }
+
+/* active */
+.focus-active { display: flex; flex-direction: column; align-items: center; padding-top: 12px; }
+.focus-name {
+  margin-top: 8px; padding: 4px 8px; border-radius: var(--radius); text-align: center;
+  font-size: 15.5px; font-weight: 700; color: var(--text); max-width: 100%;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.focus-name:hover { color: var(--accent); }
+.focus-active .focus-glyph { margin-top: 22px; }
+.focus-clock {
+  margin: 26px 0 0; font-size: 46px; font-weight: 700; letter-spacing: -1px; line-height: 1;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+.focus-line { margin: 8px 0 0; font-size: 11px; font-weight: 700; letter-spacing: 0.127em; text-transform: uppercase; color: var(--text-muted); }
+.pause-key {
+  margin-top: 28px; width: 76px; height: 76px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-fill); color: var(--accent);
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.pause-key:active { transform: scale(0.96); }
+/* The mark turns over rather than swapping on a frame: the new one comes up from a little smaller. */
+.pause-key .turn { display: flex; animation: mark-turn 180ms 60ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+@keyframes mark-turn { from { opacity: 0; transform: scale(0.8); } }
+.focus-acts { display: flex; gap: 10px; margin-top: 16px; }
+.focus-acts.wide { width: 100%; }
+.focus-acts.wide .btn { flex: 1; }
+
+/* done */
+.focus-done { display: flex; flex-direction: column; align-items: center; padding: 40px 0 8px; }
+.done-disc {
+  width: 74px; height: 74px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent);
+  display: flex; align-items: center; justify-content: center;
+}
+.done-disc > span {
+  width: 46px; height: 46px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
+  display: flex; align-items: center; justify-content: center;
+}
+/* The wash opens out from the disc and the disc settles into it, once (spring 0.8, low stiffness). */
+.done-disc.settles { animation: disc-wash 700ms cubic-bezier(0.3, 1.25, 0.5, 1) backwards; }
+.done-disc.settles > span { animation: disc-land 700ms 60ms cubic-bezier(0.3, 1.25, 0.5, 1) backwards; }
+@keyframes disc-wash { from { opacity: 0; transform: scale(0.55); } }
+@keyframes disc-land { from { transform: scale(0.8); } }
+.focus-screen-word { margin: 16px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.6px; line-height: 29px; }
+.focus-sub { margin: 6px 0 22px; font-size: 13.5px; color: var(--text-muted); text-align: center; }
+
+/* the glyph's arrivals: a ring travels in from the track, a trikona settles from 12° */
+.focus-glyph .ring-in { transform-origin: 14px 14px; animation: ring-deposit 550ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+@keyframes ring-deposit { from { transform: scale(var(--from, 1.5)); stroke-opacity: 0.9; } }
+.focus-glyph .tri-in { transform-origin: 14px 14px; animation: tri-settle 350ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+@keyframes tri-settle { from { opacity: 0; transform: rotate(12deg); } }
+
+/* dialog (YantraDialog) */
+.y-dialog {
+  width: min(440px, 100%); background: var(--surface); border-radius: var(--radius);
+  padding: 22px 20px 16px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+.sheet-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
+.dialog-body { margin: 0; font-size: 14.5px; line-height: 22px; color: var(--text-secondary); }
+.sheet-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }
+
+/* notice */
+.focus-notice {
+  position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 60;
+  padding: 10px 18px; border-radius: var(--radius-key); background: var(--text); color: var(--page);
+  font-size: 13.5px; font-weight: 600; animation: focus-dock-rise 210ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-dock, .focus-notice, .rises, .pause-key .turn, .done-disc.settles, .done-disc.settles > span,
+  .focus-glyph .ring-in, .focus-glyph .tri-in { animation: none; }
+  .reveal, .reveal > div, .duration, .btn, .focus-key { transition: none; }
+}
+.page-chips { display: flex; gap: 8px; margin: 10px 0 4px; }

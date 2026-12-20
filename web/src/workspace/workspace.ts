@@ -28,35 +28,62 @@ export interface Workspace {
   byPath: Map<string, LoadedPage>
   /** Smart-list rules, by the id of the page that presents them. */
   smartLists: Map<string, SmartListDef>
+  /**
+   * Label colours from `.yantra/meta/labels.json`, by lower-cased name, as stored ARGB values. A
+   * tag the registry does not name falls back to the palette's seed for its name, as on the phone.
+   */
+  labels?: Map<string, number>
+  /**
+   * Every file on the branch, path → blob sha, as listed at load. Lets a page find its sketches
+   * (`pages/<id>.ink`) and fetch them lazily, only once the page is opened.
+   */
+  files?: Map<string, string>
+  /** Where the files came from, for those lazy reads. */
+  source?: PageSource
 }
 
 /** Where page bytes come from. Abstract so the loader can be tested without a network. */
 export interface PageSource {
   list(): Promise<Array<{ path: string; sha: string }>>
   read(path: string, sha: string): Promise<string>
+  /** A file's raw bytes, for binary files. Optional: a source without it shows no sketches. */
+  readBytes?(path: string, sha: string): Promise<Uint8Array>
 }
 
 const PAGE_RE = /^pages\/[^/]+\.md$/
 const SMART_RE = /^\.yantra\/meta\/smartlists\/[^/]+\.json$/
 const MANIFEST = '.yantra/manifest.json'
+const LABELS = '.yantra/meta/labels.json'
 
 export async function loadWorkspace(source: PageSource): Promise<Workspace> {
   const entries = await source.list()
 
-  let name = 'Workspace'
+  // Everything is read in one wave after the tree: the manifest, every page, every rule and the
+  // label registry. Read one after another they were four round trips where one does; each step
+  // here waited on the one before for nothing it needed.
   const manifest = entries.find((e) => e.path === MANIFEST)
-  if (manifest) {
+  const labelsEntry = entries.find((e) => e.path === LABELS)
+  const pageFiles = entries.filter((e) => PAGE_RE.test(e.path))
+  const smartFiles = entries.filter((e) => SMART_RE.test(e.path))
+  const soft = (e: { path: string; sha: string } | undefined) =>
+    e ? source.read(e.path, e.sha).catch(() => null) : Promise.resolve(null)
+  const [manifestText, labelsText, texts, smartTexts] = await Promise.all([
+    soft(manifest),
+    soft(labelsEntry),
+    Promise.all(pageFiles.map((e) => source.read(e.path, e.sha))),
+    Promise.all(smartFiles.map((e) => source.read(e.path, e.sha))),
+  ])
+
+  let name = 'Workspace'
+  if (manifestText !== null) {
     try {
-      const j = JSON.parse(await source.read(manifest.path, manifest.sha))
+      const j = JSON.parse(manifestText)
       if (typeof j.name === 'string' && j.name) name = j.name
     } catch {
       // A manifest we cannot read costs the workspace its name and nothing else. Refusing to open
       // the whole thing over one unparseable metadata file would be the wrong trade.
     }
   }
-
-  const pageFiles = entries.filter((e) => PAGE_RE.test(e.path))
-  const texts = await Promise.all(pageFiles.map((e) => source.read(e.path, e.sha)))
 
   const pages = new Map<string, LoadedPage>()
   const byPath = new Map<string, LoadedPage>()
@@ -73,8 +100,6 @@ export async function loadWorkspace(source: PageSource): Promise<Workspace> {
   // workspace down — but it is the caller's job to notice, which is what `unsupported` is for on
   // the resolve side.
   const smartLists = new Map<string, SmartListDef>()
-  const smartFiles = entries.filter((e) => SMART_RE.test(e.path))
-  const smartTexts = await Promise.all(smartFiles.map((e) => source.read(e.path, e.sha)))
   smartTexts.forEach((text) => {
     try {
       const def = parseSmartList(text)
@@ -84,7 +109,21 @@ export async function loadWorkspace(source: PageSource): Promise<Workspace> {
     }
   })
 
-  return { name, pages, byPath, smartLists }
+  // Colours only: a registry we cannot read costs the tags their chosen colour, never the workspace.
+  const labels = new Map<string, number>()
+  if (labelsText !== null) {
+    try {
+      const defs = JSON.parse(labelsText) as unknown
+      if (Array.isArray(defs)) {
+        for (const d of defs as Array<Record<string, unknown>>) {
+          if (typeof d.name === 'string' && typeof d.color === 'number') labels.set(d.name.trim().toLowerCase(), d.color)
+        }
+      }
+    } catch { /* see above */ }
+  }
+
+  const files = new Map(entries.map((e) => [e.path, e.sha]))
+  return { name, pages, byPath, smartLists, labels, files, source }
 }
 
 /**
@@ -224,9 +263,11 @@ export function pageText(doc: PageDoc): string {
  * spellings of the same task is a diff waiting to happen.
  */
 export function withNewTask(doc: PageDoc, typed: string, now: Date, device: string, id: string = crypto.randomUUID()): { doc: PageDoc; id: string } {
-  const parsed = parseBlock(`- [ ] ${typed.trim()} ^${id}`)
+  // Parsed without the id: the id ends the token scan (as on Android), so tokens typed before an
+  // appended `^id` would stay in the title.
+  const parsed = parseBlock(`- [ ] ${typed.trim()}`)
   if (parsed.kind !== 'task') throw new Error('capture did not produce a task')
-  const block: Block = { ...parsed, raw: undefined }
+  const block: Block = { ...parsed, id, raw: undefined }
   return {
     doc: { ...doc, blocks: [...doc.blocks, block], modifiedAt: now.toISOString(), device },
     id,
@@ -244,15 +285,18 @@ export function withTaskTitle(doc: PageDoc, index: number, typed: string, now: D
   const blocks = [...doc.blocks]
   const b = blocks[index]
   if (!b || b.kind !== 'task') throw new Error(`block ${index} is not a task`)
-  const parsed = parseBlock(`- [ ] ${typed.trim()} ^${b.id}`)
+  const parsed = parseBlock(`- [ ] ${typed.trim()}`)
   if (parsed.kind !== 'task') throw new Error('edit did not produce a task')
-  // Status, and anything the typed text did not mention, stay as they were.
+  // The field edits a title, so everything the typed text did not mention stays as it was — a
+  // rename must not drop the task's due date or labels. Typed tokens add to or replace them.
   blocks[index] = {
-    ...parsed,
-    id: b.id,
-    status: b.status,
-    indent: b.indent,
-    doneAt: b.doneAt,
+    ...b,
+    title: parsed.title,
+    due: parsed.due ?? b.due,
+    deadline: parsed.deadline ?? b.deadline,
+    priority: parsed.priority ?? b.priority,
+    assignee: parsed.assignee ?? b.assignee,
+    labels: [...b.labels, ...parsed.labels.filter((l) => !b.labels.includes(l))],
     raw: undefined,
   }
   return { ...doc, blocks, modifiedAt: now.toISOString(), device }

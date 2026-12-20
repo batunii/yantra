@@ -1,5 +1,6 @@
 import type { Block, DueSpec, DueValue, PageDoc, TaskStatus } from './pageDoc'
 import { EPOCH } from './pageDoc'
+import { isEventLine } from './eventLine'
 
 /**
  * Reads and writes a page file — the TypeScript half of `data/format/PageCodec.kt`.
@@ -34,6 +35,9 @@ export const INDENT = '»'
 
 const FENCE = '---'
 const LINK_CLOSE = ']]'
+
+/** Known to `PageCodec.kt` and written between `system_key` and `modified_at`, in this order. */
+const PLACED_KEYS = ['icon', 'color', 'pinned']
 
 const KNOWN_KEYS = new Set([
   'id', 'type', 'parent', 'title', 'system_key', 'modified_at', 'device',
@@ -154,6 +158,9 @@ function parseTask(body: string, status: TaskStatus, indent: number, raw: string
   let doneAt: string | undefined
   let priority: string | undefined
   let assignee: string | undefined
+  let external: string | undefined
+  let author: string | undefined
+  const startedBy: string[] = []
   const labels: string[] = []
 
   while (words.length > 0) {
@@ -165,25 +172,49 @@ function parseTask(body: string, status: TaskStatus, indent: number, raw: string
     if (w.includes(LINK_CLOSE)) {
       consumed = false
     } else if (w.startsWith('^') && id === '') {
-      id = w.slice(1); consumed = true
+      // The id ends the scan, as in `PageCodec.kt`: everything is written after it, so a word
+      // before it is title, whatever it looks like.
+      id = w.slice(1)
+      words.pop()
+      break
     } else if (w.startsWith('due:')) {
       const d = parseDue(w.slice(4)); if (d) { due = d; consumed = true }
     } else if (w.startsWith('deadline:')) {
       const d = parseDate(w.slice(9)); if (d) { deadline = d; consumed = true }
     } else if (w.startsWith('done:')) {
       const d = parseDate(w.slice(5)); if (d) { doneAt = d; consumed = true }
+    } else if (w.startsWith('ext:')) {
+      if (w.length > 4) { external = w.slice(4); consumed = true }
     } else if (w.startsWith('!') && w.length > 1) {
       priority = w.slice(1); consumed = true
     } else if (w.startsWith('@') && w.length > 1) {
       assignee = w.slice(1); consumed = true
     } else if (w.startsWith('#') && w.length > 1) {
       labels.push(w.slice(1)); consumed = true
+    } else if (w.startsWith('by:') && w.length > 3 && author === undefined) {
+      author = decodeValue(w.slice(3)); consumed = true
+    } else if (w.startsWith('on:') && w.length > 3) {
+      startedBy.push(decodeValue(w.slice(3))); consumed = true
     }
     if (!consumed) break
     words.pop()
   }
+  // Who added it and who is on it, stranded in front of the id by a build that did not know the
+  // two tokens. Taken back out, as Kotlin does; the next save writes them after the id.
+  if (id !== '') {
+    while (words.length > 1) {
+      const w = words[words.length - 1]!
+      if (w.startsWith('by:') && w.length > 3) {
+        if (author === undefined) author = decodeValue(w.slice(3))
+      } else if (w.startsWith('on:') && w.length > 3) {
+        const who = decodeValue(w.slice(3))
+        if (!startedBy.includes(who)) startedBy.push(who)
+      } else break
+      words.pop()
+    }
+  }
 
-  return {
+  const block: Block = {
     kind: 'task',
     id,
     title: words.join(' '),
@@ -195,20 +226,45 @@ function parseTask(body: string, status: TaskStatus, indent: number, raw: string
     priority,
     labels: labels.reverse(), // scanned right to left
     assignee,
+    external,
+    author,
     raw,
   }
+  // Only an in-progress line can carry anyone.
+  if (status === 'in_progress' && startedBy.length > 0) block.startedBy = startedBy.reverse()
+  return block
 }
 
-/** `2026-08-26`, `2026-08-26T09:00:00Z`, either optionally suffixed `+r<minutes>`. */
+/** `%20` and `%25`, the only two escapes a token value carries. */
+function decodeValue(raw: string): string {
+  return raw.includes('%') ? raw.replace(/%20/g, ' ').replace(/%25/g, '%') : raw
+}
+
+function encodeValue(raw: string): string {
+  return raw.includes(' ') || raw.includes('%') ? raw.replace(/%/g, '%25').replace(/ /g, '%20') : raw
+}
+
+const ISO_DURATION = /^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/
+
+/**
+ * `2026-08-26`, `2026-08-26T09:00:00Z`, a timed one optionally with a length (`/PT1H`), either
+ * optionally suffixed `+r<minutes>[,<minutes>…]`.
+ */
 function parseDue(token: string): DueSpec | undefined {
   const at = token.indexOf('+r')
-  const body = at >= 0 ? token.slice(0, at) : token
-  let reminderMin: number | undefined
+  const head = at >= 0 ? token.slice(0, at) : token
+  let reminders: number[] = []
   if (at >= 0) {
-    const n = Number(token.slice(at + 2))
-    if (!Number.isInteger(n)) return undefined
-    reminderMin = n
+    // All or nothing, as on Android: `+r30,x` is refused rather than quietly kept as `+r30`.
+    const parts = token.slice(at + 2).split(',').map((p) => Number(p.trim()))
+    if (parts.some((n) => !Number.isInteger(n)) || token.slice(at + 2).split(',').some((p) => p.trim() === '')) return undefined
+    reminders = [...new Set(parts)].sort((a, b) => b - a)
   }
+  const slash = head.indexOf('/')
+  const body = slash < 0 ? head : head.slice(0, slash)
+  const duration = slash < 0 ? undefined : head.slice(slash + 1)
+  if (duration !== undefined && !ISO_DURATION.test(duration)) return undefined
+
   let value: DueValue | undefined
   if (body.includes('T')) {
     if (!Number.isNaN(Date.parse(body))) value = { kind: 'at', instant: body }
@@ -217,7 +273,12 @@ function parseDue(token: string): DueSpec | undefined {
     if (d) value = { kind: 'allDay', date: d }
   }
   if (!value) return undefined
-  return reminderMin === undefined ? { value } : { value, reminderMin }
+  if (value.kind === 'allDay' && duration !== undefined) return undefined
+  const spec: DueSpec = { value }
+  if (reminders.length > 0) spec.reminderMin = reminders[0]
+  if (reminders.length > 1) spec.moreReminders = reminders.slice(1)
+  if (duration !== undefined) spec.duration = duration
+  return spec
 }
 
 /** Strict: a date is `YYYY-MM-DD` and a real day, so `2026-13-40` is not one. */
@@ -241,9 +302,18 @@ export function encode(page: PageDoc): string {
   if (page.parent) out += 'parent: ' + page.parent + '\n'
   if (page.title) out += 'title: ' + page.title + '\n'
   if (page.systemKey) out += 'system_key: ' + page.systemKey + '\n'
+  // Keys the Android model knows by name and this one carries in `unknownKeys`: they go where the
+  // Kotlin writer puts them, or every write of a list with an icon or a colour reorders its
+  // frontmatter into a diff.
+  for (const k of PLACED_KEYS) {
+    const v = page.unknownKeys[k]
+    if (v !== undefined && v.trim() !== '') out += k + ': ' + v + '\n'
+  }
   out += 'modified_at: ' + page.modifiedAt + '\n'
   if (page.device) out += 'device: ' + page.device + '\n'
-  for (const [k, v] of Object.entries(page.unknownKeys)) out += k + ': ' + v + '\n'
+  for (const [k, v] of Object.entries(page.unknownKeys)) {
+    if (!PLACED_KEYS.includes(k)) out += k + ': ' + v + '\n'
+  }
   out += FENCE + '\n'
 
   page.blocks.forEach((block, i) => {
@@ -304,7 +374,9 @@ function sortKeys(v: unknown): unknown {
 
 /** Prose and headings breathe; consecutive list items do not. */
 function needsBlankBefore(prev: Block, next: Block): boolean {
-  const listish = (b: Block) => b.kind === 'task' || b.kind === 'bullet' || b.kind === 'numbered'
+  // An event line is listish on Android (`EventRef`); here it is prose holding the line.
+  const listish = (b: Block) => b.kind === 'task' || b.kind === 'bullet' || b.kind === 'numbered' ||
+    (b.kind === 'prose' && isEventLine(b.text))
   return !(listish(prev) && listish(next))
 }
 
@@ -350,13 +422,20 @@ function renderTask(t: Extract<Block, { kind: 'task' }>): string {
   // Only ever written on a finished task, so an open one carries no dead token — and un-finishing
   // clears it, so a task cannot claim to have been completed on a day it was not.
   if (t.doneAt && t.status === 'done') s += ' done:' + t.doneAt
+  if (t.external) s += ' ext:' + t.external
   if (t.priority) s += ' !' + t.priority
   for (const l of t.labels) s += ' #' + l
   if (t.assignee) s += ' @' + t.assignee
+  // Only while it is in progress, as `done:` is only while it is done.
+  if (t.status === 'in_progress') for (const who of t.startedBy ?? []) s += ' on:' + encodeValue(who)
+  // Last: the one token nobody edits.
+  if (t.author) s += ' by:' + encodeValue(t.author)
   return s
 }
 
 function renderDue(d: DueSpec): string {
   const body = d.value.kind === 'allDay' ? d.value.date : d.value.instant
-  return d.reminderMin === undefined ? body : body + '+r' + d.reminderMin
+  const withLength = d.duration ? body + '/' + d.duration : body
+  if (d.reminderMin === undefined) return withLength
+  return withLength + '+r' + [d.reminderMin, ...(d.moreReminders ?? [])].join(',')
 }
