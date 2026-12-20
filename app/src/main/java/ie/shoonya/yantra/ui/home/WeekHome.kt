@@ -1117,15 +1117,10 @@ private fun TaskLine(
                 priority = dress?.priority,
             )
         }
-        // A running clock takes the hour's place: while you are on a task, how long you have been
-        // on it is the time that matters.
-        // Two lines. The first is the hour and the name, on one baseline: "20:00 things don't stay
-        // in place". The second is where the task lives, starting right after the tick for every
-        // task, timed or not, so the second lines make one edge down the day and the hour reads as
-        // the start of the name rather than a column of its own.
-        // Today's hour is something that needs you, so it is the line's square chip; the title
-        // line then leaves it out rather than say it twice.
-        val hourInChip = time != null && !done && section == LocalDate.now() && chips != null && !timing
+        // Two lines, and every title on the day starts on one edge. The first is the name alone.
+        // The second leads with the hour — a word on another day, the square chip today, where it
+        // needs you — then where the task lives. The hour used to stand before the name, which
+        // pushed timed titles in from untimed ones and hung a wrapped title under itself.
         // The one line every task row has (rowMetaParts), read under this day's heading: a
         // date-only due on this day is the heading's to say, and a timed one says its time.
         val meta = remember(chips, section, done, timing) {
@@ -1137,6 +1132,7 @@ private fun TaskLine(
                         now = java.time.LocalTime.now(),
                         listedUnder = section,
                         showDate = !timing,
+                        timeOnLine = true,
                         me = it.me,
                     ),
                 )
@@ -1157,13 +1153,11 @@ private fun TaskLine(
             modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             // A running clock takes the hour's place: while you are on a task, how long you have
             // been on it is the time that matters. Both on the title's first baseline.
-            lead = {
-                if (timing && !done) {
-                    ElapsedSlot(id, Modifier.alignByBaseline().padding(end = 8.dp))
-                } else if (time != null && !hourInChip) {
-                    Hour(time, if (done) y.textDim else y.textMuted, Modifier.alignByBaseline())
-                }
-            },
+            // Only a running clock stands before the name; an hour is on the line below, so every
+            // title on the day starts on one edge, timed or not.
+            lead = if (timing && !done) ({
+                ElapsedSlot(id, Modifier.alignByBaseline().padding(end = 8.dp))
+            }) else null,
         )
     }
 }

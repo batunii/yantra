@@ -80,6 +80,12 @@ data class RowMetaContext(
     val showList: Boolean = true,
     /** False while a clock runs on the task: its elapsed count is the time that matters. */
     val showDate: Boolean = true,
+    /**
+     * The hour of a task timed on [listedUnder]'s day leads this line rather than the title's (the
+     * Week). In front of the title it pushed timed titles in from untimed ones, and a title that
+     * wrapped hung under itself: three left edges on one row.
+     */
+    val timeOnLine: Boolean = false,
     /** False where the view is already about one person. */
     val showPerson: Boolean = true,
     /** The reader's login in this task's workspace, for "You". */
@@ -103,6 +109,8 @@ fun rowMetaParts(task: RowMetaTask, context: RowMetaContext): List<MetaPart> {
     val today = context.today
     val chips = ArrayList<MetaPart>(3)
     val words = ArrayList<MetaPart>(4)
+    // When it is: first on the line, as a word — the heading above already says which day.
+    var hour: MetaPart? = null
 
     if (context.showDate && !context.history) {
         task.due?.let { day ->
@@ -113,13 +121,16 @@ fun rowMetaParts(task: RowMetaTask, context: RowMetaContext): List<MetaPart> {
                 timed -> "${Dates.label(day, today)} ${Clock.format(task.dueTime!!)}"
                 else -> Dates.label(day, today)
             }
+            val hourHere = timed && context.timeOnLine && day == context.listedUnder
             when {
                 task.done -> if (day != context.listedUnder) words += MetaPart(text, MetaRole.DATE)
+                    else if (hourHere) hour = MetaPart(Clock.format(task.dueTime!!), MetaRole.DATE)
                 late -> chips += MetaPart(text, MetaRole.DATE, MetaKind.CHIP, MetaTone.LATE)
                 day == today -> if (timed || day != context.listedUnder) {
                     chips += MetaPart(text, MetaRole.DATE, MetaKind.CHIP, MetaTone.TODAY)
                 }
                 day != context.listedUnder -> words += MetaPart(text, MetaRole.DATE)
+                hourHere -> hour = MetaPart(Clock.format(task.dueTime!!), MetaRole.DATE)
             }
         }
         task.deadline?.takeIf { task.due == null || it != task.due }?.let { day ->
@@ -160,7 +171,7 @@ fun rowMetaParts(task: RowMetaTask, context: RowMetaContext): List<MetaPart> {
         .filterNot { tag -> context.hiddenTagIds.any { it.equals(tag.id, ignoreCase = true) } }
         .map { MetaPart(it.name, MetaRole.TAG, colour = it.colour) }
 
-    return chips + listOfNotNull(list) + words + tags
+    return listOfNotNull(hour) + chips + listOfNotNull(list) + words + tags
 }
 
 /**

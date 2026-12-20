@@ -63,6 +63,19 @@ class RowMetaTest {
     }
 
     @Test
+    fun `on the Week, an hour on another day leads the line as a word, before the list`() {
+        val tomorrow = today.plusDays(1)
+        val week = ctx.copy(listedUnder = tomorrow, timeOnLine = true)
+        val p = parts(RowMetaTask(due = tomorrow, dueTime = LocalTime.of(11, 0), list = "Errands"), week)
+        assertEquals(listOf("11:00", "Errands"), p.map { it.text })
+        assertTrue(p.chips().isEmpty())
+        // Finished, it still says when.
+        assertEquals("11:00", parts(RowMetaTask(due = tomorrow, dueTime = LocalTime.of(11, 0), done = true), week).single().text)
+        // Elsewhere nothing changes: the day's heading says the day, the hour is the host's.
+        assertTrue(parts(RowMetaTask(due = tomorrow, dueTime = LocalTime.of(11, 0)), ctx.copy(listedUnder = tomorrow)).isEmpty())
+    }
+
+    @Test
     fun `any other date is words`() {
         val p = parts(RowMetaTask(due = today.plusDays(1)))
         assertEquals(listOf("Tomorrow"), p.words().map { it.text })
