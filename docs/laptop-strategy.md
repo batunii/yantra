@@ -116,6 +116,8 @@ the code you deployed. A modified deployment *could* log tokens; protect the Clo
 
 ## Deploying (you run these; nothing here has been deployed)
 
+The step-by-step checklist, with exact commands, is `docs/laptop-setup.md`.
+
 1. **Cloudflare account.** Sign up free at <https://dash.cloudflare.com/sign-up>. Open *Workers &
    Pages* once and pick your `workers.dev` subdomain (e.g. `batunii` → `*.batunii.workers.dev`).
    Turn on 2FA.

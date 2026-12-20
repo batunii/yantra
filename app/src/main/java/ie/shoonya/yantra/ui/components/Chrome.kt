@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -342,7 +343,11 @@ fun TopBar(
     title: @Composable () -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = BAR_INSET, vertical = 6.dp),
+        // Fixed at a key's press height (48dp). It was as tall as its tallest child, so a word key
+        // arriving in the actions — the calendar's Today, on any day but today — grew the bar by
+        // the difference over the 38dp back circle and the whole page below dropped and rose with
+        // every page turn: the shake.
+        modifier.fillMaxWidth().padding(horizontal = BAR_INSET, vertical = 6.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
