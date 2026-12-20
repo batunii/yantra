@@ -195,15 +195,15 @@ class NodePageViewModel(
             container.openWorkspaces().firstOrNull { it.id == id }?.name ?: "Workspace"
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
-    /** Titles of this page's ancestors, root → parent, for the header breadcrumb. */
-    val breadcrumb: StateFlow<List<String>> =
+    /** This page's ancestors, root → parent, by id and title, for the header breadcrumb. */
+    val breadcrumb: StateFlow<List<Pair<String, String>>> =
         nodes.observe(nodeId)
             .map { current ->
                 if (current == null) emptyList()
                 else nodes.ancestors(nodeId).map { row ->
                     // The trail reads names, and a link in an ancestor's title is part of its name.
                     // Unreduced it printed `[[…|^uuid]]` into the breadcrumb.
-                    Links.plain(row.title.orEmpty()).takeIf { it.isNotBlank() } ?: "Untitled"
+                    row.id to (Links.plain(row.title.orEmpty()).takeIf { it.isNotBlank() } ?: "Untitled")
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

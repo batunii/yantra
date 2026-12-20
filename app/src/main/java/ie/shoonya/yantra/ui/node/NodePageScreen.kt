@@ -590,6 +590,12 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             collapsed = collapsed,
             crumbs = crumbs,
             workspace = workspaceName,
+            // Each step of the trail is a way up: the parent task, its list. Back, when that is
+            // where you came from, so going up does not stack a second copy of the same page.
+            onCrumb = { id ->
+                if (nav.previousBackStackEntry?.arguments?.getString("nodeId") == id) nav.popBackStack()
+                else nav.navigate(Routes.node(id))
+            },
             onBack = { nav.popBackStack() },
             // Only where there is a rail to put away. On a phone the page already has the window.
             onSolo = if (panes.isWide && siblings.size > 1) ({ soloed = !soloed }) else null,
@@ -1663,9 +1669,12 @@ private fun PageBar(
     isTask: Boolean,
     /** The name has scrolled away: show it here instead of the trail. */
     collapsed: Boolean,
-    crumbs: List<String>,
+    /** Ancestors, root → parent, as id and title. */
+    crumbs: List<Pair<String, String>>,
     /** The repository this page is in, named. First step of the trail. */
     workspace: String,
+    /** Opens an ancestor from the trail. */
+    onCrumb: (String) -> Unit = {},
     onBack: () -> Unit,
     /** Puts the rail away so the page has the whole window. Null where there is no rail. */
     onSolo: (() -> Unit)?,
@@ -1773,22 +1782,27 @@ private fun PageBar(
                 val segments = remember(crumbs, workspace) {
                     // Blank until the page has been read: a trail that says nothing beats one that
                     // says the word "Workspace" for a frame and then changes its mind.
-                    val all = (listOf(workspace) + crumbs).filter { it.isNotBlank() }
-                    if (all.size <= 3) all else listOf("…") + all.takeLast(2)
+                    // Each step with the page it opens; the workspace and the "…" open nothing.
+                    val all = (listOf<Pair<String?, String>>(null to workspace) + crumbs).filter { it.second.isNotBlank() }
+                    if (all.size <= 3) all else listOf<Pair<String?, String>>(null to "…") + all.takeLast(2)
                 }
                 // Body face, not tracked mono caps. The trail is a place you can read at a
                 // glance; the mono voice stays reserved for instruments (the timer, the ink
                 // watermark), where a machine-set look actually means something.
                 val trail = remember(segments) {
                     buildAnnotatedString {
-                        segments.forEachIndexed { i, seg ->
+                        segments.forEachIndexed { i, (id, seg) ->
                             if (i > 0) {
                                 withStyle(SpanStyle(fontWeight = FontWeight.W400)) { append("  /  ") }
                             }
+                            val from = length
                             if (i == segments.lastIndex) {
                                 withStyle(SpanStyle(color = crumbCurrent, fontWeight = FontWeight.W600)) { append(seg) }
                             } else {
                                 append(seg)
+                            }
+                            if (id != null) {
+                                addLink(androidx.compose.ui.text.LinkAnnotation.Clickable(tag = id) { onCrumb(id) }, from, length)
                             }
                         }
                     }
