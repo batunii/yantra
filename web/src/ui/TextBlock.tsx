@@ -3,6 +3,9 @@ import type { TextBlock as Block } from '../workspace/edits'
 import { Inline } from './Inline'
 import { Penned } from './Penned'
 import { useLinkPicker } from './LinkPicker'
+import { Picture } from './ImageBlock'
+import { pictureOfItem } from '../format/imageItem'
+import type { Workspace } from '../workspace/workspace'
 
 /**
  * One line of a page's body — a paragraph, a heading, a bullet, a numbered item — read until it is
@@ -11,7 +14,9 @@ import { useLinkPicker } from './LinkPicker'
  * walk between lines. While typing, the stored text shows, markers and all; off the caret the line
  * reads like the finished page.
  */
-export function TextBlock({ block, ordinal, editing, onEdit, onCommit, onSplit, onRemove, onWalk }: {
+export function TextBlock({ ws, block, ordinal, editing, onEdit, onCommit, onSplit, onRemove, onWalk }: {
+  /** Where a picture item's file is read from. Without it a picture item shows as its text. */
+  ws?: Workspace
   block: Block
   /** A numbered item's number in its run. */
   ordinal: number
@@ -26,6 +31,31 @@ export function TextBlock({ block, ordinal, editing, onEdit, onCommit, onSplit, 
   const kind = block.kind
   const style = { marginLeft: block.indent * 22 }
   const cls = kind === 'heading' ? 'b-heading' : kind === 'bullet' ? 'b-bullet' : kind === 'numbered' ? 'b-numbered' : 'b-prose'
+
+  // A list item that is exactly one picture embed: the marker, then the picture where the words
+  // would start. Never a text field — the embed is not something to type into — so it ignores the
+  // caret; Backspace or Delete on it (focused by click or Tab) removes the item, ↑/↓ walk past it.
+  const picture = ws ? pictureOfItem(block) : null
+  if (ws && picture !== null) {
+    return (
+      <div className={`block ${cls} picture-item`}>
+        <div
+          className="block-text"
+          style={style}
+          data-n={kind === 'numbered' ? `${ordinal}.` : undefined}
+          tabIndex={0}
+          aria-label={kind === 'numbered' ? `Picture, item ${ordinal}` : 'Picture item'}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); onRemove() }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); onWalk(-1, block.text) }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); onWalk(1, block.text) }
+          }}
+        >
+          <Picture ws={ws} uri={picture} className="in-item" />
+        </div>
+      </div>
+    )
+  }
 
   if (editing === null) {
     const hasPen = block.text.includes('<u>')

@@ -48,7 +48,7 @@ const TASK_MARKER = /^- \[([ xX~])] ?/
 const NUMBERED = /^\d+\.\s+(.*)$/
 const NUMBERED_PREFIX = /^(\d+)\./
 const INK = /^!\[\[ink:([^\]]+)]]$/
-const IMAGE = /^!\[\[image:([^\]]+)]]$/
+export const IMAGE = /^!\[\[image:([^\]]+)]]$/
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 // ---- decode ----

@@ -221,6 +221,22 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
     }
 
     /**
+     * Writes a picture into the workspace that holds [parentId] and returns its id, without a block
+     * for it — for a picture that stands as a list item (`- ![[image:<id>]]`, see ImageEmbed).
+     */
+    suspend fun saveImage(parentId: String, bytes: ByteArray): String {
+        val id = java.util.UUID.randomUUID().toString()
+        ws.writerFor(parentId).writeImage(id, bytes)
+        return id
+    }
+
+    /** Where picture [name] of [nodeId]'s workspace lives on disk, if it is there. */
+    suspend fun imageFileNamed(nodeId: String, name: String): java.io.File? {
+        val node = dao.byId(nodeId) ?: return null
+        return ws.store(node.workspaceId)?.imageFile(name)?.takeIf { it.exists() }
+    }
+
+    /**
      * Where an image block's picture lives on disk, or null if the block predates the workspace copy
      * and still names a `content://` URI.
      */

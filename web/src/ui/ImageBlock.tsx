@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { Workspace } from '../workspace/workspace'
 
 /**
@@ -9,6 +9,20 @@ import type { Workspace } from '../workspace/workspace'
 const held = new Map<string, Promise<string>>()
 
 export function ImageBlock({ ws, uri, indent }: { ws: Workspace; uri: string; indent: number }) {
+  return <Picture ws={ws} uri={uri} style={{ marginLeft: 26 + indent * 22 }} />
+}
+
+/**
+ * The picture itself, with its loading and failure states, placed wherever its caller says: a
+ * standalone image block gives it the page's left margin, a picture list item draws it after the
+ * item's marker.
+ */
+export function Picture({ ws, uri, style, className }: {
+  ws: Workspace
+  uri: string
+  style?: CSSProperties
+  className?: string
+}) {
   const path = findPath(ws, uri)
   const sha = path ? ws.files?.get(path) : undefined
   const source = ws.source
@@ -28,12 +42,12 @@ export function ImageBlock({ ws, uri, indent }: { ws: Workspace; uri: string; in
     return () => { live = false }
   }, [path, sha, source])
 
-  const style = { marginLeft: 26 + indent * 22 }
-  if (!path || !sha || !source?.readBytes) return <p className="placeholder mono" style={style}>image — file not found</p>
-  if (!url || url.sha !== sha) return <div className="image-block loading" style={style} aria-busy="true" />
-  if (url.failed) return <p className="placeholder mono" style={style}>image could not be read</p>
+  const extra = className ? ' ' + className : ''
+  if (!path || !sha || !source?.readBytes) return <p className={'placeholder mono' + extra} style={style}>image — file not found</p>
+  if (!url || url.sha !== sha) return <div className={'image-block loading' + extra} style={style} aria-busy="true" />
+  if (url.failed) return <p className={'placeholder mono' + extra} style={style}>image could not be read</p>
   return (
-    <figure className="image-block" style={style}>
+    <figure className={'image-block' + extra} style={style}>
       <img src={url.url} alt="" loading="lazy" decoding="async" />
     </figure>
   )

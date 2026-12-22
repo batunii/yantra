@@ -372,6 +372,14 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         clipboard.addPrimaryClipChangedListener(listener)
         onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
+    // A picture added with no line being written (picked from the gallery, or pasted with no caret
+    // on the page): the page scrolls to it. A paste made while writing puts the caret on a fresh
+    // line after the picture instead, and the page follows the caret (pasteImage).
+    var arrivedImage by remember { mutableStateOf<String?>(null) }
+    // The fresh line the caret went to after a paste. The page is put so that this line sits at the
+    // bottom of what can be seen and the picture just above it — scrolled *down* to what was added.
+    // Left to itself the page jumped up as the old line went and the new one took the caret.
+    var pastedLine by remember { mutableStateOf<String?>(null) }
     // Paste an image: the bar's key and the text menu's item both come here. Reading the clip
     // itself is what grants this app the copying app's picture; a clip that will not open says so
     // rather than doing nothing.
@@ -381,7 +389,8 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         val failed = {
             android.widget.Toast.makeText(context, "Couldn't paste that image", android.widget.Toast.LENGTH_SHORT).show()
         }
-        if (uri == null) failed() else vm.addImage(uri, afterId = lastCaretBlockId, keepOriginal = false, onFailed = failed)
+        if (uri == null) failed()
+        else vm.pasteImage(uri, lastCaretBlockId, onFailed = failed, onCaret = { caretTarget = it; pastedLine = it }, onAdded = { arrivedImage = it })
     }
     val pasteFailed = {
         android.widget.Toast.makeText(context, "Couldn't paste that image", android.widget.Toast.LENGTH_SHORT).show()
@@ -396,7 +405,7 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            vm.addImage(uri, afterId = lastCaretBlockId)
+            vm.addImage(uri, afterId = lastCaretBlockId, onAdded = { arrivedImage = it })
         }
     }
 
@@ -1133,8 +1142,33 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         // fields, so they said text, and Samsung's keyboard answered "does not support image
         // pasting here". Every field on the page now also says image/*, and what arrives becomes
         // an image block under the line being written.
+        // Bring a just-added picture into sight, with a little of what is above it.
+        val nudge = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.roundToPx() }
+        LaunchedEffect(pastedLine, todoRows) {
+            val id = pastedLine ?: return@LaunchedEffect
+            val at = todoRows.indexOfFirst { it.id == id }
+            if (at < 0) return@LaunchedEffect          // not in the rows yet; runs again when it is
+            // Twice: once laid out, and again once the keyboard has settled from the focus moving.
+            repeat(2) { pass ->
+                if (pass == 1) kotlinx.coroutines.delay(250) else withFrameNanos { }
+                listState.scrollToItem(at + 1)        // + 1: the page header
+                val info = listState.layoutInfo
+                val line = info.visibleItemsInfo.firstOrNull { it.index == at + 1 }?.size ?: 0
+                val room = info.viewportEndOffset - info.viewportStartOffset - info.afterContentPadding
+                // Pull the page back so the line sits at the bottom, with a breath under it.
+                listState.scrollBy(-(room - line - nudge / 2).coerceAtLeast(0).toFloat())
+            }
+            pastedLine = null
+        }
+        LaunchedEffect(arrivedImage, todoRows) {
+            val id = arrivedImage ?: return@LaunchedEffect
+            val at = todoRows.indexOfFirst { it.id == id }
+            if (at < 0) return@LaunchedEffect          // not in the rows yet; runs again when it is
+            listState.animateScrollToItem(at + 1, scrollOffset = -nudge)   // + 1: the page header
+            arrivedImage = null       // after: clearing the key first would cancel this very scroll
+        }
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-        InterceptPlatformTextInput(remember(vm) { ImageAcceptingInput { uri, done -> vm.addImage(uri, afterId = lastCaretBlockId, keepOriginal = false, onFailed = { done(); pasteFailed() }, onDone = done) } }) {
+        InterceptPlatformTextInput(remember(vm) { ImageAcceptingInput { uri, done -> vm.pasteImage(uri, lastCaretBlockId, onFailed = pasteFailed, onDone = done, onCaret = { caretTarget = it; pastedLine = it }, onAdded = { arrivedImage = it }) } }) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -2412,7 +2446,7 @@ private fun LazyItemScope.PageRow(
 private fun selectionLabel(child: NodeEntity): String = when (child.type) {
     NodeType.INK -> "Sketch"
     NodeType.IMAGE -> "Picture"
-    else -> child.title?.takeIf { it.isNotBlank() }?.let { inlinePlain(it) { null } } ?: "Empty line"
+    else -> if (ie.shoonya.yantra.data.format.ImageEmbed.idOf(child.title) != null) "Picture" else child.title?.takeIf { it.isNotBlank() }?.let { inlinePlain(it) { null } } ?: "Empty line"
 }
 
 /**
@@ -2490,7 +2524,10 @@ private fun BlockRow(
         NodeType.EVENT -> event?.let { EventBlockRow(it, onOpen) }
             ?: BrokenEventRow(child.title, onOpen)
         NodeType.IMAGE -> ImageBlockRow(child, active, onActivate, vm)
-        else -> TextualBlockRow(
+        // A picture standing as a list item: the marker, then the picture where the words would be.
+        else -> if ((child.type == NodeType.BULLET || child.type == NodeType.NUMBERED) &&
+            ie.shoonya.yantra.data.format.ImageEmbed.idOf(child.title) != null
+        ) ListImageRow(child, ordinal, onActivate, vm) else TextualBlockRow(
             child, active, onActivate, onFocusChange, claimCaret, onCaretClaimed, onSplit,
             onMergeBack, chips, childCount, ordinal, pomoCount, origin, autoFocus, onAutoFocusConsumed,
             onRename = { vm.rename(child.id, it) },
@@ -3405,6 +3442,47 @@ private fun ImageBlockRow(
                 model = model,
                 contentDescription = "Image block",
                 onError = { if (model == original) originalUnreadable = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * A bullet or numbered item that is a picture (`- ![[image:<id>]]`, see ImageEmbed): the list's own
+ * marker in its own column, then the picture where the item's words would start — so "1." and its
+ * picture read as one item, and the numbering counts it like any other.
+ */
+@Composable
+private fun ListImageRow(
+    child: NodeEntity,
+    ordinal: Int,
+    onActivate: () -> Unit,
+    vm: NodePageViewModel,
+) {
+    val y = Yantra.colors
+    val name = ie.shoonya.yantra.data.format.ImageEmbed.idOf(child.title).orEmpty()
+    var file by remember(name) { mutableStateOf<java.io.File?>(null) }
+    LaunchedEffect(name) { file = vm.imageFileNamed(child.id, name) }
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp)) {
+        // The marker column of TextualBlockRow, to the dp, so a picture item lines up with its words.
+        Text(
+            if (child.type == NodeType.BULLET) "•" else "$ordinal.",
+            style = MaterialTheme.typography.bodyMedium.copy(color = y.textMuted),
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(22.dp).padding(top = 1.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(YantraRadius.surface))
+                .background(y.tileWarm)
+                .clickable(onClick = { onActivate() }),
+        ) {
+            AsyncImage(
+                model = file,
+                contentDescription = "Picture",
                 modifier = Modifier.fillMaxWidth(),
             )
         }

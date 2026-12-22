@@ -14,6 +14,7 @@ import { ImageBlock } from './ImageBlock'
 import { PageHeader } from './PageHeader'
 import type { Crumb } from './PageHeader'
 import { TextBlock } from './TextBlock'
+import { pictureOfItem } from '../format/imageItem'
 import { useRoute } from './route'
 import { reducedMotion } from './Bhupura'
 import { useFocusWorkspace } from './Focus'
@@ -449,7 +450,8 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
 
   /** The text line before or after [i], for ↑/↓ and for Backspace landing somewhere. */
   const nextText = (i: number, dir: -1 | 1) => {
-    for (let j = i + dir; j >= 0 && j < blocks.length; j += dir) if (isTextBlock(blocks[j])) return j
+    // A picture item is drawn, not typed into, so the caret steps over it.
+    for (let j = i + dir; j >= 0 && j < blocks.length; j += dir) if (isTextBlock(blocks[j]) && pictureOfItem(blocks[j]) === null) return j
     return null
   }
 
@@ -503,6 +505,7 @@ function PageBody({ ws, page, actions, onOpen, reading }: {
     return (
       <TextBlock
         key={i}
+        ws={ws}
         block={b}
         ordinal={ordinalOf(blocks, i)}
         editing={caret?.index === i ? caret.at : null}

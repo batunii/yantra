@@ -378,6 +378,11 @@ button.event-row:hover { background: var(--surface); }
 .image-block { margin: 8px 0 8px 26px; }
 .image-block img { display: block; max-width: 100%; max-height: 70vh; border-radius: 12px; }
 .image-block.loading { height: 180px; max-width: 420px; border-radius: 12px; background: var(--surface); }
+/* A list item that is a picture: the marker stays where it is, the picture starts where the words would. */
+.picture-item .block-text { cursor: default; }
+.picture-item .block-text:focus-visible { outline: 2px solid var(--accent-border); outline-offset: -2px; border-radius: 8px; }
+.image-block.in-item { margin: 3px 0; }
+.placeholder.in-item { margin: 0; }
 
 /* ---- done section, and a row leaving for it ---- */
 .done-section { margin-top: 22px; }

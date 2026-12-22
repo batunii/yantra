@@ -468,6 +468,8 @@ class NodePageViewModel(
         keepOriginal: Boolean = true,
         /** Called once the picture has been read, so a grant held for the reading can be let go. */
         onDone: () -> Unit = {},
+        /** The new block's id, once it is on the page. */
+        onAdded: (String) -> Unit = {},
     ) {
         viewModelScope.launch {
             val bytes: ByteArray? = withContext(Dispatchers.Default) {
@@ -486,8 +488,63 @@ class NodePageViewModel(
                 indent = after?.indent ?: 0,
             )
             if (keepOriginal) originals.remember(id, uri)
+            onAdded(id)
         }
     }
+
+    /**
+     * A pasted picture, put where the caret is.
+     *
+     * On a bullet or numbered line it becomes an item of that list (`- ![[image:<id>]]`, see
+     * ImageEmbed), beside the marker, at the line's depth; on any other line it is a picture block.
+     * Either way it takes the line's place when the line was empty — pasting on a fresh "1." puts
+     * the picture *at* 1., not under it — and the caret goes on to a new line of the same kind
+     * after it, so a list carries on as a list and the page follows the caret to the picture.
+     */
+    fun pasteImage(
+        uri: android.net.Uri,
+        caretId: String?,
+        onFailed: () -> Unit = {},
+        onDone: () -> Unit = {},
+        onCaret: (String) -> Unit = {},
+        onAdded: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val bytes: ByteArray? = withContext(Dispatchers.Default) {
+                ie.shoonya.yantra.data.image.ImageImport.downscale(container.app, uri)
+            }
+            onDone()
+            if (bytes == null) {
+                onFailed()
+                return@launch
+            }
+            val caret = caretId?.let { nodes.byId(it) }
+            if (caret == null) {
+                onAdded(nodes.addImage(parentId = nodeId, bytes = bytes))
+                return@launch
+            }
+            val parent = caret.parentId ?: nodeId
+            val asItem = caret.type == NodeType.BULLET || caret.type == NodeType.NUMBERED
+            // Both new lines are placed after the caret's line, which is known for certain: the line
+            // for the caret first, then the picture between them. Anchoring the new line on the
+            // picture asked for a block the page had not caught up with yet, and it went to the
+            // end of the page — under whatever came next, so a list's "2." came out as a new "1.".
+            val next = nodes.create(parent, if (asItem) caret.type else NodeType.PARAGRAPH, "", caret.id, caret.indent)
+            if (asItem) {
+                val image = nodes.saveImage(parent, bytes)
+                nodes.create(parent, caret.type, ie.shoonya.yantra.data.format.ImageEmbed.of(image), caret.id, caret.indent)
+            } else {
+                nodes.addImage(parentId = parent, bytes = bytes, afterId = caret.id, indent = caret.indent)
+            }
+            val replaceable = caret.title.isNullOrBlank() &&
+                caret.type in setOf(NodeType.PARAGRAPH, NodeType.BULLET, NodeType.NUMBERED)
+            if (replaceable) nodes.delete(caret.id)
+            onCaret(next)
+        }
+    }
+
+    /** Where a list item's picture lives on disk. */
+    suspend fun imageFileNamed(blockId: String, name: String) = nodes.imageFileNamed(blockId, name)
 
     /**
      * A task from a line of typing, with whatever the line said applied.
