@@ -76,6 +76,14 @@
           new accent disabled it. The trampoline starts MainActivity in a task of its own and
           finishes, so the component that goes away is only ever an empty one.
         -->
+        <!-- The always-on focus view (ui/focus/AmbientFocusActivity). Its own window so that
+             keep-screen-on, the low brightness and the hidden bars die with it, and so the app's
+             own screens stop composing underneath while it shows. Not exported: only the focus
+             screen opens it. -->
+        <activity
+            android:name=".ui.focus.AmbientFocusActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SuperTasks" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

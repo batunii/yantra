@@ -216,7 +216,29 @@ fun FocusScreen(nav: NavHostController, nodeIdArg: String?) {
         ) {
             // The one top bar, so the back key does not step sideways on the way here from
             // Focus stats.
-            ie.shoonya.yantra.ui.components.TopBar(onBack = { nav.popBackStack() }, showTitle = false) {}
+            val context = LocalContext.current
+            ie.shoonya.yantra.ui.components.TopBar(
+                onBack = { nav.popBackStack() },
+                showTitle = false,
+                actions = {
+                    // The always-on view, offered only while a session is actually counting
+                    // towards something — not on setup, not on Done. The bar's own round key, in
+                    // the set's crescent: chrome, beside back, not a fourth control competing with
+                    // pause, Finish and Drop for the middle of the screen. Never entered on its own.
+                    AnimatedVisibility(
+                        visible = active != null && !active.isFinished &&
+                            (requestedNode == null || active.nodeId == requestedNode.id),
+                        enter = fadeIn(tween(ARRIVE_MS)),
+                        exit = fadeOut(tween(LEAVE_MS)),
+                    ) {
+                        NavCircle(
+                            mark = YantraMark.Ambient,
+                            contentDescription = "Always-on view",
+                            onClick = { AmbientFocusActivity.start(context) },
+                        )
+                    }
+                },
+            ) {}
 
             // Which of the screen's four states this is. Keyed by phase alone, so the clock's
             // every tick updates the content in place and only a change of phase moves anything.

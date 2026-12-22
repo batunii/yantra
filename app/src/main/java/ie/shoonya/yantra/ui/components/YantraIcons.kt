@@ -111,6 +111,14 @@ enum class YantraMark {
      * words, and two clock faces differing by the angle of a hand is a distinction nobody reads.
      */
     Clock,
+    /**
+     * The always-on focus view: a crescent, the screen gone to night.
+     *
+     * Not a sun-and-moon brightness control and not a power plug — what the key does is leave the
+     * clock showing in the dark, and the crescent is the one form that says "dark, but still there".
+     * Two arcs at the set's stroke, no fill.
+     */
+    Ambient,
     /** A label. The tag shape, matching the `#name` form a label takes in the file. */
     Label,
     /** A heading block. A rule with a taller stem — the letterform argument, without a letter. */
@@ -412,6 +420,20 @@ fun DrawScope.drawMark(mark: YantraMark, color: Color) {
             ring(14f, 14f, 9f)
             line(14f, 8.5f, 14f, 14f)
             line(14f, 14f, 18f, 16.5f)
+        }
+
+        // A crescent: the outer edge is the mark's usual r9 circle, the bite a r7 circle centred
+        // up and to the right. The two meet at (22.95, 14.95) and (13.05, 5.05), which is where both
+        // arcs start and stop — so the round caps close it without a seam.
+        YantraMark.Ambient -> {
+            drawArc(
+                color = color, startAngle = 6.06f, sweepAngle = 257.88f, useCenter = false,
+                topLeft = Offset(5f * u, 5f * u), size = Size(18f * u, 18f * u), style = stroke,
+            )
+            drawArc(
+                color = color, startAngle = 45f, sweepAngle = 180f, useCenter = false,
+                topLeft = Offset(11f * u, 3f * u), size = Size(14f * u, 14f * u), style = stroke,
+            )
         }
 
         // The tag the `#name` form names. The hole is a bindu, filled like every other.
