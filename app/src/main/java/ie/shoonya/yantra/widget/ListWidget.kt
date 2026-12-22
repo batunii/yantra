@@ -403,14 +403,12 @@ internal fun groupToday(
  */
 open class YantraListWidget : GlanceAppWidget() {
 
-    // Not Single: with Single every layout decision is made against the *minimum* 180x110dp
-    // from the provider info, so a widget the user dragged out to 4x4 was still being typeset
-    // for a matchbox. Responsive rather than Exact because there are exactly two layouts worth
-    // having ([WidgetMetrics]) — Exact would recompose (and re-collect the data flow) for every
-    // size the launcher reports, to land on one of the same two answers.
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(DpSize(180.dp, 110.dp), DpSize(300.dp, 240.dp))
-    )
+    // Exact: the rows are fitted to the widget's real height (`rowsThatFit`), so the height has to
+    // be the real one. Responsive handed over the bucket it fell in — 300x240 for anything bigger —
+    // and a 4x3 widget a third taller counted rows as "1 more" over empty space, today's meeting
+    // among them. There are still only two type ramps ([WidgetMetrics]); Exact only costs a
+    // composition per size the launcher reports (portrait and landscape), which is cheap.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     protected open val forceToday: Boolean = false
 
