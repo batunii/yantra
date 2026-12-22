@@ -1487,7 +1487,10 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 val ids = picked.map { it.id }
                 val canMove = picked.isNotEmpty() &&
                     picked.all { it.type == NodeType.TASK || it.type == NodeType.EVENT }
-                val canCopy = picked.any { it.type != NodeType.INK && it.type != NodeType.IMAGE }
+                val canCopy = picked.any {
+                    it.type != NodeType.INK && it.type != NodeType.IMAGE &&
+                        ie.shoonya.yantra.data.format.ImageEmbed.idOf(it.title) == null
+                }
                 val canFinish = picked.any { it.type == NodeType.TASK && !it.done }
                 SelectionActionBar(
                     // A list shows tasks and events and nothing else, so prose filed onto one
@@ -2198,9 +2201,12 @@ private fun LazyItemScope.PageRow(
     // Ink and image keep their own long-press for selecting (that is how the Delete
     // chip finds them), so for those two the gutter is specifically the drag handle
     // rather than "anywhere that isn't text".
+    // A picture standing as a list item (ImageEmbed) is a picture to the hand, not a line of text:
+    // it has no words to select, so a long-press is selection here exactly as on an image block.
     val draggable = child.type == NodeType.TASK ||
         child.type == NodeType.INK ||
-        child.type == NodeType.IMAGE
+        child.type == NodeType.IMAGE ||
+        ie.shoonya.yantra.data.format.ImageEmbed.idOf(child.title) != null
     val liftScale by animateFloatAsState(
         targetValue = if (lifted) 1.02f else 1f,
         animationSpec = YantraMotion.fastSpatial(),
