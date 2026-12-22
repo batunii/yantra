@@ -50,6 +50,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -368,6 +371,20 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener { readClipboard() }
         clipboard.addPrimaryClipChangedListener(listener)
         onDispose { clipboard.removePrimaryClipChangedListener(listener) }
+    }
+    // Paste an image: the bar's key and the text menu's item both come here. Reading the clip
+    // itself is what grants this app the copying app's picture; a clip that will not open says so
+    // rather than doing nothing.
+    val pasteImage: () -> Unit = {
+        val uri = runCatching { clipboard.primaryClip }.getOrNull()
+            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        val failed = {
+            android.widget.Toast.makeText(context, "Couldn't paste that image", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        if (uri == null) failed() else vm.addImage(uri, afterId = lastCaretBlockId, keepOriginal = false, onFailed = failed)
+    }
+    val pasteFailed = {
+        android.widget.Toast.makeText(context, "Couldn't paste that image", android.widget.Toast.LENGTH_SHORT).show()
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1111,10 +1128,27 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     )
                 ),
         ) {
+        // The keyboard's own clipboard (and its GIFs and stickers) hands pictures over through the
+        // input connection, and asks each field first what it takes. The page's fields are text
+        // fields, so they said text, and Samsung's keyboard answered "does not support image
+        // pasting here". Every field on the page now also says image/*, and what arrives becomes
+        // an image block under the line being written.
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        InterceptPlatformTextInput(remember(vm) { ImageAcceptingInput { uri, done -> vm.addImage(uri, afterId = lastCaretBlockId, keepOriginal = false, onFailed = { done(); pasteFailed() }, onDone = done) } }) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxHeight()
+                // Holding a line offers "Paste image" beside Paste while the clipboard holds one.
+                // The page's fields take text only, so the system's own Paste cannot carry it.
+                .appendTextContextMenuComponents {
+                    if (clipboardImage) {
+                        item(key = PasteImageKey, label = "Paste image") {
+                            pasteImage()
+                            close()
+                        }
+                    }
+                }
                 // The column stays a column. Given a tablet's width the page does not take it —
                 // prose set across 1300dp is prose nobody finishes a paragraph of, because the eye
                 // loses the line on the way back. See PAGE_MEASURE.
@@ -1203,6 +1237,7 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 }
             }
             item(key = "bottom-spacer") { Spacer(Modifier.height(12.dp)) }
+        }
         }
         // What an event keeps once its header has scrolled away — CALENDAR_PLAN.md §28. Laid
         // *over* the top of the list rather than added to the bar, so its arriving changes the
@@ -1485,11 +1520,7 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 onImage = { imagePicker.launch(arrayOf("image/*")) },
                 // A page's text fields take text only, so the keyboard's paste cannot carry an
                 // image into them. When the clipboard holds one, the bar offers it instead.
-                onPasteImage = if (clipboardImage) ({
-                    val clip = clipboard.primaryClip
-                    val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-                    if (uri != null) vm.addImage(uri, afterId = lastCaretBlockId)
-                }) else null,
+                onPasteImage = if (clipboardImage) pasteImage else null,
                 actOnTask = actOn?.type == NodeType.TASK,
                 // Tab and shift-tab. A line can only go one step deeper than the line above it, so
                 // Indent is offered only while there is room, and never on the first block.
@@ -3353,8 +3384,12 @@ private fun ImageBlockRow(
     var inRepo by remember(imageId) { mutableStateOf<java.io.File?>(null) }
     LaunchedEffect(imageId) { inRepo = vm.imageFile(child.id) }
 
-    val model: Any? = remember(imageId, inRepo) {
-        vm.originalFor(imageId) ?: inRepo ?: imageId.takeIf { it.startsWith("content://") }
+    // The original only while it can still be read: a grant can be revoked, a file deleted, and a
+    // picture that cannot be opened must fall back to the copy rather than draw nothing at all.
+    var originalUnreadable by remember(imageId) { mutableStateOf(false) }
+    val original = remember(imageId) { vm.originalFor(imageId) }
+    val model: Any? = remember(imageId, inRepo, originalUnreadable) {
+        original?.takeIf { !originalUnreadable } ?: inRepo ?: imageId.takeIf { it.startsWith("content://") }
     }
 
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 6.dp)) {
@@ -3369,6 +3404,7 @@ private fun ImageBlockRow(
             AsyncImage(
                 model = model,
                 contentDescription = "Image block",
+                onError = { if (model == original) originalUnreadable = true },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -3426,6 +3462,11 @@ private fun BlockTypeBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val noFocus = Modifier.focusProperties { canFocus = false }
+        // First of all while it is offered: it exists only because something was just copied, and
+        // at the far end of a bar that scrolls it was off the screen — offered and never seen.
+        onPasteImage?.let { paste ->
+            NeutralChip("Paste image", paste, mark = YantraMark.Image, modifier = noFocus)
+        }
         // First, while there is a selection: it is what the hand that just selected the words is
         // reaching for. Toggles, so "chosen" reads as "these words already wear it" and a tap
         // takes it off. Gone again the moment the selection collapses.
@@ -3455,9 +3496,6 @@ private fun BlockTypeBar(
             // Space between the groups, not a rule (design-system C14).
             Spacer(Modifier.width(YantraSpace.s))
             NeutralChip("Ink", onInk, mark = YantraMark.Ink, modifier = noFocus)
-            onPasteImage?.let { paste ->
-                NeutralChip("Paste image", paste, mark = YantraMark.Image, modifier = noFocus)
-            }
             NeutralChip("Image", onImage, mark = YantraMark.Image, modifier = noFocus)
         }
         // What the ⋮ used to hide. Out here they are simply visible, and they only appear once a
@@ -3827,3 +3865,34 @@ private val LocalBlockCarried = androidx.compose.runtime.compositionLocalOf { fa
  */
 internal val LocalPageSelecting = androidx.compose.runtime.compositionLocalOf { false }
 
+/** The text menu's "Paste image" item. */
+private object PasteImageKey
+
+/**
+ * Text input that also takes pictures from the keyboard: the connection says it takes any image,
+ * on top of whatever the field said, and a picture committed through it goes to [onImage] with the read grant
+ * held until [onImage]'s `done` is called. Everything else the field does is untouched.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private class ImageAcceptingInput(
+    private val onImage: (android.net.Uri, done: () -> Unit) -> Unit,
+) : androidx.compose.ui.platform.PlatformTextInputInterceptor {
+    override suspend fun interceptStartInputMethod(
+        request: androidx.compose.ui.platform.PlatformTextInputMethodRequest,
+        nextHandler: androidx.compose.ui.platform.PlatformTextInputSession,
+    ): Nothing {
+        val wrapped = androidx.compose.ui.platform.PlatformTextInputMethodRequest { info ->
+            val inner = request.createInputConnection(info)
+            val mimes = (androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info).toList() + "image/*").distinct()
+            androidx.core.view.inputmethod.EditorInfoCompat.setContentMimeTypes(info, mimes.toTypedArray())
+            androidx.core.view.inputmethod.InputConnectionCompat.createWrapper(inner, info) { content, flags, _ ->
+                if (!content.description.hasMimeType("image/*")) return@createWrapper false
+                val grant = flags and androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION != 0
+                if (grant && runCatching { content.requestPermission() }.isFailure) return@createWrapper false
+                onImage(content.contentUri) { if (grant) runCatching { content.releasePermission() } }
+                true
+            }
+        }
+        nextHandler.startInputMethod(wrapped)
+    }
+}

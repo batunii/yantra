@@ -456,7 +456,19 @@ class NodePageViewModel(
      * remembered locally, so this device draws the sharp one and every other device draws the copy
      * that actually travels.
      */
-    fun addImage(uri: android.net.Uri, afterId: String? = null, onFailed: () -> Unit = {}) {
+    fun addImage(
+        uri: android.net.Uri,
+        afterId: String? = null,
+        onFailed: () -> Unit = {},
+        /**
+         * Whether this device may draw the original instead of the copy. Only for a picture it can
+         * go on reading — one picked, with a lasting grant. A paste's grant lasts only while it is
+         * being read, so remembering it would remember a picture that will not open.
+         */
+        keepOriginal: Boolean = true,
+        /** Called once the picture has been read, so a grant held for the reading can be let go. */
+        onDone: () -> Unit = {},
+    ) {
         viewModelScope.launch {
             val bytes: ByteArray? = withContext(Dispatchers.Default) {
                 ie.shoonya.yantra.data.image.ImageImport.downscale(container.app, uri)
@@ -465,6 +477,7 @@ class NodePageViewModel(
                 onFailed()
                 return@launch
             }
+            onDone()
             val after = afterId?.let { nodes.byId(it) }
             val id = nodes.addImage(
                 parentId = after?.parentId ?: nodeId,
@@ -472,7 +485,7 @@ class NodePageViewModel(
                 afterId = afterId,
                 indent = after?.indent ?: 0,
             )
-            originals.remember(id, uri)
+            if (keepOriginal) originals.remember(id, uri)
         }
     }
 
