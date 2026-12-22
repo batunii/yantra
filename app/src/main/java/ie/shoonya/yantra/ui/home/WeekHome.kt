@@ -230,6 +230,7 @@ internal fun WeekHome(
     val knownLists by vm.knownLists.collectAsStateWithLifecycle()
     val people by vm.assignable.collectAsStateWithLifecycle()
     val highlight = rememberCaptureHighlight(knownLabels, knownLists, people)
+    val labelNames = remember(knownLabels) { knownLabels.map { it.name } }
     val timing = timingTaskId()
     val haptics = LocalYantraHaptics.current
     val density = LocalDensity.current
@@ -557,6 +558,7 @@ internal fun WeekHome(
                         lifted = lifted,
                         landing = landing,
                         highlight = highlight,
+                        labelNames = labelNames,
                         actions = rowActions,
                         settled = settled,
                         tail = 96.dp,
@@ -572,6 +574,7 @@ internal fun WeekHome(
                         lifted = lifted,
                         landing = landing,
                         highlight = highlight,
+                        labelNames = labelNames,
                         actions = rowActions,
                         settled = settled,
                         tail = (room - SHORTEST_DAY).coerceAtLeast(96.dp),
@@ -798,6 +801,8 @@ private fun Lines(
     lifted: Lifted?,
     landing: Any?,
     highlight: VisualTransformation,
+    /** Every label's name, so a `#` typed on a blank line is offered the labels it could mean. */
+    labelNames: List<String> = emptyList(),
     actions: RowActions,
     tail: Dp,
     todayNote: String? = null,
@@ -899,7 +904,7 @@ private fun Lines(
                     onDone = {},
                 )
 
-                is PageLine.Blank -> BlankLine(highlight) { actions.onWrite(it, line.section) }
+                is PageLine.Blank -> BlankLine(highlight, labelNames) { actions.onWrite(it, line.section) }
             }
             }
         }
@@ -1202,9 +1207,11 @@ private fun HappeningLine(title: String, time: String?, ours: Boolean, onOpen: (
  * is otherwise empty space, and nothing about empty space says it can be written on.
  */
 @Composable
-private fun BlankLine(highlight: VisualTransformation, onWrite: (String) -> Unit) {
+private fun BlankLine(highlight: VisualTransformation, labelNames: List<String>, onWrite: (String) -> Unit) {
     val y = Yantra.colors
-    var text by rememberSaveable { mutableStateOf("") }
+    var field by rememberSaveable(stateSaver = androidx.compose.ui.text.input.TextFieldValue.Saver) {
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue())
+    }
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
@@ -1212,6 +1219,7 @@ private fun BlankLine(highlight: VisualTransformation, onWrite: (String) -> Unit
     val scope = rememberCoroutineScope()
     val style = LocalTextStyle.current.copy(fontSize = YantraType.row, color = y.textPrimary)
 
+    Column {
     Line(
         Modifier
             .bringIntoViewRequester(bring)
@@ -1232,8 +1240,8 @@ private fun BlankLine(highlight: VisualTransformation, onWrite: (String) -> Unit
             }
         }
         BasicTextField(
-            value = text,
-            onValueChange = { text = it.replace("\n", " ") },
+            value = field,
+            onValueChange = { field = it.copy(text = it.text.replace("\n", " ")) },
             singleLine = true,
             textStyle = style,
             cursorBrush = SolidColor(y.accent),
@@ -1244,12 +1252,12 @@ private fun BlankLine(highlight: VisualTransformation, onWrite: (String) -> Unit
             ),
             keyboardActions = KeyboardActions(
                 onDone = {
-                    if (text.isBlank()) {
-                        text = ""
+                    if (field.text.isBlank()) {
+                        field = androidx.compose.ui.text.input.TextFieldValue()
                         focus.clearFocus()
                     } else {
-                        onWrite(text)
-                        text = ""
+                        onWrite(field.text)
+                        field = androidx.compose.ui.text.input.TextFieldValue()
                         // The line just written pushes this one down a row. Follow it, or the
                         // second task of a run is typed behind the keyboard.
                         scope.launch {
@@ -1268,12 +1276,23 @@ private fun BlankLine(highlight: VisualTransformation, onWrite: (String) -> Unit
                 .testTag("weekWrite"),
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth().heightIn(min = LINE_HEIGHT), contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty() && focused) {
+                    if (field.text.isEmpty() && focused) {
                         Text("Write a task", style = style, color = y.textDim)
                     }
                     inner()
                 }
             },
         )
+    }
+    // `#bu` offers `bug`, as on every other line a task is written on.
+    if (focused) {
+        ie.shoonya.yantra.ui.components.CaptureSuggestions(
+            text = field.text,
+            caret = field.selection.start,
+            labels = labelNames,
+            modifier = Modifier.padding(start = PAGE_MARGIN + GLYPH_COLUMN - 14.dp),
+            onPick = { field = it },
+        )
+    }
     }
 }

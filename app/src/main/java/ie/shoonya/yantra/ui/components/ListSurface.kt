@@ -179,6 +179,7 @@ fun QuickAddBar(
             lists = lists,
             people = people,
             tasks = taskMatches,
+            labels = remember(labels) { labels.map { it.name } },
             onPick = { text = it },
         )
         Row(

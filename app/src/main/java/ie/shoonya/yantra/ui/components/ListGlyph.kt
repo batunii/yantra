@@ -44,6 +44,11 @@ fun ListGlyph(
     size: Dp = 34.dp,
     onClick: (() -> Unit)? = null,
     contentDescription: String? = null,
+    /**
+     * A disc behind a drawn mark too, not only behind an emoji: the Lists side's views, where a
+     * view with an emoji and one without sit in one column and must look like one kind of thing.
+     */
+    disc: Boolean = false,
 ) {
     val y = Yantra.colors
     val mine = swatchColour(color)
@@ -54,7 +59,13 @@ fun ListGlyph(
             .clip(CircleShape)
             // A disc only when there is an emoji to sit on. Behind a mark it would be a second
             // shape competing with the drawing it is meant to colour.
-            .background(if (icon != null && mine != null) mine.copy(alpha = 0.18f) else Color.Transparent)
+            .background(
+                when {
+                    icon != null && mine != null -> mine.copy(alpha = 0.18f)
+                    disc -> mine?.copy(alpha = 0.18f) ?: y.tileWarm
+                    else -> Color.Transparent
+                }
+            )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(
                 if (contentDescription != null) {
@@ -72,8 +83,10 @@ fun ListGlyph(
         } else {
             YantraIcon(
                 if (smart) YantraMark.SmartList else YantraMark.List,
-                tint = mine ?: y.checkOutline,
+                tint = mine ?: if (disc) y.textSecondary else y.checkOutline,
                 contentDescription = null,
+                // Inside a disc the mark sits like an emoji does, at a little over half the disc.
+                size = if (disc) size * 0.56f else ie.shoonya.yantra.ui.components.YantraIcons.Medium,
             )
         }
     }

@@ -52,6 +52,8 @@ fun CaptureSuggestions(
     people: List<String> = emptyList(),
     /** Tasks matching the `[[` being typed. Searched by the caller — this file runs no queries. */
     tasks: List<NodeEntity> = emptyList(),
+    /** Every label's name, for a `#` being typed. */
+    labels: List<String> = emptyList(),
     modifier: Modifier = Modifier,
     onPick: (TextFieldValue) -> Unit,
 ) {
@@ -66,7 +68,42 @@ fun CaptureSuggestions(
         PeopleStrip(text, span, typed, people, modifier, onPick)
         return
     }
+    CaptureParse.labelDraft(text, caret)?.let { (span, typed) ->
+        LabelStrip(text, span, typed, labels, modifier, onPick)
+        return
+    }
     ListStrip(text, caret, lists, modifier, onPick)
+}
+
+/**
+ * A label, as it is typed: `#bu` offers `bug`. Matched by [CaptureParse.labelSuggestions], the
+ * rule a page's task row offers with, so the two places a `#` is typed agree. A new name needs no
+ * chip here: the line is read on submit, and `#anything` becomes a label then.
+ */
+@Composable
+private fun LabelStrip(
+    text: String,
+    span: IntRange,
+    typed: String,
+    labels: List<String>,
+    modifier: Modifier,
+    onPick: (TextFieldValue) -> Unit,
+) {
+    val matches = remember(typed, labels) { CaptureParse.labelSuggestions(typed, labels) }
+    if (matches.isEmpty()) return
+    if (matches.size == 1 && matches.first().equals(typed, ignoreCase = true)) return
+
+    Strip(modifier) {
+        matches.forEach { name ->
+            SelectChip(
+                label = "#$name",
+                selected = false,
+                size = ChipSize.Small,
+                mark = YantraMark.Label,
+                onClick = { onPick(settle(text, span, "#$name")) },
+            )
+        }
+    }
 }
 
 /**

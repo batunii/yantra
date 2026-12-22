@@ -1065,9 +1065,11 @@ private fun ViewRow(
     ) {
         // A view somebody made wears the icon they gave it, as a list does. Today and Inbox keep
         // their marks: those are how the two are recognised, on every phone.
-        if (node.icon != null && node.systemKey == null) {
+        // Every view somebody made is the same disc, its emoji or the view mark in it — not an
+        // emoji disc beside a bare mark painted in a colour, which read as two kinds of thing.
+        if (node.systemKey == null) {
             Box(Modifier.size(YantraIcons.Medium), contentAlignment = Alignment.Center) {
-                ListGlyph(node.icon, node.color, smart = true, modifier = Modifier.requiredSize(28.dp), size = 28.dp)
+                ListGlyph(node.icon, node.color, smart = true, modifier = Modifier.requiredSize(28.dp), size = 28.dp, disc = true)
             }
         } else
         YantraIcon(mark, tint = tint, contentDescription = null, size = YantraIcons.Medium)
@@ -1298,6 +1300,7 @@ private fun CreatePanel(
                 lists = listNames,
                 people = people,
                 tasks = taskMatches,
+                labels = remember(allLabels) { allLabels.map { it.name } },
                 modifier = Modifier.padding(top = 4.dp),
                 onPick = { text = it },
             )

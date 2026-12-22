@@ -629,4 +629,13 @@ class CaptureParseTest {
         assertEquals(listOf("home", "homework"), CaptureParse.labelSuggestions("HO", labels))
         assertEquals(labels, CaptureParse.labelSuggestions("", labels))
     }
+
+    @Test
+    fun `a half-typed label is offered whatever its case`() {
+        val labels = listOf("bug", "BugBash", "feature")
+        assertEquals(listOf("bug", "BugBash"), CaptureParse.labelSuggestions("BU", labels))
+        assertEquals(listOf("bug", "BugBash"), CaptureParse.labelSuggestions("bu", labels))
+        assertEquals(listOf("BugBash"), CaptureParse.labelSuggestions("bugB", labels))
+        assertEquals(listOf("BugBash"), CaptureParse.labelSuggestions("bugbash", labels))
+    }
 }
