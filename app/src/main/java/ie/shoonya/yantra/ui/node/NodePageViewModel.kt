@@ -543,6 +543,26 @@ class NodePageViewModel(
         }
     }
 
+    /**
+     * The pictures among [ids] — image blocks and pictures standing as list items — copied into the
+     * clipboard folder, ready to be handed out. A copy, so what another app is given is never the
+     * workspace's own file.
+     */
+    suspend fun pictureCopies(ids: List<String>): List<java.io.File> = withContext(Dispatchers.IO) {
+        val dir = java.io.File(container.app.cacheDir, "clips").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }      // the last copy's pictures are done with
+        ids.mapNotNull { id ->
+            val node = nodes.byId(id) ?: return@mapNotNull null
+            val embedded = ie.shoonya.yantra.data.format.ImageEmbed.idOf(node.title)
+            val file = when {
+                node.type == NodeType.IMAGE -> nodes.imageFile(id)
+                embedded != null -> nodes.imageFileNamed(id, embedded)
+                else -> null
+            } ?: return@mapNotNull null
+            java.io.File(dir, file.name).also { file.copyTo(it, overwrite = true) }
+        }
+    }
+
     /** Where a list item's picture lives on disk. */
     suspend fun imageFileNamed(blockId: String, name: String) = nodes.imageFileNamed(blockId, name)
 

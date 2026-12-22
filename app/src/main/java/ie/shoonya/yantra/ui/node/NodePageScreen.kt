@@ -473,10 +473,33 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         }
     }
 
+    // The list's key for a block: its id, or — straight after a drag has landed — the key its row
+    // had before the drop (see below). Held only for exactly the page it was made for: the next
+    // change of ids drops it, so two rows can never share a key.
+    var keyAlias by remember { mutableStateOf<Pair<List<String>, Map<String, String>>?>(null) }
+    val rowKey: (String) -> String = remember(blocks, keyAlias) {
+        val alias = keyAlias?.takeIf { it.first == blocks.map { b -> b.id } }?.second
+        val f: (String) -> String = { id -> alias?.get(id) ?: id }
+        f
+    }
+
     // The moment the reordered page arrives, the preview has nothing left to say and gets out of
     // the way. Keyed on `blocks`, so it runs when — and only when — the page actually changes.
     LaunchedEffect(blocks) {
         if (settlingDrag) {
+            // The moved page comes back with new ids for every line the format does not name — they
+            // are line numbers, and the lines moved. Carry each row's key over by position, so the
+            // list sees the same rows in a new order rather than a page of strangers: no fading in
+            // again, no lost scroll, and no row inheriting the text box of whichever block used to
+            // have its line number (a heading drew the paragraph's words — seen on the phone,
+            // 2026-12-22). Only when the page is the one the drag left, line for line.
+            val before = dragOrder
+            if (before != null && before.size == blocks.size &&
+                before.indices.all { before[it].type == blocks[it].type && before[it].title == blocks[it].title }
+            ) {
+                val keys = before.map { rowKey(it.id) }
+                if (keys.toSet().size == keys.size) keyAlias = blocks.map { it.id } to blocks.map { it.id }.zip(keys).toMap()
+            }
             settlingDrag = false
             dragOrder = null
         }
@@ -782,17 +805,36 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         fun settleTarget() {
             val id = drag.id ?: return
             val order = dragOrder ?: return
-            val y = drag.pointerY
             val rows = listState.layoutInfo.visibleItemsInfo
-            // The row the finger is inside. Resolved from the finger and never from the middle of
-            // what is being carried: a full-page sketch has its centre far off screen, and a
-            // centre-based test aims at rows nobody is pointing at.
-            val over = rows.firstOrNull { y >= it.offset && y < it.offset + it.size } ?: return
-            val overId = over.key as? String ?: return
-            if (overId == id) return
+            val carried = rows.firstOrNull { it.key == rowKey(id) } ?: return
             val from = order.indexOfFirst { it.id == id }
-            val to = order.indexOfFirst { it.id == overId }
-            if (from < 0 || to < 0 || from == to) return
+            if (from < 0) return
+            // Where the carried block is drawn: under the finger, held where it was grabbed.
+            val top = drag.pointerY - drag.grabOffset
+            val bottom = top + carried.size
+            // A block changes places with a neighbour once its leading edge passes the middle of
+            // that neighbour — the edge going in the direction of travel, so what you see decides.
+            //
+            // It used to be the row under the *finger*. For a tall block grabbed near its foot that
+            // meant dragging a picture wholly above a paragraph moved nothing, and letting go sent it
+            // back down; and between rows of different heights the finger was still inside the other
+            // row after a swap, so they swapped straight back (both seen on the phone, 2026-12-22).
+            // Edges settle: after a swap the neighbour's middle is on the far side of the block.
+            fun rowOf(i: Int) = order.getOrNull(i)?.let { b -> rows.firstOrNull { it.key == rowKey(b.id) } }
+            val above = rowOf(from - 1)
+            val below = rowOf(from + 1)
+            val to = when {
+                above != null && top < above.offset + above.size / 2f -> from - 1
+                below != null && bottom > below.offset + below.size / 2f -> from + 1
+                else -> return
+            }
+            val overId = order[to].id
+            // The list holds its top row still, so when that row is one of the two changing places
+            // the whole page used to scroll after it. Pin the scroll to the position instead.
+            val first = rows.firstOrNull()
+            if (first != null && (first.key == rowKey(id) || first.key == rowKey(overId))) {
+                listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+            }
             dragOrder = order.toMutableList().apply { add(to, removeAt(from)) }
             drag.markMoved()
             haptics?.tick()
@@ -1202,7 +1244,11 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
             item(key = PAGE_HEADER_KEY, contentType = PAGE_HEADER_KEY) {
                 Box(Modifier.padding(start = PAGE_MARGIN - 2.dp)) { pageHeader() }
             }
-            items(todoRows, key = { it.id }) { child -> PageBlock(child, joins[child.id] ?: WashJoin.NONE) }
+            items(todoRows, key = { rowKey(it.id) }) { child ->
+                CompositionLocalProvider(LocalRowKey provides rowKey(child.id)) {
+                    PageBlock(child, joins[child.id] ?: WashJoin.NONE)
+                }
+            }
 
             // Collapsed until asked for: what is left is the list, what is finished is the
             // receipt, and the count on the header is usually the whole of what you wanted.
@@ -1218,7 +1264,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     )
                 }
                 if (doneExpanded) {
-                    items(doneRows, key = { it.id }) { child -> PageBlock(child) }
+                    items(doneRows, key = { rowKey(it.id) }) { child ->
+                        CompositionLocalProvider(LocalRowKey provides rowKey(child.id)) { PageBlock(child) }
+                    }
                 }
             }
             // The write line is an invitation to a blank page, and nothing else. It shows only when
@@ -1487,10 +1535,13 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 val ids = picked.map { it.id }
                 val canMove = picked.isNotEmpty() &&
                     picked.all { it.type == NodeType.TASK || it.type == NodeType.EVENT }
-                val canCopy = picked.any {
-                    it.type != NodeType.INK && it.type != NodeType.IMAGE &&
-                        ie.shoonya.yantra.data.format.ImageEmbed.idOf(it.title) == null
-                }
+                fun isPicture(b: NodeEntity) =
+                    b.type == NodeType.IMAGE || ie.shoonya.yantra.data.format.ImageEmbed.idOf(b.title) != null
+                val hasText = picked.any { it.type != NodeType.INK && !isPicture(it) }
+                // Words copy as words. A selection of pictures alone copies the pictures themselves,
+                // so they paste into another page (or another app) as pictures.
+                val picturesOnly = !hasText && picked.any { isPicture(it) }
+                val canCopy = hasText || picturesOnly
                 val canFinish = picked.any { it.type == NodeType.TASK && !it.done }
                 SelectionActionBar(
                     // A list shows tasks and events and nothing else, so prose filed onto one
@@ -1499,10 +1550,23 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                     onMove = if (!canMove) null else ({
                         scope.launch { selectionMovePicker = vm.listsToMoveInto() }
                     }),
-                    // Sketches and pictures are not copied (see WorkspaceWriter.copyLines), so a
-                    // selection of nothing else has nothing to put on the clipboard.
+                    // Sketches are not copied (see WorkspaceWriter.copyLines); pictures are, as
+                    // pictures, when nothing but pictures is selected.
                     onCopy = if (!canCopy) null else ({
                         scope.launch {
+                            if (picturesOnly) {
+                                val files = vm.pictureCopies(ids)
+                                val uris = files.map {
+                                    androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.clips", it)
+                                }
+                                if (uris.isNotEmpty()) {
+                                    val clip = android.content.ClipData.newUri(context.contentResolver, "Picture", uris.first())
+                                    uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+                                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                                }
+                                stopSelecting()
+                                return@launch
+                            }
                             val text = vm.copyBlocks(ids)
                             if (text.isNotEmpty()) {
                                 context.getSystemService(android.content.ClipboardManager::class.java)
@@ -2203,6 +2267,8 @@ private fun LazyItemScope.PageRow(
     // rather than "anywhere that isn't text".
     // A picture standing as a list item (ImageEmbed) is a picture to the hand, not a line of text:
     // it has no words to select, so a long-press is selection here exactly as on an image block.
+    // This row's key in the list, for finding its own slot (see `rowKey`).
+    val myKey = LocalRowKey.current ?: child.id
     val draggable = child.type == NodeType.TASK ||
         child.type == NodeType.INK ||
         child.type == NodeType.IMAGE ||
@@ -2235,7 +2301,7 @@ private fun LazyItemScope.PageRow(
                     // layout changes on every scrolled frame, and reading it in the
                     // row's body subscribed every visible row to it.
                     val slotTop = listState.layoutInfo.visibleItemsInfo
-                        .firstOrNull { it.key == child.id }?.offset?.toFloat()
+                        .firstOrNull { it.key == myKey }?.offset?.toFloat()
                     translationY =
                         if (slotTop == null) 0f
                         else drag.pointerY - drag.grabOffset - slotTop
@@ -2264,7 +2330,12 @@ private fun LazyItemScope.PageRow(
                     // halfway (the row snapped home), or, with the caret already in it, keep the
                     // row from moving at all. Once the block is picked up every event is consumed
                     // here, so the field's own long press sees a consumed touch and stands down.
-                    val pickUpAfter = (viewConfiguration.longPressTimeoutMillis * 3 / 4).coerceAtLeast(250L)
+                    // A picture waits for the full long press: it is the block a finger most often
+                    // rests on before scrolling, and picking it up then is the page lurching away.
+                    val picture = child.type == NodeType.IMAGE ||
+                        ie.shoonya.yantra.data.format.ImageEmbed.idOf(child.title) != null
+                    val pickUpAfter = if (picture) viewConfiguration.longPressTimeoutMillis
+                    else (viewConfiguration.longPressTimeoutMillis * 3 / 4).coerceAtLeast(250L)
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -2280,7 +2351,7 @@ private fun LazyItemScope.PageRow(
                         } == null
                         if (!held) return@awaitEachGesture
                         val top = listState.layoutInfo.visibleItemsInfo
-                            .firstOrNull { it.key == child.id }?.offset ?: 0
+                            .firstOrNull { it.key == myKey }?.offset ?: 0
                         actions.dragStart(child, top + down.position.y, down.position.y)
                         var ended = false
                         // Whether the finger has gone anywhere since the pick-up. Read from the
@@ -2835,6 +2906,17 @@ internal fun TextualBlockRow(
     var field by remember(child.id) { mutableStateOf(TextFieldValue(child.title.orEmpty())) }
     val text = field.text
     var hasFocus by remember(child.id) { mutableStateOf(false) }
+    // A field nobody is typing in shows what is stored. An unnamed line's id is its line number,
+    // so after lines move this row can be handed a different block under the same id, and the
+    // field — keyed on the id — went on showing the old block's words in the new block's style.
+    // Corrected after a beat rather than at once: a write still on its way from the last keystroke
+    // lands within it, and the effect restarts when it does.
+    LaunchedEffect(child.title, hasFocus) {
+        val stored = child.title.orEmpty()
+        if (hasFocus || stored == field.text) return@LaunchedEffect
+        kotlinx.coroutines.delay(700)
+        if (!hasFocus && stored != field.text) field = TextFieldValue(stored, TextRange(stored.length))
+    }
     // Where the title's glyphs actually landed, so the ink strike can be drawn across the words.
     var titleLayout by remember(child.id) { mutableStateOf<TextLayoutResult?>(null) }
     val focusRequester = remember { FocusRequester() }
@@ -3407,6 +3489,14 @@ private fun InkBlockRow(
 }
 
 /**
+ * The tallest a picture is drawn on a page. A phone screenshot at full width is a screen tall, and
+ * a page of them was all picture: every touch landed on one, a swipe to scroll became a carry, and
+ * a carried block a screen tall set the page auto-scrolling under it (seen on the phone, 2026-12-22).
+ * Capped, the whole picture still shows — scaled to fit, never cropped — and the page stays a page.
+ */
+private val PICTURE_MAX_HEIGHT = 320.dp
+
+/**
  * A picture.
  *
  * Drawn from the best copy this device has. The workspace holds a downscaled one that reached here
@@ -3439,7 +3529,6 @@ private fun ImageBlockRow(
         // The raised surface at the surface corner, not Material's Surface (design-system C30).
         Box(
             modifier = Modifier
-                .weight(1f)
                 .clip(RoundedCornerShape(YantraRadius.surface))
                 .background(Yantra.colors.tileWarm)
                 .clickable(onClick = { onActivate() }),
@@ -3448,7 +3537,8 @@ private fun ImageBlockRow(
                 model = model,
                 contentDescription = "Image block",
                 onError = { if (model == original) originalUnreadable = true },
-                modifier = Modifier.fillMaxWidth(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.heightIn(max = PICTURE_MAX_HEIGHT),
             )
         }
     }
@@ -3481,7 +3571,6 @@ private fun ListImageRow(
         Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
-                .weight(1f)
                 .clip(RoundedCornerShape(YantraRadius.surface))
                 .background(y.tileWarm)
                 .clickable(onClick = { onActivate() }),
@@ -3489,7 +3578,8 @@ private fun ListImageRow(
             AsyncImage(
                 model = file,
                 contentDescription = "Picture",
-                modifier = Modifier.fillMaxWidth(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.heightIn(max = PICTURE_MAX_HEIGHT),
             )
         }
     }
@@ -3940,6 +4030,8 @@ fun washJoins(rows: List<NodeEntity>): Map<String, WashJoin> = buildMap {
  * caret, no keyboard — for the length of the move.
  */
 private val LocalBlockCarried = androidx.compose.runtime.compositionLocalOf { false }
+/** This row's key in the page's list, which is not always its block's id (see `rowKey`). */
+private val LocalRowKey = androidx.compose.runtime.compositionLocalOf<String?> { null }
 
 /**
  * Whether the page is selecting, for every field on it — [LocalBlockCarried]'s sibling, for the
