@@ -62,6 +62,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import ie.shoonya.yantra.data.capture.CaptureParse
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -1219,10 +1220,18 @@ private fun BlankLine(highlight: VisualTransformation, labelNames: List<String>,
     val scope = rememberCoroutineScope()
     val style = LocalTextStyle.current.copy(fontSize = YantraType.row, color = y.textPrimary)
 
-    Column {
+    // A `#` being typed brings its suggestions up with it: the strip is drawn under the line, and a
+    // line near the bottom of the day would otherwise offer them behind the keyboard.
+    val drafting = focused && CaptureParse.labelDraft(field.text, field.selection.start) != null
+    LaunchedEffect(drafting) {
+        if (drafting) {
+            repeat(2) { withFrameNanos { } }
+            bring.bringIntoView()
+        }
+    }
+    Column(Modifier.bringIntoViewRequester(bring)) {
     Line(
         Modifier
-            .bringIntoViewRequester(bring)
             // The whole line takes the tap, the glyph's column included, so the caret is never a
             // matter of aim.
             .clickable(
