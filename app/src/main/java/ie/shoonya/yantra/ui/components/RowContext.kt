@@ -77,12 +77,14 @@ fun metaTaskOf(
     done: Boolean,
     list: String? = null,
     listColour: Long? = null,
+    workspaceColour: Long? = null,
 ): RowMetaTask {
     val due = chips.firstOrNull { !it.isLabel && it.defId == BuiltIns.DUE_DEF_ID }
     val deadline = chips.firstOrNull { !it.isLabel && it.defId == BuiltIns.DEADLINE_DEF_ID }
     return RowMetaTask(
         list = list,
         listColour = listColour,
+        workspaceColour = workspaceColour,
         workspaceId = workspaceId,
         due = due?.day,
         dueTime = due?.time,

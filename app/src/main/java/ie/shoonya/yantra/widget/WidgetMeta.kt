@@ -28,6 +28,7 @@ internal fun widgetMetaParts(
     RowMetaTask(
         list = row.listName,
         listColour = row.listColor,
+        workspaceColour = row.workspaceHue,
         workspaceId = row.workspaceId,
         due = row.dueDate,
         dueTime = row.dueTime,

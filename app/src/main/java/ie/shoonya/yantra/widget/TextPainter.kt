@@ -137,10 +137,10 @@ internal object TextPainter {
             val sb = android.text.SpannableStringBuilder()
             words.take(n).forEachIndexed { i, part ->
                 if (i > 0) sb.append(" · ")
-                if (part.role == ie.shoonya.yantra.ui.format.MetaRole.LIST && part.colour != null) {
+                if (part.role == ie.shoonya.yantra.ui.format.MetaRole.LIST && part.dot != null) {
                     val s0 = sb.length
                     sb.append("● ")
-                    val hue = Color(ie.shoonya.yantra.data.label.LabelPalette.display(part.colour!!, y.isDark))
+                    val hue = Color(ie.shoonya.yantra.data.label.LabelPalette.display(part.dot!!, y.isDark))
                     sb.setSpan(android.text.style.ForegroundColorSpan(hue.toArgb()), s0, s0 + 1, 0)
                     sb.setSpan(android.text.style.RelativeSizeSpan(0.75f), s0, s0 + 1, 0)
                 }
@@ -149,7 +149,11 @@ internal object TextPainter {
                 val ink: Color? = when {
                     part.tone == ie.shoonya.yantra.ui.format.MetaTone.LATE -> y.overdue
                     part.tone == ie.shoonya.yantra.ui.format.MetaTone.TODAY -> y.dueText
-                    part.role == ie.shoonya.yantra.ui.format.MetaRole.LIST -> y.textSecondary
+                    // The list's own colour, softened like a label's; plain when it has none.
+                    part.role == ie.shoonya.yantra.ui.format.MetaRole.LIST -> part.colour?.let {
+                        val base = Color(ie.shoonya.yantra.data.label.LabelPalette.display(it, y.isDark))
+                        androidx.compose.ui.graphics.lerp(base, if (y.isDark) Color.White else Color.Black, if (y.isDark) 0.45f else 0.35f)
+                    } ?: y.textSecondary
                     part.role == ie.shoonya.yantra.ui.format.MetaRole.TAG && part.colour != null -> {
                         val base = Color(ie.shoonya.yantra.data.label.LabelPalette.display(part.colour!!, y.isDark))
                         androidx.compose.ui.graphics.lerp(base, if (y.isDark) Color.White else Color.Black, if (y.isDark) 0.45f else 0.35f)

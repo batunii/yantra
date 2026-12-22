@@ -2949,8 +2949,8 @@ internal fun TextualBlockRow(
         ie.shoonya.yantra.ui.format.rowMetaParts(
             ie.shoonya.yantra.ui.components.metaTaskOf(
                 chips, child.workspaceId, child.done,
-                // The workspace's colour, as on every row (WhereMark): null with one workspace open.
-                list = origin?.list, listColour = origin?.workspaceHue,
+                // The workspace's dot (WhereMark: null with one workspace open), the list's colour.
+                list = origin?.list, listColour = origin?.listHue, workspaceColour = origin?.workspaceHue,
             ),
             rowContext.metaContext(chips, child.workspaceId, timing),
         )

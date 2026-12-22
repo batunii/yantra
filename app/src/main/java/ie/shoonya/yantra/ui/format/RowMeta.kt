@@ -46,6 +46,12 @@ data class MetaPart(
     val kind: MetaKind = MetaKind.TEXT,
     val tone: MetaTone = MetaTone.PLAIN,
     val colour: Long? = null,
+    /**
+     * [MetaRole.LIST] only: the workspace's colour, for the dot before the name (WhereMark). Null
+     * while one workspace is open — then there is no dot. The name itself wears [colour], the
+     * list's own: the dot says which workspace, the word which list.
+     */
+    val dot: Long? = null,
 )
 
 /** A task's facts, as plain values. Anything unknown is left null. */
@@ -53,6 +59,8 @@ data class RowMetaTask(
     val list: String? = null,
     /** The list's colour, a stored ARGB value. */
     val listColour: Long? = null,
+    /** The workspace's colour for the dot, or null when only one workspace is open. */
+    val workspaceColour: Long? = null,
     val workspaceId: String = PERSONAL_WORKSPACE,
     val due: LocalDate? = null,
     val dueTime: LocalTime? = null,
@@ -164,7 +172,7 @@ fun rowMetaParts(task: RowMetaTask, context: RowMetaContext): List<MetaPart> {
     }
 
     val list = if (context.showList) {
-        task.list?.takeIf { it.isNotBlank() }?.let { MetaPart(it, MetaRole.LIST, colour = task.listColour) }
+        task.list?.takeIf { it.isNotBlank() }?.let { MetaPart(it, MetaRole.LIST, colour = task.listColour, dot = task.workspaceColour) }
     } else null
 
     val tags = task.tags

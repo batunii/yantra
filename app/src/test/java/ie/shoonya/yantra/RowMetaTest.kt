@@ -109,6 +109,20 @@ class RowMetaTest {
     }
 
     @Test
+    fun `the list's name wears the list's colour and its dot the workspace's`() {
+        val list = parts(
+            RowMetaTask(list = "Errands", listColour = 0xFF00AA88, workspaceColour = 0xFF8844CC)
+        ).single { it.role == MetaRole.LIST }
+        assertEquals(0xFF00AA88, list.colour)
+        assertEquals(0xFF8844CC, list.dot)
+        // One workspace open: no dot, and the name keeps its own colour.
+        val alone = parts(RowMetaTask(list = "Errands", listColour = 0xFF00AA88))
+            .single { it.role == MetaRole.LIST }
+        assertEquals(null, alone.dot)
+        assertEquals(0xFF00AA88, alone.colour)
+    }
+
+    @Test
     fun `a finished task raises nothing`() {
         val p = parts(RowMetaTask(due = today.minusDays(2), assignee = "batunii", workspaceId = shared, done = true))
         assertTrue(p.chips().isEmpty())

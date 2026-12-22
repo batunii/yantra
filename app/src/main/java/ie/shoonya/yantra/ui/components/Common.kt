@@ -170,7 +170,7 @@ fun MetaLine(parts: List<ie.shoonya.yantra.ui.format.MetaPart>, modifier: Modifi
     val words = parts.filter { it.kind == ie.shoonya.yantra.ui.format.MetaKind.TEXT }
     val tagCount = words.count { it.role == ie.shoonya.yantra.ui.format.MetaRole.TAG }
     val dotInk = words.firstOrNull { it.role == ie.shoonya.yantra.ui.format.MetaRole.LIST }
-        ?.let { y.label(it.colour) ?: y.textDim }
+        ?.dot?.let { y.label(it) }
     val variants = androidx.compose.runtime.remember(words, y) {
         (0..tagCount).map { dropped -> metaWords(words.dropLast(dropped), dropped, y) }
     }
@@ -255,15 +255,13 @@ private fun metaWords(
         if (i > 0) withStyle(faint) { append(" · ") }
         val ink = when (part.role) {
             ie.shoonya.yantra.ui.format.MetaRole.LIST -> {
-                // WhereMark, inside a line: the workspace's dot and the name in its tint, only when
-                // more than one workspace is open (the colour is null otherwise) — with one, a mark
-                // that always means the same thing means nothing, so the name stands alone.
+                // WhereMark, inside a line: the workspace's dot, only when more than one workspace
+                // is open (null otherwise — a mark that always means the same thing means nothing),
+                // then the name in the list's own colour. Two facts, two colours.
                 // Compose refuses an empty alternate text (it is what a screen reader and a copy
-                // see), and refused by crashing the whole page. The dot stands for the list.
-                if (part.colour != null) {
-                    appendInlineContent(META_DOT, "•")
-                    y.labelText(y.label(part.colour) ?: y.textSecondary)
-                } else y.textSecondary
+                // see), and refused by crashing the whole page. The dot stands for the workspace.
+                if (part.dot != null) appendInlineContent(META_DOT, "•")
+                part.colour?.let { y.label(it) }?.let { y.labelText(it) } ?: y.textSecondary
             }
             // The chip text's soft tint — the label's hue lerped toward the page ink — never the
             // saturated hue itself.
