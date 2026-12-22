@@ -2793,16 +2793,16 @@ private class BlockEditing(
                 onBecome(become, rest)
                 return
             }
+            BlockMarkdown.startsEmptyAgain(text, new, type)?.let { rest ->
+                onTextChange(rest)
+                return
+            }
         }
         // Only a newline the user just *added* is an Enter. Blocks written before Enter meant
         // anything can already hold newlines, and splitting on "contains a newline" would tear
         // one of those in half the moment you typed a single character into it.
-        if (new.count { it == '\n' } <= text.count { it == '\n' }) {
-            onTextChange(new)
-            return
-        }
-        val at = firstDifference(text, new)
-        if (at !in new.indices || new[at] != '\n') {
+        val at = BlockMarkdown.enterAt(text, new)
+        if (at == null) {
             onTextChange(new)
             return
         }
@@ -2823,12 +2823,6 @@ private class BlockEditing(
         onSplit(before, after)
     }
 
-    private fun firstDifference(a: String, b: String): Int {
-        var i = 0
-        val n = minOf(a.length, b.length)
-        while (i < n && a[i] == b[i]) i++
-        return i
-    }
 
     fun onKey(event: KeyEvent): Boolean {
         val isBackspace = event.type == KeyEventType.KeyDown && event.key == Key.Backspace
