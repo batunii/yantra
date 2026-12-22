@@ -356,11 +356,33 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     val clipboard = remember(context) {
         context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     }
+    // When the picture on the clipboard was copied, or null for none. Only a *fresh* one is offered:
+    // the clipboard keeps the last picture copied for as long as nothing replaces it, so "a picture
+    // is on the clipboard" was true for hours after anyone meant to paste it, and the bar offered
+    // Paste image on every page (seen on the phone, 2026-12-22). The keyboard's own clipboard still
+    // pastes an older one.
+    var clipboardImageAt by remember { mutableStateOf<Long?>(null) }
     var clipboardImage by remember { mutableStateOf(false) }
     val readClipboard = remember(clipboard) {
         {
             val d = runCatching { clipboard.primaryClipDescription }.getOrNull()
-            clipboardImage = d != null && (0 until d.mimeTypeCount).any { d.getMimeType(it).startsWith("image/") }
+            val image = d != null && (0 until d.mimeTypeCount).any { d.getMimeType(it).startsWith("image/") }
+            clipboardImageAt = if (image) d!!.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis() else null
+        }
+    }
+    // Fresh for two minutes after the copy, then the key goes away by itself.
+    LaunchedEffect(clipboardImageAt) {
+        val at = clipboardImageAt
+        if (at == null) { clipboardImage = false; return@LaunchedEffect }
+        // Which clock the description's stamp is on is told from the value: a wall-clock time is in
+        // the trillions of milliseconds, time since boot nowhere near. Either way, the age is right.
+        val now = if (at > 1_000_000_000_000L) System.currentTimeMillis() else android.os.SystemClock.elapsedRealtime()
+        val age = now - at
+        val left = CLIPBOARD_IMAGE_FRESH_MS - age
+        clipboardImage = left > 0
+        if (left > 0) {
+            kotlinx.coroutines.delay(left)
+            clipboardImage = false
         }
     }
     // The image is usually copied in another app, while this one could not be told; and the system
@@ -4029,6 +4051,9 @@ fun washJoins(rows: List<NodeEntity>): Map<String, WashJoin> = buildMap {
  * True while a block on the page is being carried. Fields read it to stand down — no selection, no
  * caret, no keyboard — for the length of the move.
  */
+/** How long after a picture is copied the page offers to paste it (see `clipboardImageAt`). */
+private const val CLIPBOARD_IMAGE_FRESH_MS = 2 * 60_000L
+
 private val LocalBlockCarried = androidx.compose.runtime.compositionLocalOf { false }
 /** This row's key in the page's list, which is not always its block's id (see `rowKey`). */
 private val LocalRowKey = androidx.compose.runtime.compositionLocalOf<String?> { null }
