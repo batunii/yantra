@@ -255,10 +255,15 @@ private fun metaWords(
         if (i > 0) withStyle(faint) { append(" · ") }
         val ink = when (part.role) {
             ie.shoonya.yantra.ui.format.MetaRole.LIST -> {
-                // Compose refuses an empty alternate text (it is what a screen reader and a copy see),
-                // and refused by crashing the whole page. The dot stands for the list, so say so.
-                appendInlineContent(META_DOT, "•")
-                y.textSecondary
+                // WhereMark, inside a line: the workspace's dot and the name in its tint, only when
+                // more than one workspace is open (the colour is null otherwise) — with one, a mark
+                // that always means the same thing means nothing, so the name stands alone.
+                // Compose refuses an empty alternate text (it is what a screen reader and a copy
+                // see), and refused by crashing the whole page. The dot stands for the list.
+                if (part.colour != null) {
+                    appendInlineContent(META_DOT, "•")
+                    y.labelText(y.label(part.colour) ?: y.textSecondary)
+                } else y.textSecondary
             }
             // The chip text's soft tint — the label's hue lerped toward the page ink — never the
             // saturated hue itself.

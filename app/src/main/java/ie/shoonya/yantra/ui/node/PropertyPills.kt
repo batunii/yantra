@@ -460,24 +460,16 @@ internal fun LabelPickerDialog(
                                 .background(chipStyleFor(label.color?.let { Color(it) }).dot, CircleShape)
                         )
                     },
-                    trailing = onDelete?.let { delete ->
-                        {
-                            // Its own target, well away from the name: the row means "use this
-                            // label" and the cross means "there should be no such label", and
-                            // those two must not be a near-miss of each other.
-                            YantraIcon(
-                                YantraMark.Close,
-                                size = YantraIcons.Small,
-                                tint = Yantra.colors.textMuted,
-                                contentDescription = "Delete the label ${label.name}",
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable { delete(label) }
-                                    // 16 + 2 × 16 = 48: a full target of its own.
-                                    .padding(16.dp),
-                            )
-                        }
-                    },
+                    // Hold to delete, not a cross on every row. A column of crosses read as the
+                    // labels already on the task, waiting to be taken off — and made "delete this
+                    // label everywhere" a near-miss of "use it". The delete still asks first.
+                    onLongClick = onDelete?.let { delete -> { delete(label) } },
+                )
+            }
+            if (onDelete != null && matches.isNotEmpty() && query.isEmpty()) {
+                Note(
+                    "Hold a label to delete it",
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
             if (alreadyOn) {

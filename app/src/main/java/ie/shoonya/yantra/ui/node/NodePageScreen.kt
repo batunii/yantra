@@ -348,6 +348,27 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     var soloed by remember { mutableStateOf(false) }
     val railShown = panes.isWide && siblings.size > 1 && !soloed
     val context = LocalContext.current
+    // Whether the clipboard holds an image, read from its description alone — reading the clip
+    // itself is what makes the system announce a paste, and nothing has been pasted yet.
+    val clipboard = remember(context) {
+        context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    }
+    var clipboardImage by remember { mutableStateOf(false) }
+    val readClipboard = remember(clipboard) {
+        {
+            val d = runCatching { clipboard.primaryClipDescription }.getOrNull()
+            clipboardImage = d != null && (0 until d.mimeTypeCount).any { d.getMimeType(it).startsWith("image/") }
+        }
+    }
+    // The image is usually copied in another app, while this one could not be told; and the system
+    // answers only a focused window. So: asked again each time the page has the window back.
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) { if (windowFocused) readClipboard() }
+    androidx.compose.runtime.DisposableEffect(clipboard) {
+        val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener { readClipboard() }
+        clipboard.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard.removePrimaryClipChangedListener(listener) }
+    }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             // Held so this device can keep drawing the full-size original. Not required: the copy
@@ -1462,6 +1483,13 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 onNumbered = { setType(NodeType.NUMBERED) },
                 onInk = { insertBelow(NodeType.INK) { id -> nav.navigate(Routes.ink(id)) } },
                 onImage = { imagePicker.launch(arrayOf("image/*")) },
+                // A page's text fields take text only, so the keyboard's paste cannot carry an
+                // image into them. When the clipboard holds one, the bar offers it instead.
+                onPasteImage = if (clipboardImage) ({
+                    val clip = clipboard.primaryClip
+                    val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                    if (uri != null) vm.addImage(uri, afterId = lastCaretBlockId)
+                }) else null,
                 actOnTask = actOn?.type == NodeType.TASK,
                 // Tab and shift-tab. A line can only go one step deeper than the line above it, so
                 // Indent is offered only while there is room, and never on the first block.
@@ -2921,7 +2949,8 @@ internal fun TextualBlockRow(
         ie.shoonya.yantra.ui.format.rowMetaParts(
             ie.shoonya.yantra.ui.components.metaTaskOf(
                 chips, child.workspaceId, child.done,
-                list = origin?.list, listColour = origin?.listHue,
+                // The workspace's colour, as on every row (WhereMark): null with one workspace open.
+                list = origin?.list, listColour = origin?.workspaceHue,
             ),
             rowContext.metaContext(chips, child.workspaceId, timing),
         )
@@ -3364,6 +3393,8 @@ private fun BlockTypeBar(
     onNumbered: () -> Unit,
     onInk: () -> Unit,
     onImage: () -> Unit,
+    /** Puts the image on the clipboard on the page. Null while the clipboard holds no image. */
+    onPasteImage: (() -> Unit)? = null,
     actOnTask: Boolean = false,
     onIndent: (() -> Unit)? = null,
     onOutdent: (() -> Unit)? = null,
@@ -3424,6 +3455,9 @@ private fun BlockTypeBar(
             // Space between the groups, not a rule (design-system C14).
             Spacer(Modifier.width(YantraSpace.s))
             NeutralChip("Ink", onInk, mark = YantraMark.Ink, modifier = noFocus)
+            onPasteImage?.let { paste ->
+                NeutralChip("Paste image", paste, mark = YantraMark.Image, modifier = noFocus)
+            }
             NeutralChip("Image", onImage, mark = YantraMark.Image, modifier = noFocus)
         }
         // What the ⋮ used to hide. Out here they are simply visible, and they only appear once a

@@ -115,6 +115,17 @@ class FilterCompilerTest {
     }
 
     @Test
+    fun `a task added to a label's list carries the label, even when the list was saved without it`() {
+        val rule = Filter.All(listOf(Filter.Type("task"), Filter.Done(false), Filter.HasLabel("lbl-bug")))
+        val apply = deriveApplyOnCreate(rule)
+        assertEquals(listOf(ie.shoonya.yantra.data.filter.APPLY_LABEL to "lbl-bug"), apply.map { it.defId to it.text })
+        // Read from the rule, not the copy stored when it was saved (which had no label).
+        val json = FilterJson.encodeToString(Filter.serializer(), rule)
+        val now = ie.shoonya.yantra.data.filter.applyOnCreateFor(json, stored = null)
+        assertEquals("lbl-bug", now.single().text)
+    }
+
+    @Test
     fun `apply_on_create takes the first derivable AnyOf branch`() {
         val f = Filter.AnyOf(
             listOf(

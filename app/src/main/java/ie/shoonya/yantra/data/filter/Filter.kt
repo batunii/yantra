@@ -656,7 +656,27 @@ fun deriveApplyOnCreate(filter: Filter): List<ApplyOnCreate> = when (filter) {
         )
         else -> emptyList()
     }
+    // A label is not a property, but "has #bug" is as writable as "priority is High": a task added
+    // to a list of #bug tasks must carry #bug, or it vanishes from the list it was just added to.
+    is Filter.HasLabel -> listOf(ApplyOnCreate(defId = APPLY_LABEL, text = filter.labelId))
     else -> emptyList() // not/other comparisons can't be auto-matched -> read-mostly
+}
+
+/** [ApplyOnCreate.defId] of an entry that attaches the label whose id is its [ApplyOnCreate.text]. */
+const val APPLY_LABEL = "label"
+
+/**
+ * What a task created through [def] must carry, read from the rule as it stands rather than from
+ * the copy stored beside it — that copy was written when the rule was saved, so a list saved before
+ * a kind of clause became writable would go on dropping it.
+ */
+fun applyOnCreateFor(filterJson: String?, stored: String?): List<ApplyOnCreate> {
+    val fromRule = filterJson?.let {
+        runCatching { deriveApplyOnCreate(FilterJson.decodeFromString(Filter.serializer(), it)) }.getOrNull()
+    }
+    return fromRule ?: stored?.let {
+        runCatching { FilterJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ApplyOnCreate.serializer()), it) }.getOrNull()
+    }.orEmpty()
 }
 
 /**

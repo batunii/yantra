@@ -37,13 +37,17 @@ fun rowMetaFeed(container: AppContainer): Flow<Map<String, RowMetaEntry>> = comb
     container.taskOriginRows,
 ) { chips, origins ->
     val logins = container.openWorkspaces().associate { it.id to container.credentials.login(it.id) }
+    // Where a row lives is said in its workspace's colour (WhereMark) — absent while only one is
+    // open. Not the list's own colour: a dot shaped like the workspace's and tinted like the list
+    // made one mark mean two things, and the Week's dots disagreed with the Lists side's.
+    val hues = container.workspaceColours()
     val account = container.credentials.login(Credentials.ACCOUNT)
     origins.associate { o ->
         o.id to RowMetaEntry(
             task = metaTaskOf(
                 chips[o.id].orEmpty(), o.workspaceId, done = false,
                 list = o.listName,
-                listColour = LabelPalette.byName(o.listColor)?.light,
+                listColour = LabelPalette.byName(hues[o.workspaceId])?.light,
             ),
             me = logins[o.workspaceId]?.takeIf { it.isNotBlank() } ?: account?.takeIf { it.isNotBlank() },
         )

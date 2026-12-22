@@ -14,6 +14,8 @@ import ie.shoonya.yantra.data.db.PropertyValueEntity
 import ie.shoonya.yantra.data.db.SmartListDefEntity
 import ie.shoonya.yantra.data.db.SystemKey
 import ie.shoonya.yantra.data.filter.ApplyOnCreate
+import ie.shoonya.yantra.data.filter.APPLY_LABEL
+import ie.shoonya.yantra.data.filter.applyOnCreateFor
 import ie.shoonya.yantra.data.label.LabelCanon
 import ie.shoonya.yantra.data.filter.Filter
 import ie.shoonya.yantra.data.filter.FilterCompiler
@@ -531,6 +533,11 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         )
         if (parsed.title.isBlank()) return null
         val id = smartLists.addTask(def, parsed.title) ?: return null
+        // The rule's labels, by id: the list says "has #bug", so the task it makes has #bug.
+        applyOnCreateFor(def.filterJson, def.applyOnCreateJson)
+            .filter { it.defId == APPLY_LABEL }
+            .mapNotNull { it.text }
+            .forEach { labelId -> runCatching { labels.attach(id, labelId) } }
         applyCaptured(id, parsed, labels, properties, zone)
         return id
     }
@@ -1038,14 +1045,15 @@ class SmartListRepository(
         val homeId = def.homeParentId ?: def.scopeRootId ?: return null
         val writer = ws.writerFor(homeId)
         val id = writer.addBlock(homeId, NodeType.TASK, title)
-        def.applyOnCreateJson
-            ?.let { FilterJson.decodeFromString(ListSerializer(ApplyOnCreate.serializer()), it) }
-            ?.forEach { p ->
+        applyOnCreateFor(def.filterJson, def.applyOnCreateJson)
+            .filter { it.defId != APPLY_LABEL }
+            .forEach { p ->
                 // dateRel defers resolution to insert time: a "due today" list stamps the actual
                 // today, not the day the rule was written.
                 writer.editTask(id) { t ->
                     when (p.defId) {
                         BuiltIns.PRIORITY_DEF_ID -> t.copy(priority = p.text)
+                        BuiltIns.ASSIGNEE_DEF_ID -> t.copy(assignee = p.text)
                         BuiltIns.DUE_DEF_ID -> t.copy(
                             due = DueSpec(DueValue.AllDay(java.time.LocalDate.now()))
                         )
