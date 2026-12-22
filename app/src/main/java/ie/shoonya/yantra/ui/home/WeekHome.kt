@@ -809,9 +809,18 @@ private fun Lines(
     todayNote: String? = null,
     settled: Boolean = true,
 ) {
+    // What a blank line being written on wants offered, drawn in one bar pinned to the top of the
+    // keyboard — where the page editor offers its own. Under the line it sank behind the keyboard
+    // on a low line and moved the day about as it came and went.
+    val dock = remember { mutableStateOf<SuggestDock?>(null) }
+    Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSuggestDock provides dock) {
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().imePadding().testTag("weekHome"),
+        // Room for the bar while it is up, so it never sits over the line being written.
+        modifier = Modifier.fillMaxSize().imePadding()
+            .padding(bottom = if (dock.value != null) DOCK_HEIGHT else 0.dp)
+            .testTag("weekHome"),
         contentPadding = PaddingValues(bottom = tail),
     ) {
         itemsIndexed(lines, key = { _, l -> l.key }, contentType = { _, l -> l::class }) { index, line ->
@@ -910,7 +919,39 @@ private fun Lines(
             }
         }
     }
+    }
+    dock.value?.let { d ->
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+                .background(Yantra.colors.page),
+        ) {
+            ie.shoonya.yantra.ui.components.CaptureSuggestions(
+                text = d.field.text,
+                caret = d.field.selection.start,
+                labels = labelNames,
+                modifier = Modifier.heightIn(min = DOCK_HEIGHT).padding(vertical = 4.dp),
+                onPick = d.onPick,
+            )
+        }
+    }
+    }
 }
+
+/** The suggestion bar's height: a small chip and its padding. */
+private val DOCK_HEIGHT = 52.dp
+
+/** A blank line's half-typed `#`, handed up to the bar above the keyboard. */
+private class SuggestDock(
+    val owner: Any,
+    val field: androidx.compose.ui.text.input.TextFieldValue,
+    val onPick: (androidx.compose.ui.text.input.TextFieldValue) -> Unit,
+)
+
+private val LocalSuggestDock =
+    androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<SuggestDock?>?> { null }
 
 /**
  * A day: what it is called on the left, and its date on the right — the same two columns every
@@ -1220,18 +1261,29 @@ private fun BlankLine(highlight: VisualTransformation, labelNames: List<String>,
     val scope = rememberCoroutineScope()
     val style = LocalTextStyle.current.copy(fontSize = YantraType.row, color = y.textPrimary)
 
-    // A `#` being typed brings its suggestions up with it: the strip is drawn under the line, and a
-    // line near the bottom of the day would otherwise offer them behind the keyboard.
+    // A `#` being typed is offered its labels in the bar above the keyboard (Lines' dock).
+    val dock = LocalSuggestDock.current
+    val owner = remember { Any() }
     val drafting = focused && CaptureParse.labelDraft(field.text, field.selection.start) != null
+    androidx.compose.runtime.SideEffect {
+        if (dock != null) {
+            if (drafting) dock.value = SuggestDock(owner, field) { field = it }
+            else if (dock.value?.owner === owner) dock.value = null
+        }
+    }
+    // The list gives up the bar's height when it appears; keep this line above it.
     LaunchedEffect(drafting) {
         if (drafting) {
-            repeat(2) { withFrameNanos { } }
+            repeat(3) { withFrameNanos { } }
             bring.bringIntoView()
         }
     }
-    Column(Modifier.bringIntoViewRequester(bring)) {
+    androidx.compose.runtime.DisposableEffect(dock) {
+        onDispose { if (dock?.value?.owner === owner) dock.value = null }
+    }
     Line(
         Modifier
+            .bringIntoViewRequester(bring)
             // The whole line takes the tap, the glyph's column included, so the caret is never a
             // matter of aim.
             .clickable(
@@ -1293,15 +1345,5 @@ private fun BlankLine(highlight: VisualTransformation, labelNames: List<String>,
             },
         )
     }
-    // `#bu` offers `bug`, as on every other line a task is written on.
-    if (focused) {
-        ie.shoonya.yantra.ui.components.CaptureSuggestions(
-            text = field.text,
-            caret = field.selection.start,
-            labels = labelNames,
-            modifier = Modifier.padding(start = PAGE_MARGIN + GLYPH_COLUMN - 14.dp),
-            onPick = { field = it },
-        )
-    }
-    }
+
 }

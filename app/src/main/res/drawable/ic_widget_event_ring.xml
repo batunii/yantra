@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A widget's EVENT: the small ring the Week page's HappeningLine draws where a task's glyph would be
+  (8dp across, a 1.7dp stroke), centred in the glyph's 24dp box so the title starts on the same
+  edge as a task's. White so it can be tinted the muted ink. An event has no done state, so there is
+  no second drawable.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7"
+        android:pathData="M12,8.85 A3.15,3.15 0 1 1 12,15.15 A3.15,3.15 0 1 1 12,8.85 Z" />
+</vector>

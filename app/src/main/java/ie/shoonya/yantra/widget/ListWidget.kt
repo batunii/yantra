@@ -73,6 +73,11 @@ import ie.shoonya.yantra.ui.components.dateTimeLabel
 import ie.shoonya.yantra.ui.components.deadlineLabel
 import ie.shoonya.yantra.ui.components.selectConfig
 import ie.shoonya.yantra.widget.actions.ToggleDoneAction
+import ie.shoonya.yantra.data.device.CalendarChoice
+import ie.shoonya.yantra.data.device.DeviceCalendarSource
+import ie.shoonya.yantra.ui.calendar.CalendarBucketer
+import ie.shoonya.yantra.ui.calendar.DayItem
+import ie.shoonya.yantra.ui.format.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -178,6 +183,8 @@ sealed interface WidgetItem {
     /** [urgent] marks the overdue section. Drawn neutral: the rows carry the crimson (design-system C3). */
     data class Header(val label: String, val urgent: Boolean = false) : WidgetItem
     data class Task(val row: WidgetRow) : WidgetItem
+    /** Something on today's calendar — the Today widget only. See [WidgetEvent]. */
+    data class Event(val event: WidgetEvent) : WidgetItem
 }
 
 data class WidgetData(
@@ -359,16 +366,26 @@ internal fun buildRows(
  * The overdue header carries its count, since "how much is late" is the one number worth
  * reading before you read any row. A deadline-only task belongs to OVERDUE only when the
  * deadline is strictly past — "Due today" under an OVERDUE header would read self-contradictory.
+ *
+ * Today's [events] live in TODAY, interleaved with its tasks by time ([mergeToday]) as the Week's
+ * Today section draws them. They never go under OVERDUE: an event has no done state to be late on.
  */
-internal fun groupToday(rows: List<WidgetRow>, done: List<WidgetRow> = emptyList()): List<WidgetItem> {
-    val (overdue, today) = rows.partition { it.dueOverdue || (it.deadlinePast && it.dueLabel == null) }
-    val open: List<WidgetItem> = if (overdue.isEmpty() || today.isEmpty()) {
-        rows.map { WidgetItem.Task(it) }
+internal fun groupToday(
+    rows: List<WidgetRow>,
+    done: List<WidgetRow> = emptyList(),
+    events: List<WidgetEvent> = emptyList(),
+    today: java.time.LocalDate = java.time.LocalDate.now(),
+    sittings: Map<String, java.time.LocalTime> = emptyMap(),
+): List<WidgetItem> {
+    val (overdue, dueToday) = rows.partition { it.dueOverdue || (it.deadlinePast && it.dueLabel == null) }
+    val todayItems = mergeToday(dueToday, events, today, sittings)
+    val open: List<WidgetItem> = if (overdue.isEmpty() || todayItems.isEmpty()) {
+        overdue.map { WidgetItem.Task(it) } + todayItems
     } else buildList {
         add(WidgetItem.Header("OVERDUE · ${overdue.size}", urgent = true))
         overdue.forEach { add(WidgetItem.Task(it)) }
         add(WidgetItem.Header("TODAY"))
-        today.forEach { add(WidgetItem.Task(it)) }
+        addAll(todayItems)
     }
     if (done.isEmpty()) return open
     return open + WidgetItem.Header("DONE · ${done.size}") + done.map { WidgetItem.Task(it) }
@@ -412,8 +429,11 @@ open class YantraListWidget : GlanceAppWidget() {
             }
             val showDone = state[ListWidgetKeys.SHOW_DONE] ?: ListWidgetDefaults.SHOW_DONE
             val opacity = state[ListWidgetKeys.OPACITY] ?: ListWidgetDefaults.OPACITY
-            val dataFlow = remember(binding, showDone) {
-                dataFlow(container, binding, showDone).catch { e ->
+            // Keyed on the date too: today's events are read for a window, and a session that lives
+            // across midnight must ask for the new day's, not go on showing yesterday's.
+            val day = java.time.LocalDate.now()
+            val dataFlow = remember(binding, showDone, day) {
+                dataFlow(context, container, binding, showDone).catch { e ->
                     // A widget that throws while composing is replaced by the launcher's "Can't
                     // load widget" and stays that way until it is re-placed. Caught here, it says
                     // so in its own words and offers the app, and the next refresh retries.
@@ -437,6 +457,7 @@ open class YantraListWidget : GlanceAppWidget() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun dataFlow(
+        context: Context,
         container: AppContainer,
         binding: Pair<String, Boolean>?,
         showDone: Boolean,
@@ -524,6 +545,10 @@ open class YantraListWidget : GlanceAppWidget() {
                 }
                 ?: flowOf(emptyList())
         } else flowOf(emptyList())
+        // Today's events, the Today widget only — the Week's Today has them, so this does too.
+        // Folded in with the done rows so the combine below stays inside its five-argument overload.
+        val dayFlow: Flow<List<DayItem>> = if (forceToday) todayHappenings(context, container) else flowOf(emptyList())
+        val doneAndDay = combine(doneFlow, dayFlow) { d, e -> d to e }
         // Open work only on this flow. On a plain list widget that is the whole story and the
         // header keeps the done tally; the Today widget re-admits what was finished today via
         // [doneFlow], below the open rows.
@@ -542,9 +567,9 @@ open class YantraListWidget : GlanceAppWidget() {
                     titleFlow,
                     container.db.propertyDao().valuesForNodes(tasks.map { it.id }, defIds.all),
                     container.nodes.allLists(),
-                    doneFlow,
+                    doneAndDay,
                     labelFlow,
-                ) { node, values, lists, allDone, labels ->
+                ) { node, values, lists, (allDone, happening), labels ->
                     // "Done" has to mean *done today*, or the section fills with anything ever
                     // completed that still matches the date rule and quietly grows forever.
                     // There is no completed_at column, so updatedAt is the proxy: a task
@@ -594,7 +619,15 @@ open class YantraListWidget : GlanceAppWidget() {
                         summary = if (forceToday && doneTasks.isNotEmpty()) {
                             "${rows.size} of ${rows.size + doneTasks.size}"
                         } else summary,
-                        items = if (forceToday) groupToday(rows, doneRows)
+                        items = if (forceToday) {
+                            val shown = tasks.mapTo(HashSet()) { it.id }
+                            groupToday(
+                                rows, doneRows,
+                                events = widgetEvents(happening, shown),
+                                today = java.time.LocalDate.now(),
+                                sittings = sittingTimes(happening, shown),
+                            )
+                        }
                                 else rows.map { WidgetItem.Task(it) },
                         nodeId = nodeId,
                         isSmart = isSmart,
@@ -605,6 +638,55 @@ open class YantraListWidget : GlanceAppWidget() {
             }
         )
     }
+}
+
+/**
+ * Today's events, as the Week's Today gets them: Yantra's own events and the phone's calendars,
+ * through the same [CalendarBucketer] call the calendar screen and the calendar widget make — the
+ * bucketing is where multi-day events, exclusive all-day ends, cancelled occurrences and notes
+ * about somebody else's meetings are got right, and re-deriving any of it here would disagree with
+ * the Week on exactly the days it is hardest to notice.
+ *
+ * The phone's calendars are re-read whenever the provider says something changed (the session's
+ * own observer, as on the calendar widget); our own events reach the widget through
+ * [WidgetRefresh]'s watch on the `event` table. Without READ_CALENDAR the device half is simply
+ * empty — [DeviceCalendarSource] checks at the point of asking — and only our own events show.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun todayHappenings(context: Context, container: AppContainer): Flow<List<DayItem>> = flow {
+    val app = context.applicationContext
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+    val tomorrow = today.plusDays(1)
+    val fromUtc = today.atStartOfDay(zone).toInstant().toEpochMilli()
+    val toUtc = tomorrow.atStartOfDay(zone).toInstant().toEpochMilli()
+
+    val dueDefId = container.properties.builtInDefsOnce()
+        .firstOrNull { it.name.equals(BuiltIns.DUE_NAME, ignoreCase = true) }?.id
+    val events = container.db.eventDao().inRange(fromUtc, toUtc)
+    // Asked for only so a task that is somebody's meeting's note can claim it (one meeting, one
+    // line); the tasks themselves are dropped again in [widgetEvents].
+    val due = dueDefId
+        ?.let { container.db.propertyDao().observeDueInRange(it, fromUtc, toUtc) }
+        ?: flowOf(emptyList())
+    val device = DeviceCalendarSource(app)
+    val choice = CalendarChoice(app)
+    val theirs = device.changes().map { device.instances(fromUtc, toUtc, choice.effective(device)) }
+
+    emitAll(
+        combine(events, due, theirs) { e, t, d ->
+            CalendarBucketer.bucket(
+                events = e,
+                tasks = t,
+                titles = e.mapNotNull { row -> row.displayTitle?.let { row.event.nodeId to it } }.toMap(),
+                sittingOf = e.mapNotNull { row -> row.event.forNodeId?.let { row.event.nodeId to it } }.toMap(),
+                device = d,
+                from = today,
+                toExclusive = tomorrow,
+                zone = zone,
+            )[today].orEmpty()
+        }
+    )
 }
 
 class TodayWidget : YantraListWidget() {
@@ -696,8 +778,10 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
             )
         }
 
-        val rows = data.items.filterIsInstance<WidgetItem.Task>().map { it.row }.filterNot { it.done }
-        if (rows.isEmpty()) {
+        // What is drawn: open tasks and today's events, in the order the data put them. Headers and
+        // done rows stay in the model (and in its tests) but the widget prints neither.
+        val lines = data.items.filter { it is WidgetItem.Event || (it is WidgetItem.Task && !it.row.done) }
+        if (lines.isEmpty()) {
             val copy = emptyCopyFor(data.state, isToday)
             val action = when (copy.action) {
                 EmptyAction.ADD -> data.nodeId?.let {
@@ -716,7 +800,15 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
 
         // ---- rows, fitted ----
         val textW = size.width.value - m.pad.value * 2 - RowGeo.LEAD
-        val prepared = rows.map { row ->
+        val is24 = android.text.format.DateFormat.is24HourFormat(context)
+        val prepared: List<Pair<Prepared, Float>> = lines.map { item ->
+            if (item is WidgetItem.Event) {
+                // One line, like the Week's: the time is beside the title, so a second line would
+                // carry nothing.
+                val h = RowGeo.PAD_V * 2 + maxOf(RowGeo.GLYPH, RowGeo.TITLE_LINE)
+                return@map Prepared.Happening(item.event, item.event.time?.let { Clock.format(it, is24) }) to h
+            }
+            val row = (item as WidgetItem.Task).row
             val me = container.credentials.login(row.workspaceId)
             val parts = widgetMetaParts(
                 row, me,
@@ -727,7 +819,7 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
             val lines = if (compact) 1 else TextPainter.lineCount(context, row.title, m.rowTitle.value, WWeight.Medium, textW, 2)
             val h = RowGeo.PAD_V * 2 +
                 maxOf(RowGeo.GLYPH, RowGeo.TITLE_LINE * lines + (if (meta != null) RowGeo.META_GAP + RowGeo.META_LINE else 0f))
-            Triple(row, meta, lines) to h
+            Prepared.ToDo(row, meta, lines) to h
         }
         val headH = (if (compact) WidgetType.title.value else WidgetType.hero.value) * 1.3f + WidgetSpace.s.value
         val available = size.height.value - m.pad.value * 2 - headH
@@ -736,8 +828,10 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
         Spacer(GlanceModifier.height(WidgetSpace.s))
         Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
             prepared.take(fit).forEach { (p, _) ->
-                val (row, meta, lines) = p
-                TaskRow(row, meta, lines, palette, m, textW)
+                when (p) {
+                    is Prepared.ToDo -> TaskRow(p.row, p.meta, p.lines, palette, m, textW)
+                    is Prepared.Happening -> EventRow(p.event, p.time, palette, m, textW)
+                }
             }
         }
 
@@ -769,6 +863,68 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
                 pick = { it.textDim },
             )
         }
+    }
+}
+
+/** A line measured and ready to draw. */
+private sealed interface Prepared {
+    data class ToDo(val row: WidgetRow, val meta: android.graphics.Bitmap?, val lines: Int) : Prepared
+    data class Happening(val event: WidgetEvent, val time: String?) : Prepared
+}
+
+/**
+ * Something that happens rather than something to do — the Week's `HappeningLine`, at widget scale.
+ *
+ * No glyph, because it has no done state. A small ring stands where the glyph would be, so the words
+ * still start on the title edge, and that absence is what tells it from a task at a glance. The time
+ * first, in the muted ink; the title quieter when it is somebody else's meeting, since nothing about
+ * it can be changed from here. A tap opens the calendar on today, as a happening on the Week does.
+ */
+@Composable
+private fun EventRow(
+    event: WidgetEvent,
+    time: String?,
+    palette: WidgetPalette,
+    m: WidgetMetrics,
+    textW: Float,
+) {
+    val context = LocalContext.current
+    val today = java.time.LocalDate.now().toString()
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(vertical = RowGeo.PAD_V.dp)
+            .clickable(open(context, WidgetIntents.Target.Calendar(today))),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = GlanceModifier.padding(end = (RowGeo.LEAD - RowGeo.GLYPH).dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_event_ring),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(palette.muted),
+                modifier = GlanceModifier.size(RowGeo.GLYPH.dp),
+            )
+        }
+        // The time's own width plus its gap comes off the title's room, so the title ends in an
+        // ellipsis where the row ends rather than being cut by the widget's edge.
+        val timeW = time?.let { TextPainter.widthDp(context, it, WidgetType.rowCompact.value, WWeight.SemiBold) + 2f }
+        if (time != null) {
+            WText(
+                time, WidgetType.rowCompact, WWeight.SemiBold,
+                modifier = GlanceModifier.wrapContentWidth().padding(end = 8.dp),
+                maxWidth = (timeW ?: 0f).dp,
+                pick = { it.textMuted },
+            )
+        }
+        WText(
+            event.title, m.rowTitle, WWeight.Medium,
+            modifier = GlanceModifier.defaultWeight(),
+            maxWidth = (textW - (timeW?.plus(8f) ?: 0f)).coerceAtLeast(24f).dp,
+            pick = { if (event.ours) it.textPrimary else it.textSecondary },
+        )
     }
 }
 

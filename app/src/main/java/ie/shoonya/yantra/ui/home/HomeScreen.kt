@@ -1296,18 +1296,6 @@ private fun CreatePanel(
         )
         // Only while a `~` is being typed, and only for a task — a list is named literally, so
         // there is no destination to offer it.
-        if (type == CreateType.TASK) {
-            CaptureSuggestions(
-                text = text.text,
-                caret = text.selection.start,
-                lists = listNames,
-                people = people,
-                tasks = taskMatches,
-                labels = remember(allLabels) { allLabels.map { it.name } },
-                modifier = Modifier.padding(top = 4.dp),
-                onPick = { text = it },
-            )
-        }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             CreateType.entries.forEach { t ->
@@ -1356,6 +1344,20 @@ private fun CreatePanel(
             enabled = valid,
             onClick = { onCreate(type, text.text.trim(), makeSmart, wsId) },
         )
+        // Last in the sheet, so it sits on top of the keyboard — where the page editor and the Week
+        // offer theirs. Between the name and the type chips it pushed the whole sheet about.
+        if (type == CreateType.TASK) {
+            CaptureSuggestions(
+                text = text.text,
+                caret = text.selection.start,
+                lists = listNames,
+                people = people,
+                tasks = taskMatches,
+                labels = remember(allLabels) { allLabels.map { it.name } },
+                modifier = Modifier.padding(top = 10.dp),
+                onPick = { text = it },
+            )
+        }
     }
 }
 

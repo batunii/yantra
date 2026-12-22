@@ -70,6 +70,10 @@ internal object TextPainter {
         return bmp
     }
 
+    /** How wide [text] is on one line, in dp — so a line can give its title what the time leaves. */
+    fun widthDp(context: Context, text: String, sizeSp: Float, weight: WWeight): Float =
+        paint(context, sizeSp, weight, Color.Black).measureText(text) / context.resources.displayMetrics.density
+
     /** How many lines [text] takes at [maxWidthDp], up to [maxLines] — so rows can be fitted. */
     fun lineCount(context: Context, text: String, sizeSp: Float, weight: WWeight, maxWidthDp: Float, maxLines: Int): Int {
         if (text.isEmpty()) return 1
