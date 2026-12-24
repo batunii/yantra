@@ -64,7 +64,7 @@ struct TaskPageView: View {
                         }.buttonStyle(.plain)
                     }
                     ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, draft: $draft, caret: $caret,
+                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, editing: $editing, draft: $draft, caret: $caret,
                                  focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onOpen: { id in path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
@@ -322,6 +322,8 @@ struct BlockRow: View {
     let block: Block
     let ordinal: Int
     let isEditing: Bool
+    /// Which line `draft` belongs to now, read when the text changes.
+    @Binding var editing: Int?
     @Binding var draft: String
     @Binding var caret: Int
     var focus: FocusState<Int?>.Binding
@@ -394,6 +396,9 @@ struct BlockRow: View {
     /// What a keystroke meant besides its letter: a marker that changes the line's kind
     /// (`BlockMarkdown`), a space or Enter that finishes a `#label` on a task, or Enter alone.
     private func typed(_ old: String, _ new: String) {
+        // `draft` is shared by every line: a change that is another line being loaded into it is not
+        // typing here, and must not turn this line into something else.
+        guard editing == index else { return }
         let at = CaptureParse.caretAfter(before: old, after: new)
         caret = at
         if let become = BlockMarkdown.typed(old: old, new: new, currentType: block.nodeType) {

@@ -129,6 +129,20 @@ final class SmartListCaptureTests: XCTestCase {
         XCTAssertNil(ix.viewCapture("   ", def: SmartListDef(nodeId: "s", filterJson: "{}", homeParentId: "h"), people: [], today: day))
     }
 
+    func testALinkNameResolvesOnlyWhenOneTaskAnswers() throws {
+        let (store, writer) = workspace()
+        let list = try writer.createTopLevel(type: NodeType.list, title: "Call Bob")
+        let bob = try writer.addBlock(to: list, type: NodeType.task, text: "Call Bob")
+        _ = try writer.addBlock(to: list, type: NodeType.task, text: "Twin")
+        _ = try writer.addBlock(to: list, type: NodeType.task, text: "twin")
+        let ix = WorkspaceIndex.read(store)
+        XCTAssertEqual(ix.linkIds(for: "after [[call BOB]], [[Twin]] and [[nobody]]"), ["call bob": bob])
+        XCTAssertEqual(ix.linkIds(for: "no links here"), [:])
+        let d = SmartListDef(nodeId: "s", filterJson: #"{"kind":"all","filters":[]}"#, homeParentId: list)
+        let made = ix.viewCapture("after [[call bob]]", def: d, people: [], links: ix.linkIds(for: "after [[call bob]]"), today: day)
+        XCTAssertEqual(made?.title, "after " + Links.encode(label: "call bob", targetId: bob))
+    }
+
     struct TypedCase: Decodable { let typed, title: String; let date, time, priority, assignee: String?; let labels: [String] }
 
     /// 500 random lines through Android's own `CaptureParse` (`conformance/tools/oracle.sh`).

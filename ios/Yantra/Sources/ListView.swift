@@ -91,7 +91,7 @@ struct ListView: View {
             // player slots in above it, so the field is pinned to the screen edge whatever is or is
             // not running.
             BottomBar(onOpenNow: { path.append(Route.focus($0.nodeId)) }) {
-                if !isSmart || model.index.smartLists[nodeId]?.homeParentId != nil {
+                if !isSmart || model.index.smartLists[nodeId]?.captureHome != nil {
                     QuickAddBar(text: $capture, placeholder: "Add a task…",
                                 workspaceId: node?.workspaceId ?? "") {
                         model.capture(capture, into: node); capture = ""

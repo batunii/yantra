@@ -350,7 +350,8 @@ final class AppModel: ObservableObject {
         if let target, target.type == NodeType.smartList, let def = index.smartLists[target.id], let home = def.captureHome {
             // `@name` is checked against the roster of the workspace the task will land in.
             let people = People.shared.logins(workspaceId: index.nodes[home]?.workspaceId ?? "", index: index)
-            guard let made = index.viewCapture(raw, def: def, people: people) else { return nil }
+            guard let made = index.viewCapture(raw, def: def, people: people,
+                                               links: index.linkIds(for: raw)) else { return nil }
             write { try writerFor(home).add(made) }
             return nil
         }
@@ -366,7 +367,7 @@ final class AppModel: ObservableObject {
         // `@somebody` from a shared project fall back into the title.
         let known = People.shared.everyLogin(index: index)
         let parsed = CaptureParse.parse(raw, lists: listNames.map { inlinePlain($0.title ?? "") },
-                                        people: known)
+                                        people: known, links: index.linkIds(for: raw))
         let t = parsed.title.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }
         var written: String?
@@ -920,13 +921,16 @@ final class FocusTimer: ObservableObject {
 
     /// Re-reads the shared record; closes a session that ran out while nobody was running.
     func wake() {
+        var settled: String?
         if let s = LiveSession.load(), s.isSpent {
             finished = State(sessionId: s.sessionId, nodeId: s.nodeId, nodeTitle: s.title, plannedSecs: s.plannedSecs, remainingSecs: 0, elapsedSecs: s.plannedSecs, isRunning: false, isFinished: true)
             _ = SessionCommands.settleIfSpent()
             FocusActivity.sync()
-            onLedgerWrite?(s.nodeId)
+            settled = s.nodeId
         }
         refresh()
+        // Said once the clock reads as it now is, so what is rebuilt from it is right.
+        if let settled { onLedgerWrite?(settled) }
     }
 
     private func refresh() {
