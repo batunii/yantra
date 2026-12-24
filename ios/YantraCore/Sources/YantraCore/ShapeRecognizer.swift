@@ -1,4 +1,6 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Foundation
 
 /// The clean shapes the shape tool can draw and the recognizer can snap freehand strokes to.

@@ -1,5 +1,9 @@
 import Foundation
+#if os(Linux)
+import CZlib
+#else
 import zlib
+#endif
 
 /// One ink stroke on disk, in exactly the bytes Android's `StrokeCodec` writes at `17d0beb`.
 ///

@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import YantraCore
 
 /// `GitHubTransport` against answers in the shapes GitHub documents and actually sends.

@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import YantraCore
 
 /// Sync against the real GitHub, not the stand-in.

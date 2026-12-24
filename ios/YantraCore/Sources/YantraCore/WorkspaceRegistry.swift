@@ -118,6 +118,12 @@ public struct WorkspaceRegistry: Sendable {
         // file that could lose track of a repository somebody has already put work into.
         let tmp = root.appendingPathComponent("registry.json.tmp")
         try? data.write(to: tmp, options: .atomic)
+        #if os(Linux)
+        // Foundation on Linux throws when there is nothing to replace; Apple's moves it into place.
+        if !FileManager.default.fileExists(atPath: file.path) {
+            try? FileManager.default.moveItem(at: tmp, to: file)
+        }
+        #endif
         _ = try? FileManager.default.replaceItemAt(file, withItemAt: tmp)
         try? FileManager.default.removeItem(at: tmp)
     }
