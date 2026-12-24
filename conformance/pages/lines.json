@@ -522,6 +522,120 @@
         "passthrough": "@ 2026-09-11 see loc:Home ^e1 col:teal"
     },
     {
+        "source": "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai",
+        "kind": "TaskRef",
+        "rendered": "- [~] Draft the doc ^t1 due:2026-10-01 @sai on:sai by:sai",
+        "passthrough": "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai"
+    },
+    {
+        "source": "- [ ] Added by:batunii ^t2",
+        "kind": "TaskRef",
+        "rendered": "- [ ] Added ^t2 by:batunii",
+        "passthrough": "- [ ] Added by:batunii ^t2"
+    },
+    {
+        "source": "- [~] look into e-tenders on:batunii by:batunii ^abc !Low #napkin-os",
+        "kind": "TaskRef",
+        "rendered": "- [~] look into e-tenders ^abc !Low #napkin-os on:batunii by:batunii",
+        "passthrough": "- [~] look into e-tenders on:batunii by:batunii ^abc !Low #napkin-os"
+    },
+    {
+        "source": "- [ ] by:sam ^abc",
+        "kind": "TaskRef",
+        "rendered": "- [ ] by:sam ^abc",
+        "passthrough": "- [ ] by:sam ^abc"
+    },
+    {
+        "source": "- [~] Draft ^t1 on:sai on:batunii by:sai",
+        "kind": "TaskRef",
+        "rendered": "- [~] Draft ^t1 on:sai on:batunii by:sai",
+        "passthrough": "- [~] Draft ^t1 on:sai on:batunii by:sai"
+    },
+    {
+        "source": "- [ ] Draft ^t1 on:sai by:sai",
+        "kind": "TaskRef",
+        "rendered": "- [ ] Draft ^t1 by:sai",
+        "passthrough": "- [ ] Draft ^t1 on:sai by:sai"
+    },
+    {
+        "source": "- [x] Draft ^t1 done:2026-09-11 on:sai by:sai",
+        "kind": "TaskRef",
+        "rendered": "- [x] Draft ^t1 done:2026-09-11 by:sai",
+        "passthrough": "- [x] Draft ^t1 done:2026-09-11 on:sai by:sai"
+    },
+    {
+        "source": "- [~] Draft on:sai ^t1 on:batunii",
+        "kind": "TaskRef",
+        "rendered": "- [~] Draft ^t1 on:sai on:batunii",
+        "passthrough": "- [~] Draft on:sai ^t1 on:batunii"
+    },
+    {
+        "source": "- [~] x ^t1 on:a on:a",
+        "kind": "TaskRef",
+        "rendered": "- [~] x ^t1 on:a on:a",
+        "passthrough": "- [~] x ^t1 on:a on:a"
+    },
+    {
+        "source": "- [~] x on:a on:a ^t1",
+        "kind": "TaskRef",
+        "rendered": "- [~] x ^t1 on:a",
+        "passthrough": "- [~] x on:a on:a ^t1"
+    },
+    {
+        "source": "- [ ] x ^t1 by:a by:b",
+        "kind": "TaskRef",
+        "rendered": "- [ ] x ^t1 by:a by:b",
+        "passthrough": "- [ ] x ^t1 by:a by:b"
+    },
+    {
+        "source": "- [ ] x by:a by:b ^t1",
+        "kind": "TaskRef",
+        "rendered": "- [ ] x ^t1 by:b",
+        "passthrough": "- [ ] x by:a by:b ^t1"
+    },
+    {
+        "source": "- [ ] x by: ^t1",
+        "kind": "TaskRef",
+        "rendered": "- [ ] x by: ^t1",
+        "passthrough": "- [ ] x by: ^t1"
+    },
+    {
+        "source": "- [ ] x ^t1 on:",
+        "kind": "TaskRef",
+        "rendered": "- [ ] x ^t1 on:",
+        "passthrough": "- [ ] x ^t1 on:"
+    },
+    {
+        "source": "- [~] x ^t1 on:a%20b by:c%2520d",
+        "kind": "TaskRef",
+        "rendered": "- [~] x ^t1 on:a%20b by:c%2520d",
+        "passthrough": "- [~] x ^t1 on:a%20b by:c%2520d"
+    },
+    {
+        "source": "- [ ] by:batunii",
+        "kind": "TaskRef",
+        "rendered": "- [ ] by:batunii",
+        "passthrough": "- [ ] by:batunii"
+    },
+    {
+        "source": "- [~] x on:sai",
+        "kind": "TaskRef",
+        "rendered": "- [~] x on:sai",
+        "passthrough": "- [~] x on:sai"
+    },
+    {
+        "source": "- [ ] x by:a by:b",
+        "kind": "TaskRef",
+        "rendered": "- [ ] x by:a by:b",
+        "passthrough": "- [ ] x by:a by:b"
+    },
+    {
+        "source": "- [ ] x ^t1 by:sai !High #a",
+        "kind": "TaskRef",
+        "rendered": "- [ ] x ^t1 !High #a by:sai",
+        "passthrough": "- [ ] x ^t1 by:sai !High #a"
+    },
+    {
         "source": "- [ ] x ^i due:2026-08-26T09:00Z",
         "kind": "TaskRef",
         "rendered": "- [ ] x ^i due:2026-08-26T09:00Z",

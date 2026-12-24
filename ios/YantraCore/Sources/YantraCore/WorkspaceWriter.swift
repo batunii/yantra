@@ -9,15 +9,17 @@ public final class WorkspaceWriter {
     public let store: WorkspaceStore
     public let device: String?
     public var onChange: (Change) -> Void = { _ in }
-    /// Who a new task is by, in a shared workspace — `by:<login>`, as newer Android builds stamp it
-    /// (`feature/in-progress-is-yours`). Written once, when the line is made, and kept through
-    /// every edit after that by the codec's raw-line and `extras` handling. Nil for Personal, where
-    /// it could only ever say you, and before sign-in, when there is nobody to name.
+    /// The login signed in for a shared workspace: who a new task is by (`by:<login>`), and who is
+    /// on one that is started (`on:<login>`). Nil for Personal, where it could only ever say you,
+    /// and before sign-in, when there is nobody to name.
     public var author: () -> String? = { nil }
     /// Cross-process, and the one sync takes before swapping a file in: see `WorkspaceLock`.
     private let lock: WorkspaceLock
 
     public init(store: WorkspaceStore, device: String?) { self.store = store; self.device = device; lock = WorkspaceLock(root: store.root) }
+
+    /// `author()`, with nobody signed in and an empty name both nil.
+    private func signedIn() -> String? { author().flatMap { $0.isEmpty ? nil : $0 } }
 
     private func guardWritable() throws {
         if store.isReadOnly { throw ReadOnly(formatVersion: store.readManifest()?.formatVersion ?? -1) }
@@ -82,8 +84,8 @@ public final class WorkspaceWriter {
         switch type {
         case NodeType.task:
             id = newId()
-            let by = author().flatMap { $0.isEmpty ? nil : ["by:\($0)"] } ?? []
-            block = .task(TaskRef(id: id, title: text, indent: indent, due: due, priority: priority, labels: labels, extras: by))
+            block = .task(TaskRef(id: id, title: text, indent: indent, due: due, priority: priority, labels: labels,
+                                  author: signedIn()))
         case NodeType.ink: id = newId(); block = .ink(id: id, indent: indent)
         // The text carries the file name, which is what the line points at: the bytes are written
         // beside the page, and the block only names them.

@@ -3,9 +3,9 @@ import XCTest
 
 // MARK: - newer Android builds
 
-/// PROMPT §1.2: bytes a newer Android build writes, which this build must read and preserve while
-/// giving them no meaning — `by:`/`on:` on task lines in either position, unknown trailing tokens,
-/// and a ninth field on focus-log lines.
+/// Bytes a newer Android build writes. `by:` and `on:` are fields, written after every other token
+/// (`PageCodec.kt:669-673`); words nobody here knows are preserved (PROMPT §1.2), as are extra
+/// fields on focus-log lines.
 final class NewerAndroidToleranceTests: XCTestCase {
     func task(_ line: String) -> TaskRef {
         guard case let .task(t) = PageCodec.decodeBlock(line) else { XCTFail("not a task: \(line)"); return TaskRef(id: "", title: "") }
@@ -13,17 +13,17 @@ final class NewerAndroidToleranceTests: XCTestCase {
     }
     func rebuilt(_ t: TaskRef) -> String { var x = t; x.raw = nil; return PageCodec.encodeBlock(.task(x)) }
 
-    /// Where the current Android build writes them: straight after the title. 17d0beb reads the two
-    /// words as title and writes the same bytes back; iOS reads them as tokens and does too.
-    func testByAndOnAfterTheTitleAreTokensAndTheBytesDoNotMove() {
+    /// Where an earlier build wrote them: straight after the title. Read as fields, and an unedited
+    /// line keeps its bytes; an edited one puts them at the end (`OwnershipStrandedInTitleTest.kt`).
+    func testByAndOnAfterTheTitleAreFieldsAndAnUneditedLineKeepsItsBytes() {
         let line = "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai"
         let t = task(line)
         XCTAssertEqual(t.title, "Draft the doc")
-        XCTAssertEqual(t.extras, ["on:sai", "by:sai"])
+        XCTAssertEqual(t.startedBy, ["sai"]); XCTAssertEqual(t.author, "sai"); XCTAssertEqual(t.extras, [])
         XCTAssertEqual(t.id, "t1"); XCTAssertEqual(t.assignee, "sai"); XCTAssertEqual(t.status, .inProgress)
         XCTAssertEqual(t.due?.value, .allDay(LocalDate("2026-10-01")!))
         XCTAssertEqual(PageCodec.encodeBlock(.task(t)), line)
-        XCTAssertEqual(rebuilt(t), line)
+        XCTAssertEqual(rebuilt(t), "- [~] Draft the doc ^t1 due:2026-10-01 @sai on:sai by:sai")
     }
 
     /// Where one day's build wrote them: at the very end. The reader that stopped there took the
@@ -34,31 +34,33 @@ final class NewerAndroidToleranceTests: XCTestCase {
         XCTAssertEqual(t.title, "Draft the doc")
         XCTAssertEqual(t.id, "t1"); XCTAssertEqual(t.assignee, "sai")
         XCTAssertEqual(t.due?.value, .allDay(LocalDate("2026-10-01")!))
-        XCTAssertEqual(t.extras, ["on:sai", "by:sai"])
+        XCTAssertEqual(t.startedBy, ["sai"]); XCTAssertEqual(t.author, "sai")
         // Unedited, the line keeps its own bytes — the tokens stay exactly where they were.
         XCTAssertEqual(PageCodec.encodeBlock(.task(t)), line)
     }
 
-    func testAnEditedLinePutsThemStraightAfterTheTitle() {
+    func testAnEditedLineWritesThemLastAndOnOnlyWhileInProgress() {
         var t = task("- [~] Draft the doc ^t1 due:2026-10-01 @sai on:sai by:sai")
         t.status = .done; t.doneAt = LocalDate("2026-10-02")
-        XCTAssertEqual(PageCodec.encodeBlock(.task(t)), "- [x] Draft the doc on:sai by:sai ^t1 due:2026-10-01 done:2026-10-02 @sai")
-        var u = task("- [ ] Draft the doc on:sai ^t1")
+        XCTAssertEqual(PageCodec.encodeBlock(.task(t)), "- [x] Draft the doc ^t1 due:2026-10-01 done:2026-10-02 @sai by:sai")
+        var u = task("- [~] Draft the doc on:sai ^t1")
         u.title = "Draft the memo"
-        XCTAssertEqual(PageCodec.encodeBlock(.task(u)), "- [ ] Draft the memo on:sai ^t1")
+        XCTAssertEqual(PageCodec.encodeBlock(.task(u)), "- [~] Draft the memo ^t1 on:sai")
+        // A line that is not in progress carries no claim that anybody is on it.
+        XCTAssertEqual(task("- [ ] Draft the doc on:sai ^t1").startedBy, [])
     }
 
     func testEitherTokenAloneInEitherPosition() {
-        for (line, title, extras) in [
-            ("- [ ] Added by:batunii ^t2", "Added", ["by:batunii"]),
-            ("- [ ] Added ^t2 by:batunii", "Added", ["by:batunii"]),
-            ("- [~] Mine on:sai ^t3 !High", "Mine", ["on:sai"]),
-            ("- [~] Mine ^t3 !High on:sai", "Mine", ["on:sai"]),
-            ("- [~] Ours ^t4 on:a on:b", "Ours", ["on:a", "on:b"]),
-            ("- [ ] by:batunii", "", ["by:batunii"]),
+        for (line, title, author, on): (String, String, String?, [String]) in [
+            ("- [ ] Added by:batunii ^t2", "Added", "batunii", []),
+            ("- [ ] Added ^t2 by:batunii", "Added", "batunii", []),
+            ("- [~] Mine on:sai ^t3 !High", "Mine", nil, ["sai"]),
+            ("- [~] Mine ^t3 !High on:sai", "Mine", nil, ["sai"]),
+            ("- [~] Ours ^t4 on:a on:b", "Ours", nil, ["a", "b"]),
+            ("- [ ] by:batunii", "", "batunii", []),
         ] {
             let t = task(line)
-            XCTAssertEqual(t.title, title, line); XCTAssertEqual(t.extras, extras, line)
+            XCTAssertEqual(t.title, title, line); XCTAssertEqual(t.author, author, line); XCTAssertEqual(t.startedBy, on, line)
             XCTAssertEqual(PageCodec.encodeBlock(.task(t)), line, line)
             XCTAssertNotEqual(t.id.isEmpty && line.contains("^"), true, "lost the id: \(line)")
         }
@@ -69,9 +71,9 @@ final class NewerAndroidToleranceTests: XCTestCase {
     /// `author == null` guard does (`:250`). An empty value is not a token either.
     func testASecondByAndAnEmptyOne() {
         let t = task("- [ ] x by:a by:b ^t1")
-        XCTAssertEqual(t.extras, ["by:b"]); XCTAssertEqual(t.title, "x")
+        XCTAssertEqual(t.author, "b"); XCTAssertEqual(t.title, "x")
         let after = task("- [ ] x ^t1 by:a by:b")
-        XCTAssertEqual(after.extras, ["by:b"]); XCTAssertEqual(after.title, "x ^t1 by:a"); XCTAssertEqual(after.id, "")
+        XCTAssertEqual(after.author, "b"); XCTAssertEqual(after.title, "x ^t1 by:a"); XCTAssertEqual(after.id, "")
         XCTAssertEqual(task("- [ ] x by: ^t1").title, "x by:")
         XCTAssertEqual(task("- [ ] x on: ^t1").title, "x on:")
     }
@@ -109,9 +111,8 @@ final class NewerAndroidToleranceTests: XCTestCase {
         XCTAssertEqual(back.id, "t1"); XCTAssertEqual(back.title, "Ship them"); XCTAssertEqual(back.extras, ["foo:bar"])
     }
 
-    /// iOS gives them no meaning: there is nowhere on `TaskRef` for an author or an owner to go, and
-    /// the index never sees them.
-    func testTheTokensMeanNothingHere() throws {
+    /// The words are never part of the title, and the index says who added it and who is on it.
+    func testTheIndexReadsWhoAddedItAndWhoIsOnIt() throws {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("yantra-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = WorkspaceStore(root: dir); store.scaffold(name: "T", now: 0)
@@ -120,6 +121,7 @@ final class NewerAndroidToleranceTests: XCTestCase {
         try writer.editPage(l) { var p = $0; p.blocks = [PageCodec.decodeBlock("- [~] X ^t1 @sai on:sai by:sai")]; return p }
         let n = WorkspaceIndex.read(store).nodes["t1"]
         XCTAssertEqual(n?.title, "X"); XCTAssertEqual(n?.assignee, "sai"); XCTAssertEqual(n?.inProgress, true)
+        XCTAssertEqual(n?.addedBy, "sai"); XCTAssertEqual(n?.onIt, ["sai"])
     }
 
     /// The brief's tolerance test: a page carrying both positions and a nine-field focus line, an

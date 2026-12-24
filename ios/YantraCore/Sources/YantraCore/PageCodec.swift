@@ -289,26 +289,32 @@ public struct TaskRef: Equatable, Sendable {
     /// task *about* a meeting, not a copy of it: the day draws one block at the meeting's hours and
     /// the meeting's own details are read live rather than written here.
     public var external: ExternalRef? = nil
-    /// Tokens a newer Android build writes that this one gives no meaning — `by:<login>` (who added
-    /// the task), `on:<login>` (who is on it), and any other trailing `key:value` word — verbatim,
-    /// in the order they were written. PROMPT §1.2.
+    /// Who added this, as the login they were signed in with — written `by:<login>`.
     ///
-    /// Held as tokens rather than left in the title, because a reader that stops at the first word
-    /// it does not know reads everything to the left of it as title: an older Android build met
-    /// `on:batunii` at the end of a line, stopped, and took the task's `^id`, due date and assignee
-    /// for words. Saved, that task would have lost its id for everybody. iOS must not be that reader.
+    /// Stamped once, when the line is first made, and only in a shared workspace: in Personal it is
+    /// always you. Never rewritten afterwards — editing or converting a task does not change who
+    /// added it.
+    public var author: String? = nil
+    /// Who is on this, as logins — written `on:<login>`, once per person.
     ///
-    /// Nothing is built on them: no ownership, no "added by". An unedited line is written back
-    /// byte-for-byte by raw-line preservation, so they stay exactly where they were; a rebuilt line
-    /// puts them straight after the title, which is where the current Android build writes them.
+    /// In progress is a fact about a *person*: `- [~]` alone says somebody picked it up, and every
+    /// device reading the repository would put it in its own player. A set, because two people can
+    /// be on one task. Starting adds you, putting it down removes you and leaves the task in
+    /// progress while anybody else is still on it, finishing clears it. Only written, and only
+    /// read, while the task is in progress.
+    public var startedBy: [String] = []
+    /// `key:value` words after the id that nobody here knows — something a newer build wrote —
+    /// verbatim, in the order they were written. PROMPT §1.2. An unedited line keeps them where
+    /// they were; a rebuilt one writes them after the known tokens and before `on:`/`by:`.
     public var extras: [String] = []
     public var raw: String? = nil
     public init(id: String, title: String, status: TaskStatus = .open, indent: Int = 0, due: DueSpec? = nil, deadline: LocalDate? = nil,
                 priority: String? = nil, labels: [String] = [], assignee: String? = nil, doneAt: LocalDate? = nil,
-                external: ExternalRef? = nil, extras: [String] = [], raw: String? = nil) {
+                external: ExternalRef? = nil, author: String? = nil, startedBy: [String] = [], extras: [String] = [],
+                raw: String? = nil) {
         self.id = id; self.title = title; self.status = status; self.indent = indent; self.due = due; self.deadline = deadline
         self.priority = priority; self.labels = labels; self.assignee = assignee; self.doneAt = doneAt
-        self.external = external; self.extras = extras; self.raw = raw
+        self.external = external; self.author = author; self.startedBy = startedBy; self.extras = extras; self.raw = raw
     }
 }
 
@@ -581,10 +587,6 @@ public enum PageCodec {
         return .prose(rest, indent: indent, raw: raw)
     }
 
-    /// The trailing tokens a newer Android build writes and this one keeps without meaning —
-    /// `by:<login>` and `on:<login>`. See `TaskRef.extras`.
-    static let ownershipKeys = ["by:", "on:"]
-
     /// A word shaped like a token nobody here knows: `key:value`, the key lowercase ASCII letters,
     /// digits, `_` or `-` starting with a letter, the value non-empty and not a path (so `https://…`
     /// is never one). The keys this build does know are not unknown, and a known key with a value
@@ -623,15 +625,12 @@ public enum PageCodec {
         var words = KText.split(KText.trim(body), " ")
         var id = "", due: DueSpec? = nil, deadline: LocalDate? = nil, doneAt: LocalDate? = nil
         var priority: String? = nil, assignee: String? = nil, labels: [String] = [], external: ExternalRef? = nil
-        var extras: [String] = [], pending: [String] = [], author = false, sawUnknown = false
+        var author: String? = nil, startedBy: [String] = []
+        var extras: [String] = [], pending: [String] = [], sawUnknown = false
         while let w = words.last {
             var consumed = false, boundary = false
             // Held-back words to the right of a token that is one are tokens too.
-            func keep(_ token: String? = nil) {
-                extras += pending; pending.removeAll()
-                if let token { extras.append(token) }
-                consumed = true
-            }
+            func keep() { extras += pending; pending.removeAll(); consumed = true }
             if KText.contains(w, Links.close) { consumed = false }
             else if KText.starts(w, "^"), id.isEmpty { id = KText.drop(w, 1); keep(); boundary = true }
             else if KText.starts(w, "due:") { if let d = parseDue(KText.drop(w, 4)) { due = d; keep() } }
@@ -641,9 +640,9 @@ public enum PageCodec {
             else if KText.starts(w, "!"), KText.length(w) > 1 { priority = KText.drop(w, 1); keep() }
             else if KText.starts(w, "@"), KText.length(w) > 1 { assignee = KText.drop(w, 1); keep() }
             else if KText.starts(w, "#"), KText.length(w) > 1 { labels.append(KText.drop(w, 1)); keep() }
-            // Newer Android: `by:` once (the leftmost is not a second author), `on:` any number.
-            else if KText.starts(w, "by:") { if KText.length(w) > 3, !author { author = true; keep(w) } }
-            else if KText.starts(w, "on:"), KText.length(w) > 3 { keep(w) }
+            // `by:` once (the leftmost is not a second author), `on:` any number.
+            else if KText.starts(w, "by:") { if KText.length(w) > 3, author == nil { author = decodeValue(KText.drop(w, 3)); keep() } }
+            else if KText.starts(w, "on:"), KText.length(w) > 3 { startedBy.append(decodeValue(KText.drop(w, 3))); keep() }
             else if lenient, isUnknownToken(w) { pending.append(w); sawUnknown = true; consumed = true }
             if !consumed { break }
             words.removeLast()
@@ -654,16 +653,19 @@ public enum PageCodec {
         if !id.isEmpty {
             while words.count > 1, let w = words.last {
                 if KText.starts(w, "by:"), KText.length(w) > 3 {
-                    if !author { author = true; extras.append(w) }
+                    if author == nil { author = decodeValue(KText.drop(w, 3)) }
                 } else if KText.starts(w, "on:"), KText.length(w) > 3 {
-                    extras.append(w)
+                    let who = decodeValue(KText.drop(w, 3))
+                    if !startedBy.contains(where: { KText.same($0, who) }) { startedBy.append(who) }
                 } else { break }
                 words.removeLast()
             }
         }
+        // Scanned right to left, like the labels. Only an in-progress line can carry anyone.
         return TaskRef(id: id, title: words.joined(separator: " "), status: status, indent: indent, due: due, deadline: deadline,
                        priority: priority, labels: labels.reversed(), assignee: assignee, doneAt: doneAt,
-                       external: external, extras: extras.reversed(), raw: raw)
+                       external: external, author: author, startedBy: status == .inProgress ? startedBy.reversed() : [],
+                       extras: extras.reversed(), raw: raw)
     }
 
     /// Where a task line's title ends and its trailing tokens begin — `PageCodec.tokenStart`.
@@ -948,10 +950,6 @@ public enum PageCodec {
         var s: String
         switch t.status { case .open: s = "- [ ]"; case .done: s = "- [x]"; case .inProgress: s = "- [~]" }
         if !t.title.isEmpty { s += " " + t.title }
-        // Tokens a newer build wrote, straight after the title as that build writes them. Only a
-        // rebuilt line comes through here; an unedited one keeps its own bytes and positions.
-        let ownership = t.extras.filter { x in ownershipKeys.contains { KText.starts(x, $0) } }
-        for x in ownership { s += " " + x }
         if !t.id.isEmpty { s += " ^" + t.id }
         if let d = t.due { s += " due:" + renderDue(d) }
         if let d = t.deadline { s += " deadline:" + d.description }
@@ -964,7 +962,12 @@ public enum PageCodec {
         for l in t.labels { s += " #" + l }
         if let a = t.assignee { s += " @" + a }
         // Unknown words stay after the id: left of it they would be title to every reader.
-        for x in t.extras where !ownership.contains(x) { s += " " + x }
+        for x in t.extras { s += " " + x }
+        // Only while it is in progress, as `done:` is only while it is done: a task that has been
+        // put down or finished carries no claim that somebody is still on it.
+        if t.status == .inProgress { for who in t.startedBy { s += " on:" + encodeValue(who) } }
+        // Last, because it is the one token nobody edits: a line's own properties read first.
+        if let who = t.author { s += " by:" + encodeValue(who) }
         return s
     }
 

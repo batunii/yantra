@@ -55,6 +55,14 @@ new = [
     "- [ ] hand written #groceries !High @sam", "- [ ] just a caret #a ^ !b",
     "@ 2026-09-11 test #hi ^e1", "@ 2026-09-11 ping @sam !now ^e1 #real",
     "@ 2026-09-11T14:00 it was cancelled ^e1", "@ 2026-09-11 see loc:Home ^e1 col:teal",
+    # --- who added it, and who is on it: fields, written after every other token ---
+    "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai", "- [ ] Added by:batunii ^t2",
+    "- [~] look into e-tenders on:batunii by:batunii ^abc !Low #napkin-os", "- [ ] by:sam ^abc",
+    "- [~] Draft ^t1 on:sai on:batunii by:sai", "- [ ] Draft ^t1 on:sai by:sai",
+    "- [x] Draft ^t1 done:2026-09-11 on:sai by:sai", "- [~] Draft on:sai ^t1 on:batunii",
+    "- [~] x ^t1 on:a on:a", "- [~] x on:a on:a ^t1", "- [ ] x ^t1 by:a by:b", "- [ ] x by:a by:b ^t1",
+    "- [ ] x by: ^t1", "- [ ] x ^t1 on:", "- [~] x ^t1 on:a%20b by:c%2520d", "- [ ] by:batunii",
+    "- [~] x on:sai", "- [ ] x by:a by:b", "- [ ] x ^t1 by:sai !High #a",
     # --- due grammar: java.time's, exactly ---
     "- [ ] x ^i due:2026-08-26T09:00Z", "- [ ] x ^i due:2026-08-26T09:00:00+01:00",
     "- [ ] x ^i due:2026-08-26T09:00:00-05:30:15", "- [ ] x ^i due:2026-08-26T09:00:00+01",

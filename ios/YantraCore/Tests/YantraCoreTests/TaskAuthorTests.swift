@@ -1,8 +1,8 @@
 import XCTest
 @testable import YantraCore
 
-/// A task made in a shared workspace says who made it — `by:<login>` straight after the title, as
-/// newer Android builds write it (`- [~] Draft the doc on:sai by:sai ^t1 …`). Never in Personal.
+/// A task made in a shared workspace says who made it — `by:<login>`, the last token of the line,
+/// as `PageCodec.kt:672-673` writes it (`- [~] Draft the doc ^t1 … on:sai by:sai`). Never in Personal.
 final class TaskAuthorTests: XCTestCase {
     var dir: URL!
 
@@ -24,11 +24,11 @@ final class TaskAuthorTests: XCTestCase {
         return text.split(separator: "\n").first { $0.contains("^\(id)") }.map(String.init) ?? ""
     }
 
-    func testANewTaskInASharedWorkspaceIsStampedStraightAfterItsTitle() throws {
+    func testANewTaskInASharedWorkspaceIsStampedAtTheEndOfItsLine() throws {
         let (store, w, list) = writer("shared-1")
         w.author = { "saieeshward" }
         let id = try w.addBlock(to: list, type: NodeType.task, text: "Write the brief", due: nil)
-        XCTAssertEqual(line(store, list, id), "- [ ] Write the brief by:saieeshward ^\(id)")
+        XCTAssertEqual(line(store, list, id), "- [ ] Write the brief ^\(id) by:saieeshward")
         // And it reads back as the author, not as title text.
         let n = WorkspaceIndex.read([store]).nodes[id]
         XCTAssertEqual(n?.title, "Write the brief")
