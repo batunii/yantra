@@ -4,7 +4,7 @@ import Foundation
 /// rule and in the same order.
 ///
 /// - A delete never beats an edit.
-/// - An append-only focus log takes both sides, the last line per session id winning.
+/// - An append-only focus log takes both sides, one line per session id, the earliest end winning.
 /// - A page merges block by block around the disagreement when a base exists.
 /// - Anything else that is not a page — the manifest included — keeps the local side, consistently,
 ///   so nothing ping-pongs.
@@ -71,23 +71,12 @@ public enum ConflictResolver {
             .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
     }
 
-    /// Both sides' lines, with the last line for any repeated id winning.
-    ///
-    /// A session is appended once when it starts and again when it ends, so "last wins" is what turns
-    /// two partial views into one complete one: the device that finished the session has the closing
-    /// line, the other only has the opening one, and taking both in order lands on the closing one
-    /// whichever way round they arrive. A key keeps the position it was first seen at, as a
-    /// `LinkedHashMap` does when a value is overwritten.
+    /// Both sides' lines, one per id, by the rule every reader uses (`FocusLog`).
     static func mergeLog(_ local: Data, _ remote: Data) -> Data {
-        var seen: [String: String] = [:]
-        var order: [String] = []
-        for line in lines(text(remote)) + lines(text(local)) {
-            if line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || line.hasPrefix("<<<") || line.hasPrefix("===") || line.hasPrefix(">>>") { continue }
-            let key = line.firstIndex(of: "\t").map { String(line[..<$0]) } ?? line
-            if seen[key] == nil { order.append(key) }
-            seen[key] = line
+        let all = (lines(text(remote)) + lines(text(local))).filter {
+            !KText.isBlank($0) && !KText.starts($0, "<<<") && !KText.starts($0, "===") && !KText.starts($0, ">>>")
         }
-        return Data((order.compactMap { seen[$0] }.joined(separator: "\n") + "\n").utf8)
+        return Data((FocusLog.collapseLines(all).joined(separator: "\n") + "\n").utf8)
     }
 
     /// Merges two versions of a page **block by block**, not line by line — `mergePage` in

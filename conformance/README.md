@@ -20,10 +20,11 @@ not change for iOS; nothing here is written by a modified Android.
 | `meta/json.json` | manifest, labels, properties, seeded smart lists, the older filter shapes, JVM doubles | `tools/oracle.sh` | iOS |
 | `pages/status.json` | what starting, stopping, finishing and reopening do to a task line, `on:` included | `tools/oracle.sh` | iOS |
 | `pages/embeds.json` | which texts are exactly one picture embed (`ImageEmbed`) | `tools/oracle.sh` | not yet |
-| `pages/merge.json` | three-way page merges, and focus-log unions | `tools/oracle.sh` | not yet |
+| `pages/merge.json` | three-way page merges, and focus-log unions | `tools/oracle.sh` | iOS (the log cases) |
 | `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | iOS |
 | `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
-| `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | not yet |
+| `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | iOS |
+| `focus/merge-random.json` | 200 random pairs of focus logs, hand-broken lines among them: the merged bytes, and the sessions read | `tools/oracle.sh` | iOS |
 | `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | not yet |
 | `ink/android/` | strokes the real androidx.ink wrote, beside the points it reads back | `scripts/ink-interop.sh` | iOS |
 | `ink/ios/` | strokes the iOS encoder wrote, what Android read from them, and its re-encoding | `scripts/ink-interop.sh` | both |

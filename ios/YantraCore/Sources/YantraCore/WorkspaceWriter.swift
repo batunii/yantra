@@ -474,6 +474,23 @@ public final class WorkspaceWriter {
         onChange(.edit)
     }
 
+    /// The opening row of a session, as `FocusRepository.startSession` makes it: `by` is the login a
+    /// task's `by:` is stamped with, and nil in the same places.
+    public func newSession(id: String, nodeId: String, startedAt: Int64, plannedSecs: Int, device: String?) -> FocusSession {
+        FocusSession(id: id, nodeId: nodeId, startedAt: startedAt, plannedSecs: plannedSecs, by: signedIn(), device: device)
+    }
+
+    /// The row a closing line is made from — `FocusRepository.endSession` copies the session as the
+    /// log has it, so `by` and the device it started on are kept. `clock` is what the caller still
+    /// knows, used when the log has no such line.
+    public func closingRow(_ clock: FocusSession, device: String?) -> FocusSession {
+        if let logged = FocusLedger.read(store).first(where: { $0.id == clock.id }) { return logged }
+        var row = clock
+        row.by = row.by ?? signedIn()
+        row.device = row.device ?? device
+        return row
+    }
+
     /// Re-homes a task line onto another list's page (its own page, if any, moves parent too).
     ///
     /// **One workspace.** A writer owns one store, so a destination that lives in another

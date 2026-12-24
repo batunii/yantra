@@ -62,6 +62,7 @@ ENTITIES="$SRC/db/Entities.kt"
 { echo "package oracle.cut"
   echo "import ie.shoonya.yantra.data.db.*"
   echo "import ie.shoonya.yantra.data.format.*"
+  echo "import ie.shoonya.yantra.data.workspace.FocusLog"
   echo "private fun editTask(t: TaskRef, transform: (TaskRef) -> TaskRef) = transform(t)"
   # NodeRepository.setInProgress and setDone, the change each makes to the task line.
   echo "fun setInProgress(id: TaskRef, inProgress: Boolean, me: String?): TaskRef ="
@@ -71,6 +72,10 @@ ENTITIES="$SRC/db/Entities.kt"
     | sed -e 's/.*suspend fun setDone.*/    editTask(id) {/' -e 's/java[.]time[.]LocalDate[.]now[(][)]/today/'
   # WorkspaceReconciler.sessionLine
   cut_out "$SRC/workspace/WorkspaceReconciler.kt" '^    fun sessionLine[(]' 'joinToString[(]"\\\\t"[)][.]trimEnd'
+  # WorkspaceReconciler.readSessions, over lines handed in instead of a store's files.
+  echo "class LogFiles(private val lines: List<String>) { fun migrateLegacyFocusDir() {}; fun readFocus() = lines }"
+  cut_out "$SRC/workspace/WorkspaceReconciler.kt" '^    private fun readSessions[(]' '^        [.]let [{] FocusLog[.]collapse' \
+    | sed -e 's/private fun/fun/' -e 's/store: WorkspaceStore,/store: LogFiles,/'
   # LabelCanon.wordFor and key
   cut_out "$SRC/label/LabelCanon.kt" '^    fun wordFor[(]' 'joinToString[(]"-"[)]'
   grep -E '^    fun key[(]name: String[)]' "$SRC/label/LabelCanon.kt"
@@ -112,6 +117,7 @@ case "${1:-fixtures}" in
     run filters "$F/meta/filters.json"
     run filterfile "$HERE/filter-sources.json" "$F/meta/filters-random.json"
     run log "$F/focus/log.json"
+    run logmerge "$F/focus/merge-random.json" 200
     run words "$F/labels/words.json"
     run ranks "$F/rank/positions.json"
     ;;

@@ -153,16 +153,16 @@ final class NewerAndroidToleranceTests: XCTestCase {
 
     // focus
 
-    func testANinthFocusFieldIsReadPastAndCarriedOn() {
+    func testANinthFocusFieldIsReadAndCarriedOn() {
         let nine = "773c\tf5c5\t1789693231980\t1789696367926\t0\t3133\t0\tstopped\tbatunii"
         let s = FocusSession.parse(nine)!
-        XCTAssertEqual(s.outcome, "stopped"); XCTAssertEqual(s.actualSecs, 3133); XCTAssertEqual(s.extraFields, ["batunii"])
+        XCTAssertEqual(s.outcome, "stopped"); XCTAssertEqual(s.actualSecs, 3133); XCTAssertEqual(s.by, "batunii")
         XCTAssertEqual(s.line, nine)
         // Settling it keeps the field rather than truncating the line.
         let settled = FocusLedger.settle(s, actualSecs: 120, outcome: FocusOutcome.stopped, now: 1789693351980)
         XCTAssertTrue(settled.line.hasSuffix("\tstopped\tbatunii"))
-        // And fields past the ninth, whatever they are.
-        XCTAssertEqual(FocusSession.parse(nine + "\tx\t")!.line, nine + "\tx\t")
+        // The tenth is the device, and trailing tabs are trimmed (`WorkspaceReconciler.kt:316`).
+        XCTAssertEqual(FocusSession.parse(nine + "\tx\t")!.line, nine + "\tx")
     }
 
     func testFocusLinesAreReadTheWayTheReconcilerReadsThem() {

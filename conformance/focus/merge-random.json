@@ -1,0 +1,2043 @@
+[
+    {
+        "local": "",
+        "remote": "s4\tt1\t1000\t91000\t\t1500\ttrue\ns5\tt2\t1000\t9223372036854775807\t1500\t30\ttrue\ns5\tt1\t1000\t9223372036854775807\tx\t\ttrue\tlost\ns5\tt2\t1000\t91000\t0\t\t\t\ns3\tt1\t1000\t\t\t\t1\ns5\tt1\tx\t-5\t0\tx\t0\tlost\t\t\ns3\tt1\t1000\t+45000\t0\t60\t0\n",
+        "merged": "s4\tt1\t1000\t91000\t\t1500\ttrue\ns5\tt1\tx\t-5\t0\tx\t0\tlost\t\t\ns3\tt1\t1000\t+45000\t0\t60\t0\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t0\t1500\t0\tstopped",
+            "s5\tt2\t1000\t91000\t0\t\t0\tstopped",
+            "s3\tt1\t1000\t45000\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t-5\t1500\t60\t\n",
+        "remote": "s4\tt1\t1000\tsoon\t0\t30\t0\tstopped\r\n",
+        "merged": "s4\tt1\t1000\tsoon\t0\t30\t0\tstopped\ns5\tt1\t1000\t-5\t1500\t60\t\n",
+        "read": [
+            "s5\tt1\t1000\t-5\t1500\t60\t0\tstopped",
+            "s4\tt1\t1000\t\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\tx\t61000\tx\t\ttrue\tdiscarded\n",
+        "remote": "s1\tt2\tx\t\tx\t60\t0\tstopped\t \t iPhone \r\ns4\tt2\t2000\t61000\tx\tx\t1\r\ns1\tt1\tx\t\t1500\t30\ttrue\t\t\r\ns4\tt1\t1000\tsoon\t\t30\t1\tstopped\t\t\r\ns1\tt1\t1000\t31000\t0\t30\t\r\ns4\tt2\t1000\t-5\t0\t30\t\tlost\r\n  \r\n",
+        "merged": "s1\tt1\t1000\t31000\t0\t30\t\ns4\tt2\t1000\t-5\t0\t30\t\tlost\n",
+        "read": [
+            "s4\tt2\t1000\t-5\t0\t30\t0\tlost",
+            "s1\tt1\t1000\t31000\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t91000\t0\t60\t\r\ns4\tt1\t1000\t61000\t\t30\t\r\ns5\tt2\t1000\t-5\t0\t1500\t\tstopped\tsai\tPixel 8\r\ns5\tt1\tx\t\tx\t30\t0\tlost\tsai\t\r\ns2\tt1\t1000\t31000\t1500\tx\t0\t\t\tsm-s921b\r\ns2\tt1\t2000\tsoon\t1500\t30\t0\tdiscarded\tsai\t  \r\ns4\tt1\t1000\t9223372036854775808\t\t\t1\t\t\r\ns5\tt2\tx\t9223372036854775808\t1500\t60\t0\tlost\t\r\n",
+        "remote": "s2\tt1\t2000\t61000\tx\t1500\ttrue\tdiscarded\tsai\ns5\tt1\t1000\t61000\t\t\ttrue\t\tsai\ta \ns4\tt1\tx\t9223372036854775808\tx\t\t0\tdiscarded\t \t  \n=======\n",
+        "merged": "s2\tt1\t1000\t31000\t1500\tx\t0\t\t\tsm-s921b\ns5\tt2\t1000\t-5\t0\t1500\t\tstopped\tsai\tPixel 8\ns4\tt1\t1000\t61000\t\t30\t\ns3\tt1\tx\t91000\t0\t60\t\n",
+        "read": [
+            "s4\tt1\t1000\t61000\t0\t30\t0\tstopped",
+            "s5\tt2\t1000\t-5\t0\t1500\t0\tstopped\tsai\tPixel 8",
+            "s2\tt1\t1000\t31000\t1500\t\t0\tstopped\t\tsm-s921b"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s2\tt1\t1000\t2000\t0\t5\ns4\tt1\tx\tsoon\t1500\t30\t\tstopped\t \ns3\tt2\t1000\t91000\tx\tx\t1\tlost\t\tsm-s921b\ns4\tt1\tx\tsoon\t0\t1500\ttrue\tran_out\ns3\tt1\t1000\t9223372036854775808\tx\tx\t0\n",
+        "merged": "s2\tt1\t1000\t2000\t0\t5\ns4\tt1\tx\tsoon\t0\t1500\ttrue\tran_out\ns3\tt2\t1000\t91000\tx\tx\t1\tlost\t\tsm-s921b\n",
+        "read": [
+            "s3\tt2\t1000\t91000\t0\t\t0\tlost\t\tsm-s921b"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s2\tt2\t2000\tsoon\t\t1500\ttrue\tlost\tsai\r\ns2\tt1\t1000\t+45000\t1500\t60\t1\t\t \r\ns2\tt1\tx\t+45000\t\tx\t0\tlost\tbatunii\ta \r\ns2\tt1\tx\t61000\t\t1500\t\t\t\r\ns1\tt1\t1000\r\n",
+        "merged": "s2\tt1\t1000\t+45000\t1500\t60\t1\t\t \ns1\tt1\t1000\n",
+        "read": [
+            "s2\tt1\t1000\t45000\t1500\t60\t1\tran_out\t "
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t9223372036854775808\t1500\tx\t\t\t \ns3\tt1\tx\t61000\t0\t1500\t\n",
+        "remote": "s1\tt2\tx\t\tx\t\t0\tstopped\tsai\tsm-s921b\ns5\tt1\tx\t31000\t1500\t30\ttrue\ns1\tt1\tx\t9223372036854775808\t0\t30\t1\n",
+        "merged": "s1\tt1\tx\t9223372036854775808\t0\t30\t1\ns5\tt1\tx\t31000\t1500\t30\ttrue\ns3\tt1\tx\t61000\t0\t1500\t\n",
+        "read": []
+    },
+    {
+        "local": "s1\tt2\tx\t\t1500\t1500\t\tstopped\tsai\t iPhone \ns2\tt2\t1000\t9223372036854775807\tx\t60\t1\tdiscarded\ns1\tt1\tx\t9223372036854775807\t\t30\ttrue\tdiscarded\n",
+        "remote": "s3\tt1\t1000\tsoon\t1500\t1500\ttrue\tlost\t \t\ns5\tt1\t1000\tsoon\t\t30\t0\t\tbatunii\ns1\tt2\t1000\t+45000\tx\tx\t1\tlost\t \ns1\tt1\tx\t91000\t1500\t\ttrue\tran_out\tbatunii\n",
+        "merged": "s3\tt1\t1000\tsoon\t1500\t1500\ttrue\tlost\t \t\ns5\tt1\t1000\tsoon\t\t30\t0\t\tbatunii\ns1\tt2\t1000\t+45000\tx\tx\t1\tlost\t \ns2\tt2\t1000\t9223372036854775807\tx\t60\t1\tdiscarded\n",
+        "read": [
+            "s2\tt2\t1000\t9223372036854775807\t0\t60\t0\tdiscarded",
+            "s3\tt1\t1000\t\t1500\t1500\t0\tlost\t ",
+            "s5\tt1\t1000\t\t0\t30\t0\tstopped\tbatunii",
+            "s1\tt2\t1000\t45000\t0\t\t0\tlost\t "
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t91000\tx\t60\t1\tstopped\ns3\tt2\t1000\t+45000\t0\t1500\t\n",
+        "remote": "s1\tt1\t1000\t9223372036854775808\tx\t30\t0\tstopped\tsai\ns5\tt2\t1000\t9223372036854775807\t1500\t60\t1\tran_out\ns2\tt2\tx\t-5\tx\t1500\t\tlost\t\tsm-s921b\n",
+        "merged": "s1\tt1\t1000\t9223372036854775808\tx\t30\t0\tstopped\tsai\ns5\tt1\t1000\t91000\tx\t60\t1\tstopped\ns2\tt2\tx\t-5\tx\t1500\t\tlost\t\tsm-s921b\ns3\tt2\t1000\t+45000\t0\t1500\t\n",
+        "read": [
+            "s5\tt1\t1000\t91000\t0\t60\t0\tstopped",
+            "s3\tt2\t1000\t45000\t0\t1500\t0\tstopped",
+            "s1\tt1\t1000\t\t0\t30\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s4\tt1\tx\t61000\tx\t60\ttrue\r\ns5\tt1\tx\tsoon\t1500\t\t1\tstopped\tbatunii\tPixel 8\r\ns2\tt1\t1000\tsoon\t0\t\t1\tran_out\t\t  \r\n",
+        "remote": "s3\tt1\t1000\t+45000\t\t\t1\ns3\tt1\t2000\t61000\t0\t1500\t0\tlost\t\tPixel 8\ns1\tt1\t1000\t\t1500\t\t1\t\tbatunii\t\n",
+        "merged": "s3\tt1\t1000\t+45000\t\t\t1\ns1\tt1\t1000\t\t1500\t\t1\t\tbatunii\t\ns4\tt1\tx\t61000\tx\t60\ttrue\ns5\tt1\tx\tsoon\t1500\t\t1\tstopped\tbatunii\tPixel 8\ns2\tt1\t1000\tsoon\t0\t\t1\tran_out\t\t  \n",
+        "read": [
+            "s2\tt1\t1000\t\t0\t\t1\tran_out",
+            "s3\tt1\t1000\t45000\t0\t\t1\tran_out",
+            "s1\tt1\t1000\t\t1500\t\t1\tran_out\tbatunii"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t-5\tx\t1500\t\tlost\t\r\ns4\tt1\t2000\t\t\t1500\t0\t\r\ns2\tt1\tx\t61000\tx\tx\ttrue\r\n",
+        "remote": "s4\tt1\t2000\t9223372036854775808\t\tx\t\ns2\tt2\tx\tsoon\t0\t30\t0\ns4\tt2\t1000\t-5\t1500\t30\t\tdiscarded\tbatunii\ns2\tt1\t1000\t2000\t0\t5\ns4\tt1\t1000\t61000\t1500\tx\t\tstopped\t\ta \ns5\tt1\t1000\t91000\t0\t\t1\n",
+        "merged": "s4\tt2\t1000\t-5\t1500\t30\t\tdiscarded\tbatunii\ns2\tt1\t1000\t2000\t0\t5\ns5\tt1\t1000\t91000\t0\t\t1\ns1\tt1\t2000\t-5\tx\t1500\t\tlost\t\n",
+        "read": [
+            "s1\tt1\t2000\t-5\t0\t1500\t0\tlost",
+            "s4\tt2\t1000\t-5\t1500\t30\t0\tdiscarded\tbatunii",
+            "s5\tt1\t1000\t91000\t0\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\t+45000\t0\tx\t1\tlost\t \t iPhone \r\ns2\tt2\t2000\t31000\t1500\t\t0\r\n\r\n",
+        "remote": "s4\tt1\t1000\t-5\tx\tx\ttrue\tran_out\n\ns1\tt1\t1000\t-5\tx\t\t\ns1\tt2\t1000\t\t\t1500\ttrue\tdiscarded\t \ns4\tt1\t2000\t\tx\t\ttrue\tdiscarded\t\ns2\tt1\t2000\t9223372036854775807\tx\t\t0\n",
+        "merged": "s4\tt1\t1000\t-5\tx\tx\ttrue\tran_out\ns1\tt1\t1000\t-5\tx\t\t\ns2\tt2\t2000\t31000\t1500\t\t0\ns3\tt1\t1000\t+45000\t0\tx\t1\tlost\t \t iPhone \n",
+        "read": [
+            "s3\tt1\t1000\t45000\t0\t\t0\tlost\t \tiPhone",
+            "s2\tt2\t2000\t31000\t1500\t\t0\tstopped",
+            "s4\tt1\t1000\t-5\t0\t\t1\tran_out",
+            "s1\tt1\t1000\t-5\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t61000\t1500\t1500\t0\t\n",
+        "remote": "s5\tt1\tx\t61000\t1500\t\t0\tran_out\tsai\ns5\tt1\t1000\t+45000\t1500\t60\t\t\ns2\tt1\t1000\tsoon\t1500\t\ttrue\ns5\tt2\t2000\t61000\t\t30\ttrue\n",
+        "merged": "s5\tt1\t1000\t+45000\t1500\t60\t\t\ns2\tt1\t1000\tsoon\t1500\t\ttrue\ns4\tt1\t1000\t61000\t1500\t1500\t0\t\n",
+        "read": [
+            "s4\tt1\t1000\t61000\t1500\t1500\t0\tstopped",
+            "s5\tt1\t1000\t45000\t1500\t60\t0\tstopped",
+            "s2\tt1\t1000\t\t1500\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s5\tt2\t1000\t91000\t0\tx\t\t\tsai\ns5\tt1\tx\t\tx\t60\t\tstopped\t\t\n",
+        "merged": "s5\tt2\t1000\t91000\t0\tx\t\t\tsai\n",
+        "read": [
+            "s5\tt2\t1000\t91000\t0\t\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t2000\t0\t5\ns2\tt1\t1000\tsoon\t1500\t30\t\tlost\ns5\tt1\t1000\t-5\t1500\tx\t\njunk\ns5\tt1\tx\tsoon\tx\tx\ttrue\tstopped\tsai\n",
+        "remote": "s3\tt2\tx\t9223372036854775807\tx\t1500\t0\tstopped\ns1\tt1\tx\t-5\t1500\t\t0\ns3\tt1\t2000\t\t\t1500\t\tlost\t \ns5\tt1\t1000\tsoon\t0\t\ttrue\ns2\tt1\t1000\t61000\tx\t\t1\tlost\ns5\tt1\tx\t+45000\t\t1500\ttrue\tstopped\t \ta \n",
+        "merged": "s3\tt2\tx\t9223372036854775807\tx\t1500\t0\tstopped\ns1\tt1\tx\t-5\t1500\t\t0\ns5\tt1\t1000\t-5\t1500\tx\t\ns2\tt1\t1000\t2000\t0\t5\njunk\n",
+        "read": [
+            "s2\tt1\t1000\t61000\t0\t\t0\tlost",
+            "s5\tt1\t1000\t-5\t1500\t\t0\tstopped",
+            "s3\tt1\t2000\t\t0\t1500\t0\tlost\t "
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t-5\t0\t60\t0\tdiscarded\ns5\tt1\t1000\tsoon\t\t1500\t0\tdiscarded\t\t\ns3\tt1\t2000\t9223372036854775808\t0\t1500\t1\tstopped\tsai\t\n>>>>>>> theirs\ns4\tt1\t1000\t\t0\t1500\t0\tlost\ns3\tt2\t1000\t61000\t1500\t\t\tdiscarded\t\ns3\tt2\t1000\t61000\t1500\t30\t1\tlost\tbatunii\t\ns4\tt1\tx\t+45000\t0\t1500\t1\tlost\tbatunii\n",
+        "remote": "s1\tt2\t2000\t\t1500\tx\ttrue\tstopped\t\t\ns3\tt1\t1000\t+45000\t1500\t60\t\tstopped\t\tPixel 8\n<<<<<<< HEAD\ns4\tt2\tx\t91000\t1500\t60\t0\tdiscarded\tbatunii\n",
+        "merged": "s1\tt2\t2000\t\t1500\tx\ttrue\tstopped\t\t\ns3\tt1\tx\t-5\t0\t60\t0\tdiscarded\ns4\tt1\tx\t+45000\t0\t1500\t1\tlost\tbatunii\ns5\tt1\t1000\tsoon\t\t1500\t0\tdiscarded\t\t\n",
+        "read": [
+            "s5\tt1\t1000\t\t0\t1500\t0\tdiscarded",
+            "s3\tt1\t1000\t45000\t1500\t60\t0\tstopped\t\tPixel 8",
+            "s4\tt1\t1000\t\t0\t1500\t0\tlost",
+            "s1\tt2\t2000\t\t1500\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt2\t1000\t31000\t\t\ttrue\tlost\n",
+        "remote": "s2\tt1\t1000\t-5\t0\tx\t0\ns3\tt2\t2000\t31000\tx\t1500\t1\tran_out\t\n",
+        "merged": "s2\tt1\t1000\t-5\t0\tx\t0\ns3\tt2\t2000\t31000\tx\t1500\t1\tran_out\t\ns5\tt2\t1000\t31000\t\t\ttrue\tlost\n",
+        "read": [
+            "s5\tt2\t1000\t31000\t0\t\t0\tlost",
+            "s2\tt1\t1000\t-5\t0\t\t0\tstopped",
+            "s3\tt2\t2000\t31000\t0\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t\t1500\t60\ttrue\ns3\tt1\t1000\t\t\t1500\t1\tdiscarded\tsai\t iPhone \ns4\tt2\tx\tsoon\t0\tx\ttrue\tran_out\t\ns4\tt1\t1000\t\tx\tx\t\tlost\tbatunii\tsm-s921b\ns4\tt1\tx\t91000\t\t1500\t0\tdiscarded\tsai\t iPhone \ns3\tt1\t1000\t61000\t\t1500\t1\tdiscarded\t \ns4\tt1\t1000\t61000\tx\t1500\t\ns4\tt2\tx\t\tx\t60\ttrue\t\t\n",
+        "remote": "s4\tt1\t2000\t9223372036854775807\tx\t60\t0\ns2\tt1\t1000\t2000\t0\t5\ns5\tt1\tx\t31000\tx\t1500\t1\tlost\t \ns1\tt1\t1000\t\tx\t60\t0\tlost\ns5\tt1\t1000\t\t0\t30\ttrue\ns1\tt1\t2000\tsoon\tx\t\t1\ns5\tt1\t1000\t9223372036854775808\t\t60\ttrue\tdiscarded\t\n",
+        "merged": "s4\tt1\t1000\t61000\tx\t1500\t\ns2\tt1\t1000\t2000\t0\t5\ns5\tt1\tx\t31000\tx\t1500\t1\tlost\t \ns1\tt1\t2000\t\t1500\t60\ttrue\ns3\tt1\t1000\t61000\t\t1500\t1\tdiscarded\t \n",
+        "read": [
+            "s1\tt1\t2000\t\t0\t\t1\tran_out",
+            "s3\tt1\t1000\t61000\t0\t1500\t0\tdiscarded\t ",
+            "s4\tt1\t1000\t61000\t0\t1500\t0\tstopped",
+            "s5\tt1\t1000\t\t0\t60\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s5\tt2\t2000\t-5\tx\tx\ttrue\t\tbatunii\ta \ns4\tt1\t2000\t91000\t\t1500\t1\t\ns2\tt1\t2000\t\t1500\t60\t\t\ns4\tt1\tx\t\tx\t1500\t0\n",
+        "merged": "s5\tt2\t2000\t-5\tx\tx\ttrue\t\tbatunii\ta \ns4\tt1\t2000\t91000\t\t1500\t1\t\ns2\tt1\t2000\t\t1500\t60\t\t\n",
+        "read": [
+            "s5\tt2\t2000\t-5\t0\t\t0\tstopped\tbatunii\ta",
+            "s4\tt1\t2000\t91000\t0\t1500\t1\tran_out",
+            "s2\tt1\t2000\t\t1500\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "=======\r\ns4\tt1\t2000\t\t\t30\t0\t\t\r\n",
+        "remote": "s2\tt1\t1000\t61000\t\tx\t\tran_out\tsai\ns2\tt1\t2000\tsoon\t\t\ttrue\tdiscarded\n\ns2\tt1\t2000\t91000\t\tx\t1\t\tbatunii\t\ns2\tt1\t2000\t61000\t0\tx\t0\ns2\tt1\tx\tsoon\t\t\ttrue\t\ns1\tt2\tx\t61000\t0\t\t\tstopped\n",
+        "merged": "s2\tt1\t1000\t61000\t\tx\t\tran_out\tsai\ns1\tt2\tx\t61000\t0\t\t\tstopped\ns4\tt1\t2000\t\t\t30\t0\t\t\n",
+        "read": [
+            "s4\tt1\t2000\t\t0\t30\t0\tstopped",
+            "s2\tt1\t1000\t61000\t0\t\t1\tran_out\tsai"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t91000\t1500\t\ttrue\tdiscarded\t\ns5\tt1\tx\t9223372036854775808\t1500\tx\t1\tstopped\t \ns2\tt1\t1000\t9223372036854775808\t\t60\t1\tlost\t \n  \n",
+        "remote": "s2\tt2\t2000\t91000\t\t30\t0\ns3\tt1\t2000\t-5\t\t30\t1\tran_out\ns3\tt1\t1000\t9223372036854775807\t1500\t\t0\t\t\tsm-s921b\ns1\tt1\t1000\ns4\tt1\t1000\t9223372036854775808\t\t\t1\tstopped\tsai\t iPhone \n",
+        "merged": "s2\tt2\t2000\t91000\t\t30\t0\ns3\tt1\t2000\t-5\t\t30\t1\tran_out\ns1\tt1\t1000\ns4\tt1\t1000\t9223372036854775808\t\t\t1\tstopped\tsai\t iPhone \ns5\tt1\tx\t9223372036854775808\t1500\tx\t1\tstopped\t \n",
+        "read": [
+            "s2\tt1\t1000\t91000\t1500\t\t0\tdiscarded",
+            "s3\tt1\t2000\t-5\t0\t30\t1\tran_out",
+            "s4\tt1\t1000\t\t0\t\t0\tstopped\tsai\tiPhone"
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t\t0\t60\ttrue\tstopped\t\r\ns5\tt1\t1000\t\tx\t1500\t\tstopped\r\ns5\tt1\t1000\t\t0\t60\t1\t\tbatunii\t\r\ns4\tt1\t2000\t\t\t30\t0\t\t\t\r\n<<<<<<< HEAD\r\ns2\tt1\t2000\t-5\t\t30\t\t\tsai\t  \r\n",
+        "remote": "s1\tt2\t1000\tsoon\tx\t30\t0\tran_out\t\tsm-s921b\ns5\tt2\t2000\t61000\tx\tx\t0\n<<<<<<< HEAD\ns2\tt2\t1000\tsoon\t1500\t1500\ttrue\tran_out\t\ns3\tt1\t1000\t+45000\t\tx\t0\tlost\n",
+        "merged": "s1\tt1\t1000\t\t0\t60\ttrue\tstopped\t\ns5\tt2\t2000\t61000\tx\tx\t0\ns2\tt1\t2000\t-5\t\t30\t\t\tsai\t  \ns3\tt1\t1000\t+45000\t\tx\t0\tlost\ns4\tt1\t2000\t\t\t30\t0\t\t\t\n",
+        "read": [
+            "s1\tt2\t1000\t\t0\t30\t1\tran_out\t\tsm-s921b",
+            "s5\tt2\t2000\t61000\t0\t\t0\tstopped",
+            "s4\tt1\t2000\t\t0\t30\t0\tstopped",
+            "s2\tt1\t2000\t-5\t0\t30\t0\tstopped\tsai",
+            "s3\tt1\t1000\t45000\t0\t\t0\tlost"
+        ]
+    },
+    {
+        "local": "s5\tt2\t1000\t\t1500\t30\t\tran_out\tsai\ns5\tt1\t1000\t9223372036854775807\t\tx\t1\tlost\ns4\tt1\t1000\t9223372036854775808\tx\t60\t0\t\tbatunii\ns2\tt1\t1000\t91000\t0\t30\t1\t\n",
+        "remote": "",
+        "merged": "s5\tt1\t1000\t9223372036854775807\t\tx\t1\tlost\ns4\tt1\t1000\t9223372036854775808\tx\t60\t0\t\tbatunii\ns2\tt1\t1000\t91000\t0\t30\t1\t\n",
+        "read": [
+            "s5\tt1\t1000\t9223372036854775807\t0\t\t0\tlost",
+            "s4\tt1\t1000\t\t0\t60\t0\tstopped\tbatunii",
+            "s2\tt1\t1000\t91000\t0\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t91000\t1500\t1500\t0\tdiscarded\tsai\t\r\ns4\tt2\tx\t+45000\t\t1500\ttrue\tlost\r\n>>>>>>> theirs\r\ns2\tt2\t1000\t31000\tx\t1500\t1\t\r\ns2\tt1\t1000\t91000\t\t30\t0\t\r\ns3\tt1\t1000\t31000\t0\t1500\t0\tran_out\tsai\ta \r\ns4\tt1\t2000\t31000\tx\t1500\t\tstopped\t \t\r\ns2\tt2\t1000\t\t1500\t30\ttrue\r\n",
+        "remote": "",
+        "merged": "s5\tt1\t1000\t91000\t1500\t1500\t0\tdiscarded\tsai\t\ns4\tt1\t2000\t31000\tx\t1500\t\tstopped\t \t\ns2\tt2\t1000\t31000\tx\t1500\t1\t\ns3\tt1\t1000\t31000\t0\t1500\t0\tran_out\tsai\ta \n",
+        "read": [
+            "s5\tt1\t1000\t91000\t1500\t1500\t0\tdiscarded\tsai",
+            "s2\tt2\t1000\t31000\t0\t1500\t1\tran_out",
+            "s3\tt1\t1000\t31000\t0\t1500\t1\tran_out\tsai\ta",
+            "s4\tt1\t2000\t31000\t0\t1500\t0\tstopped\t "
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t61000\tx\tx\t1\tdiscarded\t\ns3\tt1\tx\t31000\t0\t60\t1\tran_out\t \ns5\tt2\t1000\t61000\t1500\t1500\ttrue\ns2\tt1\tx\t61000\t0\t30\t\tlost\tbatunii\t iPhone \ns5\tt1\t1000\t31000\tx\t\t1\tlost\t\ns5\tt1\t1000\t61000\t1500\tx\t\tran_out\t\ns2\tt1\t1000\tsoon\tx\t1500\ttrue\tran_out\ns4\tt2\tx\t61000\t0\t60\ttrue\n",
+        "remote": "s5\tt1\t1000\t\t1500\t\ttrue\ns5\tt1\t2000\t31000\t0\t60\ttrue\tstopped\t \t  \ns3\tt1\t1000\t\t0\tx\t0\tran_out\tsai\ns4\tt1\t2000\t61000\tx\t1500\t1\t\ns1\tt1\tx\t91000\t1500\t60\t0\t\tbatunii\ns5\tt1\tx\t9223372036854775808\t\t60\t1\tstopped\tsai\t iPhone \n",
+        "merged": "s5\tt1\t2000\t31000\t0\t60\ttrue\tstopped\t \t  \ns3\tt1\tx\t31000\t0\t60\t1\tran_out\t \ns4\tt1\t2000\t61000\tx\t1500\t1\t\ns1\tt1\tx\t91000\t1500\t60\t0\t\tbatunii\ns2\tt1\tx\t61000\t0\t30\t\tlost\tbatunii\t iPhone \n",
+        "read": [
+            "s5\tt1\t1000\t31000\t0\t\t0\tlost",
+            "s2\tt1\t1000\t\t0\t1500\t1\tran_out",
+            "s3\tt1\t1000\t\t0\t\t1\tran_out\tsai",
+            "s4\tt1\t2000\t61000\t0\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\t9223372036854775808\t\t30\ttrue\tlost\tbatunii\n",
+        "remote": "s2\tt1\t1000\t-5\t1500\t\ttrue\ns3\tt2\t1000\t91000\t1500\t30\t0\tdiscarded\ns1\tt2\t1000\tsoon\tx\t30\t\n",
+        "merged": "s2\tt1\t1000\t-5\t1500\t\ttrue\ns3\tt2\t1000\t91000\t1500\t30\t0\tdiscarded\ns1\tt2\t1000\t9223372036854775808\t\t30\ttrue\tlost\tbatunii\n",
+        "read": [
+            "s1\tt2\t1000\t\t0\t30\t0\tstopped",
+            "s2\tt1\t1000\t-5\t1500\t\t0\tstopped",
+            "s3\tt2\t1000\t91000\t1500\t30\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s4\tt1\tx\t9223372036854775807\tx\t1500\t1\tlost\ns2\tt1\t2000\t31000\t0\t30\t1\tstopped\tbatunii\ns3\tt1\t1000\t\t1500\t1500\t0\ns2\tt1\t1000\t9223372036854775808\t0\t30\t0\tstopped\tbatunii\t\ns4\tt1\tx\t-5\t1500\t60\t1\tdiscarded\t\t\ns5\tt2\tx\tsoon\t0\t\t0\tlost\t\n",
+        "remote": "s1\tt2\t2000\t31000\t0\tx\t1\tdiscarded\t\t\ns1\tt1\t1000\t9223372036854775808\tx\t60\t0\ns3\tt1\t2000\t\t0\t\t\tdiscarded\ns1\tt2\tx\t\t\t60\t0\tran_out\t \ta \ns1\tt1\t1000\ns1\tt1\t1000\t61000\t1500\tx\ttrue\tdiscarded\t\ns4\tt2\tx\t31000\t0\t30\ttrue\n",
+        "merged": "s1\tt2\t2000\t31000\t0\tx\t1\tdiscarded\t\t\ns3\tt1\t1000\t\t1500\t1500\t0\ns4\tt1\tx\t-5\t1500\t60\t1\tdiscarded\t\t\ns2\tt1\t2000\t31000\t0\t30\t1\tstopped\tbatunii\ns5\tt2\tx\tsoon\t0\t\t0\tlost\t\n",
+        "read": [
+            "s2\tt1\t2000\t31000\t0\t30\t0\tstopped\tbatunii",
+            "s3\tt1\t2000\t\t0\t\t0\tdiscarded",
+            "s1\tt2\t2000\t31000\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "=======\r\ns4\tt1\t1000\t31000\tx\t60\t0\r\ns3\tt1\t1000\t\t1500\t1500\t\tlost\r\ns4\tt2\t1000\t+45000\tx\t60\t\tstopped\r\ns1\tt1\t1000\tsoon\t\tx\t1\tran_out\t\tPixel 8\r\ns5\tt2\t1000\t31000\t0\tx\t\tstopped\r\n",
+        "remote": "s2\tt2\t1000\t-5\tx\tx\ttrue\r\ns3\tt1\t1000\t91000\t1500\t60\t1\tstopped\t\r\ns1\tt2\t1000\t\t\t60\t\t\t\r\ns5\tt1\tx\t\tx\t\t1\t\t\r\ns2\tt1\t1000\t61000\t0\t60\ttrue\tlost\t\t iPhone \r\ns1\tt2\t1000\t91000\tx\t30\ttrue\t\r\ns4\tt2\t1000\t9223372036854775807\tx\t30\t\tran_out\t\t  \r\n",
+        "merged": "s2\tt2\t1000\t-5\tx\tx\ttrue\ns3\tt1\t1000\t91000\t1500\t60\t1\tstopped\t\ns1\tt2\t1000\t91000\tx\t30\ttrue\t\ns5\tt2\t1000\t31000\t0\tx\t\tstopped\ns4\tt1\t1000\t31000\tx\t60\t0\n",
+        "read": [
+            "s4\tt1\t1000\t31000\t0\t60\t0\tstopped",
+            "s3\tt1\t1000\t91000\t1500\t60\t0\tstopped",
+            "s1\tt2\t1000\t91000\t0\t30\t0\tstopped",
+            "s5\tt2\t1000\t31000\t0\t\t0\tstopped",
+            "s2\tt2\t1000\t-5\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t\t1500\t30\t1\r\ns5\tt1\tx\t\t0\t60\t0\t\tsai\tPixel 8\r\ns3\tt1\t1000\t31000\t1500\t30\ttrue\t\r\ns4\tt2\t1000\tsoon\tx\t60\t0\tstopped\t \tPixel 8\r\ns3\tt1\t1000\t91000\tx\t\t1\r\ns3\tt1\t2000\t61000\tx\t1500\t1\tlost\tsai\r\ns3\tt1\tx\t+45000\t1500\tx\ttrue\tdiscarded\t \tPixel 8\r\n",
+        "remote": "s5\tt1\t1000\t31000\t0\t\t0\t\ns1\tt2\t1000\t-5\t\t60\ttrue\tlost\t\ns3\tt1\t1000\t9223372036854775808\t1500\t30\t1\t\tsai\ns1\tt1\tx\t91000\t1500\t30\ttrue\tdiscarded\tsai\t  \ns4\tt1\t1000\t31000\tx\t30\t1\tlost\tsai\t\ns5\tt1\tx\t9223372036854775807\tx\t30\t0\tdiscarded\t\n",
+        "merged": "s5\tt1\t1000\t31000\t0\t\t0\t\ns1\tt2\t1000\t-5\t\t60\ttrue\tlost\t\ns3\tt1\t1000\t31000\t1500\t30\ttrue\t\ns4\tt1\t1000\t31000\tx\t30\t1\tlost\tsai\t\n",
+        "read": [
+            "s4\tt1\t1000\t31000\t0\t30\t0\tlost\tsai",
+            "s3\tt1\t1000\t31000\t1500\t30\t0\tstopped",
+            "s5\tt1\t1000\t31000\t0\t\t0\tstopped",
+            "s1\tt2\t1000\t-5\t0\t60\t0\tlost"
+        ]
+    },
+    {
+        "local": "s1\tt2\t2000\t31000\t1500\t60\t1\n",
+        "remote": "s5\tt1\t2000\t61000\t\tx\t\tdiscarded\t\t\ns2\tt1\tx\t\t1500\t1500\t\tran_out\tsai\ta \ns4\tt1\t1000\t91000\t\t30\ttrue\tran_out\t \t iPhone \ns3\tt2\tx\t\t\t1500\t0\t\t\t  \ns1\tt2\t1000\t31000\t1500\t60\t1\t\tbatunii\ns1\tt1\t1000\t31000\tx\t\ttrue\tlost\ns5\tt2\tx\t61000\t1500\tx\t0\t\n",
+        "merged": "s5\tt1\t2000\t61000\t\tx\t\tdiscarded\t\t\ns2\tt1\tx\t\t1500\t1500\t\tran_out\tsai\ta \ns4\tt1\t1000\t91000\t\t30\ttrue\tran_out\t \t iPhone \ns3\tt2\tx\t\t\t1500\t0\t\t\t  \ns1\tt2\t1000\t31000\t1500\t60\t1\t\tbatunii\n",
+        "read": [
+            "s1\tt2\t2000\t31000\t1500\t60\t1\tran_out",
+            "s5\tt1\t2000\t61000\t0\t\t0\tdiscarded",
+            "s4\tt1\t1000\t91000\t0\t30\t1\tran_out\t \tiPhone"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t31000\t1500\t\t1\tdiscarded\t\ns4\tt1\t2000\t-5\t\t60\t1\t\tbatunii\t iPhone \ns5\tt1\t1000\t\t1500\t30\ttrue\tran_out\t\ns1\tt1\tx\t61000\tx\tx\t1\tstopped\ns1\tt1\t2000\t+45000\tx\t1500\t1\tstopped\ns2\tt1\tx\t61000\t\t1500\t1\tdiscarded\tsai\ta \ns2\tt1\t2000\t61000\tx\t1500\t0\tran_out\n",
+        "remote": "s4\tt1\tx\t61000\t0\t30\t1\tstopped\ns2\tt1\t1000\t61000\tx\t\t1\t\ns1\tt1\t2000\t\t\t\t\ns4\tt1\t1000\t31000\t1500\tx\t1\tlost\t \t\ns1\tt1\t1000\n",
+        "merged": "s4\tt1\t2000\t-5\t\t60\t1\t\tbatunii\t iPhone \ns2\tt1\t1000\t61000\tx\t\t1\t\ns1\tt1\t2000\t31000\t1500\t\t1\tdiscarded\t\ns5\tt1\t1000\t\t1500\t30\ttrue\tran_out\t\n",
+        "read": [
+            "s1\tt1\t2000\t31000\t1500\t\t0\tdiscarded",
+            "s4\tt1\t2000\t-5\t0\t60\t1\tran_out\tbatunii\tiPhone",
+            "s5\tt1\t1000\t\t1500\t30\t1\tran_out",
+            "s2\tt1\t2000\t61000\t0\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t\t\t30\ttrue\t\t \ns4\tt1\t1000\t-5\tx\t30\t1\tlost\ns4\tt1\t1000\t61000\tx\t\t0\tdiscarded\t\ns1\tt1\tx\t+45000\t1500\t30\ttrue\tran_out\tsai\ns1\tt1\t1000\t61000\t1500\t\ttrue\ns4\tt2\t1000\t9223372036854775807\t\t\ttrue\tran_out\tbatunii\ns5\tt1\tx\t31000\t\t1500\t0\tstopped\n",
+        "remote": "s3\tt1\t2000\t9223372036854775807\t1500\t\t\tran_out\t \ns5\tt1\t2000\t9223372036854775808\t1500\t30\t1\tran_out\t\tsm-s921b\ns2\tt1\t1000\t61000\tx\t60\t1\tdiscarded\ns2\tt1\t1000\t2000\t0\t5\n",
+        "merged": "s3\tt1\t2000\t9223372036854775807\t1500\t\t\tran_out\t \ns5\tt1\tx\t31000\t\t1500\t0\tstopped\ns2\tt1\t1000\t2000\t0\t5\ns4\tt1\t1000\t-5\tx\t30\t1\tlost\ns1\tt1\tx\t+45000\t1500\t30\ttrue\tran_out\tsai\n",
+        "read": [
+            "s2\tt1\t1000\t61000\t0\t60\t0\tdiscarded",
+            "s4\tt1\t1000\t-5\t0\t30\t0\tlost",
+            "s1\tt1\t1000\t61000\t1500\t\t0\tstopped",
+            "s3\tt1\t2000\t9223372036854775807\t1500\t\t1\tran_out\t ",
+            "s5\tt1\t2000\t\t1500\t30\t1\tran_out\t\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\t9223372036854775807\t\t30\t0\tstopped\ns4\tt2\t1000\t9223372036854775807\t0\tx\t0\tlost\ns1\tt1\t1000\ns2\tt1\tx\t31000\t\t\ttrue\n<<<<<<< HEAD\n",
+        "remote": "s3\tt2\t1000\t91000\t0\tx\t0\t\t\n",
+        "merged": "s3\tt2\t1000\t91000\t0\tx\t0\t\t\ns5\tt1\tx\t9223372036854775807\t\t30\t0\tstopped\ns4\tt2\t1000\t9223372036854775807\t0\tx\t0\tlost\ns1\tt1\t1000\ns2\tt1\tx\t31000\t\t\ttrue\n",
+        "read": [
+            "s4\tt2\t1000\t9223372036854775807\t0\t\t0\tlost",
+            "s3\tt2\t1000\t91000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "",
+        "merged": "\n",
+        "read": []
+    },
+    {
+        "local": "s2\tt2\t1000\t91000\t1500\t30\t1\tran_out\tbatunii\t iPhone \r\ns3\tt2\tx\t\t0\tx\t0\tran_out\tbatunii\r\ns3\tt1\t2000\t61000\t1500\t1500\t1\t\r\ns2\tt1\tx\t\t1500\tx\ttrue\tran_out\tbatunii\r\ns5\tt2\t2000\t\t1500\t\t1\tdiscarded\r\n",
+        "remote": "s3\tt2\t1000\t+45000\tx\tx\t0\ns1\tt1\t1000\t91000\t1500\t30\t0\n",
+        "merged": "s3\tt2\t1000\t+45000\tx\tx\t0\ns1\tt1\t1000\t91000\t1500\t30\t0\ns2\tt2\t1000\t91000\t1500\t30\t1\tran_out\tbatunii\t iPhone \ns5\tt2\t2000\t\t1500\t\t1\tdiscarded\n",
+        "read": [
+            "s2\tt2\t1000\t91000\t1500\t30\t1\tran_out\tbatunii\tiPhone",
+            "s3\tt2\t1000\t45000\t0\t\t0\tstopped",
+            "s5\tt2\t2000\t\t1500\t\t0\tdiscarded",
+            "s1\tt1\t1000\t91000\t1500\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\t91000\t0\t1500\ttrue\t\t\ns5\tt2\tx\t61000\tx\t\t1\tdiscarded\tbatunii\ta \ns2\tt2\t1000\t-5\t\tx\t\tlost\tbatunii\t  \ns5\tt1\tx\t31000\t0\t30\t0\t\ns1\tt2\t2000\t+45000\t0\tx\t1\t\t \ns4\tt1\t1000\t9223372036854775807\t1500\t60\t0\ns2\tt1\t1000\t9223372036854775807\t1500\t\t\tstopped\tbatunii\t\n<<<<<<< HEAD\n",
+        "remote": "s1\tt1\t1000\t61000\t\t1500\t\ns1\tt1\t2000\t+45000\t1500\t60\ttrue\t\t\ns1\tt1\t1000\tsoon\t1500\tx\t\tlost\ns2\tt1\tx\t\tx\t60\ttrue\tdiscarded\t \t iPhone \ns4\tt1\t1000\t\t1500\t1500\t0\t\tbatunii\t  \ns1\tt1\t2000\t91000\t1500\t\ttrue\tdiscarded\n",
+        "merged": "s1\tt1\t2000\t+45000\t1500\t60\ttrue\t\t\ns2\tt2\t1000\t-5\t\tx\t\tlost\tbatunii\t  \ns4\tt1\t1000\t9223372036854775807\t1500\t60\t0\ns3\tt1\t2000\t91000\t0\t1500\ttrue\t\t\ns5\tt1\tx\t31000\t0\t30\t0\t\n",
+        "read": [
+            "s3\tt1\t2000\t91000\t0\t1500\t0\tstopped",
+            "s2\tt2\t1000\t-5\t0\t\t0\tlost\tbatunii",
+            "s1\tt2\t2000\t45000\t0\t\t1\tran_out\t ",
+            "s4\tt1\t1000\t9223372036854775807\t1500\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt2\t2000\t\tx\t30\ttrue\tstopped\ns3\tt1\t1000\t31000\t\t30\t\tran_out\tbatunii\t  \ns4\tt1\t2000\t+45000\t1500\t30\t0\ns4\tt1\t2000\t9223372036854775808\t1500\t30\t0\tstopped\ns5\tt1\t2000\t9223372036854775808\t1500\t30\t1\tstopped\t\n",
+        "remote": "s2\tt2\t1000\t31000\tx\t1500\ttrue\ns5\tt1\t1000\t61000\t0\tx\t1\ns3\tt1\t1000\t-5\tx\t\t0\tdiscarded\tbatunii\t iPhone \ns5\tt1\tx\t31000\t1500\tx\ttrue\n",
+        "merged": "s2\tt2\t1000\t31000\tx\t1500\ttrue\ns5\tt1\tx\t31000\t1500\tx\ttrue\ns3\tt1\t1000\t-5\tx\t\t0\tdiscarded\tbatunii\t iPhone \ns4\tt1\t2000\t+45000\t1500\t30\t0\n",
+        "read": [
+            "s5\tt1\t1000\t61000\t0\t\t1\tran_out",
+            "s3\tt1\t1000\t-5\t0\t\t0\tdiscarded\tbatunii\tiPhone",
+            "s4\tt1\t2000\t45000\t1500\t30\t0\tstopped",
+            "s2\tt2\t1000\t31000\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t\t0\t\t0\ns1\tt1\t1000\t61000\tx\t30\ttrue\t\tsai\ns4\tt1\tx\t-5\t\t1500\t\n=======\ns1\tt1\t1000\t\tx\t60\ttrue\tlost\tbatunii\n",
+        "remote": "s1\tt1\t1000\t31000\t\t1500\ttrue\t\ns5\tt1\t1000\t9223372036854775808\t1500\t60\ttrue\tlost\tbatunii\tsm-s921b\ns4\tt1\t2000\t+45000\t1500\t1500\ttrue\tstopped\tbatunii\tPixel 8\ns1\tt1\t1000\t\tx\tx\ttrue\tran_out\tsai\tsm-s921b\ns4\tt1\t1000\t9223372036854775807\t0\t30\t1\t\ns5\tt1\t2000\t+45000\t\t1500\t1\n",
+        "merged": "s1\tt1\t1000\t31000\t\t1500\ttrue\t\ns5\tt1\t2000\t+45000\t\t1500\t1\ns4\tt1\tx\t-5\t\t1500\t\n",
+        "read": [
+            "s5\tt1\t2000\t45000\t0\t1500\t1\tran_out",
+            "s1\tt1\t1000\t31000\t0\t1500\t0\tstopped",
+            "s4\tt1\t2000\t45000\t1500\t1500\t0\tstopped\tbatunii\tPixel 8"
+        ]
+    },
+    {
+        "local": "s3\tt2\t1000\t\t0\t30\t0\tdiscarded\t\t\ns1\tt1\t1000\t9223372036854775808\t0\t1500\ttrue\tdiscarded\ns2\tt2\t1000\t91000\t1500\t60\t0\ns1\tt1\t1000\t61000\tx\t1500\ttrue\tran_out\tbatunii\ns1\tt2\tx\t91000\tx\t60\t1\tstopped\t\t iPhone \n",
+        "remote": "s4\tt1\t2000\t9223372036854775807\t\t1500\t0\t\t\r\ns1\tt1\t1000\t9223372036854775808\t0\t\t\tran_out\r\n",
+        "merged": "s4\tt1\t2000\t9223372036854775807\t\t1500\t0\t\t\ns1\tt1\t1000\t61000\tx\t1500\ttrue\tran_out\tbatunii\ns3\tt2\t1000\t\t0\t30\t0\tdiscarded\t\t\ns2\tt2\t1000\t91000\t1500\t60\t0\n",
+        "read": [
+            "s3\tt2\t1000\t\t0\t30\t0\tdiscarded",
+            "s1\tt1\t1000\t61000\t0\t1500\t1\tran_out\tbatunii",
+            "s2\tt2\t1000\t91000\t1500\t60\t0\tstopped",
+            "s4\tt1\t2000\t9223372036854775807\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t\t0\t60\t0\tstopped\ns4\tt1\t1000\t91000\t\t60\t\tstopped\tbatunii\t\ns2\tt1\t2000\t61000\t\t1500\t0\t\ns4\tt1\t1000\t61000\t0\t1500\t1\ns3\tt1\tx\tsoon\t\t30\t\tdiscarded\t \ns4\tt1\t2000\t61000\tx\t\ttrue\tstopped\n",
+        "remote": "s1\tt1\t2000\t-5\tx\t30\t1\t\ns2\tt1\t1000\t\tx\t30\ttrue\tlost\t \n<<<<<<< HEAD\ns5\tt1\t1000\t\t0\tx\t1\n",
+        "merged": "s1\tt1\t2000\t-5\tx\t30\t1\t\ns2\tt1\t2000\t61000\t\t1500\t0\t\ns5\tt1\t1000\t\t0\t60\t0\tstopped\ns4\tt1\t1000\t61000\t0\t1500\t1\ns3\tt1\tx\tsoon\t\t30\t\tdiscarded\t \n",
+        "read": [
+            "s5\tt1\t1000\t\t0\t\t1\tran_out",
+            "s4\tt1\t1000\t61000\t0\t1500\t1\tran_out",
+            "s2\tt1\t2000\t61000\t0\t1500\t0\tstopped",
+            "s1\tt1\t2000\t-5\t0\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\t61000\t\t30\t1\t\tbatunii\tPixel 8\ns4\tt1\t2000\t\t1500\tx\t0\tdiscarded\ns1\tt1\t1000\t31000\t\t1500\t0\ns1\tt2\t1000\tsoon\t1500\t\ttrue\tlost\tbatunii\tPixel 8\ns1\tt2\tx\t9223372036854775807\tx\t\ttrue\tdiscarded\n",
+        "remote": "s2\tt2\tx\tsoon\tx\t60\t1\ns1\tt1\t2000\t\t0\tx\t0\ns5\tt1\t1000\t\t\tx\t1\tdiscarded\t \ns5\tt2\tx\t\tx\t1500\t\ns1\tt1\t1000\t\t1500\tx\t\tran_out\t\t iPhone \n",
+        "merged": "s2\tt2\tx\tsoon\tx\t60\t1\ns1\tt1\t1000\t31000\t\t1500\t0\ns5\tt1\tx\t61000\t\t30\t1\t\tbatunii\tPixel 8\ns4\tt1\t2000\t\t1500\tx\t0\tdiscarded\n",
+        "read": [
+            "s4\tt1\t2000\t\t1500\t\t0\tdiscarded",
+            "s1\tt1\t1000\t31000\t0\t1500\t0\tstopped",
+            "s5\tt1\t1000\t\t0\t\t0\tdiscarded\t "
+        ]
+    },
+    {
+        "local": "s4\tt2\tx\t\t0\t30\t\ns3\tt1\t1000\t\tx\tx\ttrue\tran_out\tbatunii\tsm-s921b\ns4\tt2\t1000\t91000\t1500\tx\t0\tstopped\tbatunii\t  \n",
+        "remote": "s5\tt1\t1000\t61000\t0\t60\t0\tlost\r\n>>>>>>> theirs\r\ns4\tt2\t1000\t31000\t1500\t\t1\tstopped\tbatunii\tsm-s921b\r\n",
+        "merged": "s5\tt1\t1000\t61000\t0\t60\t0\tlost\ns4\tt2\t1000\t31000\t1500\t\t1\tstopped\tbatunii\tsm-s921b\ns3\tt1\t1000\t\tx\tx\ttrue\tran_out\tbatunii\tsm-s921b\n",
+        "read": [
+            "s3\tt1\t1000\t\t0\t\t1\tran_out\tbatunii\tsm-s921b",
+            "s4\tt2\t1000\t31000\t1500\t\t0\tstopped\tbatunii\tsm-s921b",
+            "s5\tt1\t1000\t61000\t0\t60\t0\tlost"
+        ]
+    },
+    {
+        "local": "s1\tt1\tx\tsoon\t1500\t60\t\tstopped\ns2\tt2\t2000\t\t0\t\t0\t\t\ta \ns3\tt2\tx\t-5\t\t1500\t\ns4\tt1\tx\tsoon\t\t30\ttrue\t\tsai\tPixel 8\ns1\tt1\t1000\ns3\tt1\t1000\t61000\t1500\t\t0\tlost\t\ns2\tt1\t1000\t-5\t\t\t\ns5\tt1\t2000\t+45000\t\t30\ttrue\t\t \t\n",
+        "remote": "s3\tt1\tx\t91000\t\t\t1\t\n",
+        "merged": "s3\tt2\tx\t-5\t\t1500\t\ns1\tt1\t1000\ns2\tt1\t1000\t-5\t\t\t\ns4\tt1\tx\tsoon\t\t30\ttrue\t\tsai\tPixel 8\ns5\tt1\t2000\t+45000\t\t30\ttrue\t\t \t\n",
+        "read": [
+            "s2\tt1\t1000\t-5\t0\t\t0\tstopped",
+            "s3\tt1\t1000\t61000\t1500\t\t0\tlost",
+            "s5\tt1\t2000\t45000\t0\t30\t0\tstopped\t "
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\t91000\tx\t30\t\ns4\tt2\tx\t\t\t30\t\t\tbatunii\t\ns1\tt1\t1000\t9223372036854775807\t1500\t30\t1\tdiscarded\tbatunii\t iPhone \ns5\tt1\t1000\t\tx\t30\t\ns1\tt1\tx\t91000\t1500\t\ttrue\ns3\tt1\t1000\t61000\t\t1500\t1\t\tsai\tsm-s921b\ns3\tt1\t2000\t9223372036854775807\t1500\t1500\t1\t\tsai\t iPhone \ns1\tt2\t2000\t9223372036854775808\t0\t1500\t0\tdiscarded\t\tsm-s921b\n",
+        "remote": "",
+        "merged": "s2\tt2\t1000\t91000\tx\t30\t\ns4\tt2\tx\t\t\t30\t\t\tbatunii\t\ns1\tt1\tx\t91000\t1500\t\ttrue\ns5\tt1\t1000\t\tx\t30\t\ns3\tt1\t1000\t61000\t\t1500\t1\t\tsai\tsm-s921b\n",
+        "read": [
+            "s2\tt2\t1000\t91000\t0\t30\t0\tstopped",
+            "s1\tt1\t1000\t9223372036854775807\t1500\t30\t0\tdiscarded\tbatunii\tiPhone",
+            "s5\tt1\t1000\t\t0\t30\t0\tstopped",
+            "s3\tt1\t1000\t61000\t0\t1500\t1\tran_out\tsai\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t61000\t\tx\t\t\tbatunii\r\ns1\tt1\tx\t-5\t\t30\ttrue\tstopped\r\ns1\tt1\t1000\r\ns5\tt1\t1000\t\t\t60\ttrue\tran_out\t \t\r\ns1\tt1\t1000\t61000\t0\t\t1\tstopped\t \tPixel 8\r\n",
+        "remote": "s2\tt1\t2000\t9223372036854775807\t\t60\t\r\n  \r\n  \r\ns1\tt1\tx\t\t0\t60\ttrue\t\r\ns2\tt2\tx\tsoon\tx\t1500\ttrue\tlost\r\ns4\tt2\t1000\t61000\t\tx\ttrue\tdiscarded\t\t  \r\n",
+        "merged": "s2\tt1\t2000\t9223372036854775807\t\t60\t\ns1\tt1\tx\t-5\t\t30\ttrue\tstopped\ns4\tt2\t1000\t61000\t\tx\ttrue\tdiscarded\t\t  \ns5\tt1\t1000\t61000\t\tx\t\t\tbatunii\n",
+        "read": [
+            "s5\tt1\t1000\t61000\t0\t\t0\tstopped\tbatunii",
+            "s1\tt1\t1000\t61000\t0\t\t0\tstopped\t \tPixel 8",
+            "s2\tt1\t2000\t9223372036854775807\t0\t60\t0\tstopped",
+            "s4\tt2\t1000\t61000\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "\r\ns1\tt1\t2000\t31000\t0\t1500\ttrue\tran_out\t \r\ns2\tt1\t1000\t61000\t1500\t60\t0\r\ns5\tt1\t2000\t61000\t0\t1500\t0\tstopped\t \t\r\n",
+        "remote": "",
+        "merged": "s1\tt1\t2000\t31000\t0\t1500\ttrue\tran_out\t \ns2\tt1\t1000\t61000\t1500\t60\t0\ns5\tt1\t2000\t61000\t0\t1500\t0\tstopped\t \t\n",
+        "read": [
+            "s1\tt1\t2000\t31000\t0\t1500\t1\tran_out\t ",
+            "s2\tt1\t1000\t61000\t1500\t60\t0\tstopped",
+            "s5\tt1\t2000\t61000\t0\t1500\t0\tstopped\t "
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\tsoon\tx\t60\t1\tdiscarded\n",
+        "remote": "s3\tt1\t1000\t91000\t\t60\ttrue\tlost\n",
+        "merged": "s3\tt1\t1000\t91000\t\t60\ttrue\tlost\ns2\tt2\t1000\tsoon\tx\t60\t1\tdiscarded\n",
+        "read": [
+            "s2\tt2\t1000\t\t0\t60\t0\tdiscarded",
+            "s3\tt1\t1000\t91000\t0\t60\t0\tlost"
+        ]
+    },
+    {
+        "local": "s3\tt2\t1000\t-5\t0\tx\ttrue\tstopped\ns2\tt1\t1000\t61000\tx\t1500\t\ns2\tt2\t1000\tsoon\t0\t60\t0\tstopped\tbatunii\tsm-s921b\ns1\tt1\tx\tsoon\tx\t60\t0\tran_out\t\tPixel 8\njunk\n",
+        "remote": "s2\tt1\t1000\t9223372036854775808\t\t30\t1\tdiscarded\tsai\t iPhone \ns3\tt1\t1000\t61000\t0\t30\t\tdiscarded\tbatunii\ns5\tt1\t2000\t91000\t\t1500\t1\ns3\tt2\t1000\t-5\t0\t30\t0\t\tbatunii\t\ns1\tt1\tx\t9223372036854775807\t\t60\ttrue\tlost\t\tPixel 8\ns4\tt2\t1000\t31000\t0\t30\t1\ns3\tt2\tx\tsoon\t1500\t\t0\tdiscarded\tsai\t\n",
+        "merged": "s2\tt1\t1000\t61000\tx\t1500\t\ns3\tt2\t1000\t-5\t0\t30\t0\t\tbatunii\t\ns5\tt1\t2000\t91000\t\t1500\t1\ns1\tt1\tx\t9223372036854775807\t\t60\ttrue\tlost\t\tPixel 8\ns4\tt2\t1000\t31000\t0\t30\t1\njunk\n",
+        "read": [
+            "s3\tt2\t1000\t-5\t0\t\t0\tstopped",
+            "s2\tt1\t1000\t61000\t0\t1500\t0\tstopped",
+            "s5\tt1\t2000\t91000\t0\t1500\t1\tran_out",
+            "s4\tt2\t1000\t31000\t0\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\t9223372036854775807\t\t\t1\tstopped\ns3\tt1\t1000\t61000\tx\t60\t\tlost\t\ns4\tt1\tx\t9223372036854775808\t0\t1500\ttrue\t\t\ns3\tt1\t2000\t+45000\t1500\t1500\t1\tlost\tsai\tsm-s921b\ns4\tt1\t2000\t31000\t\t1500\ttrue\tdiscarded\n",
+        "remote": "s3\tt2\t2000\t\t1500\t\t0\r\ns4\tt1\t1000\t61000\t1500\t\t\tdiscarded\tsai\r\ns2\tt1\t2000\tsoon\t\t60\ttrue\tdiscarded\t \r\ns5\tt1\t2000\t61000\t1500\tx\t\tlost\t\t\r\ns4\tt1\t1000\t91000\t1500\t1500\t\r\n",
+        "merged": "s3\tt1\t2000\t+45000\t1500\t1500\t1\tlost\tsai\tsm-s921b\ns4\tt1\t2000\t31000\t\t1500\ttrue\tdiscarded\ns2\tt1\t2000\tsoon\t\t60\ttrue\tdiscarded\t \ns5\tt1\t2000\t61000\t1500\tx\t\tlost\t\t\ns1\tt2\t1000\t9223372036854775807\t\t\t1\tstopped\n",
+        "read": [
+            "s1\tt2\t1000\t9223372036854775807\t0\t\t0\tstopped",
+            "s3\tt1\t2000\t45000\t1500\t1500\t0\tlost\tsai\tsm-s921b",
+            "s4\tt1\t2000\t31000\t0\t1500\t0\tdiscarded",
+            "s2\tt1\t2000\t\t0\t60\t0\tdiscarded\t ",
+            "s5\tt1\t2000\t61000\t1500\t\t0\tlost"
+        ]
+    },
+    {
+        "local": "junk\n",
+        "remote": "s2\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\t iPhone \ns2\tt1\t1000\t61000\tx\t\t\ns5\tt2\t1000\t31000\tx\t60\t\tlost\ns3\tt1\t1000\t9223372036854775808\t\t1500\t1\t\t\t\ns1\tt1\t1000\t-5\t1500\t\ttrue\ns1\tt1\tx\t+45000\t\t1500\t0\tstopped\t \t  \n",
+        "merged": "s2\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\t iPhone \ns5\tt2\t1000\t31000\tx\t60\t\tlost\ns3\tt1\t1000\t9223372036854775808\t\t1500\t1\t\t\t\ns1\tt1\t1000\t-5\t1500\t\ttrue\njunk\n",
+        "read": [
+            "s2\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\tiPhone",
+            "s5\tt2\t1000\t31000\t0\t60\t0\tlost",
+            "s3\tt1\t1000\t\t0\t1500\t1\tran_out",
+            "s1\tt1\t1000\t-5\t1500\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t61000\tx\t60\t1\t\ns2\tt1\t2000\t91000\t1500\t\t1\t\tsai\t  \ns4\tt1\t2000\t61000\t0\t60\ttrue\t\t \ns2\tt1\tx\t9223372036854775808\t1500\t1500\t\tstopped\t \tsm-s921b\ns1\tt2\t1000\t\tx\tx\t1\tlost\tsai\ns2\tt1\t1000\t-5\t1500\t1500\ttrue\tdiscarded\ns5\tt1\t1000\t31000\t1500\t30\t\tstopped\ns5\tt1\tx\t31000\t1500\t30\t\tdiscarded\n",
+        "remote": "s5\tt1\tx\t\t0\tx\t1\tran_out\ns5\tt2\tx\t-5\tx\tx\t1\tran_out\t\n  \ns5\tt1\t1000\t9223372036854775807\tx\t1500\t1\tlost\ns3\tt2\tx\t9223372036854775807\t0\tx\t\n",
+        "merged": "s5\tt2\tx\t-5\tx\tx\t1\tran_out\t\ns3\tt2\tx\t9223372036854775807\t0\tx\t\ns2\tt1\t1000\t-5\t1500\t1500\ttrue\tdiscarded\ns4\tt1\t2000\t61000\t0\t60\ttrue\t\t \ns1\tt2\t1000\t\tx\tx\t1\tlost\tsai\n",
+        "read": [
+            "s2\tt1\t1000\t-5\t1500\t1500\t0\tdiscarded",
+            "s4\tt1\t2000\t61000\t0\t60\t0\tstopped\t ",
+            "s1\tt2\t1000\t\t0\t\t0\tlost\tsai",
+            "s5\tt1\t1000\t31000\t1500\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t61000\t\t60\t\tlost\r\ns1\tt1\t2000\tsoon\tx\t30\ttrue\tstopped\tsai\r\ns3\tt1\t1000\t91000\tx\t1500\t\tstopped\t \ta \r\ns1\tt2\tx\t\t1500\t60\t1\tdiscarded\t\t\r\ns1\tt2\t2000\t\t0\t\t1\tdiscarded\t\r\ns3\tt2\t1000\t-5\t\tx\t1\t\t\r\ns4\tt2\t1000\t\t\t30\t1\r\ns5\tt1\tx\t91000\t0\t1500\t\tstopped\r\n",
+        "remote": "=======\ns1\tt1\t1000\ns2\tt1\t1000\t91000\t0\t30\ttrue\t\t\ns5\tt2\t1000\t+45000\t1500\tx\ttrue\ns3\tt1\t1000\t+45000\t\t60\ttrue\tran_out\t\t\ns4\tt1\t1000\t31000\tx\t60\t\tstopped\t \t\ns5\tt2\t2000\t9223372036854775808\tx\t30\t0\tran_out\ns4\tt1\t1000\t\t\t\ttrue\n",
+        "merged": "s1\tt1\t1000\t61000\t\t60\t\tlost\ns2\tt1\t1000\t91000\t0\t30\ttrue\t\t\ns5\tt2\t1000\t+45000\t1500\tx\ttrue\ns3\tt2\t1000\t-5\t\tx\t1\t\t\ns4\tt1\t1000\t31000\tx\t60\t\tstopped\t \t\n",
+        "read": [
+            "s1\tt1\t1000\t61000\t0\t60\t0\tlost",
+            "s3\tt2\t1000\t-5\t0\t\t1\tran_out",
+            "s4\tt1\t1000\t31000\t0\t60\t0\tstopped\t ",
+            "s2\tt1\t1000\t91000\t0\t30\t0\tstopped",
+            "s5\tt2\t1000\t45000\t1500\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\t-5\t0\tx\ttrue\ns4\tt2\t1000\tsoon\t\t1500\t1\t\t \tPixel 8\ns1\tt1\t1000\ns4\tt2\tx\t\t1500\t\ttrue\tstopped\tbatunii\t\ns4\tt2\t1000\t\t\t30\t0\t\ns2\tt2\tx\t31000\t\t30\ttrue\tdiscarded\tsai\ns4\tt1\tx\t61000\t\tx\t1\tlost\ns1\tt1\t2000\t31000\tx\tx\t1\tlost\n",
+        "remote": "",
+        "merged": "s5\tt1\tx\t-5\t0\tx\ttrue\ns4\tt1\tx\t61000\t\tx\t1\tlost\ns1\tt1\t2000\t31000\tx\tx\t1\tlost\ns2\tt2\tx\t31000\t\t30\ttrue\tdiscarded\tsai\n",
+        "read": [
+            "s4\tt2\t1000\t\t0\t30\t0\tstopped",
+            "s1\tt1\t2000\t31000\t0\t\t0\tlost"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t9223372036854775808\t\tx\t0\t\t \ns2\tt1\t1000\t2000\t0\t5\ns1\tt1\t1000\t31000\t0\t60\t1\ns3\tt1\t2000\t9223372036854775808\t\t1500\t1\tstopped\t\t\ns1\tt1\t1000\ns3\tt2\tx\t61000\t0\tx\t0\tran_out\ns1\tt1\t1000\t+45000\tx\tx\t\n",
+        "remote": "s3\tt2\tx\t91000\t0\tx\ttrue\tdiscarded\t \ns4\tt2\t1000\t+45000\t\t\t1\tstopped\tsai\tPixel 8\n",
+        "merged": "s3\tt2\tx\t61000\t0\tx\t0\tran_out\ns4\tt2\t1000\t+45000\t\t\t1\tstopped\tsai\tPixel 8\ns2\tt1\t1000\t2000\t0\t5\ns1\tt1\t1000\t31000\t0\t60\t1\n",
+        "read": [
+            "s2\tt1\t1000\t\t0\t\t0\tstopped\t ",
+            "s1\tt1\t1000\t31000\t0\t60\t1\tran_out",
+            "s3\tt1\t2000\t\t0\t1500\t0\tstopped",
+            "s4\tt2\t1000\t45000\t0\t\t0\tstopped\tsai\tPixel 8"
+        ]
+    },
+    {
+        "local": "s4\tt2\t2000\t\t\t1500\t1\tran_out\t \ta \r\ns3\tt2\tx\t31000\t\t1500\t\tran_out\tsai\tsm-s921b\r\ns3\tt1\tx\t61000\t\t30\t1\tstopped\r\ns3\tt2\t2000\t\t\t30\t\tlost\t\r\ns2\tt1\tx\t31000\t1500\t\t\tdiscarded\r\n>>>>>>> theirs\r\ns4\tt1\tx\t\tx\t30\ttrue\tlost\r\ns4\tt2\t2000\t+45000\tx\t60\t0\t\tbatunii\r\n",
+        "remote": "s5\tt2\t1000\tsoon\t1500\tx\ttrue\r\ns1\tt1\t1000\t\t1500\t60\t\r\ns1\tt1\t2000\t9223372036854775807\t0\t30\t0\tdiscarded\t\r\ns3\tt1\tx\t9223372036854775807\tx\t1500\t1\tdiscarded\tbatunii\ta \r\ns2\tt2\t1000\t-5\t0\t60\t1\r\ns2\tt1\tx\t+45000\tx\t\t0\tstopped\tsai\t iPhone \r\ns2\tt1\t2000\t+45000\t1500\t\t1\r\n",
+        "merged": "s5\tt2\t1000\tsoon\t1500\tx\ttrue\ns1\tt1\t2000\t9223372036854775807\t0\t30\t0\tdiscarded\t\ns3\tt2\tx\t31000\t\t1500\t\tran_out\tsai\tsm-s921b\ns2\tt2\t1000\t-5\t0\t60\t1\ns4\tt2\t2000\t+45000\tx\t60\t0\t\tbatunii\n",
+        "read": [
+            "s4\tt2\t2000\t45000\t0\t60\t0\tstopped\tbatunii",
+            "s3\tt2\t2000\t\t0\t30\t0\tlost",
+            "s5\tt2\t1000\t\t1500\t\t0\tstopped",
+            "s1\tt1\t2000\t9223372036854775807\t0\t30\t0\tdiscarded",
+            "s2\tt2\t1000\t-5\t0\t60\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\t\t0\t\ttrue\tstopped\ns2\tt2\t2000\t9223372036854775808\tx\t30\t0\tstopped\ns5\tt1\t1000\tsoon\t\t1500\t\tstopped\tbatunii\ta \ns2\tt1\t1000\t2000\t0\t5\ns1\tt1\t2000\t61000\t0\t1500\t0\tstopped\ns2\tt2\t1000\t61000\t\t60\ttrue\t\tsai\n  \n",
+        "remote": ">>>>>>> theirs\ns4\tt1\t2000\t-5\t1500\t30\t0\tran_out\ns2\tt2\t1000\t9223372036854775808\t1500\t1500\t0\t\ns5\tt2\t2000\t91000\t\t\t\ns4\tt1\t1000\t\t0\t60\ttrue\t\tbatunii\t\n",
+        "merged": "s4\tt1\t2000\t-5\t1500\t30\t0\tran_out\ns2\tt1\t1000\t2000\t0\t5\ns5\tt2\t2000\t91000\t\t\t\ns1\tt1\t2000\t61000\t0\t1500\t0\tstopped\n",
+        "read": [
+            "s2\tt2\t1000\t61000\t0\t60\t0\tstopped\tsai",
+            "s5\tt2\t2000\t91000\t0\t\t0\tstopped",
+            "s1\tt1\t2000\t61000\t0\t1500\t0\tstopped",
+            "s4\tt1\t2000\t-5\t1500\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\tsoon\t0\t1500\t1\tlost\ns1\tt1\t1000\t91000\t\t\t1\tlost\tsai\ns4\tt1\t1000\t-5\t1500\t\t1\tran_out\n",
+        "remote": "s3\tt1\t2000\tsoon\t\t30\ttrue\tran_out\tbatunii\t\ns2\tt1\t1000\t9223372036854775808\t0\t60\ttrue\t\ns3\tt1\t1000\tsoon\t\t30\t1\tran_out\ns1\tt1\t2000\tsoon\t\t60\t1\t\tbatunii\ns4\tt1\t2000\t31000\tx\t\t\t\n",
+        "merged": "s3\tt1\t1000\tsoon\t\t30\t1\tran_out\ns2\tt1\t1000\t9223372036854775808\t0\t60\ttrue\t\ns1\tt1\t1000\t91000\t\t\t1\tlost\tsai\ns4\tt1\t1000\t-5\t1500\t\t1\tran_out\n",
+        "read": [
+            "s1\tt1\t1000\t91000\t0\t\t0\tlost\tsai",
+            "s4\tt1\t1000\t-5\t1500\t\t1\tran_out",
+            "s3\tt1\t1000\t\t0\t30\t1\tran_out",
+            "s2\tt1\t1000\t\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t91000\t\t1500\t0\t\tsai\tPixel 8\ns3\tt1\tx\t31000\t\tx\t1\tran_out\t\ns3\tt1\t1000\t\t\tx\t\t\t\ns4\tt1\tx\t+45000\t1500\t\t\tstopped\ns5\tt1\t2000\t9223372036854775808\t1500\t60\t0\ns4\tt1\t1000\t\t\tx\t1\tlost\ns3\tt1\t1000\t61000\tx\t\t0\tdiscarded\n",
+        "remote": "s5\tt1\t1000\t61000\tx\t30\t1\tdiscarded\tbatunii\t  \r\ns5\tt1\t2000\t61000\t1500\tx\t0\tstopped\r\ns5\tt1\t1000\t9223372036854775807\t0\t30\t\tdiscarded\t \r\n",
+        "merged": "s5\tt1\t1000\t61000\tx\t30\t1\tdiscarded\tbatunii\t  \ns4\tt1\tx\t+45000\t1500\t\t\tstopped\ns3\tt1\tx\t31000\t\tx\t1\tran_out\t\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t0\t1500\t0\tstopped\tsai\tPixel 8",
+            "s3\tt1\t1000\t61000\t0\t\t0\tdiscarded",
+            "s5\tt1\t1000\t61000\t0\t30\t0\tdiscarded\tbatunii"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\tsoon\t0\t60\t1\ns2\tt1\t1000\t9223372036854775807\t1500\t60\t1\tdiscarded\ns1\tt1\t2000\t31000\t1500\tx\ttrue\t\t \ns3\tt1\t1000\t\t0\tx\ttrue\tdiscarded\t \ns5\tt1\tx\t61000\tx\t60\ttrue\tran_out\n",
+        "remote": "s2\tt2\tx\t-5\t0\tx\t\tran_out\tbatunii\tsm-s921b\ns1\tt2\t1000\t-5\t1500\t1500\t\n",
+        "merged": "s2\tt2\tx\t-5\t0\tx\t\tran_out\tbatunii\tsm-s921b\ns1\tt2\t1000\t-5\t1500\t1500\t\ns4\tt1\t1000\tsoon\t0\t60\t1\ns3\tt1\t1000\t\t0\tx\ttrue\tdiscarded\t \ns5\tt1\tx\t61000\tx\t60\ttrue\tran_out\n",
+        "read": [
+            "s4\tt1\t1000\t\t0\t60\t1\tran_out",
+            "s2\tt1\t1000\t9223372036854775807\t1500\t60\t0\tdiscarded",
+            "s1\tt2\t1000\t-5\t1500\t1500\t0\tstopped",
+            "s3\tt1\t1000\t\t0\t\t0\tdiscarded\t "
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t+45000\t0\tx\t1\tdiscarded\r\ns3\tt2\t1000\t-5\t\t60\t1\tran_out\t\r\ns3\tt1\t2000\t9223372036854775808\tx\t1500\t1\r\ns2\tt1\t1000\t2000\t0\t5\r\ns5\tt2\t1000\t9223372036854775807\tx\t60\ttrue\tran_out\t\t\r\n",
+        "remote": "s2\tt1\t2000\t61000\tx\t\t\tstopped\tsai\ns5\tt2\tx\t61000\t1500\t1500\t\tran_out\tbatunii\t iPhone \ns1\tt1\t2000\t9223372036854775807\t\t1500\t\ns3\tt1\t1000\t\tx\tx\t1\tlost\ns1\tt2\t1000\t61000\t0\t\ttrue\tlost\tbatunii\t\n",
+        "merged": "s2\tt1\t1000\t2000\t0\t5\ns5\tt2\tx\t61000\t1500\t1500\t\tran_out\tbatunii\t iPhone \ns1\tt1\t1000\t+45000\t0\tx\t1\tdiscarded\ns3\tt2\t1000\t-5\t\t60\t1\tran_out\t\n",
+        "read": [
+            "s1\tt1\t1000\t45000\t0\t\t0\tdiscarded",
+            "s3\tt2\t1000\t-5\t0\t60\t1\tran_out",
+            "s5\tt2\t1000\t9223372036854775807\t0\t60\t1\tran_out",
+            "s2\tt1\t2000\t61000\t0\t\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\t91000\tx\tx\t\t\t\t\n",
+        "remote": "s3\tt2\t1000\t\t\t60\ttrue\tstopped\t\ns2\tt1\t1000\t2000\t0\t5\n<<<<<<< HEAD\ns2\tt2\t2000\t9223372036854775807\t\t60\t1\tdiscarded\tbatunii\tPixel 8\ns3\tt2\t1000\t\t\t1500\t1\tran_out\tsai\tsm-s921b\ns1\tt1\t2000\t61000\t\tx\ttrue\tdiscarded\tbatunii\ns3\tt1\t1000\t61000\t\t30\ttrue\tdiscarded\t \t  \ns1\tt2\t2000\t31000\t\tx\t0\n",
+        "merged": "s3\tt1\t1000\t61000\t\t30\ttrue\tdiscarded\t \t  \ns2\tt1\t1000\t2000\t0\t5\ns1\tt2\t2000\t31000\t\tx\t0\n",
+        "read": [
+            "s2\tt2\t1000\t91000\t0\t\t0\tstopped",
+            "s3\tt1\t1000\t61000\t0\t30\t0\tdiscarded\t ",
+            "s1\tt2\t2000\t31000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t\t0\t60\t0\t\t \n  \ns3\tt1\t2000\t9223372036854775807\t0\tx\t\tdiscarded\tsai\t  \ns2\tt1\tx\t-5\tx\t1500\t1\t\t \ns3\tt1\t1000\t61000\t0\t60\t\t\t\ns1\tt1\t2000\tsoon\t\t1500\t0\t\tbatunii\ns5\tt1\t2000\t+45000\t\t1500\ttrue\tstopped\n",
+        "remote": "s1\tt1\t2000\t\t0\t\t1\tran_out\r\ns3\tt1\t1000\t\tx\t1500\t0\tstopped\t \t\r\ns2\tt1\tx\t-5\t0\t30\ttrue\tstopped\t \r\ns3\tt2\tx\t+45000\t0\t\t0\tran_out\tsai\r\ns4\tt1\tx\t\t1500\t60\ttrue\tdiscarded\tbatunii\t\r\n",
+        "merged": "s1\tt1\t2000\tsoon\t\t1500\t0\t\tbatunii\ns3\tt2\tx\t+45000\t0\t\t0\tran_out\tsai\ns2\tt1\tx\t-5\t0\t30\ttrue\tstopped\t \ns4\tt1\t1000\t\t0\t60\t0\t\t \ns5\tt1\t2000\t+45000\t\t1500\ttrue\tstopped\n",
+        "read": [
+            "s4\tt1\t1000\t\t0\t60\t0\tstopped\t ",
+            "s3\tt1\t1000\t61000\t0\t60\t0\tstopped",
+            "s1\tt1\t2000\t\t0\t\t1\tran_out",
+            "s5\tt1\t2000\t45000\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t+45000\t0\t30\t0\tlost\r\ns4\tt1\t2000\t61000\t1500\tx\t\t\r\n",
+        "remote": "s3\tt1\t1000\t91000\tx\tx\t\tlost\t\n",
+        "merged": "s3\tt1\t1000\t91000\tx\tx\t\tlost\t\ns4\tt1\t1000\t+45000\t0\t30\t0\tlost\n",
+        "read": [
+            "s4\tt1\t1000\t45000\t0\t30\t0\tlost",
+            "s3\tt1\t1000\t91000\t0\t\t0\tlost"
+        ]
+    },
+    {
+        "local": "=======\r\ns2\tt1\t2000\t\tx\t1500\t0\t\r\ns5\tt2\t2000\t+45000\t0\tx\t0\tran_out\tsai\ta \r\ns5\tt1\t1000\t91000\t1500\t30\t0\t\t\r\ns4\tt1\t1000\t9223372036854775808\tx\tx\t1\t\r\n  \r\ns5\tt1\t1000\t\t0\t1500\t0\t\t\r\n",
+        "remote": "s5\tt1\t2000\t31000\t\tx\t1\ns3\tt1\t1000\t+45000\t0\t30\ttrue\t\tbatunii\tsm-s921b\n<<<<<<< HEAD\n",
+        "merged": "s5\tt1\t2000\t31000\t\tx\t1\ns3\tt1\t1000\t+45000\t0\t30\ttrue\t\tbatunii\tsm-s921b\ns2\tt1\t2000\t\tx\t1500\t0\t\ns4\tt1\t1000\t9223372036854775808\tx\tx\t1\t\n",
+        "read": [
+            "s2\tt1\t2000\t\t0\t1500\t0\tstopped",
+            "s5\tt1\t2000\t31000\t0\t\t1\tran_out",
+            "s4\tt1\t1000\t\t0\t\t1\tran_out",
+            "s3\tt1\t1000\t45000\t0\t30\t0\tstopped\tbatunii\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s3\tt2\tx\t31000\t0\t60\ttrue\tstopped\tbatunii\t  \ns3\tt2\t1000\t9223372036854775807\t0\t1500\t1\t\ns3\tt1\t1000\t\t\t60\ttrue\tran_out\t\t\ns5\tt2\t2000\t91000\t0\t\t\t\tsai\t  \ns2\tt2\tx\t\t\tx\t0\tdiscarded\ns4\tt2\t2000\t\t1500\t30\ttrue\tlost\tbatunii\tsm-s921b\ns5\tt1\tx\t\t0\t30\t\tlost\n",
+        "remote": "s3\tt1\tx\t61000\t1500\t60\ttrue\r\ns3\tt1\t2000\t31000\tx\t1500\t1\tlost\t \r\ns2\tt2\t2000\t61000\tx\t\t0\t\t\t\r\n",
+        "merged": "s3\tt1\t2000\t31000\tx\t1500\t1\tlost\t \ns2\tt2\t2000\t61000\tx\t\t0\t\t\t\ns5\tt2\t2000\t91000\t0\t\t\t\tsai\t  \ns4\tt2\t2000\t\t1500\t30\ttrue\tlost\tbatunii\tsm-s921b\n",
+        "read": [
+            "s3\tt1\t2000\t31000\t0\t1500\t0\tlost\t ",
+            "s5\tt2\t2000\t91000\t0\t\t0\tstopped\tsai",
+            "s4\tt2\t2000\t\t1500\t30\t0\tlost\tbatunii\tsm-s921b",
+            "s2\tt2\t2000\t61000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s3\tt2\t2000\t9223372036854775807\t0\tx\t\tdiscarded\n",
+        "merged": "s3\tt2\t2000\t9223372036854775807\t0\tx\t\tdiscarded\n",
+        "read": [
+            "s3\tt2\t2000\t9223372036854775807\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s1\tt1\t2000\t61000\t0\t1500\t0\tdiscarded\tbatunii\ns5\tt2\t1000\t-5\t0\t30\t0\tdiscarded\t\ns1\tt2\tx\tsoon\t0\t\ttrue\tstopped\t\ns1\tt1\tx\tsoon\t0\t30\t\t\tbatunii\ta \ns4\tt1\t1000\t\t1500\tx\t1\tstopped\t\tPixel 8\ns4\tt1\t1000\t61000\t0\tx\ttrue\tdiscarded\n",
+        "merged": "s1\tt1\t2000\t61000\t0\t1500\t0\tdiscarded\tbatunii\ns5\tt2\t1000\t-5\t0\t30\t0\tdiscarded\t\ns4\tt1\t1000\t61000\t0\tx\ttrue\tdiscarded\n",
+        "read": [
+            "s1\tt1\t2000\t61000\t0\t1500\t0\tdiscarded\tbatunii",
+            "s5\tt2\t1000\t-5\t0\t30\t0\tdiscarded",
+            "s4\tt1\t1000\t61000\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\t61000\t0\t\ttrue\tlost\t \r\ns4\tt1\t2000\t91000\t\t1500\ttrue\r\ns2\tt2\t1000\t61000\t1500\t1500\t1\r\ns3\tt2\tx\tsoon\t1500\t30\t1\tdiscarded\r\ns2\tt2\t1000\t+45000\tx\t60\t1\tran_out\r\ns4\tt1\t1000\t\t1500\t30\t0\tlost\tsai\t iPhone \r\ns3\tt1\t2000\t9223372036854775808\tx\t60\t\tdiscarded\tbatunii\r\ns1\tt1\t1000\t-5\tx\t60\ttrue\tstopped\t\r\n",
+        "remote": "s1\tt1\tx\t-5\t1500\tx\ttrue\tran_out\ns2\tt2\t1000\t31000\t\t30\ttrue\tlost\t\tsm-s921b\ns1\tt1\t1000\t61000\tx\tx\t0\tran_out\t\n",
+        "merged": "s1\tt1\tx\t-5\t1500\tx\ttrue\tran_out\ns2\tt2\t1000\t31000\t\t30\ttrue\tlost\t\tsm-s921b\ns5\tt1\tx\t61000\t0\t\ttrue\tlost\t \ns4\tt1\t2000\t91000\t\t1500\ttrue\ns3\tt1\t2000\t9223372036854775808\tx\t60\t\tdiscarded\tbatunii\n",
+        "read": [
+            "s4\tt1\t2000\t91000\t0\t1500\t0\tstopped",
+            "s2\tt2\t1000\t31000\t0\t30\t0\tlost\t\tsm-s921b",
+            "s3\tt1\t2000\t\t0\t60\t0\tdiscarded\tbatunii",
+            "s1\tt1\t1000\t-5\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt1\tx\t\t0\t60\t1\tstopped\t \tPixel 8\ns3\tt2\t1000\t\tx\t30\ttrue\tstopped\tsai\n",
+        "remote": "s1\tt1\t1000\t+45000\t\t1500\t0\t\ns5\tt1\t2000\t\tx\t1500\t1\tstopped\t \ns2\tt1\t2000\t61000\t0\t30\ttrue\tlost\t\tPixel 8\ns5\tt1\t1000\t\t0\t\t\tlost\tsai\t  \ns5\tt1\t1000\t\tx\t1500\t1\ns5\tt1\tx\t31000\tx\t30\t1\ns2\tt1\t1000\t9223372036854775807\t0\t1500\ttrue\t\t \n",
+        "merged": "s1\tt1\t1000\t+45000\t\t1500\t0\t\ns5\tt1\tx\t31000\tx\t30\t1\ns2\tt1\t2000\t61000\t0\t30\ttrue\tlost\t\tPixel 8\ns3\tt2\t1000\t\tx\t30\ttrue\tstopped\tsai\n",
+        "read": [
+            "s3\tt2\t1000\t\t0\t30\t0\tstopped\tsai",
+            "s1\tt1\t1000\t45000\t0\t1500\t0\tstopped",
+            "s5\tt1\t1000\t\t0\t1500\t1\tran_out",
+            "s2\tt1\t2000\t61000\t0\t30\t0\tlost\t\tPixel 8"
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\ns5\tt1\t2000\t+45000\tx\t30\t\ns5\tt2\t2000\t61000\t1500\t30\t\ns5\tt1\t1000\t61000\t\t1500\t\t\ns4\tt2\t1000\t61000\tx\t60\t\tran_out\tbatunii\ns5\tt1\t2000\t\tx\t\t0\tstopped\tbatunii\t  \ns1\tt1\t1000\t9223372036854775807\t\t1500\t1\t\tbatunii\tPixel 8\n",
+        "remote": "s1\tt1\t1000\t+45000\t0\tx\t\n",
+        "merged": "s1\tt1\t1000\t+45000\t0\tx\t\ns5\tt1\t2000\t+45000\tx\t30\t\ns4\tt2\t1000\t61000\tx\t60\t\tran_out\tbatunii\n",
+        "read": [
+            "s5\tt1\t2000\t45000\t0\t30\t0\tstopped",
+            "s4\tt2\t1000\t61000\t0\t60\t1\tran_out\tbatunii",
+            "s1\tt1\t1000\t45000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t2000\t61000\tx\t60\ttrue\tstopped\tsai\ns1\tt1\t1000\t91000\t\t1500\t1\ns3\tt1\t1000\t\t\t60\t\t\t \ns3\tt1\t1000\t61000\tx\t\t1\tran_out\tsai\tsm-s921b\ns4\tt2\t2000\t+45000\t0\t30\t1\t\n",
+        "remote": "",
+        "merged": "s4\tt2\t2000\t+45000\t0\t30\t1\t\ns1\tt1\t1000\t91000\t\t1500\t1\ns3\tt1\t1000\t61000\tx\t\t1\tran_out\tsai\tsm-s921b\n",
+        "read": [
+            "s4\tt2\t2000\t45000\t0\t30\t1\tran_out",
+            "s1\tt1\t1000\t91000\t0\t1500\t1\tran_out",
+            "s3\tt1\t1000\t61000\t0\t\t1\tran_out\tsai\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s4\tt1\t2000\t+45000\tx\t\ttrue\tran_out\t \ns2\tt1\t2000\t+45000\t0\t30\t1\tran_out\t\n",
+        "remote": "s2\tt1\t1000\t2000\t0\t5\n",
+        "merged": "s2\tt1\t1000\t2000\t0\t5\ns4\tt1\t2000\t+45000\tx\t\ttrue\tran_out\t \n",
+        "read": [
+            "s4\tt1\t2000\t45000\t0\t\t1\tran_out\t ",
+            "s2\tt1\t2000\t45000\t0\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\tsoon\t0\t60\ttrue\tran_out\t\n",
+        "remote": "",
+        "merged": "s5\tt1\tx\tsoon\t0\t60\ttrue\tran_out\t\n",
+        "read": []
+    },
+    {
+        "local": "s3\tt1\tx\t-5\t0\t1500\ttrue\tlost\ns3\tt1\tx\t\t1500\t60\t1\t\ns2\tt1\t1000\t\t\t\t\t\t\t  \ns5\tt1\t2000\t9223372036854775807\tx\t60\ttrue\tdiscarded\t \n",
+        "remote": "s2\tt1\t1000\t9223372036854775807\t0\t1500\t\ns3\tt1\t1000\t31000\t\t1500\t1\tstopped\t \ta \n",
+        "merged": "s2\tt1\t1000\t9223372036854775807\t0\t1500\t\ns3\tt1\tx\t-5\t0\t1500\ttrue\tlost\ns5\tt1\t2000\t9223372036854775807\tx\t60\ttrue\tdiscarded\t \n",
+        "read": [
+            "s2\tt1\t1000\t9223372036854775807\t0\t1500\t0\tstopped",
+            "s5\tt1\t2000\t9223372036854775807\t0\t60\t0\tdiscarded\t ",
+            "s3\tt1\t1000\t31000\t0\t1500\t0\tstopped\t \ta"
+        ]
+    },
+    {
+        "local": "s4\tt2\t2000\t61000\t\t60\ttrue\tstopped\tsai\t iPhone \n  \ns3\tt1\t2000\t31000\tx\tx\t1\t\t \n",
+        "remote": "",
+        "merged": "s4\tt2\t2000\t61000\t\t60\ttrue\tstopped\tsai\t iPhone \ns3\tt1\t2000\t31000\tx\tx\t1\t\t \n",
+        "read": [
+            "s4\tt2\t2000\t61000\t0\t60\t0\tstopped\tsai\tiPhone",
+            "s3\tt1\t2000\t31000\t0\t\t1\tran_out\t "
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t61000\t1500\t30\ttrue\tran_out\t \ns4\tt1\t1000\t9223372036854775807\t\tx\t\t\tsai\tPixel 8\ns3\tt2\t1000\t91000\tx\t30\t1\tran_out\ns5\tt2\t2000\t31000\t1500\t1500\t0\tran_out\tbatunii\t  \ns4\tt2\t2000\t61000\t1500\t60\t1\ns4\tt1\t2000\t+45000\t\t\t0\t\ns5\tt1\t1000\t61000\t\tx\t\tstopped\n",
+        "remote": "",
+        "merged": "s4\tt1\t2000\t+45000\t\t\t0\t\ns3\tt2\t1000\t91000\tx\t30\t1\tran_out\ns5\tt2\t2000\t31000\t1500\t1500\t0\tran_out\tbatunii\t  \n",
+        "read": [
+            "s4\tt1\t2000\t45000\t0\t\t0\tstopped",
+            "s3\tt2\t1000\t91000\t0\t30\t1\tran_out",
+            "s5\tt2\t2000\t31000\t1500\t1500\t1\tran_out\tbatunii"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\t9223372036854775807\t0\t\ttrue\n",
+        "remote": "s4\tt2\t2000\t+45000\t0\t1500\t\tdiscarded\t\tsm-s921b\n",
+        "merged": "s4\tt2\t2000\t+45000\t0\t1500\t\tdiscarded\t\tsm-s921b\ns3\tt1\t1000\t9223372036854775807\t0\t\ttrue\n",
+        "read": [
+            "s3\tt1\t1000\t9223372036854775807\t0\t\t0\tstopped",
+            "s4\tt2\t2000\t45000\t0\t1500\t0\tdiscarded\t\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t91000\t\t60\t\tdiscarded\r\ns3\tt1\t1000\t31000\t\t1500\t1\t\r\ns4\tt2\t2000\t+45000\t0\t30\t0\r\ns4\tt1\t2000\tsoon\t\t\t0\t\r\ns2\tt1\t2000\t9223372036854775808\t1500\tx\t1\r\ns4\tt1\t2000\tsoon\t\t60\t\t\tsai\t  \r\n",
+        "remote": "s5\tt1\tx\tsoon\t0\tx\t0\tstopped\tbatunii\r\ns4\tt1\t1000\t\t0\t\t\tran_out\r\ns3\tt2\t1000\t9223372036854775807\t1500\t60\t1\t\t \t iPhone \r\ns4\tt1\t1000\t31000\t\t60\t1\t\r\ns3\tt1\t1000\t61000\t1500\t1500\t\t\r\ns4\tt2\t2000\t+45000\t\t60\ttrue\tdiscarded\r\ns3\tt1\t2000\t61000\t\t30\ttrue\t\tsai\r\n",
+        "merged": "s5\tt1\tx\tsoon\t0\tx\t0\tstopped\tbatunii\ns4\tt1\t1000\t31000\t\t60\t1\t\ns3\tt1\t1000\t31000\t\t1500\t1\t\ns2\tt1\t1000\t91000\t\t60\t\tdiscarded\n",
+        "read": [
+            "s2\tt1\t1000\t91000\t0\t60\t0\tdiscarded",
+            "s3\tt1\t1000\t31000\t0\t1500\t1\tran_out",
+            "s4\tt1\t1000\t31000\t0\t60\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\t-5\t\t\t\t\t\ns4\tt1\t1000\t9223372036854775808\t0\t\t1\tran_out\ns5\tt1\t1000\t61000\tx\t\t1\tdiscarded\t \n",
+        "remote": "s3\tt1\tx\t\t0\t60\ttrue\ns3\tt2\t1000\t\t\t1500\ttrue\tlost\tbatunii\t iPhone \ns5\tt1\t2000\t61000\t0\t1500\t\ns2\tt2\t2000\t+45000\t1500\tx\t1\t\ns3\tt1\t1000\t-5\t1500\t1500\t\tdiscarded\t\ns4\tt1\t2000\t\t0\t1500\t0\n",
+        "merged": "s3\tt1\t1000\t-5\t1500\t1500\t\tdiscarded\t\ns5\tt1\tx\t-5\t\t\t\t\t\ns2\tt2\t2000\t+45000\t1500\tx\t1\t\ns4\tt1\t1000\t9223372036854775808\t0\t\t1\tran_out\n",
+        "read": [
+            "s4\tt1\t2000\t\t0\t1500\t0\tstopped",
+            "s5\tt1\t1000\t61000\t0\t\t0\tdiscarded\t ",
+            "s3\tt1\t1000\t-5\t1500\t1500\t0\tdiscarded",
+            "s2\tt2\t2000\t45000\t1500\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t\tx\t1500\ttrue\ns1\tt2\tx\t\t\t60\ttrue\tlost\t\ns4\tt2\t1000\t\t1500\t1500\ttrue\tran_out\tbatunii\t  \ns2\tt1\t2000\t91000\t0\t\t1\tlost\t \ns1\tt2\tx\tsoon\t1500\t\t\tdiscarded\tsai\t iPhone \ns4\tt2\t2000\t61000\t0\t60\t1\tdiscarded\n",
+        "remote": "s4\tt1\tx\t61000\t0\t1500\ttrue\n>>>>>>> theirs\ns1\tt1\t1000\t91000\t0\t60\ttrue\tlost\tsai\tPixel 8\ns2\tt1\t1000\t+45000\t1500\t60\t1\tstopped\ns4\tt1\t2000\t9223372036854775808\tx\tx\t\tstopped\tbatunii\t\ns2\tt1\tx\t9223372036854775807\t\t60\ttrue\tran_out\tsai\ta \ns5\tt1\tx\t9223372036854775808\tx\t\t1\tstopped\tbatunii\t iPhone \n",
+        "merged": "s4\tt1\tx\t61000\t0\t1500\ttrue\ns1\tt1\t1000\t91000\t0\t60\ttrue\tlost\tsai\tPixel 8\ns2\tt1\t1000\t+45000\t1500\t60\t1\tstopped\ns5\tt1\tx\t9223372036854775808\tx\t\t1\tstopped\tbatunii\t iPhone \n",
+        "read": [
+            "s4\tt2\t2000\t61000\t0\t60\t0\tdiscarded",
+            "s2\tt1\t1000\t45000\t1500\t60\t0\tstopped",
+            "s1\tt1\t1000\t91000\t0\t60\t0\tlost\tsai\tPixel 8"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\t9223372036854775808\t1500\t60\t0\t\t\ns1\tt1\tx\t61000\t0\t30\t\t\t\n",
+        "remote": "s1\tt1\t1000\tsoon\t\t1500\t1\t\tsai\ns5\tt1\tx\t31000\tx\t\t0\tdiscarded\tsai\t\ns2\tt1\t2000\t31000\t0\tx\t0\tdiscarded\ns3\tt1\t1000\t+45000\t\t\t1\tlost\t \ns2\tt1\tx\tsoon\tx\t60\t1\tdiscarded\tsai\ns3\tt1\t1000\t-5\tx\t60\t\t\t\t\n",
+        "merged": "s1\tt1\tx\t61000\t0\t30\t\t\t\ns5\tt1\tx\t31000\tx\t\t0\tdiscarded\tsai\t\ns2\tt1\t2000\t31000\t0\tx\t0\tdiscarded\ns3\tt1\t1000\t-5\tx\t60\t\t\t\t\n",
+        "read": [
+            "s3\tt1\t1000\t-5\t0\t60\t0\tstopped",
+            "s1\tt1\t1000\t\t0\t1500\t1\tran_out\tsai",
+            "s2\tt1\t2000\t31000\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\t-5\t\t1500\t\tlost\t \ns3\tt1\t2000\tsoon\tx\t1500\t1\ns2\tt1\t1000\t2000\t0\t5\ns4\tt2\t1000\t61000\t0\t30\t\tlost\tsai\ns1\tt1\t1000\t\t1500\t30\t\tran_out\n",
+        "remote": "s2\tt1\t1000\t91000\t\t30\t0\tstopped\tbatunii\ta \ns1\tt2\t1000\t9223372036854775808\tx\t1500\t0\ns1\tt2\tx\t91000\t\t1500\t\tlost\t\ta \n",
+        "merged": "s2\tt1\t1000\t2000\t0\t5\ns1\tt2\tx\t91000\t\t1500\t\tlost\t\ta \ns3\tt1\t1000\t-5\t\t1500\t\tlost\t \ns4\tt2\t1000\t61000\t0\t30\t\tlost\tsai\n",
+        "read": [
+            "s3\tt1\t1000\t-5\t0\t1500\t0\tlost\t ",
+            "s4\tt2\t1000\t61000\t0\t30\t0\tlost\tsai",
+            "s1\tt2\t1000\t\t0\t1500\t0\tstopped",
+            "s2\tt1\t1000\t91000\t0\t30\t0\tstopped\tbatunii\ta"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "<<<<<<< HEAD\njunk\ns4\tt1\tx\t61000\tx\t1500\t\tdiscarded\tsai\ns5\tt1\tx\tsoon\t0\t60\t0\ns1\tt1\t1000\t9223372036854775808\t1500\t1500\ttrue\ns4\tt1\t1000\t\t1500\tx\t\tdiscarded\ns5\tt1\tx\t\t1500\t\ttrue\t\t \n",
+        "merged": "junk\ns4\tt1\tx\t61000\tx\t1500\t\tdiscarded\tsai\ns5\tt1\tx\t\t1500\t\ttrue\t\t \ns1\tt1\t1000\t9223372036854775808\t1500\t1500\ttrue\n",
+        "read": [
+            "s1\tt1\t1000\t\t1500\t1500\t0\tstopped",
+            "s4\tt1\t1000\t\t1500\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t\tx\t60\ttrue\tlost\tsai\ns5\tt1\tx\t61000\t1500\t1500\ttrue\tdiscarded\n",
+        "remote": "s5\tt1\t2000\t61000\t\tx\t1\ns1\tt1\t1000\t61000\t0\t30\t0\tlost\tbatunii\ns2\tt1\t1000\t2000\t0\t5\ns4\tt1\t1000\t61000\t1500\t60\t1\tdiscarded\t\tPixel 8\ns3\tt2\t2000\t\t\t\t0\t\tbatunii\ta \ns3\tt1\tx\t91000\t\t30\ttrue\tdiscarded\ns4\tt2\t2000\t+45000\t0\t60\t1\tlost\t\t\ns4\tt1\t1000\t\t\t60\t\tlost\tbatunii\n",
+        "merged": "s5\tt1\t2000\t61000\t\tx\t1\ns1\tt1\t1000\t61000\t0\t30\t0\tlost\tbatunii\ns2\tt1\t1000\t2000\t0\t5\ns4\tt2\t2000\t+45000\t0\t60\t1\tlost\t\t\ns3\tt1\tx\t91000\t\t30\ttrue\tdiscarded\n",
+        "read": [
+            "s5\tt1\t2000\t61000\t0\t\t1\tran_out",
+            "s1\tt1\t1000\t61000\t0\t30\t0\tlost\tbatunii",
+            "s4\tt2\t2000\t45000\t0\t60\t0\tlost",
+            "s3\tt2\t2000\t\t0\t\t0\tstopped\tbatunii\ta"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\t61000\t\t\t0\tlost\n  \n<<<<<<< HEAD\ns3\tt1\tx\t9223372036854775808\tx\t60\t\ns4\tt2\t1000\t9223372036854775808\tx\tx\t\tstopped\t\ns1\tt1\t1000\t61000\t\t30\ttrue\tlost\ns5\tt1\t2000\t\tx\t30\t\n",
+        "remote": "s4\tt1\t1000\tsoon\t\t\t1\tran_out\r\ns3\tt1\t1000\t61000\tx\t60\t\tlost\tbatunii\ta \r\ns2\tt1\t2000\t-5\t\t30\ttrue\tlost\r\ns3\tt1\t2000\t\t1500\t\t1\tlost\t \r\ns2\tt2\t1000\tsoon\t\t1500\t0\r\n",
+        "merged": "s4\tt2\t1000\t9223372036854775808\tx\tx\t\tstopped\t\ns3\tt1\t1000\t61000\tx\t60\t\tlost\tbatunii\ta \ns2\tt1\t2000\t-5\t\t30\ttrue\tlost\ns1\tt1\t1000\t61000\t\t30\ttrue\tlost\ns5\tt1\t2000\t\tx\t30\t\n",
+        "read": [
+            "s3\tt1\t1000\t61000\t0\t\t0\tlost",
+            "s4\tt1\t1000\t\t0\t\t1\tran_out",
+            "s1\tt1\t1000\t61000\t0\t30\t0\tlost",
+            "s5\tt1\t2000\t\t0\t30\t0\tstopped",
+            "s2\tt1\t2000\t-5\t0\t30\t0\tlost"
+        ]
+    },
+    {
+        "local": "s5\tt2\t1000\t31000\tx\t1500\ttrue\r\ns3\tt2\tx\t9223372036854775807\tx\tx\t1\tlost\t\r\ns1\tt1\t2000\t61000\tx\t\ttrue\tlost\t\r\ns4\tt1\t2000\t+45000\t\t30\t\t\t\r\n",
+        "remote": "s1\tt1\t1000\t\t1500\t60\t0\tran_out\r\ns3\tt1\t2000\t\t0\tx\ttrue\t\t \r\ns3\tt1\t2000\t+45000\t0\t1500\t1\tstopped\tbatunii\ta \r\ns2\tt1\t1000\t2000\t0\t5\r\ns3\tt2\t1000\tsoon\tx\t60\t\tran_out\t \r\n",
+        "merged": "s1\tt1\t2000\t61000\tx\t\ttrue\tlost\t\ns3\tt1\t2000\t+45000\t0\t1500\t1\tstopped\tbatunii\ta \ns2\tt1\t1000\t2000\t0\t5\ns5\tt2\t1000\t31000\tx\t1500\ttrue\ns4\tt1\t2000\t+45000\t\t30\t\t\t\n",
+        "read": [
+            "s5\tt2\t1000\t31000\t0\t1500\t0\tstopped",
+            "s1\tt1\t2000\t61000\t0\t\t0\tlost",
+            "s4\tt1\t2000\t45000\t0\t30\t0\tstopped",
+            "s3\tt1\t2000\t45000\t0\t1500\t0\tstopped\tbatunii\ta"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\tsoon\t\tx\ttrue\tlost\tsai\t  \r\ns2\tt1\t2000\t+45000\t0\t1500\t0\t\r\ns4\tt1\t2000\t\t\tx\t1\r\ns3\tt1\t1000\t\tx\t\ttrue\tdiscarded\t \tsm-s921b\r\ns3\tt1\t1000\t\tx\t30\t0\t\t \r\ns1\tt1\t2000\t31000\t1500\t60\ttrue\tstopped\t \r\ns3\tt1\t2000\t+45000\t0\t1500\t0\t\tsai\r\n",
+        "remote": "",
+        "merged": "s3\tt1\t2000\t+45000\t0\t1500\t0\t\tsai\ns2\tt1\t2000\t+45000\t0\t1500\t0\t\ns4\tt1\t2000\t\t\tx\t1\ns1\tt1\t2000\t31000\t1500\t60\ttrue\tstopped\t \n",
+        "read": [
+            "s2\tt1\t2000\t45000\t0\t1500\t0\tstopped",
+            "s4\tt1\t2000\t\t0\t\t1\tran_out",
+            "s3\tt1\t2000\t45000\t0\t1500\t0\tstopped\tsai",
+            "s1\tt1\t2000\t31000\t1500\t60\t0\tstopped\t "
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\t\t1500\t1500\t0\tran_out\tsai\t\ns1\tt1\t2000\t\t0\t30\t1\tdiscarded\t\t\ns4\tt2\t2000\t9223372036854775808\t0\t\t0\ns1\tt1\t1000\t9223372036854775807\t\tx\t1\t\ns1\tt1\tx\t31000\t0\tx\t\t\ns3\tt1\t1000\t+45000\t1500\t60\t\tdiscarded\ns3\tt1\t1000\t-5\t\tx\t1\ns5\tt1\t1000\t+45000\t0\t30\t0\tlost\tbatunii\tsm-s921b\n",
+        "remote": "s4\tt1\tx\t\tx\tx\t0\n",
+        "merged": "s4\tt2\t2000\t9223372036854775808\t0\t\t0\ns2\tt1\t2000\t\t1500\t1500\t0\tran_out\tsai\t\ns1\tt1\tx\t31000\t0\tx\t\t\ns3\tt1\t1000\t-5\t\tx\t1\ns5\tt1\t1000\t+45000\t0\t30\t0\tlost\tbatunii\tsm-s921b\n",
+        "read": [
+            "s2\tt1\t2000\t\t1500\t1500\t1\tran_out\tsai",
+            "s1\tt1\t1000\t9223372036854775807\t0\t\t1\tran_out",
+            "s4\tt2\t2000\t\t0\t\t0\tstopped",
+            "s3\tt1\t1000\t-5\t0\t\t1\tran_out",
+            "s5\tt1\t1000\t45000\t0\t30\t0\tlost\tbatunii\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s5\tt1\t2000\t\tx\t30\t\tran_out\tbatunii\r\ns2\tt1\t1000\t-5\tx\t\t1\r\ns4\tt1\t1000\t-5\tx\t60\ttrue\tdiscarded\t \t iPhone \r\n",
+        "remote": ">>>>>>> theirs\ns1\tt1\t1000\ns2\tt1\t1000\t9223372036854775808\tx\tx\t0\tdiscarded\tsai\tPixel 8\ns2\tt1\tx\t-5\t\t30\t1\tran_out\t \t\n",
+        "merged": "s1\tt1\t1000\ns2\tt1\tx\t-5\t\t30\t1\tran_out\t \t\ns5\tt1\t2000\t\tx\t30\t\tran_out\tbatunii\ns4\tt1\t1000\t-5\tx\t60\ttrue\tdiscarded\t \t iPhone \n",
+        "read": [
+            "s5\tt1\t2000\t\t0\t30\t1\tran_out\tbatunii",
+            "s2\tt1\t1000\t-5\t0\t\t1\tran_out",
+            "s4\tt1\t1000\t-5\t0\t60\t0\tdiscarded\t \tiPhone"
+        ]
+    },
+    {
+        "local": "s5\tt2\t2000\t+45000\t1500\t1500\t0\tlost\ns1\tt1\tx\t9223372036854775807\t0\t1500\t0\tdiscarded\t\t iPhone \n=======\ns3\tt2\t1000\t31000\tx\tx\t\ns2\tt1\t1000\t9223372036854775808\t0\t30\t\tran_out\ns5\tt1\tx\t91000\t1500\t60\t\n",
+        "remote": "",
+        "merged": "s5\tt2\t2000\t+45000\t1500\t1500\t0\tlost\ns1\tt1\tx\t9223372036854775807\t0\t1500\t0\tdiscarded\t\t iPhone \ns3\tt2\t1000\t31000\tx\tx\t\ns2\tt1\t1000\t9223372036854775808\t0\t30\t\tran_out\n",
+        "read": [
+            "s5\tt2\t2000\t45000\t1500\t1500\t0\tlost",
+            "s3\tt2\t1000\t31000\t0\t\t0\tstopped",
+            "s2\tt1\t1000\t\t0\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s4\tt1\t2000\t\t\t60\ttrue\tlost\ns1\tt1\t2000\t-5\t\t60\ttrue\tran_out\tbatunii\t\ns3\tt1\t2000\t31000\t0\t1500\ttrue\ns1\tt1\t1000\t+45000\t\t1500\t0\ns2\tt2\tx\t91000\tx\tx\t\tlost\tbatunii\n",
+        "remote": "s3\tt2\t1000\t61000\t\t60\ttrue\t\ns3\tt1\tx\t\tx\t\t0\t\ns5\tt1\t1000\t9223372036854775807\t\t30\t\tstopped\tsai\ns3\tt1\t2000\t61000\t\t60\ttrue\tdiscarded\t\tsm-s921b\n",
+        "merged": "s3\tt1\t2000\t31000\t0\t1500\ttrue\ns5\tt1\t1000\t9223372036854775807\t\t30\t\tstopped\tsai\ns4\tt1\t2000\t\t\t60\ttrue\tlost\ns1\tt1\t2000\t-5\t\t60\ttrue\tran_out\tbatunii\t\ns2\tt2\tx\t91000\tx\tx\t\tlost\tbatunii\n",
+        "read": [
+            "s4\tt1\t2000\t\t0\t60\t0\tlost",
+            "s1\tt1\t2000\t-5\t0\t60\t1\tran_out\tbatunii",
+            "s3\tt1\t2000\t31000\t0\t1500\t0\tstopped",
+            "s5\tt1\t1000\t9223372036854775807\t0\t30\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s2\tt1\t2000\t61000\t0\t1500\t0\tran_out\tsai\ns5\tt1\t1000\t-5\tx\t1500\t1\tran_out\tbatunii\tPixel 8\ns3\tt1\t1000\t-5\t1500\t60\ttrue\t\ns1\tt2\t1000\t91000\tx\t\t0\ns5\tt1\t1000\tsoon\tx\t1500\ttrue\t\t \ns3\tt1\t1000\t61000\t1500\t\t0\tdiscarded\t\ns5\tt1\t1000\t9223372036854775807\tx\t1500\ttrue\tran_out\t\ns2\tt1\t1000\t61000\t\t1500\t0\tdiscarded\tbatunii\n",
+        "merged": "s2\tt1\t2000\t61000\t0\t1500\t0\tran_out\tsai\ns5\tt1\t1000\t-5\tx\t1500\t1\tran_out\tbatunii\tPixel 8\ns3\tt1\t1000\t-5\t1500\t60\ttrue\t\ns1\tt2\t1000\t91000\tx\t\t0\n",
+        "read": [
+            "s2\tt1\t2000\t61000\t0\t1500\t1\tran_out\tsai",
+            "s5\tt1\t1000\t-5\t0\t1500\t1\tran_out\tbatunii\tPixel 8",
+            "s3\tt1\t1000\t-5\t1500\t60\t0\tstopped",
+            "s1\tt2\t1000\t91000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\tx\t+45000\tx\t60\t\tlost\t \t\ns3\tt1\t1000\t61000\t1500\t60\ttrue\t\t\ns1\tt1\t2000\t9223372036854775808\tx\t1500\t0\t\tbatunii\n\ns3\tt1\t2000\t61000\t1500\t60\t1\tstopped\n",
+        "remote": "s4\tt1\t2000\t91000\t0\t1500\t\tran_out\t \r\n<<<<<<< HEAD\r\ns1\tt2\tx\t\tx\t\t1\tran_out\r\n",
+        "merged": "s4\tt1\t2000\t91000\t0\t1500\t\tran_out\t \ns1\tt1\tx\t+45000\tx\t60\t\tlost\t \t\ns3\tt1\t1000\t61000\t1500\t60\ttrue\t\t\n",
+        "read": [
+            "s3\tt1\t1000\t61000\t1500\t60\t0\tstopped",
+            "s1\tt1\t2000\t\t0\t1500\t0\tstopped\tbatunii",
+            "s4\tt1\t2000\t91000\t0\t1500\t1\tran_out\t "
+        ]
+    },
+    {
+        "local": "s5\tt1\t2000\t31000\t1500\t1500\ttrue\tdiscarded\tsai\tsm-s921b\ns4\tt1\t2000\t\t\t60\t0\ns4\tt2\tx\t+45000\tx\t60\ttrue\tran_out\ns5\tt2\t1000\t61000\tx\t30\t1\t\tsai\t iPhone \ns5\tt1\tx\t-5\t\t\t0\tdiscarded\tsai\tPixel 8\ns2\tt2\tx\t61000\t\t1500\t0\tran_out\n",
+        "remote": ">>>>>>> theirs\ns2\tt1\t2000\t9223372036854775808\t0\t30\ttrue\t\ns1\tt2\t1000\t61000\t1500\t\t\tlost\tsai\t iPhone \ns5\tt1\t2000\t31000\tx\t1500\t1\tran_out\t\t\ns4\tt1\t1000\t-5\t0\t60\ttrue\ns2\tt1\t2000\t-5\t1500\t\t\tran_out\ns2\tt2\tx\tsoon\t0\t\t0\tdiscarded\n",
+        "merged": "s2\tt1\t2000\t-5\t1500\t\t\tran_out\ns1\tt2\t1000\t61000\t1500\t\t\tlost\tsai\t iPhone \ns5\tt1\tx\t-5\t\t\t0\tdiscarded\tsai\tPixel 8\ns4\tt1\t1000\t-5\t0\t60\ttrue\n",
+        "read": [
+            "s5\tt1\t2000\t31000\t1500\t1500\t0\tdiscarded\tsai\tsm-s921b",
+            "s4\tt1\t1000\t-5\t0\t60\t0\tstopped",
+            "s2\tt1\t2000\t-5\t1500\t\t1\tran_out",
+            "s1\tt2\t1000\t61000\t1500\t\t0\tlost\tsai\tiPhone"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t\t\tx\t0\ns5\tt2\t1000\t91000\t0\t1500\ttrue\tstopped\tbatunii\ns1\tt2\t2000\tsoon\tx\t60\ttrue\tstopped\t \t  \ns5\tt1\t2000\t-5\t\tx\t\tran_out\tbatunii\t  \ns3\tt1\t1000\t31000\t0\t\t0\ns2\tt2\t1000\t91000\t0\t\t1\tran_out\ns1\tt1\t1000\t\t\t\t\tlost\tbatunii\n",
+        "remote": "",
+        "merged": "s1\tt1\t1000\t\t\t\t\tlost\tbatunii\ns5\tt1\t2000\t-5\t\tx\t\tran_out\tbatunii\t  \ns3\tt1\t1000\t31000\t0\t\t0\ns2\tt2\t1000\t91000\t0\t\t1\tran_out\n",
+        "read": [
+            "s1\tt1\t1000\t\t0\t\t0\tlost\tbatunii",
+            "s5\tt1\t2000\t-5\t0\t\t1\tran_out\tbatunii",
+            "s3\tt1\t1000\t31000\t0\t\t0\tstopped",
+            "s2\tt2\t1000\t91000\t0\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s5\tt2\t1000\t9223372036854775808\t0\t\t\tstopped\tbatunii\ns4\tt1\t2000\tsoon\t\tx\t1\tlost\ns1\tt1\t1000\t\tx\t30\t\tlost\tbatunii\ns4\tt2\t1000\t9223372036854775808\t1500\t\ttrue\t\t \t  \ns2\tt1\t2000\t+45000\tx\t60\t\t\t \tPixel 8\ns1\tt1\t1000\t61000\tx\t60\t\tstopped\ns1\tt1\t2000\t61000\tx\tx\t\t\t \tPixel 8\n",
+        "remote": "s3\tt1\t1000\t61000\t\t30\ttrue\ns3\tt1\t1000\t9223372036854775807\t1500\t60\t1\tdiscarded\t \t iPhone \ns1\tt2\t2000\t9223372036854775808\tx\tx\t0\t\ns2\tt2\t1000\t9223372036854775807\t0\t\ttrue\ns4\tt2\t1000\t\tx\t60\t\tlost\t \ns3\tt1\t1000\t\t0\t\t0\ns2\tt1\t1000\t+45000\t0\t\t\tdiscarded\ns4\tt1\t1000\t\tx\tx\t0\tstopped\n",
+        "merged": "s3\tt1\t1000\t61000\t\t30\ttrue\ns1\tt1\t1000\t61000\tx\t60\t\tstopped\ns2\tt1\t1000\t+45000\t0\t\t\tdiscarded\ns4\tt2\t1000\t9223372036854775808\t1500\t\ttrue\t\t \t  \ns5\tt2\t1000\t9223372036854775808\t0\t\t\tstopped\tbatunii\n",
+        "read": [
+            "s5\tt2\t1000\t\t0\t\t0\tstopped\tbatunii",
+            "s4\tt1\t1000\t\t0\t\t0\tstopped",
+            "s1\tt1\t1000\t61000\t0\t60\t0\tstopped",
+            "s2\tt1\t2000\t45000\t0\t60\t0\tstopped\t \tPixel 8",
+            "s3\tt1\t1000\t61000\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt2\t1000\t31000\t1500\t1500\t1\r\ns1\tt1\t1000\tsoon\t1500\t1500\t\r\ns5\tt1\t1000\t\t0\tx\t1\r\n",
+        "remote": "s5\tt2\tx\t61000\t0\t30\ttrue\t\t \t\n",
+        "merged": "s5\tt2\t1000\t31000\t1500\t1500\t1\ns1\tt1\t1000\tsoon\t1500\t1500\t\n",
+        "read": [
+            "s5\tt2\t1000\t31000\t1500\t1500\t1\tran_out",
+            "s1\tt1\t1000\t\t1500\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\tsoon\t0\t\t0\t\tbatunii\ns3\tt1\t1000\t+45000\t\t\ttrue\tdiscarded\t\ta \ns5\tt2\t1000\t9223372036854775807\t0\t\t1\tdiscarded\t \t iPhone \ns5\tt1\tx\t-5\t1500\t60\t0\n",
+        "remote": "s2\tt1\t1000\t2000\t0\t5\r\ns2\tt1\t1000\t61000\t1500\t30\ttrue\tstopped\tsai\r\ns1\tt2\t1000\tsoon\t1500\t30\t1\r\ns1\tt1\tx\t91000\t\t30\ttrue\r\n",
+        "merged": "s2\tt1\t1000\t2000\t0\t5\ns1\tt1\tx\t91000\t\t30\ttrue\ns3\tt1\t1000\t+45000\t\t\ttrue\tdiscarded\t\ta \ns5\tt1\tx\t-5\t1500\t60\t0\n",
+        "read": [
+            "s2\tt1\t1000\t61000\t1500\t30\t0\tstopped\tsai",
+            "s3\tt1\t1000\t45000\t0\t\t0\tdiscarded\t\ta",
+            "s5\tt2\t1000\t9223372036854775807\t0\t\t0\tdiscarded\t \tiPhone",
+            "s1\tt2\t1000\t\t1500\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t\t0\t30\t1\t\t\r\ns1\tt2\t2000\t91000\tx\tx\t\tstopped\r\ns4\tt2\t1000\t31000\t\t\t0\t\r\ns4\tt1\t1000\t31000\tx\tx\ttrue\t\t\r\ns2\tt1\t2000\tsoon\t1500\t\t\tran_out\t\r\ns2\tt2\t1000\t9223372036854775808\t0\t60\t\tdiscarded\r\n",
+        "remote": "s2\tt1\t2000\t61000\tx\t30\t1\tlost\n",
+        "merged": "s2\tt1\t2000\t61000\tx\t30\t1\tlost\ns3\tt1\tx\t\t0\t30\t1\t\t\ns1\tt2\t2000\t91000\tx\tx\t\tstopped\ns4\tt2\t1000\t31000\t\t\t0\t\n",
+        "read": [
+            "s1\tt2\t2000\t91000\t0\t\t0\tstopped",
+            "s4\tt2\t1000\t31000\t0\t\t0\tstopped",
+            "s2\tt1\t2000\t61000\t0\t30\t0\tlost"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t61000\t0\tx\ttrue\tdiscarded\t\t\ns2\tt1\t1000\t9223372036854775808\t\t1500\t0\t\ns4\tt1\t1000\t9223372036854775807\t0\t60\ttrue\ns2\tt1\t2000\t\t0\t30\t\tran_out\ns1\tt1\t1000\ns1\tt1\t1000\tsoon\t\t1500\t1\tran_out\t \tsm-s921b\ns4\tt1\tx\t9223372036854775807\t1500\t60\t\n",
+        "remote": "s2\tt2\tx\t\t0\t30\ttrue\t\t \ta \r\ns5\tt1\t2000\t61000\t\t1500\ttrue\tlost\tsai\t iPhone \r\ns2\tt2\t1000\t\tx\t60\t0\r\ns5\tt1\t1000\t\t1500\t1500\t0\r\n",
+        "merged": "s2\tt1\t1000\t61000\t0\tx\ttrue\tdiscarded\t\t\ns5\tt1\t2000\t61000\t\t1500\ttrue\tlost\tsai\t iPhone \ns4\tt1\t1000\t9223372036854775807\t0\t60\ttrue\ns1\tt1\t1000\tsoon\t\t1500\t1\tran_out\t \tsm-s921b\n",
+        "read": [
+            "s2\tt1\t1000\t61000\t0\t\t0\tdiscarded",
+            "s4\tt1\t1000\t9223372036854775807\t0\t60\t0\tstopped",
+            "s1\tt1\t1000\t\t0\t1500\t1\tran_out\t \tsm-s921b",
+            "s5\tt1\t2000\t61000\t0\t1500\t0\tlost\tsai\tiPhone"
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\tsoon\t0\t30\t\tran_out\tsai\t\ns2\tt2\t1000\t61000\t0\t30\t1\t\ns3\tt1\tx\tsoon\t1500\t\t0\t\t\ns1\tt1\tx\t-5\tx\t\ttrue\tran_out\tbatunii\tsm-s921b\ns1\tt1\t1000\t61000\t\t1500\t0\t\ns2\tt1\tx\t91000\t\t60\t0\tlost\t \n>>>>>>> theirs\n",
+        "remote": "s4\tt1\t1000\t61000\tx\t1500\t1\ns1\tt1\t2000\tsoon\t\t\ttrue\tran_out\tbatunii\ns4\tt2\t2000\t61000\tx\tx\t\tlost\t \tPixel 8\n\n",
+        "merged": "s4\tt1\t1000\t61000\tx\t1500\t1\ns1\tt1\tx\t-5\tx\t\ttrue\tran_out\tbatunii\tsm-s921b\ns2\tt2\t1000\t61000\t0\t30\t1\t\ns3\tt1\tx\tsoon\t1500\t\t0\t\t\n",
+        "read": [
+            "s2\tt2\t1000\t61000\t0\t30\t1\tran_out",
+            "s1\tt1\t1000\t61000\t0\t1500\t0\tstopped",
+            "s4\tt1\t1000\t61000\t0\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t9223372036854775807\t0\tx\t\tlost\t \tsm-s921b\r\ns1\tt1\t2000\t\t0\tx\ttrue\tran_out\r\ns2\tt1\t1000\t\tx\t60\t1\tran_out\r\ns4\tt1\t2000\t61000\tx\t60\ttrue\tlost\r\ns5\tt1\tx\t31000\t0\t1500\t0\t\t \r\ns4\tt1\t1000\t9223372036854775807\tx\t1500\t0\r\ns1\tt1\t1000\t61000\t\t60\ttrue\t\t\r\n",
+        "remote": "s1\tt1\tx\t-5\t1500\t\t0\tlost\t \t iPhone \n  \ns4\tt1\tx\t91000\t\t\t0\tstopped\n  \ns5\tt1\t1000\tsoon\t1500\tx\t\tstopped\tbatunii\ns2\tt1\t1000\t9223372036854775808\t0\t1500\ttrue\t\ns5\tt1\t1000\t\t1500\t60\t\tran_out\n",
+        "merged": "s1\tt1\tx\t-5\t1500\t\t0\tlost\t \t iPhone \ns4\tt1\t2000\t61000\tx\t60\ttrue\tlost\ns5\tt1\tx\t31000\t0\t1500\t0\t\t \ns2\tt1\t1000\t\tx\t60\t1\tran_out\n",
+        "read": [
+            "s5\tt1\t1000\t9223372036854775807\t0\t\t0\tlost\t \tsm-s921b",
+            "s1\tt1\t1000\t61000\t0\t60\t0\tstopped",
+            "s2\tt1\t1000\t\t0\t1500\t0\tstopped",
+            "s4\tt1\t2000\t61000\t0\t60\t0\tlost"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\t+45000\t\t\t0\tlost\tbatunii\ns1\tt1\t1000\t9223372036854775807\t\t30\t0\tstopped\tbatunii\tPixel 8\ns4\tt1\t2000\t9223372036854775807\t0\t1500\t\tstopped\t\ta \ns4\tt1\tx\t9223372036854775808\t1500\t60\ttrue\t\t\ns4\tt1\t2000\t\tx\t30\t\n",
+        "remote": "s4\tt1\t2000\t61000\t1500\tx\ttrue\t\tsai\ns5\tt1\t2000\t61000\t1500\t\t\tlost\t \tPixel 8\ns3\tt2\t1000\t-5\t0\t\t\t\ns2\tt1\t2000\t9223372036854775807\tx\t\t0\n",
+        "merged": "s4\tt1\t2000\t61000\t1500\tx\ttrue\t\tsai\ns5\tt1\t2000\t61000\t1500\t\t\tlost\t \tPixel 8\ns3\tt2\t1000\t-5\t0\t\t\t\ns2\tt1\t2000\t9223372036854775807\tx\t\t0\ns1\tt1\t1000\t9223372036854775807\t\t30\t0\tstopped\tbatunii\tPixel 8\n",
+        "read": [
+            "s3\tt2\t1000\t-5\t0\t\t0\tstopped",
+            "s1\tt1\t1000\t9223372036854775807\t0\t30\t0\tstopped\tbatunii\tPixel 8",
+            "s4\tt1\t2000\t61000\t1500\t\t0\tstopped\tsai",
+            "s5\tt1\t2000\t61000\t1500\t\t0\tlost\t \tPixel 8",
+            "s2\tt1\t2000\t9223372036854775807\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt2\t1000\tsoon\t1500\t60\ttrue\tlost\t\t\ns1\tt1\t2000\t61000\t\t60\ttrue\tstopped\t \n",
+        "remote": "s2\tt1\t1000\t61000\t\t\t\tlost\t \ns5\tt1\t2000\t\tx\t60\ttrue\tlost\t \tPixel 8\ns5\tt1\t1000\tsoon\t1500\t1500\ttrue\t\t\ns1\tt1\tx\t+45000\tx\tx\t\t\t\n",
+        "merged": "s2\tt1\t1000\t61000\t\t\t\tlost\t \ns5\tt1\t1000\tsoon\t1500\t1500\ttrue\t\t\ns1\tt1\tx\t+45000\tx\tx\t\t\t\ns3\tt2\t1000\tsoon\t1500\t60\ttrue\tlost\t\t\n",
+        "read": [
+            "s3\tt2\t1000\t\t1500\t60\t0\tlost",
+            "s1\tt1\t2000\t61000\t0\t60\t0\tstopped\t ",
+            "s2\tt1\t1000\t61000\t0\t\t0\tlost\t ",
+            "s5\tt1\t1000\t\t1500\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\tx\t\t1500\t\t1\t\tsai\tPixel 8\r\ns1\tt1\t1000\t31000\tx\t60\ttrue\r\ns5\tt1\t1000\t+45000\tx\t1500\t0\r\ns2\tt1\t2000\t31000\tx\tx\t\t\t\tPixel 8\r\ns3\tt1\t1000\t+45000\t1500\t30\t\tran_out\tbatunii\r\ns4\tt1\t1000\t9223372036854775808\tx\tx\ttrue\t\t \ta \r\ns2\tt1\t1000\t91000\t0\t60\t\tstopped\t\t iPhone \r\n",
+        "remote": "s4\tt1\t2000\t\t\t\t1\tran_out\r\n<<<<<<< HEAD\r\ns2\tt1\t1000\t91000\t1500\tx\t1\t\t \r\ns5\tt1\t1000\t-5\tx\t30\t\t\t\r\ns4\tt1\t1000\t9223372036854775807\t0\t1500\t1\r\ns3\tt1\tx\t9223372036854775808\t1500\t1500\ttrue\tran_out\t\r\ns2\tt1\t1000\t61000\t\t30\t1\r\ns5\tt1\t1000\t91000\tx\t1500\ttrue\t\r\n",
+        "merged": "s4\tt1\t1000\t9223372036854775807\t0\t1500\t1\ns2\tt1\t2000\t31000\tx\tx\t\t\t\tPixel 8\ns5\tt1\t1000\t-5\tx\t30\t\t\t\ns3\tt1\t1000\t+45000\t1500\t30\t\tran_out\tbatunii\ns1\tt1\t1000\t31000\tx\t60\ttrue\n",
+        "read": [
+            "s1\tt1\t1000\t31000\t0\t60\t0\tstopped",
+            "s5\tt1\t1000\t-5\t0\t30\t0\tstopped",
+            "s2\tt1\t2000\t31000\t0\t\t0\tstopped\t\tPixel 8",
+            "s3\tt1\t1000\t45000\t1500\t30\t1\tran_out\tbatunii",
+            "s4\tt1\t1000\t9223372036854775807\t0\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t+45000\t0\t30\t\ns3\tt1\t1000\t9223372036854775807\t0\t60\t0\tdiscarded\t\tPixel 8\ns4\tt2\t1000\t+45000\t0\t1500\t\tlost\tsai\t iPhone \ns3\tt1\t1000\t9223372036854775807\tx\t60\t\tstopped\ns1\tt1\t2000\tsoon\t0\tx\t\t\n",
+        "remote": "s1\tt1\t2000\t-5\t1500\t\t\tran_out\t \r\ns5\tt1\t1000\t31000\t1500\t60\ttrue\tstopped\t \t iPhone \r\ns2\tt2\t2000\t91000\t\tx\t1\tdiscarded\r\ns1\tt1\tx\t61000\t0\t30\t\tlost\tbatunii\ta \r\ns2\tt1\t2000\t91000\tx\t30\t1\tstopped\tbatunii\r\n",
+        "merged": "s1\tt1\t2000\t-5\t1500\t\t\tran_out\t \ns5\tt1\t1000\t31000\t1500\t60\ttrue\tstopped\t \t iPhone \ns2\tt1\t1000\t+45000\t0\t30\t\ns3\tt1\t1000\t9223372036854775807\t0\t60\t0\tdiscarded\t\tPixel 8\ns4\tt2\t1000\t+45000\t0\t1500\t\tlost\tsai\t iPhone \n",
+        "read": [
+            "s2\tt1\t1000\t45000\t0\t30\t0\tstopped",
+            "s3\tt1\t1000\t9223372036854775807\t0\t60\t0\tdiscarded\t\tPixel 8",
+            "s4\tt2\t1000\t45000\t0\t1500\t0\tlost\tsai\tiPhone",
+            "s1\tt1\t2000\t-5\t1500\t\t1\tran_out\t ",
+            "s5\tt1\t1000\t31000\t1500\t60\t0\tstopped\t \tiPhone"
+        ]
+    },
+    {
+        "local": "s3\tt2\t2000\t91000\t1500\t60\ttrue\tdiscarded\t\ns3\tt1\t2000\t\t0\t60\t0\t\t\n  \n",
+        "remote": "s5\tt2\t2000\t61000\t1500\t60\ttrue\tdiscarded\t\t\ns4\tt2\tx\t61000\t0\t\t0\ns2\tt1\tx\t31000\t\t60\t0\ns5\tt1\t1000\t-5\t1500\tx\t0\tran_out\tbatunii\tPixel 8\n",
+        "merged": "s5\tt1\t1000\t-5\t1500\tx\t0\tran_out\tbatunii\tPixel 8\ns4\tt2\tx\t61000\t0\t\t0\ns2\tt1\tx\t31000\t\t60\t0\ns3\tt2\t2000\t91000\t1500\t60\ttrue\tdiscarded\t\n",
+        "read": [
+            "s3\tt2\t2000\t91000\t1500\t60\t0\tdiscarded",
+            "s5\tt1\t1000\t-5\t1500\t\t1\tran_out\tbatunii\tPixel 8"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t\t1500\t1500\t1\tdiscarded\t\t iPhone \r\n",
+        "remote": "s5\tt1\t2000\t31000\t0\t\t\t\tsai\t\ns4\tt1\t1000\t+45000\t1500\t60\t0\ns5\tt1\tx\tsoon\tx\t1500\t0\tran_out\tbatunii\ta \ns5\tt1\t1000\t61000\tx\t1500\t\n>>>>>>> theirs\ns5\tt1\tx\t61000\t0\t30\t0\tdiscarded\tbatunii\n",
+        "merged": "s5\tt1\t2000\t31000\t0\t\t\t\tsai\t\ns4\tt1\t1000\t+45000\t1500\t60\t0\n",
+        "read": [
+            "s5\tt1\t2000\t31000\t0\t\t0\tstopped\tsai",
+            "s4\tt1\t1000\t45000\t1500\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\t\t1500\t1500\t1\ns1\tt1\tx\tsoon\tx\t30\t\tran_out\tsai\ns3\tt1\tx\t9223372036854775807\t\t30\t0\tran_out\t\tPixel 8\n<<<<<<< HEAD\ns2\tt1\t2000\t9223372036854775808\tx\tx\t1\tran_out\ns2\tt1\t2000\t31000\t\tx\ttrue\tdiscarded\tsai\t\ns2\tt2\t1000\t9223372036854775808\t\t60\t\ns3\tt2\t1000\t+45000\t0\t1500\t1\tdiscarded\t \n",
+        "remote": "s3\tt1\t1000\t+45000\t1500\tx\t0\t\tsai\tPixel 8\r\ns4\tt2\t1000\t-5\tx\t30\t0\tdiscarded\r\ns4\tt1\tx\t9223372036854775807\tx\tx\ttrue\tlost\t\t\r\n",
+        "merged": "s3\tt1\t1000\t+45000\t1500\tx\t0\t\tsai\tPixel 8\ns4\tt2\t1000\t-5\tx\t30\t0\tdiscarded\ns1\tt1\tx\tsoon\tx\t30\t\tran_out\tsai\ns2\tt1\t2000\t31000\t\tx\ttrue\tdiscarded\tsai\t\n",
+        "read": [
+            "s3\tt2\t1000\t45000\t0\t1500\t0\tdiscarded\t ",
+            "s2\tt1\t2000\t31000\t0\t\t0\tdiscarded\tsai",
+            "s4\tt2\t1000\t-5\t0\t30\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s2\tt1\tx\t\t\t\t0\t\ns4\tt1\t1000\t91000\t1500\t\t1\ns5\tt1\tx\t91000\t\tx\t0\tstopped\t \ns4\tt1\t2000\t91000\t1500\t\t1\njunk\ns2\tt1\t2000\tsoon\t1500\t60\t1\t\ns2\tt1\tx\t-5\t1500\t30\t\tlost\tsai\ta \n",
+        "remote": "s5\tt2\t1000\t91000\tx\t\t1\ns5\tt1\tx\t9223372036854775808\tx\t1500\ttrue\n",
+        "merged": "s5\tt2\t1000\t91000\tx\t\t1\ns2\tt1\tx\t-5\t1500\t30\t\tlost\tsai\ta \ns4\tt1\t1000\t91000\t1500\t\t1\njunk\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t1500\t\t1\tran_out",
+            "s2\tt1\t2000\t\t1500\t60\t1\tran_out",
+            "s5\tt2\t1000\t91000\t0\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s3\tt2\tx\t9223372036854775807\t1500\t30\t0\ns1\tt1\t1000\t9223372036854775808\t0\t30\t\tlost\t\ns5\tt1\t1000\t9223372036854775807\t\t60\ttrue\ns2\tt2\tx\t+45000\tx\tx\ttrue\tstopped\tbatunii\ns5\tt1\t2000\t+45000\t0\t60\ttrue\tstopped\t\ta \n\n",
+        "remote": "s5\tt1\t2000\tsoon\tx\t1500\t\ns4\tt1\t1000\t61000\t0\t30\t1\ns4\tt2\t1000\t31000\tx\t60\ttrue\t\t\n",
+        "merged": "s5\tt1\t2000\t+45000\t0\t60\ttrue\tstopped\t\ta \ns4\tt2\t1000\t31000\tx\t60\ttrue\t\t\ns3\tt2\tx\t9223372036854775807\t1500\t30\t0\ns1\tt1\t1000\t9223372036854775808\t0\t30\t\tlost\t\ns2\tt2\tx\t+45000\tx\tx\ttrue\tstopped\tbatunii\n",
+        "read": [
+            "s1\tt1\t1000\t\t0\t30\t0\tlost",
+            "s5\tt1\t2000\t45000\t0\t60\t0\tstopped\t\ta",
+            "s4\tt2\t1000\t31000\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\t61000\t1500\t30\t1\n",
+        "remote": "",
+        "merged": "s2\tt2\t1000\t61000\t1500\t30\t1\n",
+        "read": [
+            "s2\tt2\t1000\t61000\t1500\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t\t\t\ttrue\ns4\tt1\t1000\t9223372036854775807\t\t60\t0\tlost\ns1\tt2\t2000\t+45000\t0\t60\t1\t\ns4\tt1\t1000\tsoon\t1500\tx\t1\t\ns4\tt1\t1000\t+45000\tx\t1500\t0\tstopped\t \ns1\tt2\t2000\t-5\t\t\t0\t\t\t iPhone \ns5\tt1\tx\t9223372036854775807\tx\t1500\t1\t\ns4\tt2\t2000\t\tx\tx\t0\tran_out\n",
+        "remote": "s1\tt1\tx\t\t1500\t1500\t\tstopped\tsai\t\r\ns4\tt1\t1000\t9223372036854775807\tx\t60\t1\t\r\ns5\tt1\tx\t91000\tx\t1500\t1\r\ns4\tt1\t2000\t31000\t\t\t\r\ns5\tt1\t1000\t\tx\t1500\t\tran_out\t \tsm-s921b\r\ns1\tt1\t2000\t9223372036854775807\t1500\t1500\ttrue\tstopped\r\ns5\tt1\t1000\t91000\tx\t1500\t0\tdiscarded\t\r\ns5\tt1\tx\t\t1500\t\ttrue\tran_out\r\n",
+        "merged": "s1\tt2\t2000\t-5\t\t\t0\t\t\t iPhone \ns4\tt1\t2000\t31000\t\t\t\ns5\tt1\tx\t91000\tx\t1500\t1\n",
+        "read": [
+            "s1\tt2\t2000\t-5\t0\t\t0\tstopped\t\tiPhone",
+            "s4\tt1\t2000\t31000\t0\t\t0\tstopped",
+            "s5\tt1\t1000\t91000\t0\t1500\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\t61000\t\t\t1\ns2\tt1\t1000\t\tx\t60\t1\ns1\tt1\t1000\ns3\tt1\t1000\t\tx\t\ttrue\ns3\tt1\tx\t61000\t\t30\t\ns5\tt1\tx\t-5\t1500\t\t1\tran_out\ns1\tt1\t1000\t9223372036854775807\tx\t1500\t\t\tsai\ns2\tt1\t1000\tsoon\t0\t30\t0\n",
+        "remote": "=======\ns2\tt2\t1000\t61000\t\t1500\t\tstopped\ns4\tt1\t2000\t9223372036854775807\t0\t1500\t1\tstopped\ns5\tt1\tx\t9223372036854775808\t0\t\ttrue\tstopped\t\ns3\tt1\t2000\t9223372036854775808\t1500\t60\t1\ns1\tt2\t2000\t9223372036854775808\t0\t60\t1\tstopped\tbatunii\ns4\tt2\t1000\t91000\t1500\t30\t1\tlost\t \ns5\tt2\tx\t-5\t\t1500\ttrue\tran_out\tbatunii\tPixel 8\n",
+        "merged": "s2\tt2\t1000\t61000\t\t1500\t\tstopped\ns4\tt2\t1000\t91000\t1500\t30\t1\tlost\t \ns5\tt2\tx\t-5\t\t1500\ttrue\tran_out\tbatunii\tPixel 8\ns3\tt1\tx\t61000\t\t30\t\ns1\tt1\t1000\t9223372036854775807\tx\t1500\t\t\tsai\n",
+        "read": [
+            "s2\tt2\t1000\t61000\t0\t\t1\tran_out",
+            "s3\tt1\t2000\t\t1500\t60\t1\tran_out",
+            "s1\tt1\t1000\t9223372036854775807\t0\t1500\t0\tstopped\tsai",
+            "s4\tt2\t1000\t91000\t1500\t30\t0\tlost\t "
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\t61000\t0\t\t1\tran_out\tsai\t  \r\ns4\tt2\t1000\t9223372036854775807\t0\t30\t0\r\ns5\tt1\t1000\t9223372036854775807\t1500\t30\t\t\t\r\ns1\tt1\tx\t\t1500\t30\t1\tdiscarded\t\tPixel 8\r\ns2\tt1\t1000\t2000\t0\t5\r\ns4\tt1\t1000\t31000\t\t30\t1\t\t\t\r\n",
+        "remote": "s2\tt1\t1000\t91000\t1500\t1500\t1\tdiscarded\tsai\ns4\tt1\t1000\t61000\t\t\t0\tlost\t\ns2\tt1\tx\t+45000\t\t60\t1\tdiscarded\t\ns5\tt2\t1000\t\t1500\t30\t1\tdiscarded\n",
+        "merged": "s2\tt1\t1000\t2000\t0\t5\ns4\tt1\t1000\t31000\t\t30\t1\t\t\t\ns5\tt1\t1000\t9223372036854775807\t1500\t30\t\t\t\ns1\tt1\tx\t\t1500\t30\t1\tdiscarded\t\tPixel 8\n",
+        "read": [
+            "s2\tt2\t1000\t61000\t0\t\t1\tran_out\tsai",
+            "s4\tt1\t1000\t31000\t0\t30\t1\tran_out",
+            "s5\tt1\t1000\t9223372036854775807\t1500\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\t-5\t0\t30\t0\tdiscarded\n",
+        "remote": "s3\tt1\t1000\t31000\t\t30\ttrue\tran_out\t\tPixel 8\ns4\tt1\t2000\t9223372036854775807\t0\t60\t0\t\tbatunii\ns5\tt1\t1000\t-5\t0\t30\t0\t\ns3\tt1\tx\t\t1500\t60\t1\tdiscarded\ns2\tt1\t1000\t\tx\t\ttrue\tdiscarded\tbatunii\tsm-s921b\n",
+        "merged": "s3\tt1\t2000\t-5\t0\t30\t0\tdiscarded\ns4\tt1\t2000\t9223372036854775807\t0\t60\t0\t\tbatunii\ns5\tt1\t1000\t-5\t0\t30\t0\t\ns2\tt1\t1000\t\tx\t\ttrue\tdiscarded\tbatunii\tsm-s921b\n",
+        "read": [
+            "s3\tt1\t2000\t-5\t0\t30\t0\tdiscarded",
+            "s4\tt1\t2000\t9223372036854775807\t0\t60\t0\tstopped\tbatunii",
+            "s5\tt1\t1000\t-5\t0\t30\t0\tstopped",
+            "s2\tt1\t1000\t\t0\t\t0\tdiscarded\tbatunii\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s1\tt2\t2000\t91000\t0\t\t0\tdiscarded\t \r\ns2\tt1\tx\t61000\t0\t\t\tlost\t\r\n",
+        "remote": "s1\tt1\tx\t\tx\t60\ttrue\t\tbatunii\t\ns2\tt1\t2000\t\t0\t30\t\tran_out\tbatunii\ns2\tt1\t1000\t\t1500\t30\t\tstopped\tbatunii\tsm-s921b\ns2\tt2\t1000\t61000\t\t60\t0\tstopped\ns4\tt1\t1000\t91000\t\tx\ttrue\tstopped\ns3\tt1\t1000\t-5\t1500\t60\ttrue\n  \ns5\tt1\tx\t+45000\tx\t1500\t1\tdiscarded\n",
+        "merged": "s1\tt2\t2000\t91000\t0\t\t0\tdiscarded\t \ns2\tt2\t1000\t61000\t\t60\t0\tstopped\ns4\tt1\t1000\t91000\t\tx\ttrue\tstopped\ns3\tt1\t1000\t-5\t1500\t60\ttrue\ns5\tt1\tx\t+45000\tx\t1500\t1\tdiscarded\n",
+        "read": [
+            "s1\tt2\t2000\t91000\t0\t\t0\tdiscarded\t ",
+            "s2\tt2\t1000\t61000\t0\t60\t0\tstopped",
+            "s4\tt1\t1000\t91000\t0\t\t0\tstopped",
+            "s3\tt1\t1000\t-5\t1500\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt2\t2000\t91000\t1500\t1500\t1\tstopped\tbatunii\tsm-s921b\n",
+        "remote": "s4\tt2\tx\t\t0\t30\t1\t\tsai\tPixel 8\r\ns3\tt1\tx\t9223372036854775807\t\t1500\t1\tstopped\tbatunii\r\ns4\tt2\t1000\t91000\t0\t30\t\tlost\tsai\r\ns5\tt1\t1000\t91000\t0\t\ttrue\tdiscarded\tsai\t  \r\ns4\tt1\t1000\t\tx\t\t1\tran_out\r\ns2\tt1\t1000\tsoon\tx\t\t\t\tbatunii\ta \r\ns1\tt1\t1000\t\t0\t1500\t\t\tsai\r\ns4\tt1\t1000\t91000\t\t60\t0\r\n",
+        "merged": "s4\tt2\t1000\t91000\t0\t30\t\tlost\tsai\ns3\tt1\tx\t9223372036854775807\t\t1500\t1\tstopped\tbatunii\ns5\tt1\t1000\t91000\t0\t\ttrue\tdiscarded\tsai\t  \ns2\tt1\t1000\tsoon\tx\t\t\t\tbatunii\ta \ns1\tt1\t1000\t\t0\t1500\t\t\tsai\n",
+        "read": [
+            "s5\tt2\t2000\t91000\t1500\t1500\t0\tstopped\tbatunii\tsm-s921b",
+            "s4\tt2\t1000\t91000\t0\t30\t0\tlost\tsai",
+            "s2\tt1\t1000\t\t0\t\t0\tstopped\tbatunii\ta",
+            "s1\tt1\t1000\t\t0\t1500\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\t9223372036854775807\t1500\t60\t\tdiscarded\tbatunii\tsm-s921b\ns3\tt1\tx\t9223372036854775807\t0\tx\ttrue\tlost\tsai\t iPhone \ns1\tt1\t1000\t9223372036854775808\tx\tx\t\ns5\tt1\tx\t61000\t\t\t0\t\tbatunii\n",
+        "remote": "s1\tt1\t1000\t91000\tx\t30\t1\tlost\tbatunii\t\ns5\tt1\t2000\t\t\tx\t0\tlost\ns5\tt1\t1000\t61000\tx\tx\t\t\tsai\ns5\tt1\t1000\tsoon\t1500\t\ttrue\ns2\tt1\t1000\t\t1500\tx\t\tdiscarded\t \ns4\tt1\tx\t-5\t\t30\t\t\ns5\tt1\t1000\t91000\t\tx\t1\tstopped\ns2\tt1\t1000\t+45000\t0\tx\t\tlost\tsai\n",
+        "merged": "s1\tt1\t1000\t91000\tx\t30\t1\tlost\tbatunii\t\ns5\tt1\t1000\t61000\tx\tx\t\t\tsai\ns2\tt1\t1000\t+45000\t0\tx\t\tlost\tsai\ns4\tt1\tx\t-5\t\t30\t\t\ns3\tt1\tx\t9223372036854775807\t0\tx\ttrue\tlost\tsai\t iPhone \n",
+        "read": [
+            "s1\tt1\t1000\t91000\t0\t30\t0\tlost\tbatunii",
+            "s5\tt1\t1000\t61000\t0\t\t0\tstopped\tsai",
+            "s2\tt1\t1000\t45000\t0\t\t0\tlost\tsai"
+        ]
+    },
+    {
+        "local": "\ns4\tt1\t1000\t+45000\t\t1500\ttrue\ns2\tt2\t1000\t\t0\t\ttrue\tlost\tsai\ns5\tt1\t2000\t61000\tx\t30\t0\t\ns5\tt1\t1000\t9223372036854775808\t0\tx\t\t\tsai\ns5\tt1\t1000\tsoon\t\tx\t0\n",
+        "remote": "s4\tt2\t1000\t31000\tx\t60\t0\tstopped\tbatunii\tsm-s921b\ns4\tt1\tx\t\t1500\t1500\t1\tdiscarded\tsai\tPixel 8\n",
+        "merged": "s4\tt2\t1000\t31000\tx\t60\t0\tstopped\tbatunii\tsm-s921b\ns2\tt2\t1000\t\t0\t\ttrue\tlost\tsai\ns5\tt1\t2000\t61000\tx\t30\t0\t\n",
+        "read": [
+            "s4\tt2\t1000\t31000\t0\t60\t0\tstopped\tbatunii\tsm-s921b",
+            "s2\tt2\t1000\t\t0\t\t0\tlost\tsai",
+            "s5\tt1\t2000\t61000\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\t\t0\t60\t1\tstopped\ns3\tt1\tx\t+45000\t1500\tx\t1\tstopped\t\t\ns2\tt1\t2000\t-5\t0\t60\t\tdiscarded\tbatunii\n",
+        "remote": "s4\tt1\tx\t61000\t1500\tx\t1\tstopped\t \t\ns5\tt2\tx\t\t0\t30\t0\ns3\tt1\tx\t-5\tx\t1500\t1\t\t\ns4\tt1\t2000\t61000\t0\tx\t0\tdiscarded\t\t\ns4\tt1\tx\t-5\t0\t60\t1\n",
+        "merged": "s4\tt1\tx\t-5\t0\t60\t1\ns5\tt2\tx\t\t0\t30\t0\ns3\tt1\tx\t-5\tx\t1500\t1\t\t\ns1\tt2\t1000\t\t0\t60\t1\tstopped\ns2\tt1\t2000\t-5\t0\t60\t\tdiscarded\tbatunii\n",
+        "read": [
+            "s1\tt2\t1000\t\t0\t60\t0\tstopped",
+            "s2\tt1\t2000\t-5\t0\t60\t0\tdiscarded\tbatunii",
+            "s4\tt1\t2000\t61000\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s3\tt2\t1000\t61000\t0\t60\t1\tran_out\tsai\tPixel 8\ns3\tt2\t1000\t61000\t\t60\t\tran_out\ns4\tt1\t1000\t-5\t1500\t\t1\tdiscarded\t \tPixel 8\ns4\tt1\tx\t\t1500\tx\t1\tlost\t\t iPhone \ns4\tt1\t1000\t91000\t0\t60\ttrue\t\t\ta \ns2\tt1\t2000\t-5\tx\t1500\ttrue\tlost\ns5\tt1\t1000\t-5\t0\t\t\tdiscarded\n",
+        "remote": "junk\ns5\tt1\t1000\t61000\tx\t\t0\tlost\t\ns1\tt1\tx\tsoon\t\tx\t0\tstopped\tsai\ns1\tt2\t2000\t9223372036854775808\t0\tx\t\tran_out\tsai\tsm-s921b\njunk\ns2\tt1\t1000\t2000\t0\t5\ns2\tt1\t1000\t2000\t0\t5\n",
+        "merged": "junk\ns5\tt1\t1000\t-5\t0\t\t\tdiscarded\ns1\tt2\t2000\t9223372036854775808\t0\tx\t\tran_out\tsai\tsm-s921b\ns2\tt1\t2000\t-5\tx\t1500\ttrue\tlost\ns3\tt2\t1000\t61000\t0\t60\t1\tran_out\tsai\tPixel 8\ns4\tt1\t1000\t-5\t1500\t\t1\tdiscarded\t \tPixel 8\n",
+        "read": [
+            "s3\tt2\t1000\t61000\t0\t60\t1\tran_out\tsai\tPixel 8",
+            "s4\tt1\t1000\t-5\t1500\t\t0\tdiscarded\t \tPixel 8",
+            "s2\tt1\t2000\t-5\t0\t1500\t0\tlost",
+            "s5\tt1\t1000\t-5\t0\t\t0\tdiscarded",
+            "s1\tt2\t2000\t\t0\t\t1\tran_out\tsai\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t9223372036854775807\t1500\t1500\t\tlost\tsai\t  \ns3\tt1\t1000\t\t1500\tx\t1\tran_out\t \ns1\tt1\tx\t+45000\t0\t1500\t\tstopped\t\t\ns5\tt1\tx\t\t1500\t60\t1\tlost\ns4\tt2\t2000\t31000\t0\t\t0\tlost\ns3\tt1\t1000\t61000\tx\tx\ttrue\t\n",
+        "remote": "",
+        "merged": "s4\tt2\t2000\t31000\t0\t\t0\tlost\ns3\tt1\t1000\t61000\tx\tx\ttrue\t\ns1\tt1\tx\t+45000\t0\t1500\t\tstopped\t\t\ns5\tt1\tx\t\t1500\t60\t1\tlost\n",
+        "read": [
+            "s4\tt2\t2000\t31000\t0\t\t0\tlost",
+            "s3\tt1\t1000\t61000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt1\tx\t91000\t\t1500\t0\tstopped\tsai\t  \ns1\tt1\t2000\t91000\tx\t30\t0\tstopped\tsai\t\ns5\tt1\t1000\t-5\t1500\t60\t0\t\t\tPixel 8\ns3\tt2\t1000\t61000\tx\t1500\t1\tlost\t\t\ns4\tt1\t2000\t9223372036854775808\t1500\t60\t0\t\ns1\tt1\t1000\t-5\t0\t60\t\tstopped\ns2\tt2\t2000\t61000\tx\t1500\t\n",
+        "remote": "s5\tt1\t2000\t31000\tx\t\t\tlost\r\ns3\tt1\tx\t91000\tx\t\t0\tdiscarded\tbatunii\r\njunk\r\ns5\tt1\t1000\t+45000\t1500\t30\ttrue\tdiscarded\t \t iPhone \r\n=======\r\ns3\tt1\t2000\t31000\t1500\t1500\ttrue\tstopped\tbatunii\ta \r\ns5\tt2\t2000\t31000\tx\t\t1\tran_out\tsai\r\ns2\tt1\tx\t9223372036854775807\t\t1500\ttrue\tlost\tbatunii\tPixel 8\r\n",
+        "merged": "s5\tt1\t1000\t-5\t1500\t60\t0\t\t\tPixel 8\ns3\tt1\t2000\t31000\t1500\t1500\ttrue\tstopped\tbatunii\ta \njunk\ns2\tt2\t2000\t61000\tx\t1500\t\ns1\tt1\t1000\t-5\t0\t60\t\tstopped\ns4\tt1\t2000\t9223372036854775808\t1500\t60\t0\t\n",
+        "read": [
+            "s1\tt1\t1000\t-5\t0\t60\t0\tstopped",
+            "s5\tt1\t1000\t-5\t1500\t60\t0\tstopped\t\tPixel 8",
+            "s3\tt1\t2000\t31000\t1500\t1500\t0\tstopped\tbatunii\ta",
+            "s4\tt1\t2000\t\t1500\t60\t0\tstopped",
+            "s2\tt2\t2000\t61000\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\t91000\t0\t30\ttrue\tstopped\t \ns4\tt1\tx\t9223372036854775808\t\t1500\ttrue\n\ns3\tt1\t2000\t31000\tx\t\t\t\tsai\t  \ns3\tt1\t2000\t91000\t1500\t1500\t0\tdiscarded\tsai\ns2\tt1\t1000\t-5\t1500\tx\t\ns1\tt1\t1000\t\t\t30\t0\tlost\t \tsm-s921b\ns4\tt2\t1000\t+45000\t\t1500\t0\n",
+        "remote": "",
+        "merged": "s3\tt1\t2000\t31000\tx\t\t\t\tsai\t  \ns4\tt2\t1000\t+45000\t\t1500\t0\ns2\tt1\t1000\t-5\t1500\tx\t\ns1\tt1\t1000\t\t\t30\t0\tlost\t \tsm-s921b\n",
+        "read": [
+            "s3\tt1\t2000\t31000\t0\t\t0\tstopped\tsai",
+            "s2\tt1\t1000\t-5\t1500\t\t0\tstopped",
+            "s1\tt1\t1000\t\t0\t30\t0\tlost\t \tsm-s921b",
+            "s4\tt2\t1000\t45000\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s1\tt2\tx\t\tx\t\t1\ns1\tt1\tx\t-5\t\tx\t0\ns1\tt1\t1000\tsoon\t1500\t60\t\n",
+        "merged": "s1\tt1\tx\t-5\t\tx\t0\n",
+        "read": [
+            "s1\tt1\t1000\t\t1500\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\tx\t+45000\t\t30\t0\tran_out\t \ns4\tt1\t2000\t\tx\t\t0\ns3\tt1\t1000\t9223372036854775808\t\t\ttrue\tlost\t \ns3\tt1\t1000\t9223372036854775807\t\t\t0\n  \n",
+        "remote": "",
+        "merged": "s4\tt1\tx\t+45000\t\t30\t0\tran_out\t \ns3\tt1\t1000\t9223372036854775807\t\t\t0\n",
+        "read": [
+            "s4\tt1\t2000\t\t0\t\t0\tstopped",
+            "s3\tt1\t1000\t9223372036854775807\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s4\tt1\t2000\t31000\tx\t60\ttrue\t\ns1\tt1\tx\t91000\t1500\t\t0\ns1\tt2\tx\t\tx\tx\t1\ns4\tt2\t1000\t9223372036854775807\t0\t60\t1\tstopped\tsai\t  \n",
+        "merged": "s4\tt1\t2000\t31000\tx\t60\ttrue\t\ns1\tt1\tx\t91000\t1500\t\t0\n",
+        "read": [
+            "s4\tt1\t2000\t31000\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt2\t1000\t9223372036854775808\t1500\t\ttrue\tlost\tsai\t\r\ns5\tt1\t2000\t-5\t\t60\t1\t\tsai\r\ns1\tt1\tx\t9223372036854775808\t\t30\t\t\r\ns5\tt1\tx\t61000\t\t1500\t0\tran_out\t \t\r\ns2\tt1\tx\t31000\t0\t1500\ttrue\r\ns5\tt1\t1000\tsoon\t\t60\t0\tdiscarded\tsai\t\r\ns4\tt2\t1000\tsoon\t0\tx\t0\r\n",
+        "remote": "s5\tt1\t2000\t\tx\tx\ttrue\tstopped\t \ns4\tt1\t1000\t9223372036854775807\tx\t60\t0\tlost\t \n",
+        "merged": "s5\tt1\t2000\t-5\t\t60\t1\t\tsai\ns4\tt1\t1000\t9223372036854775807\tx\t60\t0\tlost\t \ns3\tt2\t1000\t9223372036854775808\t1500\t\ttrue\tlost\tsai\t\ns1\tt1\tx\t9223372036854775808\t\t30\t\t\ns2\tt1\tx\t31000\t0\t1500\ttrue\n",
+        "read": [
+            "s3\tt2\t1000\t\t1500\t\t0\tlost\tsai",
+            "s5\tt1\t2000\t-5\t0\t60\t1\tran_out\tsai",
+            "s4\tt1\t1000\t9223372036854775807\t0\t60\t0\tlost\t "
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t9223372036854775808\t\tx\ttrue\tlost\tbatunii\tPixel 8\ns5\tt1\t1000\t61000\tx\t\t\ns1\tt1\t2000\t61000\t0\t1500\t0\t\t \t\ns1\tt1\t1000\t+45000\t0\t30\t1\tdiscarded\t \n",
+        "remote": "",
+        "merged": "s1\tt1\t1000\t+45000\t0\t30\t1\tdiscarded\t \ns5\tt1\t1000\t61000\tx\t\t\n",
+        "read": [
+            "s1\tt1\t1000\t45000\t0\t30\t0\tdiscarded\t ",
+            "s5\tt1\t1000\t61000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt1\tx\tsoon\t0\tx\t1\tstopped\ns5\tt1\t1000\t9223372036854775808\t1500\t\t\tlost\tbatunii\t iPhone \ns1\tt1\t1000\t91000\t0\t30\t\tdiscarded\ns4\tt1\t2000\t61000\tx\t\t0\tdiscarded\t\ns2\tt2\t1000\tsoon\t1500\t30\t\t\tsai\ns1\tt1\tx\t-5\t\t\t1\ns1\tt1\tx\t\t\t60\t0\tdiscarded\t \ns2\tt1\tx\t\t\tx\ttrue\tstopped\tbatunii\n",
+        "remote": "s3\tt1\tx\t91000\t1500\t1500\t0\ns4\tt2\t1000\t-5\t1500\t\t0\tdiscarded\ns2\tt1\t2000\t61000\t1500\t\t\tdiscarded\ns3\tt1\t1000\t\t\t1500\ttrue\ns3\tt1\t2000\t91000\t1500\t30\t\tran_out\t\t  \n",
+        "merged": "s3\tt1\tx\t91000\t1500\t1500\t0\ns4\tt2\t1000\t-5\t1500\t\t0\tdiscarded\ns2\tt1\t2000\t61000\t1500\t\t\tdiscarded\ns5\tt1\t1000\t9223372036854775808\t1500\t\t\tlost\tbatunii\t iPhone \ns1\tt1\tx\t-5\t\t\t1\n",
+        "read": [
+            "s5\tt1\t1000\t\t1500\t\t0\tlost\tbatunii\tiPhone",
+            "s1\tt1\t1000\t91000\t0\t30\t0\tdiscarded",
+            "s4\tt2\t1000\t-5\t1500\t\t0\tdiscarded",
+            "s2\tt1\t2000\t61000\t1500\t\t0\tdiscarded",
+            "s3\tt1\t2000\t91000\t1500\t30\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t91000\tx\t60\ttrue\ns1\tt1\t2000\t31000\t0\t30\t\tran_out\tbatunii\t\ns2\tt1\tx\t61000\t1500\tx\t0\tdiscarded\n",
+        "remote": "",
+        "merged": "s4\tt1\t1000\t91000\tx\t60\ttrue\ns1\tt1\t2000\t31000\t0\t30\t\tran_out\tbatunii\t\ns2\tt1\tx\t61000\t1500\tx\t0\tdiscarded\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t0\t60\t0\tstopped",
+            "s1\tt1\t2000\t31000\t0\t30\t1\tran_out\tbatunii"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\tsoon\tx\tx\t0\r\n\r\ns1\tt2\t2000\t61000\t1500\t\t1\tdiscarded\tsai\r\ns5\tt2\t1000\t\tx\t30\t\t\t\r\ns3\tt1\t1000\t+45000\t0\tx\ttrue\tstopped\t \r\ns3\tt1\t1000\t+45000\t\t1500\t1\t\r\ns5\tt1\tx\t-5\t1500\tx\t\r\n",
+        "remote": "s2\tt2\tx\t\t1500\tx\ttrue\r\ns5\tt1\tx\t+45000\t1500\t30\t1\tran_out\t \t  \r\ns4\tt2\t2000\t61000\tx\tx\ttrue\r\njunk\r\ns1\tt1\t2000\t\t1500\t1500\t1\tdiscarded\tsai\tPixel 8\r\ns2\tt1\t2000\t+45000\t\t\t0\tdiscarded\t\tPixel 8\r\n",
+        "merged": "s2\tt1\t2000\t+45000\t\t\t0\tdiscarded\t\tPixel 8\ns5\tt1\tx\t-5\t1500\tx\t\ns4\tt2\t2000\t61000\tx\tx\ttrue\njunk\ns1\tt2\t2000\t61000\t1500\t\t1\tdiscarded\tsai\ns3\tt1\t1000\t+45000\t0\tx\ttrue\tstopped\t \n",
+        "read": [
+            "s3\tt1\t1000\t45000\t0\t\t0\tstopped\t ",
+            "s1\tt2\t2000\t61000\t1500\t\t0\tdiscarded\tsai",
+            "s5\tt2\t1000\t\t0\t30\t0\tstopped",
+            "s4\tt2\t2000\t61000\t0\t\t0\tstopped",
+            "s2\tt1\t2000\t45000\t0\t\t0\tdiscarded\t\tPixel 8"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s3\tt1\tx\t9223372036854775807\t\tx\t0\t\t\ns4\tt1\t1000\t91000\t\t60\t0\n",
+        "merged": "s3\tt1\tx\t9223372036854775807\t\tx\t0\t\t\ns4\tt1\t1000\t91000\t\t60\t0\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt2\t2000\t-5\tx\t60\t1\tstopped\tbatunii\ns1\tt1\t2000\t61000\t\t1500\t1\ns4\tt1\t1000\t61000\t1500\t30\t0\ns3\tt1\t1000\t31000\tx\t60\ttrue\tran_out\tbatunii\ns3\tt2\t1000\t31000\t\t1500\t0\tstopped\t\ns5\tt2\t2000\t9223372036854775808\t0\t60\t0\n",
+        "remote": "s5\tt2\t2000\t61000\t1500\tx\t1\tstopped\t \t iPhone \n",
+        "merged": "s5\tt2\t2000\t-5\tx\t60\t1\tstopped\tbatunii\ns1\tt1\t2000\t61000\t\t1500\t1\ns4\tt1\t1000\t61000\t1500\t30\t0\ns3\tt1\t1000\t31000\tx\t60\ttrue\tran_out\tbatunii\n",
+        "read": [
+            "s5\tt2\t2000\t-5\t0\t60\t0\tstopped\tbatunii",
+            "s1\tt1\t2000\t61000\t0\t1500\t1\tran_out",
+            "s4\tt1\t1000\t61000\t1500\t30\t0\tstopped",
+            "s3\tt1\t1000\t31000\t0\t60\t1\tran_out\tbatunii"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t31000\t0\tx\t0\tlost\t\ns4\tt1\t1000\t9223372036854775807\tx\t60\t\t\t \tsm-s921b\ns5\tt1\tx\t9223372036854775808\t0\tx\t\tlost\t \ta \ns4\tt1\t1000\tsoon\tx\t\t0\ns4\tt1\t1000\t-5\t1500\tx\ttrue\tran_out\tbatunii\ns2\tt1\tx\tsoon\t0\t\t\ns1\tt1\tx\t61000\t0\t30\t1\ns2\tt1\tx\t-5\t0\t\t\tran_out\n",
+        "remote": "s4\tt1\tx\t+45000\t\t60\t\tran_out\ns3\tt1\tx\t9223372036854775807\t0\t\t0\tstopped\ns4\tt1\t2000\t\tx\t30\t0\t\t \tPixel 8\ns1\tt2\tx\tsoon\tx\t30\t0\tlost\tbatunii\tsm-s921b\ns4\tt1\t2000\t-5\t1500\tx\t\t\t\t  \ns1\tt1\t2000\t-5\t\t1500\t0\n",
+        "merged": "s4\tt1\t2000\t-5\t1500\tx\t\t\t\t  \ns3\tt1\tx\t9223372036854775807\t0\t\t0\tstopped\ns1\tt1\t2000\t-5\t\t1500\t0\ns5\tt1\t1000\t31000\t0\tx\t0\tlost\t\ns2\tt1\tx\t-5\t0\t\t\tran_out\n",
+        "read": [
+            "s5\tt1\t1000\t31000\t0\t\t0\tlost",
+            "s4\tt1\t1000\t-5\t1500\t\t1\tran_out\tbatunii",
+            "s1\tt1\t2000\t-5\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t9223372036854775807\tx\tx\ttrue\t\ns1\tt1\t1000\t+45000\t\t60\t0\tran_out\t \ns1\tt2\t1000\t61000\t\t\t0\t\ns5\tt1\t1000\t91000\t0\tx\t\tlost\t \ns5\tt1\tx\t-5\t\t1500\t1\ns5\tt1\t1000\t-5\t0\t\t0\t\ns2\tt1\t1000\t2000\t0\t5\n",
+        "remote": "s5\tt2\t2000\t61000\tx\t1500\t\t\r\n",
+        "merged": "s5\tt1\tx\t-5\t\t1500\t1\ns1\tt1\t1000\t+45000\t\t60\t0\tran_out\t \ns2\tt1\t1000\t2000\t0\t5\n",
+        "read": [
+            "s1\tt1\t1000\t45000\t0\t60\t1\tran_out\t ",
+            "s5\tt1\t1000\t-5\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t2000\t-5\t1500\t1500\t1\tdiscarded\ns3\tt1\t2000\tsoon\t0\t\t0\n<<<<<<< HEAD\n",
+        "remote": "s3\tt2\tx\t\tx\t60\t1\tstopped\ns1\tt1\t1000\t\t0\t1500\t1\t\t\ta \ns2\tt1\t1000\t\t1500\t\t1\ns1\tt1\t1000\t9223372036854775807\t0\t30\t1\tstopped\t\t  \n=======\n>>>>>>> theirs\n",
+        "merged": "s3\tt1\t2000\tsoon\t0\t\t0\ns1\tt1\t1000\t9223372036854775807\t0\t30\t1\tstopped\t\t  \ns2\tt1\t1000\t\t1500\t\t1\ns4\tt1\t2000\t-5\t1500\t1500\t1\tdiscarded\n",
+        "read": [
+            "s4\tt1\t2000\t-5\t1500\t1500\t0\tdiscarded",
+            "s3\tt1\t2000\t\t0\t\t0\tstopped",
+            "s1\tt1\t1000\t9223372036854775807\t0\t30\t0\tstopped",
+            "s2\tt1\t1000\t\t1500\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s4\tt2\t1000\t61000\tx\t\t1\tdiscarded\t \ns3\tt1\tx\t9223372036854775808\t0\t1500\t1\t\n",
+        "remote": "s1\tt1\tx\t\t\t1500\t\tlost\tbatunii\t  \r\ns1\tt2\tx\t9223372036854775807\tx\t60\t0\r\ns1\tt1\t1000\t61000\tx\t1500\ttrue\tlost\t\tPixel 8\r\ns5\tt1\t1000\t9223372036854775807\t\t\t1\t\r\ns4\tt1\t2000\t61000\t1500\t30\t1\tdiscarded\tsai\r\n",
+        "merged": "s1\tt1\t1000\t61000\tx\t1500\ttrue\tlost\t\tPixel 8\ns5\tt1\t1000\t9223372036854775807\t\t\t1\t\ns4\tt1\t2000\t61000\t1500\t30\t1\tdiscarded\tsai\ns3\tt1\tx\t9223372036854775808\t0\t1500\t1\t\n",
+        "read": [
+            "s4\tt2\t1000\t61000\t0\t\t0\tdiscarded\t ",
+            "s1\tt1\t1000\t61000\t0\t1500\t0\tlost\t\tPixel 8",
+            "s5\tt1\t1000\t9223372036854775807\t0\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t61000\tx\t1500\t\ns1\tt1\tx\t91000\tx\t30\t\n",
+        "remote": "s4\tt1\t2000\t61000\t1500\t30\t\tran_out\tbatunii\n",
+        "merged": "s4\tt1\t2000\t61000\t1500\t30\t\tran_out\tbatunii\ns1\tt1\tx\t91000\tx\t30\t\n",
+        "read": [
+            "s4\tt1\t1000\t61000\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt2\tx\t-5\t\t\t\t\t \tPixel 8\ns3\tt1\t2000\t91000\t\t1500\t0\ns3\tt1\t2000\t\t1500\tx\t0\tdiscarded\tbatunii\t  \ns2\tt1\tx\t9223372036854775808\t1500\t30\t\tlost\ns2\tt1\t1000\t91000\tx\t30\ttrue\ns2\tt1\tx\t+45000\t\t30\t\ns2\tt1\tx\t31000\t1500\t\t0\tdiscarded\n",
+        "remote": "s3\tt2\t1000\t9223372036854775807\tx\t30\t1\tstopped\t \t\ns4\tt2\tx\t\tx\t30\ttrue\tdiscarded\n",
+        "merged": "s3\tt1\t2000\t91000\t\t1500\t0\ns4\tt2\tx\t\tx\t30\ttrue\tdiscarded\ns1\tt2\tx\t-5\t\t\t\t\t \tPixel 8\ns2\tt1\tx\t31000\t1500\t\t0\tdiscarded\n",
+        "read": [
+            "s3\tt1\t2000\t91000\t0\t1500\t0\tstopped",
+            "s2\tt1\t1000\t91000\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\tsoon\t1500\t\t1\ns1\tt1\t1000\t31000\t0\t60\t\tran_out\t\t\ns1\tt2\t1000\t-5\t0\tx\ttrue\t\tsai\t iPhone \ns5\tt1\t1000\t9223372036854775807\t1500\tx\t\tran_out\tsai\n",
+        "remote": "s4\tt1\t1000\tsoon\t\t60\ttrue\tdiscarded\t\t  \ns3\tt1\t1000\t-5\t\tx\ttrue\tstopped\tsai\tsm-s921b\n",
+        "merged": "s4\tt1\t1000\tsoon\t\t60\ttrue\tdiscarded\t\t  \ns3\tt1\t1000\t-5\t\tx\ttrue\tstopped\tsai\tsm-s921b\ns1\tt2\t1000\t-5\t0\tx\ttrue\t\tsai\t iPhone \ns5\tt1\t1000\t9223372036854775807\t1500\tx\t\tran_out\tsai\n",
+        "read": [
+            "s1\tt2\t1000\t-5\t0\t\t0\tstopped\tsai\tiPhone",
+            "s5\tt1\t1000\t9223372036854775807\t1500\t\t1\tran_out\tsai",
+            "s4\tt1\t1000\t\t0\t60\t0\tdiscarded",
+            "s3\tt1\t1000\t-5\t0\t\t0\tstopped\tsai\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\tsoon\t\t1500\ttrue\tstopped\tsai\r\ns1\tt1\t1000\t-5\t0\t30\t0\t\t\t  \r\ns4\tt2\t1000\t\t0\tx\t1\t\t\ta \r\ns4\tt2\t1000\t91000\tx\t1500\ttrue\tstopped\tbatunii\ta \r\ns5\tt2\t1000\t\t1500\t1500\t1\tlost\t\t\r\ns4\tt2\t1000\t\t0\tx\t\t\tsai\r\ns5\tt2\tx\t\t1500\tx\t0\t\tbatunii\tPixel 8\r\n",
+        "remote": "s5\tt2\t1000\t-5\t1500\t\ttrue\t\tsai\t iPhone \r\ns5\tt1\t1000\t9223372036854775807\t0\tx\t1\tstopped\t\r\ns4\tt1\t1000\t-5\t0\tx\t1\t\tsai\tPixel 8\r\ns2\tt1\t2000\t91000\t\t1500\t\tstopped\t \r\ns3\tt1\t1000\t9223372036854775807\t0\t1500\t1\tlost\r\ns3\tt1\t2000\t31000\t0\t60\ttrue\r\n  \r\ns3\tt1\t2000\tsoon\t1500\t\t\tstopped\tsai\ta \r\n",
+        "merged": "s5\tt2\t1000\t-5\t1500\t\ttrue\t\tsai\t iPhone \ns4\tt1\t1000\t-5\t0\tx\t1\t\tsai\tPixel 8\ns2\tt1\t2000\t91000\t\t1500\t\tstopped\t \ns3\tt1\t2000\t31000\t0\t60\ttrue\ns1\tt1\t1000\t-5\t0\t30\t0\t\t\t  \n",
+        "read": [
+            "s2\tt1\t2000\t91000\t0\t1500\t0\tstopped\t ",
+            "s1\tt1\t1000\t-5\t0\t30\t0\tstopped",
+            "s4\tt1\t1000\t-5\t0\t\t1\tran_out\tsai\tPixel 8",
+            "s5\tt2\t1000\t-5\t1500\t\t0\tstopped\tsai\tiPhone",
+            "s3\tt1\t2000\t31000\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t61000\tx\t\ttrue\tlost\tsai\ta \ns1\tt2\tx\tsoon\t0\tx\ttrue\ns2\tt1\tx\t61000\t1500\t1500\t0\tstopped\tsai\t iPhone \ns2\tt1\tx\t-5\tx\t\ttrue\tstopped\t\ns1\tt2\tx\t61000\t1500\tx\ttrue\tlost\tbatunii\t  \n",
+        "remote": "s2\tt1\t2000\t9223372036854775807\t0\tx\t0\tlost\ns3\tt1\t2000\t91000\t0\t1500\t0\tran_out\t\ta \n\ns4\tt1\tx\t\tx\t1500\t1\n",
+        "merged": "s2\tt1\tx\t-5\tx\t\ttrue\tstopped\t\ns3\tt1\t2000\t91000\t0\t1500\t0\tran_out\t\ta \ns4\tt1\tx\t\tx\t1500\t1\ns1\tt1\t2000\t61000\tx\t\ttrue\tlost\tsai\ta \n",
+        "read": [
+            "s1\tt1\t2000\t61000\t0\t\t0\tlost\tsai\ta",
+            "s2\tt1\t2000\t9223372036854775807\t0\t\t0\tlost",
+            "s3\tt1\t2000\t91000\t0\t1500\t1\tran_out\t\ta"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\t\t0\t\t1\tstopped\t \t\ns2\tt1\tx\t9223372036854775808\t1500\tx\t0\tdiscarded\t\tPixel 8\n",
+        "remote": "",
+        "merged": "s3\tt1\t2000\t\t0\t\t1\tstopped\t \t\ns2\tt1\tx\t9223372036854775808\t1500\tx\t0\tdiscarded\t\tPixel 8\n",
+        "read": [
+            "s3\tt1\t2000\t\t0\t\t0\tstopped\t "
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\t+45000\t1500\t\t0\tdiscarded\t\t\r\ns5\tt1\t1000\t\tx\t60\ttrue\tstopped\r\ns4\tt2\t1000\t61000\tx\tx\t\tlost\tbatunii\ta \r\ns1\tt1\t2000\t-5\t1500\tx\t\t\r\ns2\tt1\t2000\t31000\tx\t60\t0\tlost\r\ns3\tt1\t2000\t31000\t1500\tx\t1\tran_out\tsai\tPixel 8\r\n",
+        "remote": "s4\tt1\t1000\t+45000\t\t1500\t0\t\ns1\tt1\t2000\t91000\t\t60\ttrue\t\t \t\ns1\tt1\tx\t+45000\tx\t1500\ttrue\tdiscarded\tsai\tsm-s921b\ns1\tt1\t2000\t9223372036854775808\tx\t\t\t\t\t  \n",
+        "merged": "s4\tt1\t1000\t+45000\t\t1500\t0\t\ns1\tt1\t2000\t-5\t1500\tx\t\t\ns5\tt1\t1000\t\tx\t60\ttrue\tstopped\ns2\tt1\t2000\t31000\tx\t60\t0\tlost\ns3\tt1\t2000\t31000\t1500\tx\t1\tran_out\tsai\tPixel 8\n",
+        "read": [
+            "s1\tt1\t2000\t-5\t1500\t\t0\tstopped",
+            "s5\tt1\t1000\t\t0\t60\t0\tstopped",
+            "s4\tt1\t1000\t45000\t0\t1500\t0\tstopped",
+            "s2\tt1\t2000\t31000\t0\t60\t0\tlost",
+            "s3\tt1\t2000\t31000\t1500\t\t1\tran_out\tsai\tPixel 8"
+        ]
+    },
+    {
+        "local": "s1\tt1\tx\t\t0\t60\t0\tdiscarded\tbatunii\ta \ns3\tt1\tx\t\t\t60\t0\t\t\ta \ns3\tt1\t1000\t31000\tx\tx\ttrue\tran_out\tbatunii\t\ns5\tt1\t1000\t+45000\t0\tx\t0\tstopped\ns1\tt2\t2000\t91000\t1500\t30\t\tran_out\t\n",
+        "remote": "s5\tt1\t1000\t9223372036854775808\tx\t60\t\tran_out\tbatunii\t iPhone \ns2\tt2\tx\tsoon\tx\t30\ttrue\tdiscarded\t \ta \ns1\tt1\t2000\t\t0\t1500\ttrue\tlost\ns1\tt1\tx\t+45000\t1500\t\t\ns2\tt2\t2000\t9223372036854775808\tx\t30\t1\tstopped\ns2\tt1\t2000\t+45000\tx\tx\t1\n",
+        "merged": "s5\tt1\t1000\t+45000\t0\tx\t0\tstopped\ns2\tt1\t2000\t+45000\tx\tx\t1\ns1\tt1\tx\t+45000\t1500\t\t\ns3\tt1\t1000\t31000\tx\tx\ttrue\tran_out\tbatunii\t\n",
+        "read": [
+            "s3\tt1\t1000\t31000\t0\t\t1\tran_out\tbatunii",
+            "s5\tt1\t1000\t45000\t0\t\t0\tstopped",
+            "s1\tt2\t2000\t91000\t1500\t30\t1\tran_out",
+            "s2\tt1\t2000\t45000\t0\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s3\tt2\tx\t-5\t0\tx\t\t\ns1\tt2\tx\t61000\t1500\t60\t0\tstopped\t\n",
+        "merged": "s3\tt2\tx\t-5\t0\tx\t\t\ns1\tt2\tx\t61000\t1500\t60\t0\tstopped\t\n",
+        "read": []
+    },
+    {
+        "local": "s1\tt1\t1000\t-5\tx\t1500\t0\tdiscarded\t \ta \r\ns2\tt1\t1000\t9223372036854775807\t1500\t\ttrue\tdiscarded\tbatunii\r\ns3\tt1\t2000\t31000\t\t\t\tstopped\tsai\tsm-s921b\r\ns4\tt1\t1000\t-5\t1500\t1500\t\tran_out\tbatunii\t  \r\ns4\tt1\t1000\t61000\t1500\t\t0\t\t\r\n",
+        "remote": "s5\tt1\t2000\t9223372036854775807\tx\t\t1\tdiscarded\tsai\t iPhone \ns1\tt1\t1000\n",
+        "merged": "s5\tt1\t2000\t9223372036854775807\tx\t\t1\tdiscarded\tsai\t iPhone \ns1\tt1\t1000\t-5\tx\t1500\t0\tdiscarded\t \ta \ns2\tt1\t1000\t9223372036854775807\t1500\t\ttrue\tdiscarded\tbatunii\ns3\tt1\t2000\t31000\t\t\t\tstopped\tsai\tsm-s921b\ns4\tt1\t1000\t-5\t1500\t1500\t\tran_out\tbatunii\t  \n",
+        "read": [
+            "s1\tt1\t1000\t-5\t0\t1500\t0\tdiscarded\t \ta",
+            "s2\tt1\t1000\t9223372036854775807\t1500\t\t0\tdiscarded\tbatunii",
+            "s3\tt1\t2000\t31000\t0\t\t0\tstopped\tsai\tsm-s921b",
+            "s4\tt1\t1000\t-5\t1500\t1500\t1\tran_out\tbatunii",
+            "s5\tt1\t2000\t9223372036854775807\t0\t\t0\tdiscarded\tsai\tiPhone"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t91000\t1500\t\t1\r\ns4\tt1\t2000\t9223372036854775807\t\t30\t\t\tbatunii\r\ns4\tt1\t1000\t\t1500\t\t\t\r\ns4\tt1\t1000\t61000\t\t\ttrue\r\ns5\tt1\t2000\t91000\tx\tx\t\r\ns2\tt1\tx\t-5\t0\tx\ttrue\tlost\t \r\n>>>>>>> theirs\r\n",
+        "remote": "",
+        "merged": "s3\tt1\tx\t91000\t1500\t\t1\ns4\tt1\t1000\t61000\t\t\ttrue\ns5\tt1\t2000\t91000\tx\tx\t\ns2\tt1\tx\t-5\t0\tx\ttrue\tlost\t \n",
+        "read": [
+            "s4\tt1\t1000\t61000\t0\t\t0\tstopped",
+            "s5\tt1\t2000\t91000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t91000\t\t1500\t0\t\ns1\tt2\tx\t61000\tx\tx\t\ns2\tt2\t1000\t\t0\t\t0\ns5\tt2\t1000\t61000\tx\t1500\t0\tstopped\tsai\ns2\tt1\t2000\t9223372036854775807\t0\t60\ttrue\n",
+        "remote": "s5\tt2\t1000\t\tx\t1500\t1\tdiscarded\n",
+        "merged": "s5\tt2\t1000\t61000\tx\t1500\t0\tstopped\tsai\ns4\tt1\t1000\t91000\t\t1500\t0\t\ns1\tt2\tx\t61000\tx\tx\t\ns2\tt1\t2000\t9223372036854775807\t0\t60\ttrue\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t0\t1500\t0\tstopped",
+            "s2\tt1\t2000\t9223372036854775807\t0\t60\t0\tstopped",
+            "s5\tt2\t1000\t61000\t0\t1500\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s4\tt1\t1000\t31000\t0\tx\t1\tstopped\t\t\ns2\tt2\t2000\t61000\t0\t30\t1\tran_out\tbatunii\ns3\tt2\t1000\t61000\t\t1500\ttrue\tran_out\t \ns4\tt1\t2000\t\tx\t\t0\tstopped\t \tPixel 8\ns5\tt1\t1000\t\t\t\t1\ns2\tt1\t1000\t\tx\t60\t\t\ns2\tt2\tx\tsoon\t1500\t1500\t\n",
+        "merged": "s4\tt1\t1000\t31000\t0\tx\t1\tstopped\t\t\ns2\tt2\t2000\t61000\t0\t30\t1\tran_out\tbatunii\ns3\tt2\t1000\t61000\t\t1500\ttrue\tran_out\t \ns5\tt1\t1000\t\t\t\t1\n",
+        "read": [
+            "s4\tt1\t1000\t31000\t0\t\t0\tstopped",
+            "s2\tt2\t2000\t61000\t0\t30\t1\tran_out\tbatunii",
+            "s3\tt2\t1000\t61000\t0\t1500\t1\tran_out\t ",
+            "s5\tt1\t1000\t\t0\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s3\tt1\t2000\t31000\t1500\t\ttrue\ns2\tt2\t1000\t9223372036854775808\tx\tx\t1\tran_out\ns1\tt2\t1000\t91000\t1500\tx\t\tlost\tbatunii\t  \n",
+        "merged": "s3\tt1\t2000\t31000\t1500\t\ttrue\ns2\tt2\t1000\t9223372036854775808\tx\tx\t1\tran_out\ns1\tt2\t1000\t91000\t1500\tx\t\tlost\tbatunii\t  \n",
+        "read": [
+            "s3\tt1\t2000\t31000\t1500\t\t0\tstopped",
+            "s2\tt2\t1000\t\t0\t\t1\tran_out",
+            "s1\tt2\t1000\t91000\t1500\t\t0\tlost\tbatunii"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t61000\tx\t30\t1\tran_out\ns3\tt1\t1000\t31000\tx\t\t0\tlost\t \t\ns1\tt1\t1000\t\t1500\t\ttrue\tdiscarded\tsai\ns5\tt1\tx\t+45000\tx\t\t1\ns5\tt1\t2000\tsoon\t1500\tx\t1\ns1\tt1\t1000\t61000\tx\t\ttrue\tran_out\tsai\ta \ns2\tt1\tx\t91000\tx\t1500\ttrue\tstopped\n",
+        "remote": "s2\tt1\t1000\t61000\tx\tx\t\r\ns5\tt1\t1000\t61000\t\t1500\t\t\t\r\ns3\tt1\tx\t9223372036854775808\tx\t60\ttrue\r\ns4\tt1\t1000\t61000\t\tx\ttrue\tdiscarded\t\t\r\ns1\tt1\t1000\t\t\t\t\tran_out\r\ns2\tt1\t1000\t\t1500\t60\ttrue\r\ns2\tt1\tx\tsoon\tx\t1500\t\tstopped\t\r\n",
+        "merged": "s2\tt1\t1000\t61000\tx\tx\t\ns5\tt1\tx\t+45000\tx\t\t1\ns3\tt1\t1000\t31000\tx\t\t0\tlost\t \t\ns4\tt1\t1000\t61000\t\tx\ttrue\tdiscarded\t\t\ns1\tt1\t1000\t61000\tx\t\ttrue\tran_out\tsai\ta \n",
+        "read": [
+            "s4\tt1\t1000\t61000\t0\t30\t1\tran_out",
+            "s3\tt1\t1000\t31000\t0\t\t0\tlost\t ",
+            "s1\tt1\t1000\t61000\t0\t\t1\tran_out\tsai\ta",
+            "s5\tt1\t1000\t61000\t0\t1500\t0\tstopped",
+            "s2\tt1\t1000\t61000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "junk\r\n",
+        "remote": "s5\tt1\t2000\t31000\t\t1500\t0\tdiscarded\ns1\tt1\t1000\t61000\t\t\ttrue\ns1\tt1\t1000\tsoon\t0\t30\t0\tstopped\tbatunii\ns2\tt2\t1000\t31000\tx\t60\t0\tstopped\t\n>>>>>>> theirs\ns2\tt2\t1000\t9223372036854775808\t1500\t60\t\tlost\t\ta \n",
+        "merged": "s5\tt1\t2000\t31000\t\t1500\t0\tdiscarded\ns1\tt1\t1000\t61000\t\t\ttrue\ns2\tt2\t1000\t31000\tx\t60\t0\tstopped\t\njunk\n",
+        "read": [
+            "s5\tt1\t2000\t31000\t0\t1500\t0\tdiscarded",
+            "s1\tt1\t1000\t61000\t0\t\t0\tstopped",
+            "s2\tt2\t1000\t31000\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\t2000\tsoon\t\t1500\t\tlost\n",
+        "remote": "s1\tt2\t1000\t-5\t\t30\t\ns3\tt1\t1000\t9223372036854775807\tx\t1500\t\t\t\ns5\tt1\t1000\t31000\t\t1500\ttrue\tran_out\tbatunii\ns1\tt1\tx\t9223372036854775808\t0\t1500\t\tstopped\tbatunii\ns2\tt1\t1000\t9223372036854775807\tx\t\t\tstopped\tsai\n",
+        "merged": "s1\tt2\t1000\t-5\t\t30\t\ns3\tt1\t1000\t9223372036854775807\tx\t1500\t\t\t\ns5\tt1\t1000\t31000\t\t1500\ttrue\tran_out\tbatunii\ns2\tt1\t1000\t9223372036854775807\tx\t\t\tstopped\tsai\n",
+        "read": [
+            "s3\tt1\t1000\t9223372036854775807\t0\t1500\t0\tstopped",
+            "s1\tt2\t1000\t-5\t0\t30\t0\tstopped",
+            "s5\tt1\t1000\t31000\t0\t1500\t1\tran_out\tbatunii",
+            "s2\tt1\t1000\t9223372036854775807\t0\t\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\tsoon\t0\t\t1\tran_out\t\ns1\tt1\t1000\t\t0\tx\t1\tran_out\tsai\ns2\tt2\tx\t9223372036854775808\t\t30\t\t\tbatunii\ns2\tt1\t1000\tsoon\tx\t\t1\tlost\tsai\ns3\tt1\t2000\tsoon\t1500\t30\t\t\t \ns5\tt1\t2000\t61000\t\t\t\tlost\tbatunii\ns2\tt1\t1000\t-5\tx\t1500\t0\tran_out\tsai\ns1\tt1\tx\tsoon\t0\tx\t0\t\tbatunii\ta \n",
+        "remote": "s1\tt1\t1000\tsoon\t0\t\t\tlost\tbatunii\n",
+        "merged": "s1\tt1\tx\tsoon\t0\tx\t0\t\tbatunii\ta \ns5\tt1\t2000\t61000\t\t\t\tlost\tbatunii\ns2\tt1\t1000\t-5\tx\t1500\t0\tran_out\tsai\ns3\tt1\t2000\tsoon\t1500\t30\t\t\t \n",
+        "read": [
+            "s5\tt1\t2000\t61000\t0\t\t0\tlost\tbatunii",
+            "s1\tt1\t1000\t\t0\t\t0\tlost\tbatunii",
+            "s2\tt1\t1000\t-5\t0\t1500\t1\tran_out\tsai",
+            "s3\tt1\t2000\t\t1500\t30\t0\tstopped\t "
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t9223372036854775807\t1500\t60\t0\tstopped\t \t  \ns3\tt2\t1000\t\tx\t60\t\tran_out\ns1\tt1\t1000\t9223372036854775807\t1500\t30\ttrue\tdiscarded\tsai\tsm-s921b\n",
+        "remote": "s1\tt1\tx\t\t0\t30\t1\n",
+        "merged": "s1\tt1\t1000\t9223372036854775807\t1500\t30\ttrue\tdiscarded\tsai\tsm-s921b\ns4\tt1\t1000\t9223372036854775807\t1500\t60\t0\tstopped\t \t  \ns3\tt2\t1000\t\tx\t60\t\tran_out\n",
+        "read": [
+            "s4\tt1\t1000\t9223372036854775807\t1500\t60\t0\tstopped\t ",
+            "s3\tt2\t1000\t\t0\t60\t1\tran_out",
+            "s1\tt1\t1000\t9223372036854775807\t1500\t30\t0\tdiscarded\tsai\tsm-s921b"
+        ]
+    },
+    {
+        "local": "s2\tt2\tx\t61000\t0\t\t0\tran_out\tbatunii\tsm-s921b\ns1\tt1\tx\t9223372036854775807\tx\t\t0\ns1\tt2\t1000\t\t0\t1500\t1\tlost\ns1\tt2\tx\t+45000\tx\t30\t\ns2\tt1\t1000\t9223372036854775808\t\t\ttrue\t\t \t iPhone \n",
+        "remote": "s3\tt1\t1000\t-5\t0\t60\ttrue\tdiscarded\n  \n>>>>>>> theirs\n\ns1\tt1\t1000\ns5\tt1\t2000\t61000\t1500\tx\t1\tstopped\tsai\n",
+        "merged": "s3\tt1\t1000\t-5\t0\t60\ttrue\tdiscarded\ns1\tt2\tx\t+45000\tx\t30\t\ns5\tt1\t2000\t61000\t1500\tx\t1\tstopped\tsai\ns2\tt2\tx\t61000\t0\t\t0\tran_out\tbatunii\tsm-s921b\n",
+        "read": [
+            "s1\tt2\t1000\t\t0\t1500\t0\tlost",
+            "s2\tt1\t1000\t\t0\t\t0\tstopped\t \tiPhone",
+            "s3\tt1\t1000\t-5\t0\t60\t0\tdiscarded",
+            "s5\tt1\t2000\t61000\t1500\t\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\t-5\t0\t30\t1\ns5\tt1\t1000\t31000\t0\tx\t0\tdiscarded\tbatunii\ns5\tt1\t2000\t91000\t\t1500\t1\tdiscarded\ns4\tt1\t1000\t31000\t\t\t\n",
+        "remote": "s2\tt1\t1000\t91000\t\t30\t0\ns3\tt2\t2000\t31000\t\t30\t\tstopped\tbatunii\n",
+        "merged": "s2\tt1\t2000\t-5\t0\t30\t1\ns3\tt2\t2000\t31000\t\t30\t\tstopped\tbatunii\ns5\tt1\t1000\t31000\t0\tx\t0\tdiscarded\tbatunii\ns4\tt1\t1000\t31000\t\t\t\n",
+        "read": [
+            "s2\tt1\t2000\t-5\t0\t30\t1\tran_out",
+            "s5\tt1\t1000\t31000\t0\t\t0\tdiscarded\tbatunii",
+            "s4\tt1\t1000\t31000\t0\t\t0\tstopped",
+            "s3\tt2\t2000\t31000\t0\t30\t0\tstopped\tbatunii"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t\t0\tx\t1\ns3\tt1\t1000\t9223372036854775808\t\t\ttrue\tran_out\t\tsm-s921b\ns3\tt1\t1000\t9223372036854775807\t1500\tx\t1\tlost\tbatunii\t\n<<<<<<< HEAD\n",
+        "remote": "s2\tt1\t1000\t-5\t0\tx\t0\tstopped\t\n",
+        "merged": "s2\tt1\t1000\t-5\t0\tx\t0\tstopped\t\ns5\tt1\t1000\t\t0\tx\t1\ns3\tt1\t1000\t9223372036854775807\t1500\tx\t1\tlost\tbatunii\t\n",
+        "read": [
+            "s5\tt1\t1000\t\t0\t\t1\tran_out",
+            "s3\tt1\t1000\t9223372036854775807\t1500\t\t0\tlost\tbatunii",
+            "s2\tt1\t1000\t-5\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt2\t2000\t61000\t0\t1500\ttrue\tstopped\ns1\tt1\t1000\t61000\t\t60\ttrue\t\t \n<<<<<<< HEAD\ns3\tt1\t2000\t61000\t\t60\t0\tdiscarded\tbatunii\tPixel 8\ns2\tt1\tx\tsoon\t\t60\t\tstopped\ns5\tt1\t1000\t\t1500\t60\t0\n",
+        "remote": "s3\tt1\t1000\tsoon\t\t\t0\tlost\t\r\ns5\tt1\t1000\t9223372036854775807\t\t1500\t\t\r\ns5\tt1\t1000\t\tx\tx\t\r\ns2\tt1\t1000\t91000\t\t\t0\tstopped\r\n",
+        "merged": "s3\tt1\t2000\t61000\t\t60\t0\tdiscarded\tbatunii\tPixel 8\ns5\tt2\t2000\t61000\t0\t1500\ttrue\tstopped\ns2\tt1\t1000\t91000\t\t\t0\tstopped\ns1\tt1\t1000\t61000\t\t60\ttrue\t\t \n",
+        "read": [
+            "s5\tt2\t2000\t61000\t0\t1500\t0\tstopped",
+            "s1\tt1\t1000\t61000\t0\t60\t0\tstopped\t ",
+            "s3\tt1\t2000\t61000\t0\t60\t0\tdiscarded\tbatunii\tPixel 8",
+            "s2\tt1\t1000\t91000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\tx\t-5\t\t60\ttrue\tran_out\t\n",
+        "remote": "s5\tt1\t1000\t91000\t1500\t1500\t1\tstopped\t\t\r\ns3\tt1\t2000\tsoon\t1500\t60\ttrue\r\n  \r\ns5\tt1\t1000\t\tx\t30\t0\tdiscarded\r\ns5\tt1\t2000\t9223372036854775808\tx\t60\t1\tdiscarded\r\ns4\tt2\t1000\t9223372036854775807\tx\t\ttrue\tstopped\r\n",
+        "merged": "s5\tt1\t1000\t91000\t1500\t1500\t1\tstopped\t\t\ns3\tt1\t2000\tsoon\t1500\t60\ttrue\ns4\tt2\t1000\t9223372036854775807\tx\t\ttrue\tstopped\ns1\tt1\tx\t-5\t\t60\ttrue\tran_out\t\n",
+        "read": [
+            "s5\tt1\t1000\t91000\t1500\t1500\t0\tstopped",
+            "s3\tt1\t2000\t\t1500\t60\t0\tstopped",
+            "s4\tt2\t1000\t9223372036854775807\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\tsoon\tx\t\t1\t\t \t\r\n",
+        "remote": "s1\tt1\tx\tsoon\t0\t1500\t1\tstopped\tsai\r\ns2\tt1\t1000\t2000\t0\t5\r\n",
+        "merged": "s1\tt1\tx\tsoon\t0\t1500\t1\tstopped\tsai\ns2\tt1\t1000\t2000\t0\t5\ns4\tt1\t1000\tsoon\tx\t\t1\t\t \t\n",
+        "read": [
+            "s4\tt1\t1000\t\t0\t\t1\tran_out\t "
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s4\tt2\t2000\t\t\t1500\t0\tran_out\tsai\t\ns3\tt1\t1000\tsoon\t0\t\ttrue\tdiscarded\t \t  \ns4\tt1\t2000\t\t1500\t30\t0\tstopped\ns2\tt2\t2000\t61000\t1500\t30\t1\tdiscarded\ns2\tt1\t2000\t-5\tx\t1500\ttrue\tran_out\tbatunii\n",
+        "merged": "s4\tt1\t2000\t\t1500\t30\t0\tstopped\ns3\tt1\t1000\tsoon\t0\t\ttrue\tdiscarded\t \t  \ns2\tt1\t2000\t-5\tx\t1500\ttrue\tran_out\tbatunii\n",
+        "read": [
+            "s4\tt1\t2000\t\t1500\t30\t0\tstopped",
+            "s3\tt1\t1000\t\t0\t\t0\tdiscarded\t ",
+            "s2\tt1\t2000\t-5\t0\t1500\t1\tran_out\tbatunii"
+        ]
+    },
+    {
+        "local": "s1\tt2\t2000\t61000\t\tx\t1\t\ns3\tt2\t1000\t\t\t60\t\tran_out\tsai\t iPhone \n",
+        "remote": "s4\tt1\t1000\t61000\t\t\t0\tstopped\n",
+        "merged": "s4\tt1\t1000\t61000\t\t\t0\tstopped\ns1\tt2\t2000\t61000\t\tx\t1\t\ns3\tt2\t1000\t\t\t60\t\tran_out\tsai\t iPhone \n",
+        "read": [
+            "s1\tt2\t2000\t61000\t0\t\t1\tran_out",
+            "s3\tt2\t1000\t\t0\t60\t1\tran_out\tsai\tiPhone",
+            "s4\tt1\t1000\t61000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\t\t0\t1500\t0\t\t\ns1\tt2\tx\t+45000\t1500\tx\t\tran_out\n",
+        "remote": "s5\tt2\t1000\t+45000\t1500\t\t0\tdiscarded\t \ns3\tt1\tx\t\tx\t1500\t\tdiscarded\t \t iPhone \n",
+        "merged": "s5\tt2\t1000\t+45000\t1500\t\t0\tdiscarded\t \ns3\tt1\tx\t\tx\t1500\t\tdiscarded\t \t iPhone \ns2\tt1\t2000\t\t0\t1500\t0\t\t\ns1\tt2\tx\t+45000\t1500\tx\t\tran_out\n",
+        "read": [
+            "s2\tt1\t2000\t\t0\t1500\t0\tstopped",
+            "s5\tt2\t1000\t45000\t1500\t\t0\tdiscarded\t "
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\t\tx\t60\t\tstopped\tsai\tsm-s921b\ns1\tt1\t1000\tsoon\tx\tx\t1\ns1\tt1\tx\t91000\t0\t\t0\tlost\n",
+        "remote": "s1\tt1\tx\t-5\t1500\t60\t\tlost\tsai\ns4\tt1\t1000\t61000\t0\t60\t1\ns4\tt1\t1000\t31000\t1500\t60\t0\n",
+        "merged": "s1\tt1\tx\t-5\t1500\t60\t\tlost\tsai\ns4\tt1\t1000\t31000\t1500\t60\t0\n",
+        "read": [
+            "s1\tt1\t1000\t\t0\t\t1\tran_out",
+            "s4\tt1\t1000\t31000\t1500\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s2\tt1\t2000\tsoon\tx\tx\t1\t\t\tsm-s921b\ns4\tt1\t1000\t61000\t0\t60\t1\t\tbatunii\ns5\tt1\t1000\t+45000\t\t\t\tlost\tbatunii\tsm-s921b\ns3\tt1\t1000\tsoon\t\t1500\t1\tlost\t\ns3\tt1\t1000\t+45000\t0\tx\ttrue\ns1\tt2\tx\t61000\t\t1500\t0\t\t \t\ns2\tt2\tx\tsoon\t0\t\t\tlost\ns1\tt2\t1000\t31000\t1500\t\t0\n",
+        "merged": "s2\tt2\tx\tsoon\t0\t\t\tlost\ns4\tt1\t1000\t61000\t0\t60\t1\t\tbatunii\ns5\tt1\t1000\t+45000\t\t\t\tlost\tbatunii\tsm-s921b\ns3\tt1\t1000\t+45000\t0\tx\ttrue\ns1\tt2\t1000\t31000\t1500\t\t0\n",
+        "read": [
+            "s2\tt1\t2000\t\t0\t\t1\tran_out\t\tsm-s921b",
+            "s4\tt1\t1000\t61000\t0\t60\t1\tran_out\tbatunii",
+            "s5\tt1\t1000\t45000\t0\t\t0\tlost\tbatunii\tsm-s921b",
+            "s3\tt1\t1000\t45000\t0\t\t0\tstopped",
+            "s1\tt2\t1000\t31000\t1500\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t9223372036854775808\t1500\t60\t\ns3\tt1\t1000\t31000\t0\t60\t1\tran_out\t \ns2\tt1\t1000\tsoon\t0\t1500\t0\tran_out\t \n",
+        "remote": "s2\tt1\tx\t61000\t1500\t1500\ttrue\tran_out\t\ns3\tt1\t2000\t-5\tx\t\t\tlost\t\t\ns3\tt1\t1000\t\t\t1500\t\t\tsai\ns5\tt1\t1000\t91000\t0\t1500\t1\tran_out\tbatunii\t iPhone \ns3\tt2\t2000\t61000\tx\t60\t1\tdiscarded\tsai\tsm-s921b\njunk\n",
+        "merged": "s2\tt1\tx\t61000\t1500\t1500\ttrue\tran_out\t\ns3\tt1\t2000\t-5\tx\t\t\tlost\t\t\ns5\tt1\t1000\t91000\t0\t1500\t1\tran_out\tbatunii\t iPhone \njunk\n",
+        "read": [
+            "s3\tt1\t2000\t-5\t0\t\t0\tlost",
+            "s2\tt1\t1000\t\t0\t1500\t1\tran_out\t ",
+            "s5\tt1\t1000\t91000\t0\t1500\t1\tran_out\tbatunii\tiPhone"
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\t-5\t\t1500\t0\tdiscarded\t \ns2\tt1\tx\t61000\t0\t30\ttrue\tran_out\ns3\tt2\t2000\t61000\tx\t30\ttrue\ns4\tt2\t1000\t61000\tx\t\ttrue\tran_out\t\t  \ns1\tt2\tx\t9223372036854775807\t\t1500\t0\n",
+        "remote": "s5\tt1\t2000\t91000\tx\t60\t1\tstopped\tsai\ns4\tt1\tx\t-5\t\t1500\ttrue\tran_out\tbatunii\n",
+        "merged": "s5\tt1\t2000\t91000\tx\t60\t1\tstopped\tsai\ns4\tt1\tx\t-5\t\t1500\ttrue\tran_out\tbatunii\ns2\tt1\t2000\t-5\t\t1500\t0\tdiscarded\t \ns3\tt2\t2000\t61000\tx\t30\ttrue\ns1\tt2\tx\t9223372036854775807\t\t1500\t0\n",
+        "read": [
+            "s2\tt1\t2000\t-5\t0\t1500\t0\tdiscarded\t ",
+            "s3\tt2\t2000\t61000\t0\t30\t0\tstopped",
+            "s4\tt2\t1000\t61000\t0\t\t1\tran_out",
+            "s5\tt1\t2000\t91000\t0\t60\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t\t\tx\t1\t\t \ns2\tt2\t2000\t31000\t\t60\t\tlost\tbatunii\t iPhone \n",
+        "remote": "s3\tt2\t2000\t+45000\t\tx\t1\tran_out\tsai\n",
+        "merged": "s3\tt2\t2000\t+45000\t\tx\t1\tran_out\tsai\ns2\tt2\t2000\t31000\t\t60\t\tlost\tbatunii\t iPhone \n",
+        "read": [
+            "s2\tt2\t2000\t31000\t0\t60\t0\tlost\tbatunii\tiPhone",
+            "s3\tt2\t2000\t45000\t0\t\t1\tran_out\tsai"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t\t1500\t30\ttrue\tlost\tsai\t iPhone \ns3\tt2\t1000\t31000\t0\t\t0\tlost\tsai\ns2\tt1\tx\t61000\t1500\t60\t0\tstopped\n",
+        "remote": "s1\tt1\t2000\t31000\t\t\t1\r\ns2\tt1\tx\t9223372036854775808\t\t\t1\r\ns4\tt1\t1000\t9223372036854775808\t1500\tx\t\r\ns4\tt2\tx\t9223372036854775807\t0\t30\t1\tstopped\r\ns5\tt2\t2000\t9223372036854775807\t\tx\ttrue\tstopped\t\t\r\ns3\tt2\tx\t9223372036854775807\t1500\t30\ttrue\tdiscarded\r\ns5\tt1\t1000\t-5\t\t\ttrue\tstopped\t \t iPhone \r\n",
+        "merged": "s1\tt1\t2000\t31000\t\t\t1\ns2\tt1\tx\t61000\t1500\t60\t0\tstopped\ns4\tt2\tx\t9223372036854775807\t0\t30\t1\tstopped\ns5\tt1\t1000\t-5\t\t\ttrue\tstopped\t \t iPhone \ns3\tt2\t1000\t31000\t0\t\t0\tlost\tsai\n",
+        "read": [
+            "s5\tt1\t1000\t-5\t0\t\t0\tstopped\t \tiPhone",
+            "s3\tt2\t1000\t31000\t0\t\t0\tlost\tsai",
+            "s1\tt1\t2000\t31000\t0\t\t1\tran_out",
+            "s4\tt1\t1000\t\t1500\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt2\tx\t31000\tx\tx\t0\tstopped\t\r\n<<<<<<< HEAD\r\ns1\tt1\tx\t\t\t1500\t\r\ns4\tt1\tx\t\t0\t30\t1\tran_out\tbatunii\t  \r\ns5\tt1\t1000\t\t1500\t60\t\tran_out\t \r\ns4\tt1\t2000\t-5\tx\t1500\t\tstopped\tsai\ta \r\ns5\tt1\t1000\t61000\t0\t1500\t0\t\t \ta \r\ns3\tt2\t1000\t-5\t1500\t30\t0\t\r\n",
+        "remote": "s4\tt1\tx\t+45000\t0\t60\t\tdiscarded\tsai\t\ns2\tt2\tx\t31000\t1500\t60\t0\tran_out\n  \ns2\tt1\t1000\t31000\t0\t60\t\t\t\ta \ns5\tt1\t1000\t+45000\t1500\t30\ttrue\tran_out\tsai\t iPhone \n",
+        "merged": "s4\tt1\t2000\t-5\tx\t1500\t\tstopped\tsai\ta \ns2\tt2\tx\t31000\t1500\t60\t0\tran_out\ns5\tt1\t1000\t+45000\t1500\t30\ttrue\tran_out\tsai\t iPhone \ns1\tt2\tx\t31000\tx\tx\t0\tstopped\t\ns3\tt2\t1000\t-5\t1500\t30\t0\t\n",
+        "read": [
+            "s5\tt1\t1000\t45000\t1500\t30\t1\tran_out\tsai\tiPhone",
+            "s4\tt1\t2000\t-5\t0\t1500\t0\tstopped\tsai\ta",
+            "s3\tt2\t1000\t-5\t1500\t30\t0\tstopped",
+            "s2\tt1\t1000\t31000\t0\t60\t0\tstopped\t\ta"
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\t\t0\t60\t1\tlost\r\ns2\tt2\t1000\t9223372036854775808\t1500\t30\ttrue\r\ns4\tt2\t1000\t91000\t1500\t1500\t\t\r\n",
+        "remote": "s1\tt1\t1000\t-5\t\t\ttrue\t\tsai\n",
+        "merged": "s1\tt1\t1000\t-5\t\t\ttrue\t\tsai\ns2\tt2\t1000\t9223372036854775808\t1500\t30\ttrue\ns4\tt2\t1000\t91000\t1500\t1500\t\t\n",
+        "read": [
+            "s2\tt2\t1000\t\t1500\t30\t0\tstopped",
+            "s4\tt2\t1000\t91000\t1500\t1500\t0\tstopped",
+            "s1\tt1\t1000\t-5\t0\t\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s1\tt2\t1000\t91000\t\t1500\t1\tlost\tbatunii\t\ns4\tt1\t1000\t31000\t\t\t\t\ns5\tt1\t1000\tsoon\t0\tx\t\tstopped\ns4\tt1\t1000\t31000\t\tx\t1\t\tbatunii\ns1\tt1\tx\t9223372036854775808\tx\t30\ttrue\ns2\tt1\t1000\t9223372036854775808\t1500\tx\t0\t\tbatunii\ns5\tt2\t1000\t\t\tx\ttrue\n",
+        "remote": "junk\ns4\tt1\t1000\t+45000\tx\t60\t1\tran_out\tsai\n",
+        "merged": "junk\ns4\tt1\t1000\t31000\t\t\t\t\ns1\tt2\t1000\t91000\t\t1500\t1\tlost\tbatunii\t\ns5\tt2\t1000\t\t\tx\ttrue\ns2\tt1\t1000\t9223372036854775808\t1500\tx\t0\t\tbatunii\n",
+        "read": [
+            "s1\tt2\t1000\t91000\t0\t1500\t0\tlost\tbatunii",
+            "s4\tt1\t1000\t31000\t0\t\t0\tstopped",
+            "s5\tt2\t1000\t\t0\t\t0\tstopped",
+            "s2\tt1\t1000\t\t1500\t\t0\tstopped\tbatunii"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t-5\tx\tx\ttrue\tdiscarded\t\t\r\ns5\tt2\tx\t\tx\t60\ttrue\tdiscarded\r\ns1\tt1\t1000\t\t\t1500\t1\tran_out\tsai\t  \r\ns1\tt1\t1000\t9223372036854775807\tx\t30\ttrue\tran_out\t\r\n",
+        "remote": "s5\tt2\tx\tsoon\t\tx\t\tran_out\tbatunii\ta \r\ns4\tt1\t2000\t9223372036854775808\t1500\tx\t\tdiscarded\t\r\ns1\tt1\tx\t9223372036854775808\t\tx\t1\tstopped\r\ns5\tt1\tx\t61000\t0\t1500\t0\tdiscarded\tsai\t  \r\n",
+        "merged": "s5\tt1\tx\t61000\t0\t1500\t0\tdiscarded\tsai\t  \ns4\tt1\t2000\t9223372036854775808\t1500\tx\t\tdiscarded\t\ns1\tt1\t2000\t-5\tx\tx\ttrue\tdiscarded\t\t\n",
+        "read": [
+            "s1\tt1\t2000\t-5\t0\t\t0\tdiscarded",
+            "s4\tt1\t2000\t\t1500\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s2\tt1\t2000\t61000\t0\t60\t\tlost\tbatunii\r\ns2\tt1\t2000\t61000\tx\t\t\tran_out\t\t\r\ns5\tt1\t1000\t\t1500\t30\ttrue\tstopped\t\r\ns1\tt1\tx\t-5\tx\tx\t0\r\ns4\tt1\t1000\t\t0\t\t1\tran_out\r\ns1\tt1\t1000\t9223372036854775807\t0\t1500\t\tdiscarded\r\n",
+        "remote": "s1\tt1\t2000\t\t\t30\t0\tdiscarded\t \n",
+        "merged": "s1\tt1\tx\t-5\tx\tx\t0\ns2\tt1\t2000\t61000\t0\t60\t\tlost\tbatunii\ns5\tt1\t1000\t\t1500\t30\ttrue\tstopped\t\ns4\tt1\t1000\t\t0\t\t1\tran_out\n",
+        "read": [
+            "s2\tt1\t2000\t61000\t0\t60\t0\tlost\tbatunii",
+            "s5\tt1\t1000\t\t1500\t30\t0\tstopped",
+            "s4\tt1\t1000\t\t0\t\t1\tran_out",
+            "s1\tt1\t1000\t9223372036854775807\t0\t1500\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\tsoon\t0\t\t\n=======\ns3\tt2\t2000\t\t\t30\t0\tstopped\tsai\ns4\tt1\tx\t61000\t1500\t30\t0\ns2\tt1\tx\t9223372036854775808\t1500\t1500\t0\tdiscarded\t\tPixel 8\ns4\tt2\t1000\tsoon\t0\t60\t\ns3\tt1\t2000\t-5\t1500\tx\ttrue\ns2\tt1\t1000\tsoon\t\t60\t0\n",
+        "remote": "  \ns3\tt2\t1000\t91000\tx\t\t\tdiscarded\ns3\tt2\t2000\t91000\t1500\t30\t0\ns4\tt1\t1000\t\t\t1500\t\ns4\tt1\t1000\t9223372036854775808\tx\t1500\t\t\t\t\ns3\tt2\t1000\t9223372036854775807\t0\t1500\t\tstopped\t \tsm-s921b\ns2\tt1\t1000\t2000\t0\t5\n",
+        "merged": "s3\tt1\t2000\t-5\t1500\tx\ttrue\ns4\tt1\tx\t61000\t1500\t30\t0\ns2\tt1\t1000\t2000\t0\t5\n",
+        "read": [
+            "s3\tt1\t2000\t-5\t1500\t\t0\tstopped",
+            "s4\tt1\t1000\t\t0\t1500\t0\tstopped",
+            "s2\tt1\t1000\t\t0\t60\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s5\tt1\t2000\t9223372036854775808\t0\t\t1\t\ns5\tt1\t1000\t9223372036854775808\t1500\tx\t0\ns4\tt1\t1000\t61000\t0\t1500\ttrue\t\ns5\tt1\t1000\t61000\tx\t\t1\ns4\tt1\tx\t\t0\tx\t1\t\ns2\tt2\tx\t9223372036854775807\t1500\tx\t1\ns1\tt1\t2000\t9223372036854775808\tx\t\t0\t\t\t  \ns2\tt1\tx\t61000\tx\t1500\t0\tran_out\t \n",
+        "remote": "s2\tt1\t1000\t31000\t1500\t60\t1\tstopped\tbatunii\r\ns5\tt1\t2000\t+45000\tx\t1500\t0\t\tsai\t  \r\n",
+        "merged": "s2\tt1\t1000\t31000\t1500\t60\t1\tstopped\tbatunii\ns5\tt1\t2000\t+45000\tx\t1500\t0\t\tsai\t  \ns4\tt1\t1000\t61000\t0\t1500\ttrue\t\ns1\tt1\t2000\t9223372036854775808\tx\t\t0\t\t\t  \n",
+        "read": [
+            "s5\tt1\t2000\t45000\t0\t1500\t0\tstopped\tsai",
+            "s4\tt1\t1000\t61000\t0\t1500\t0\tstopped",
+            "s1\tt1\t2000\t\t0\t\t0\tstopped",
+            "s2\tt1\t1000\t31000\t1500\t60\t0\tstopped\tbatunii"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t9223372036854775807\t0\tx\t1\r\ns4\tt1\t2000\t61000\t0\t1500\t1\t\t\r\n",
+        "remote": "s2\tt1\tx\t91000\t0\t30\t\tdiscarded\ns4\tt1\t1000\t\t\t1500\t1\tstopped\t\ns2\tt1\t1000\t9223372036854775808\t1500\tx\t\tstopped\t\tPixel 8\ns3\tt1\tx\t31000\t1500\tx\t\t\n\ns1\tt1\t1000\t9223372036854775807\t1500\t1500\t1\ns5\tt2\tx\t\tx\t\t\tlost\tsai\t  \n",
+        "merged": "s2\tt1\tx\t91000\t0\t30\t\tdiscarded\ns4\tt1\t2000\t61000\t0\t1500\t1\t\t\ns3\tt1\tx\t31000\t1500\tx\t\t\ns1\tt1\t1000\t9223372036854775807\t1500\t1500\t1\ns5\tt1\t1000\t9223372036854775807\t0\tx\t1\n",
+        "read": [
+            "s5\tt1\t1000\t9223372036854775807\t0\t\t1\tran_out",
+            "s4\tt1\t2000\t61000\t0\t1500\t1\tran_out",
+            "s2\tt1\t1000\t\t1500\t\t0\tstopped\t\tPixel 8",
+            "s1\tt1\t1000\t9223372036854775807\t1500\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s2\tt1\tx\t\t0\t60\t\tlost\ns1\tt1\t1000\tsoon\tx\tx\t\tdiscarded\tbatunii\ns2\tt1\tx\t9223372036854775807\t0\tx\ttrue\t\tbatunii\t\ns3\tt2\tx\t91000\tx\tx\t0\t\n",
+        "remote": "s3\tt1\t1000\t-5\t0\t\t\ns3\tt1\t1000\tsoon\tx\t60\ttrue\t\tsai\t\ns2\tt2\t1000\t31000\t0\t\ttrue\n",
+        "merged": "s3\tt1\t1000\t-5\t0\t\t\ns2\tt2\t1000\t31000\t0\t\ttrue\ns1\tt1\t1000\tsoon\tx\tx\t\tdiscarded\tbatunii\n",
+        "read": [
+            "s1\tt1\t1000\t\t0\t\t0\tdiscarded\tbatunii",
+            "s3\tt1\t1000\t-5\t0\t\t0\tstopped",
+            "s2\tt2\t1000\t31000\t0\t\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t-5\t0\tx\ttrue\ns1\tt2\t1000\t9223372036854775807\tx\t30\t1\tdiscarded\ns5\tt1\t1000\t-5\tx\t\ttrue\tdiscarded\t\t  \n",
+        "remote": ">>>>>>> theirs\ns4\tt1\t2000\t61000\tx\t1500\ttrue\tdiscarded\tbatunii\tPixel 8\ns1\tt1\t1000\t61000\tx\t60\t1\tstopped\n",
+        "merged": "s4\tt1\t2000\t61000\tx\t1500\ttrue\tdiscarded\tbatunii\tPixel 8\ns1\tt1\t1000\t61000\tx\t60\t1\tstopped\ns3\tt1\tx\t-5\t0\tx\ttrue\ns5\tt1\t1000\t-5\tx\t\ttrue\tdiscarded\t\t  \n",
+        "read": [
+            "s1\tt1\t1000\t61000\t0\t60\t0\tstopped",
+            "s5\tt1\t1000\t-5\t0\t\t0\tdiscarded",
+            "s4\tt1\t2000\t61000\t0\t1500\t0\tdiscarded\tbatunii\tPixel 8"
+        ]
+    },
+    {
+        "local": "s5\tt1\t1000\t\t\t1500\t\tran_out\t\t\r\ns2\tt1\t1000\t2000\t0\t5\r\ns1\tt1\tx\t91000\t0\t60\ttrue\r\n",
+        "remote": "s4\tt1\t1000\t91000\tx\t\t0\tstopped\tsai\r\ns3\tt1\t1000\t+45000\t1500\t60\ttrue\tran_out\t\r\ns1\tt2\t1000\t61000\tx\t30\ttrue\tran_out\t \ta \r\ns1\tt2\t1000\t61000\t1500\t1500\t1\t\r\ns1\tt1\t1000\t9223372036854775808\t\t\ttrue\tdiscarded\t\r\ns4\tt1\tx\t+45000\t\t\t\r\n",
+        "merged": "s4\tt1\tx\t+45000\t\t\t\ns3\tt1\t1000\t+45000\t1500\t60\ttrue\tran_out\t\ns1\tt2\t1000\t61000\tx\t30\ttrue\tran_out\t \ta \ns5\tt1\t1000\t\t\t1500\t\tran_out\t\t\ns2\tt1\t1000\t2000\t0\t5\n",
+        "read": [
+            "s5\tt1\t1000\t\t0\t1500\t1\tran_out",
+            "s4\tt1\t1000\t91000\t0\t\t0\tstopped\tsai",
+            "s3\tt1\t1000\t45000\t1500\t60\t1\tran_out",
+            "s1\tt2\t1000\t61000\t0\t30\t1\tran_out\t \ta"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "",
+        "merged": "\n",
+        "read": []
+    },
+    {
+        "local": "",
+        "remote": "s5\tt1\t1000\t61000\t0\t1500\t1\n",
+        "merged": "s5\tt1\t1000\t61000\t0\t1500\t1\n",
+        "read": [
+            "s5\tt1\t1000\t61000\t0\t1500\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s1\tt1\t2000\t\t\t30\ttrue\ns1\tt2\t2000\t61000\tx\tx\t\tran_out\t\t  \ns2\tt2\t1000\t9223372036854775807\tx\t60\ttrue\tlost\t \t\ns1\tt1\t1000\ns5\tt1\t2000\t31000\tx\t\t1\tlost\t\ns4\tt1\t2000\t+45000\tx\t30\t1\ns3\tt2\t1000\t+45000\t1500\t\ttrue\tran_out\n",
+        "remote": "s1\tt1\t2000\t9223372036854775807\tx\t1500\ttrue\tran_out\tbatunii\ns2\tt1\t1000\t91000\t\t30\t\tdiscarded\t \ns1\tt1\tx\t\t1500\t1500\t1\tdiscarded\ns4\tt2\t1000\tsoon\t1500\tx\t1\t\ns4\tt1\t1000\t91000\tx\tx\t0\tdiscarded\tsai\ns3\tt1\tx\t31000\t1500\t30\ttrue\tran_out\tbatunii\ns2\tt1\t1000\t31000\tx\tx\t\tlost\t\n",
+        "merged": "s1\tt2\t2000\t61000\tx\tx\t\tran_out\t\t  \ns2\tt1\t1000\t31000\tx\tx\t\tlost\t\ns4\tt1\t2000\t+45000\tx\t30\t1\ns3\tt1\tx\t31000\t1500\t30\ttrue\tran_out\tbatunii\ns5\tt1\t2000\t31000\tx\t\t1\tlost\t\n",
+        "read": [
+            "s1\tt2\t2000\t61000\t0\t\t1\tran_out",
+            "s2\tt1\t1000\t31000\t0\t\t0\tlost",
+            "s5\tt1\t2000\t31000\t0\t\t0\tlost",
+            "s4\tt1\t2000\t45000\t0\t30\t1\tran_out",
+            "s3\tt2\t1000\t45000\t1500\t\t1\tran_out"
+        ]
+    },
+    {
+        "local": "s3\tt1\t1000\tsoon\tx\t60\ttrue\tstopped\tsai\ns2\tt1\t2000\t+45000\tx\t30\ttrue\n",
+        "remote": "s3\tt1\t1000\t9223372036854775808\t1500\t1500\t0\tdiscarded\r\ns4\tt2\t1000\t-5\t1500\t60\t1\tdiscarded\t \r\ns4\tt1\t1000\t31000\tx\t30\ttrue\r\ns2\tt2\t1000\t9223372036854775808\tx\t60\t\tlost\tbatunii\t\r\n",
+        "merged": "s3\tt1\t1000\tsoon\tx\t60\ttrue\tstopped\tsai\ns4\tt2\t1000\t-5\t1500\t60\t1\tdiscarded\t \ns2\tt1\t2000\t+45000\tx\t30\ttrue\n",
+        "read": [
+            "s3\tt1\t1000\t\t1500\t1500\t0\tdiscarded",
+            "s2\tt1\t2000\t45000\t0\t30\t0\tstopped",
+            "s4\tt2\t1000\t-5\t1500\t60\t0\tdiscarded\t "
+        ]
+    },
+    {
+        "local": "s3\tt1\tx\t31000\t0\tx\ttrue\tstopped\t \ns5\tt2\t1000\t31000\t\t1500\ttrue\tlost\t \n=======\ns1\tt1\tx\t31000\t1500\t1500\t1\t\tbatunii\t iPhone \ns4\tt1\t1000\t61000\t1500\t30\t0\tstopped\tbatunii\ta \ns4\tt1\t1000\t9223372036854775807\t1500\tx\t1\n",
+        "remote": "s2\tt1\tx\t-5\t\t\ttrue\r\ns1\tt1\tx\t61000\t\t60\t0\tran_out\t \t\r\n",
+        "merged": "s2\tt1\tx\t-5\t\t\ttrue\ns1\tt1\tx\t31000\t1500\t1500\t1\t\tbatunii\t iPhone \ns3\tt1\tx\t31000\t0\tx\ttrue\tstopped\t \ns5\tt2\t1000\t31000\t\t1500\ttrue\tlost\t \ns4\tt1\t1000\t61000\t1500\t30\t0\tstopped\tbatunii\ta \n",
+        "read": [
+            "s5\tt2\t1000\t31000\t0\t1500\t0\tlost\t ",
+            "s4\tt1\t1000\t61000\t1500\t30\t0\tstopped\tbatunii\ta"
+        ]
+    },
+    {
+        "local": "",
+        "remote": "s4\tt1\t1000\t61000\t\t\t1\tdiscarded\t\ns2\tt1\t1000\t61000\t0\t\ttrue\t\ns2\tt1\t1000\t+45000\t0\t60\t0\tdiscarded\ns5\tt1\tx\t61000\tx\tx\t0\t\t \ns4\tt1\t1000\t+45000\t1500\tx\t1\tlost\ns5\tt2\tx\t91000\t0\t60\t1\tlost\ns2\tt1\tx\t31000\t\t60\t1\t\ns1\tt1\tx\t31000\t\t\t\tran_out\t \n",
+        "merged": "s4\tt1\t1000\t+45000\t1500\tx\t1\tlost\ns2\tt1\tx\t31000\t\t60\t1\t\ns5\tt1\tx\t61000\tx\tx\t0\t\t \ns1\tt1\tx\t31000\t\t\t\tran_out\t \n",
+        "read": [
+            "s4\tt1\t1000\t45000\t1500\t\t0\tlost",
+            "s2\tt1\t1000\t45000\t0\t60\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s2\tt1\tx\t-5\tx\t\t0\ns1\tt1\t2000\t31000\tx\t30\ttrue\tstopped\ns4\tt1\tx\t31000\tx\t\t1\tran_out\tbatunii\t\ns5\tt2\t1000\t\t1500\tx\t0\t\t\tPixel 8\ns1\tt2\t2000\tsoon\t0\t\ttrue\tlost\n",
+        "remote": "s5\tt1\tx\t\tx\t1500\t1\tran_out\tsai\tsm-s921b\ns2\tt1\t1000\tsoon\t\t1500\t\t\t\t  \ns4\tt2\t1000\t61000\tx\t30\t0\ns4\tt1\t2000\t9223372036854775808\t1500\t30\ttrue\tran_out\t\ns4\tt1\t2000\t9223372036854775808\t\tx\ttrue\ns5\tt1\t1000\t61000\tx\tx\t1\n",
+        "merged": "s5\tt1\t1000\t61000\tx\tx\t1\ns2\tt1\tx\t-5\tx\t\t0\ns4\tt1\tx\t31000\tx\t\t1\tran_out\tbatunii\t\ns1\tt1\t2000\t31000\tx\t30\ttrue\tstopped\n",
+        "read": [
+            "s1\tt1\t2000\t31000\t0\t30\t0\tstopped",
+            "s5\tt1\t1000\t61000\t0\t\t1\tran_out",
+            "s2\tt1\t1000\t\t0\t1500\t0\tstopped",
+            "s4\tt2\t1000\t61000\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s1\tt1\t1000\ns2\tt1\t2000\tsoon\tx\tx\t0\t\tsai\t\ns2\tt2\t2000\t91000\t0\tx\t1\tdiscarded\t\ns2\tt1\t1000\t\t0\t1500\t\tlost\t\t iPhone \ns3\tt1\tx\t9223372036854775807\t\t30\ttrue\tran_out\t \n",
+        "remote": "s3\tt1\t2000\tsoon\t0\tx\ttrue\tdiscarded\n",
+        "merged": "s3\tt1\tx\t9223372036854775807\t\t30\ttrue\tran_out\t \ns1\tt1\t1000\ns2\tt2\t2000\t91000\t0\tx\t1\tdiscarded\t\n",
+        "read": [
+            "s2\tt2\t2000\t91000\t0\t\t0\tdiscarded",
+            "s3\tt1\t2000\t\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t9223372036854775808\t\tx\t0\tlost\t\ns5\tt2\tx\t61000\t1500\t60\t1\ns1\tt1\t1000\t9223372036854775807\t1500\t30\t\tdiscarded\tsai\tPixel 8\ns1\tt1\t1000\t+45000\t1500\t1500\t\t\ns1\tt2\tx\t91000\t1500\t60\ttrue\tlost\t \ns5\tt2\t1000\t\t\tx\ttrue\n",
+        "remote": "s4\tt2\t1000\t61000\t0\t\ttrue\tdiscarded\t \t\r\ns1\tt1\t2000\t9223372036854775807\t0\t30\t1\tdiscarded\r\ns3\tt2\t1000\t31000\tx\t1500\t\tstopped\r\ns4\tt1\t1000\t+45000\t0\t60\t\tlost\tbatunii\t  \r\ns2\tt1\tx\t91000\t1500\t60\t\t\t\r\n",
+        "merged": "s4\tt1\t1000\t+45000\t0\t60\t\tlost\tbatunii\t  \ns1\tt1\t1000\t+45000\t1500\t1500\t\t\ns3\tt2\t1000\t31000\tx\t1500\t\tstopped\ns2\tt1\tx\t91000\t1500\t60\t\t\t\ns5\tt2\tx\t61000\t1500\t60\t1\n",
+        "read": [
+            "s4\tt1\t1000\t45000\t0\t60\t0\tlost\tbatunii",
+            "s1\tt1\t1000\t45000\t1500\t1500\t0\tstopped",
+            "s5\tt2\t1000\t\t0\t\t0\tstopped",
+            "s3\tt2\t1000\t31000\t0\t1500\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t9223372036854775808\t\t60\t0\t\n",
+        "remote": "s5\tt1\t1000\t\t0\t1500\t0\ns4\tt2\t1000\t31000\tx\t\t1\tdiscarded\ns2\tt1\tx\t61000\t1500\t60\t0\t\ns5\tt1\t1000\t61000\t1500\t60\t0\t\tbatunii\t\ns2\tt2\t1000\t+45000\t0\tx\ttrue\t\t \ta \ns1\tt1\t1000\t-5\t0\t\ttrue\tdiscarded\t\n",
+        "merged": "s5\tt1\t1000\t61000\t1500\t60\t0\t\tbatunii\t\ns4\tt2\t1000\t31000\tx\t\t1\tdiscarded\ns2\tt2\t1000\t+45000\t0\tx\ttrue\t\t \ta \ns1\tt1\t1000\t-5\t0\t\ttrue\tdiscarded\t\n",
+        "read": [
+            "s2\tt2\t1000\t45000\t0\t\t0\tstopped\t \ta",
+            "s5\tt1\t1000\t61000\t1500\t60\t0\tstopped\tbatunii",
+            "s4\tt2\t1000\t31000\t0\t\t0\tdiscarded",
+            "s1\tt1\t1000\t-5\t0\t\t0\tdiscarded"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t9223372036854775808\tx\t\t\tlost\tbatunii\r\n",
+        "remote": "s3\tt1\t1000\t\t\tx\t0\t\tsai\n",
+        "merged": "s3\tt1\t1000\t\t\tx\t0\t\tsai\ns4\tt1\t1000\t9223372036854775808\tx\t\t\tlost\tbatunii\n",
+        "read": [
+            "s4\tt1\t1000\t\t0\t\t0\tlost\tbatunii",
+            "s3\tt1\t1000\t\t0\t\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s2\tt1\t1000\t2000\t0\t5\n>>>>>>> theirs\ns4\tt2\tx\t9223372036854775807\t1500\t1500\t0\tdiscarded\tsai\ns4\tt1\tx\tsoon\tx\t60\t\tstopped\tbatunii\t\n",
+        "remote": "s4\tt2\t2000\t91000\t1500\t30\t0\tstopped\t \ta \ns2\tt2\t2000\tsoon\t\t30\t1\ns5\tt2\t2000\t91000\t0\t30\t1\tstopped\n",
+        "merged": "s4\tt2\t2000\t91000\t1500\t30\t0\tstopped\t \ta \ns2\tt1\t1000\t2000\t0\t5\ns5\tt2\t2000\t91000\t0\t30\t1\tstopped\n",
+        "read": [
+            "s4\tt2\t2000\t91000\t1500\t30\t0\tstopped\t \ta",
+            "s2\tt2\t2000\t\t0\t30\t1\tran_out",
+            "s5\tt2\t2000\t91000\t0\t30\t0\tstopped"
+        ]
+    },
+    {
+        "local": "s4\tt1\t1000\t91000\t0\t\t0\tdiscarded\tsai\t\ns5\tt1\t2000\t61000\tx\t30\t1\t\t\ns4\tt1\t2000\t91000\t1500\t30\ttrue\t\t\ta \ns4\tt1\t1000\t9223372036854775807\t\tx\ttrue\tlost\tbatunii\tsm-s921b\ns2\tt1\t1000\t91000\t0\t30\t1\t\t \t\n",
+        "remote": "s4\tt2\tx\t61000\tx\tx\t0\t\ns5\tt1\tx\t31000\t\t1500\t0\tlost\t\ns4\tt1\tx\t\t\t60\t\ns1\tt1\t2000\t\t1500\t30\ttrue\t\t \tsm-s921b\ns4\tt1\t2000\t91000\t1500\tx\t0\t\tsai\tPixel 8\n",
+        "merged": "s4\tt2\tx\t61000\tx\tx\t0\t\ns5\tt1\tx\t31000\t\t1500\t0\tlost\t\ns1\tt1\t2000\t\t1500\t30\ttrue\t\t \tsm-s921b\ns2\tt1\t1000\t91000\t0\t30\t1\t\t \t\n",
+        "read": [
+            "s4\tt1\t1000\t91000\t0\t\t0\tdiscarded\tsai",
+            "s5\tt1\t2000\t61000\t0\t30\t1\tran_out",
+            "s2\tt1\t1000\t91000\t0\t30\t1\tran_out\t ",
+            "s1\tt1\t2000\t\t1500\t30\t0\tstopped\t \tsm-s921b"
+        ]
+    },
+    {
+        "local": "s4\tt1\tx\t+45000\t\t30\t\ns1\tt1\t1000\t61000\t1500\t60\t\tlost\t\t\ns3\tt1\tx\t-5\t1500\t1500\t\tran_out\t \ns5\tt1\t1000\t-5\t\t30\t\t\tsai\ns5\tt1\t1000\t9223372036854775807\tx\t30\t\tstopped\t \ns3\tt1\tx\t31000\t\t1500\ttrue\tdiscarded\tsai\tsm-s921b\ns4\tt2\tx\t-5\t0\t30\t\tdiscarded\t\ns5\tt2\t2000\t-5\t0\tx\t\tran_out\t \n",
+        "remote": "",
+        "merged": "s4\tt2\tx\t-5\t0\t30\t\tdiscarded\t\ns1\tt1\t1000\t61000\t1500\t60\t\tlost\t\t\ns3\tt1\tx\t-5\t1500\t1500\t\tran_out\t \ns5\tt1\t1000\t-5\t\t30\t\t\tsai\n",
+        "read": [
+            "s1\tt1\t1000\t61000\t1500\t60\t0\tlost",
+            "s5\tt1\t1000\t-5\t0\t30\t0\tstopped\tsai"
+        ]
+    },
+    {
+        "local": "s5\tt1\t2000\t9223372036854775808\tx\t\t\ns2\tt1\t1000\t-5\t\tx\t1\t\tsai\ns5\tt2\t1000\t-5\t\t60\ttrue\n",
+        "remote": "s4\tt1\t1000\t+45000\tx\t30\t1\tdiscarded\r\ns3\tt1\t1000\tsoon\tx\t1500\t0\t\t\t iPhone \r\ns3\tt1\t2000\t\t1500\t1500\t0\t\t \t  \r\ns2\tt1\t2000\t\t1500\tx\t0\tdiscarded\t\t\r\ns4\tt2\t2000\t61000\t1500\t1500\ttrue\tdiscarded\t\t  \r\ns4\tt1\t1000\t\t0\t1500\t0\r\ns1\tt1\t2000\t\t0\t60\t0\tran_out\t \r\n",
+        "merged": "s4\tt1\t1000\t+45000\tx\t30\t1\tdiscarded\ns3\tt1\t2000\t\t1500\t1500\t0\t\t \t  \ns2\tt1\t1000\t-5\t\tx\t1\t\tsai\ns1\tt1\t2000\t\t0\t60\t0\tran_out\t \ns5\tt2\t1000\t-5\t\t60\ttrue\n",
+        "read": [
+            "s5\tt2\t1000\t-5\t0\t60\t0\tstopped",
+            "s2\tt1\t1000\t-5\t0\t\t1\tran_out\tsai",
+            "s4\tt1\t1000\t45000\t0\t30\t0\tdiscarded",
+            "s3\tt1\t2000\t\t1500\t1500\t0\tstopped\t ",
+            "s1\tt1\t2000\t\t0\t60\t1\tran_out\t "
+        ]
+    },
+    {
+        "local": "s2\tt2\t1000\tsoon\tx\t60\t\tlost\tsai\ns3\tt2\t1000\t9223372036854775808\t\t60\t\tran_out\t\ns4\tt1\tx\t91000\t\t30\ttrue\n",
+        "remote": "s5\tt1\t2000\t9223372036854775808\t\t\t\tstopped\t \ta \ns4\tt2\t2000\t61000\tx\t30\t0\tdiscarded\t\t\ns2\tt1\t1000\t\t1500\t\t1\tran_out\tbatunii\ns5\tt2\tx\t-5\tx\t60\ttrue\t\t \ns2\tt1\tx\t31000\tx\t30\t1\tstopped\tbatunii\t iPhone \ns3\tt1\t1000\t+45000\tx\t30\t0\n",
+        "merged": "s5\tt2\tx\t-5\tx\t60\ttrue\t\t \ns4\tt2\t2000\t61000\tx\t30\t0\tdiscarded\t\t\ns2\tt1\tx\t31000\tx\t30\t1\tstopped\tbatunii\t iPhone \ns3\tt1\t1000\t+45000\tx\t30\t0\n",
+        "read": [
+            "s2\tt1\t1000\t\t1500\t\t1\tran_out\tbatunii",
+            "s3\tt1\t1000\t45000\t0\t30\t0\tstopped",
+            "s5\tt1\t2000\t\t0\t\t0\tstopped\t \ta",
+            "s4\tt2\t2000\t61000\t0\t30\t0\tdiscarded"
+        ]
+    }
+]

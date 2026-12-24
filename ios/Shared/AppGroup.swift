@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import YantraCore
 
 /// Where the workspace lives so the app, the widgets, the Live Activity intents and the share sheet
@@ -26,6 +27,10 @@ public enum AppGroup {
     /// a login here made two of one person's devices indistinguishable in the file and put an
     /// account name where Android puts a model. See `DeviceModel`.
     public static var pageDevice: String { DeviceModel.pageStamp }
+
+    /// What this phone is called, for the focus log's device field (`ThisDevice.name`). iOS gives
+    /// the model's plain name ("iPhone") unless the app is entitled to the owner's own.
+    public static var deviceName: String { UIDevice.current.name }
 
     /// Where the list of linked workspaces lives, beside their directories.
     public static var registry: WorkspaceRegistry {
@@ -63,7 +68,11 @@ public enum AppGroup {
             let store = WorkspaceStore(root: registry.dir(for: entry.id), id: entry.id)
             guard store.exists else { continue }
             store.upkeep()
-            out.append((store, WorkspaceWriter(store: store, device: pageDevice)))
+            let writer = WorkspaceWriter(store: store, device: pageDevice)
+            // A shared workspace's tasks and focus sessions say who made them, from a widget or the
+            // Live Activity as much as from the app; Personal's never do.
+            writer.author = { SyncSettings.login }
+            out.append((store, writer))
         }
         return out
     }
@@ -193,7 +202,8 @@ public enum SessionCommands {
         let (_, writer) = AppGroup.owning(nodeId)
         if let live = LiveSession.load() { end(live, outcome: FocusOutcome.interrupted, writer: writer) }
         let now = Date()
-        let row = FocusSession(id: UUID().uuidString.lowercased(), nodeId: nodeId, startedAt: Int64(now.timeIntervalSince1970 * 1000), plannedSecs: plannedSecs)
+        let row = writer.newSession(id: UUID().uuidString.lowercased(), nodeId: nodeId, startedAt: Int64(now.timeIntervalSince1970 * 1000),
+                                    plannedSecs: plannedSecs, device: AppGroup.deviceName)
         try? writer.appendFocus(row.line, month: row.monthKey)
         LiveSession(sessionId: row.id, nodeId: nodeId, title: inlinePlain(title), startedAt: now, plannedSecs: plannedSecs).save()
         AppGroup.defaults.set(nodeId, forKey: "last_focus_node")
@@ -230,7 +240,8 @@ public enum SessionCommands {
 
     static func end(_ s: LiveSession, outcome: String, writer: WorkspaceWriter) {
         let actual = outcome == FocusOutcome.ranOut ? s.plannedSecs : s.elapsed()
-        let row = FocusSession(id: s.sessionId, nodeId: s.nodeId, startedAt: Int64(s.startedAt.timeIntervalSince1970 * 1000), plannedSecs: s.plannedSecs)
+        let clock = FocusSession(id: s.sessionId, nodeId: s.nodeId, startedAt: Int64(s.startedAt.timeIntervalSince1970 * 1000), plannedSecs: s.plannedSecs)
+        let row = writer.closingRow(clock, device: AppGroup.deviceName)
         let settled = FocusLedger.settle(row, actualSecs: actual, outcome: outcome, now: Int64(Date().timeIntervalSince1970 * 1000))
         try? writer.appendFocus(settled.line, month: settled.monthKey)
         LiveSession.clear()

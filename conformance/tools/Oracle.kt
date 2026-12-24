@@ -72,6 +72,9 @@ fun builtInProperties(): List<PropertyDef> = listOf(
 )
 @Serializable data class WordCase(val typed: String, val word: String, val key: String)
 
+/** [read] is what the reconciler makes of the two texts read as two log files, each session written back. */
+@Serializable data class LogCase(val local: String, val remote: String, val merged: String, val read: List<String>)
+
 /** The day a task is ticked in the status cases, fixed so the fixture does not change daily. */
 val TODAY: java.time.LocalDate = java.time.LocalDate.parse("2026-12-24")
 
@@ -209,6 +212,39 @@ fun wordCases() = listOf(
     "bug", "#Bug", "work trips", "  ##a  b ", "[[x]]", "#[", "#", "", "a\tb\nc", "Café au lait", "# lead", "a # b",
 ).map { WordCase(it, oracle.cut.wordFor(it), oracle.cut.key(it)) }
 
+/** Random focus logs: two sides of one file, hand-broken lines among them. */
+fun logCases(count: Int): List<LogCase> {
+    val random = java.util.Random(20261224)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    fun line(): String {
+        if (random.nextInt(12) == 0) return pick("", "  ", "<<<<<<< HEAD", "=======", ">>>>>>> theirs", "junk", "s1\tt1\t1000", "s2\tt1\t1000\t2000\t0\t5")
+        val fields = mutableListOf(
+            pick("s1", "s2", "s3", "s4", "s5"), pick("t1", "t1", "t1", "t2"), pick("1000", "1000", "2000", "x"),
+            pick("", "", "31000", "61000", "61000", "91000", "+45000", "-5", "soon", "9223372036854775807", "9223372036854775808"),
+            pick("0", "1500", "x", ""), pick("", "30", "60", "1500", "x"), pick("0", "1", "", "true"),
+        )
+        val more = listOf(
+            pick("", "stopped", "ran_out", "discarded", "lost"), pick("", "sai", "batunii", " "),
+            pick("", "  ", "Pixel 8", " iPhone ", "sm-s921b", "a\u00a0"),
+        )
+        fields += more.take(random.nextInt(4))
+        var out = fields.joinToString("\t")
+        if (random.nextInt(8) == 0) out += "\t".repeat(1 + random.nextInt(2)).take((10 - fields.size).coerceAtLeast(0))
+        return out
+    }
+    fun side(): String {
+        val end = pick("\n", "\n", "\n", "\r\n")
+        return (0 until random.nextInt(9)).joinToString("") { line() + end }
+    }
+    return (0 until count).map {
+        val local = side(); val remote = side()
+        val merged = ConflictResolver.resolve("focus/2026-12.log", local = local.toByteArray(), remote = remote.toByteArray()).bytes!!.decodeToString()
+        val lines = listOf(local, remote).flatMap { text -> text.reader().readLines().filter { it.isNotBlank() } }
+        val read = oracle.cut.readSessions(oracle.cut.LogFiles(lines), setOf("t1", "t2"), "w", mutableListOf())
+        LogCase(local, remote, merged, read.map { oracle.cut.sessionLine(it) })
+    }
+}
+
 @Serializable data class Position(val index: Int, val rank: String)
 @Serializable data class Between(val a: String?, val b: String?, val result: String)
 /** [appended] holds the rank after 1, 100, 200 ... appends to an empty list, chained with `after`. */
@@ -304,6 +340,8 @@ fun main(args: Array<String>) {
         "merge" -> write(args[1], MergeCase.serializer(), mergeCases())
         "filters" -> write(args[1], FilterCase.serializer(), filterCases())
         "log" -> write(args[1], SessionCase.serializer(), sessionCases())
+        // logmerge <out.json> [cases]
+        "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         "words" -> write(args[1], WordCase.serializer(), wordCases())
         // ranks <out.json> [random pairs]
         "ranks" -> File(args[1]).writeText(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(
