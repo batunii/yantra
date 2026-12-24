@@ -275,19 +275,21 @@ public final class WorkspaceStore: @unchecked Sendable {
     /// (event pages do not, as on Android). `seen` is the cycle guard: a malformed workspace can
     /// name a page as its own descendant, and following it would recurse until the stack ran out.
     public func deletePage(_ id: String) {
-        var seen = Set<String>()
-        deletePage(id, seen: &seen)
+        var seen = Set<String>(), pictures: [String] = []
+        deletePage(id, seen: &seen, pictures: &pictures)
+        // After the pages, so a line that is going does not count as still naming its picture.
+        deleteUnnamedPictures(pictures)
     }
 
-    private func deletePage(_ id: String, seen: inout Set<String>) {
+    private func deletePage(_ id: String, seen: inout Set<String>, pictures: inout [String]) {
         if isReadOnly { return }
         guard seen.insert(id).inserted else { return }
         if let p = readPage(id) {
             for b in p.blocks {
+                if let uri = b.picture { pictures.append(uri) }
                 switch b {
                 case let .ink(inkId, _, _): try? fm.removeItem(at: inkFile(inkId))
-                case let .image(uri, _, _): try? fm.removeItem(at: pictureFile(uri))
-                case let .task(t): if fm.fileExists(atPath: pageFile(t.id).path) { deletePage(t.id, seen: &seen) }
+                case let .task(t): if fm.fileExists(atPath: pageFile(t.id).path) { deletePage(t.id, seen: &seen, pictures: &pictures) }
                 default: break
                 }
             }
@@ -295,6 +297,27 @@ public final class WorkspaceStore: @unchecked Sendable {
         try? fm.removeItem(at: pageFile(id))
         try? fm.removeItem(at: inkFile(id))
         deleteSmartList(id)
+    }
+
+    /// Deletes the files of pictures whose lines have gone, unless some other line, live or archived,
+    /// still names one — a copied picture item is a second line for the same file.
+    ///
+    /// Android deletes a picture line's file (`WorkspaceWriter.removeBlock`) and leaves a picture
+    /// item's where it is; taking an item's too, once nothing names it, is this build's own.
+    public func deleteUnnamedPictures(_ uris: [String]) {
+        if isReadOnly { return }
+        // An id is a file name. One with a path in it came from a page nobody here wrote.
+        let ids = uris.map(pictureId).filter { !$0.contains("/") && fm.fileExists(atPath: imageFile($0).path) }
+        if ids.isEmpty { return }
+        var named = Set<String>()
+        for dir in [pagesDir, archiveDir, archiveDir.appendingPathComponent("pages")] {
+            for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name.hasSuffix(".md") {
+                guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { continue }
+                let text = Self.decodeText(data)
+                for id in ids where KText.contains(text, ImageEmbed.of(id)) || KText.contains(text, ImageEmbed.of("\(id).jpg")) { named.insert(id) }
+            }
+        }
+        for id in ids where !named.contains(id) { try? fm.removeItem(at: imageFile(id)) }
     }
 
     // ink and images

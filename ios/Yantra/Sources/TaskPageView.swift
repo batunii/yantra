@@ -330,10 +330,10 @@ struct BlockRow: View {
                 field(placeholder: "Heading", font: Face.text(16, .heavy), color: y.ink, padding: 14)
             case .bullet:
                 Text("•").font(Face.text(15)).foregroundStyle(y.secondary).frame(width: 22, alignment: .trailing).padding(.top, 6)
-                field(placeholder: "List item", font: Face.text(14.5), color: y.ink, padding: 6)
+                item
             case .numbered:
                 Text("\(ordinal).").font(Face.text(14.5)).foregroundStyle(y.secondary).frame(width: 22, alignment: .trailing).padding(.top, 6)
-                field(placeholder: "List item", font: Face.text(14.5), color: y.ink, padding: 6)
+                item
             case .prose:
                 field(placeholder: "Write something…", font: Face.text(14.5), color: y.ink, padding: 9)
             case let .ink(id, _, _):
@@ -365,6 +365,17 @@ struct BlockRow: View {
         }
         .padding(.horizontal, 6)
         .background(RoundedRectangle(cornerRadius: 10).fill(isEditing ? y.accent.opacity(0.05) : .clear))
+    }
+
+    /// The text of a bullet or numbered line: a line that is exactly one picture embed shows the
+    /// picture until it is tapped to edit.
+    @ViewBuilder
+    private var item: some View {
+        if !isEditing, let picture = ImageEmbed.idOf(block.text) {
+            ImageBlock(uri: picture).padding(.vertical, 6).onTapGesture(perform: onBegin)
+        } else {
+            field(placeholder: "List item", font: Face.text(14.5), color: y.ink, padding: 6)
+        }
     }
 
     @ViewBuilder

@@ -407,14 +407,18 @@ public final class WorkspaceWriter {
 
     public func removeBlock(pageId: String, index: Int) throws {
         var removedTask: String?
+        var removedPicture: String?
         try editPage(pageId, change: .structural) { page in
             var p = page
             guard index < p.blocks.count else { return p }
             if case let .task(t) = p.blocks[index] { removedTask = t.id }
             if case let .ink(id, _, _) = p.blocks[index] { store.writeInk(id, []) }
+            removedPicture = p.blocks[index].picture
             p.blocks.remove(at: index)
             return p
         }
+        // After the write: the file goes once no line names it.
+        if let picture = removedPicture { store.deleteUnnamedPictures([picture]) }
         if let t = removedTask, !t.isEmpty {
             store.deletePage(t)
             try dropSittings(for: t)

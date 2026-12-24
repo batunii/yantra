@@ -68,17 +68,18 @@ public enum WorkspaceMove {
         guard let page = source.readPage(pageId) else { return }     // a line with no page of its own
         destination.writePage(page)
         for block in page.blocks {
+            if let uri = block.picture {
+                let id = source.pictureId(uri)
+                if !id.contains("/"), let bytes = try? Data(contentsOf: source.imageFile(id)) {
+                    destination.writeImage(id, bytes)
+                }
+            }
             switch block {
             case let .task(t) where !t.id.isEmpty:
                 try copyTree(t.id, from: source, to: destination)
             case let .ink(inkId, _, _):
                 let strokes = source.readInk(inkId)
                 if !strokes.isEmpty { destination.writeInk(inkId, strokes) }
-            case let .image(uri, _, _):
-                let id = source.pictureId(uri)
-                if let bytes = try? Data(contentsOf: source.imageFile(id)) {
-                    destination.writeImage(id, bytes)
-                }
             default:
                 break
             }

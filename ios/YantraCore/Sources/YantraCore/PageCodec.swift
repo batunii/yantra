@@ -318,6 +318,30 @@ public struct TaskRef: Equatable, Sendable {
     }
 }
 
+/// A picture standing as a list item, `- ![[image:<id>]]` — `ImageEmbed.kt`.
+///
+/// The same embed a picture line is written with, as the whole text of a bullet or numbered line.
+/// The reader and writer treat it as the list item it is, so it round-trips byte for byte. Only an
+/// item that is *exactly* one embed is a picture: words around it keep it words.
+public enum ImageEmbed {
+    /// The picture's id when `text` is exactly one embed; nil otherwise. `^!\[\[image:([^\]]+)]]$`,
+    /// whose `$` also matches before one final line terminator.
+    public static func idOf(_ text: String?) -> String? {
+        guard var v = text.map({ Array($0.unicodeScalars) }) else { return nil }
+        if let last = v.last, KText.isLineTerminator(last) {
+            v.removeLast()
+            if last == "\n", v.last == "\r" { v.removeLast() }
+        }
+        let open = Array("![[image:".unicodeScalars)
+        guard v.count > open.count + 2, v.starts(with: open), v.suffix(2).elementsEqual("]]".unicodeScalars) else { return nil }
+        let id = v[open.count..<(v.count - 2)]
+        return id.contains("]") ? nil : String(String.UnicodeScalarView(id))
+    }
+
+    /// The embed for picture `id`.
+    public static func of(_ id: String) -> String { "![[image:\(id)]]" }
+}
+
 /// One line of a page. `raw` is the source line; the emitter prefers it after checking that it
 /// still parses to this exact block.
 public enum Block: Equatable, Sendable {
@@ -381,6 +405,14 @@ public enum Block: Equatable, Sendable {
         case let .prose(t, _, _), let .heading(t, _, _), let .bullet(t, _, _), let .numbered(t, _, _): return t
         case let .task(t): return t.title
         case let .event(e): return e.title
+        default: return nil
+        }
+    }
+    /// The picture this line shows, whether it is a picture line or a picture item.
+    public var picture: String? {
+        switch self {
+        case let .image(uri, _, _): return uri
+        case let .bullet(t, _, _), let .numbered(t, _, _): return ImageEmbed.idOf(t)
         default: return nil
         }
     }
