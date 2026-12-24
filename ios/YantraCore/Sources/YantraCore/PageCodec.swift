@@ -1083,10 +1083,16 @@ public enum Links {
     public struct Link { public let label: String, targetId: String, range: NSRange }
 
     public static func links(_ text: String) -> [Link] {
-        let ns = text as NSString
-        return link.matches(in: text, range: NSRange(location: 0, length: ns.length)).map {
-            Link(label: ns.substring(with: $0.range(at: 1)), targetId: ns.substring(with: $0.range(at: 2)), range: $0.range)
+        let units = Array(text.utf16)
+        return link.matches(in: text, range: NSRange(location: 0, length: units.count)).map {
+            Link(label: slice(units, $0.range(at: 1)), targetId: slice(units, $0.range(at: 2)), range: $0.range)
         }
+    }
+
+    /// Kotlin's `substring`: by UTF-16 units. `NSString` may move a range off a combining mark, which
+    /// keeps a bracket of a link that was just read.
+    static func slice(_ units: [UInt16], _ range: NSRange) -> String {
+        String(decoding: units[range.location..<NSMaxRange(range)], as: UTF16.self)
     }
 
     public static func hasLink(_ text: String) -> Bool { !links(text).isEmpty }
@@ -1095,9 +1101,15 @@ public enum Links {
     public static func plain(_ text: String, title: (String) -> String? = { _ in nil }) -> String {
         let found = links(text)
         if found.isEmpty { return text }
-        let ns = NSMutableString(string: text)
-        for l in found.reversed() { ns.replaceCharacters(in: l.range, with: title(l.targetId) ?? l.label) }
-        return ns as String
+        let units = Array(text.utf16)
+        var out: [UInt16] = [], at = 0
+        for l in found {
+            out += units[at..<l.range.location]
+            out += (title(l.targetId) ?? l.label).utf16
+            at = NSMaxRange(l.range)
+        }
+        out += units[at...]
+        return String(decoding: out, as: UTF16.self)
     }
 
     /// Every task a piece of text points at.
@@ -1112,18 +1124,18 @@ public enum Links {
     /// caret is not inside one. This is what turns typing into a picker: the caller looks the typed
     /// text up and replaces the range with a real link.
     public static func draft(_ text: String, caret: Int) -> (NSRange, String)? {
-        let ns = text as NSString
-        let at = max(0, min(caret, ns.length))
-        guard at > 0 else { return nil }
-        let before = ns.substring(to: at)
-        guard let openRange = before.range(of: open, options: .backwards) else { return nil }
-        let openAt = before.distance(from: before.startIndex, to: openRange.lowerBound)
-        guard openAt + open.count <= at else { return nil }
-        let typed = ns.substring(with: NSRange(location: openAt + open.count, length: at - openAt - open.count))
+        let units = Array(text.utf16)
+        let at = max(0, min(caret, units.count))
+        let bracket = UInt16(UInt8(ascii: "["))
+        // `lastIndexOf("[[", at - 1)`: the last pair starting before the caret.
+        var i = min(max(at - 1, 0), units.count - 2)
+        while i >= 0, !(units[i] == bracket && units[i + 1] == bracket) { i -= 1 }
+        guard i >= 0, i + 2 <= at else { return nil }
+        let typed = units[(i + 2)..<at]
         // Anything that ends the token ends the draft. A newline or a bracket means the `[[` was
         // never the start of a link; a `]]` means it was one and is finished.
-        if typed.contains(close) || typed.contains(where: { $0 == "\n" || $0 == "[" || $0 == "]" }) { return nil }
-        return (NSRange(location: openAt, length: at - openAt), typed)
+        if typed.contains(where: { $0 == 0x0A || $0 == bracket || $0 == UInt16(UInt8(ascii: "]")) }) { return nil }
+        return (NSRange(location: i, length: at - i), String(decoding: typed, as: UTF16.self))
     }
 
     public static func encode(label: String, targetId: String) -> String {
@@ -1139,44 +1151,154 @@ public enum Links {
     }
 }
 
-/// Emphasis runs in prose (`***`, `**`, `*`, backticks) and the plain reading without markers.
+/// Where the app agrees with itself about what `**bold**` means — `data/format/Markdown.kt`.
+///
+/// Emphasis lives in the stored text. **Prose only** on a page: a note, a heading, a bullet.
+///
+/// `==words==` is a highlight and `<u>words</u>` an underline. Two *marks*, as opposed to the four
+/// kinds of emphasis: they do not change the letters, they draw something beside them. They are
+/// parsed independently of emphasis, so that each can contain the other; the one thing both respect
+/// is code, inside which `==` is content.
+///
+/// Offsets are UTF-16, as Android's are. The patterns spell out `java.util.regex`'s `\S` (ASCII
+/// space only) and `.` (which ICU would also stop at a form feed).
 public enum Markdown {
-    public enum Kind { case code, bold, italic, boldItalic }
+    public enum Kind: Sendable {
+        case code, bold, italic, boldItalic, highlight, underline
+        /// True for the two marks, which are drawn beside the text rather than styling it.
+        public var isMark: Bool { self == .highlight || self == .underline }
+    }
+    /// One run: `outer` includes the markers, `inner` is the text between them.
     public struct Run: Equatable { public let kind: Kind; public let outer: NSRange; public let inner: NSRange }
 
-    static let boldItalic = try! NSRegularExpression(pattern: #"\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*"#)
-    static let bold = try! NSRegularExpression(pattern: #"\*\*(?=\S)(.+?)(?<=\S)\*\*"#)
-    static let italic = try! NSRegularExpression(pattern: #"(?<!\*)\*(?=\S)([^*]+?)(?<=\S)\*(?!\*)"#)
-    static let code = try! NSRegularExpression(pattern: #"`(?=\S)([^`]+?)(?<=\S)`"#)
+    private static let nonSpace = #"[^ \t\n\x{0B}\f\r]"#
+    /// The edges of a highlight may not be `=` either, or `=====` would be a highlighted equals sign.
+    private static let nonSpaceNonEquals = #"[^ \t\n\x{0B}\f\r=]"#
+    private static let any = #"[^\n\r\x{85}\x{2028}\x{2029}]"#
+    private static func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
 
-    public static func runs(_ text: String) -> [Run] {
-        runsIn(text as NSString, from: 0, to: (text as NSString).length).sorted { $0.outer.location < $1.outer.location }
+    static let boldItalic = re(#"\*\*\*(?="# + nonSpace + ")(" + any + "+?)(?<=" + nonSpace + #")\*\*\*"#)
+    static let bold = re(#"\*\*(?="# + nonSpace + ")(" + any + "+?)(?<=" + nonSpace + #")\*\*"#)
+    static let italic = re(#"(?<!\*)\*(?="# + nonSpace + ")([^*]+?)(?<=" + nonSpace + #")\*(?!\*)"#)
+    static let code = re("`(?=" + nonSpace + ")([^`]+?)(?<=" + nonSpace + ")`")
+    static let highlight = re("==(?=" + nonSpaceNonEquals + ")(" + any + "+?)(?<=" + nonSpaceNonEquals + ")==")
+    static let underline = re("<u>(?=" + nonSpace + ")(" + any + "+?)(?<=" + nonSpace + ")</u>")
+
+    /// The literal markers each mark is written with, open and close.
+    public static func markers(_ kind: Kind) -> (String, String) {
+        precondition(kind.isMark)
+        return kind == .highlight ? ("==", "==") : ("<u>", "</u>")
     }
 
+    /// Every run in `text`, nested ones included, in the order they start.
+    public static func runs(_ text: String) -> [Run] {
+        let units = Array(text.utf16)
+        let emphasis = runsIn(units, from: 0, to: units.count)
+        return (emphasis + marksIn(text, emphasis)).enumerated()
+            .sorted { ($0.element.outer.location, $0.offset) < ($1.element.outer.location, $1.offset) }
+            .map(\.element)
+    }
+
+    /// Highlights and underlines, found after emphasis and without its claims. Code spans are masked
+    /// first, so a marker inside backticks cannot open or close a mark; the mask keeps the length.
+    private static func marksIn(_ text: String, _ emphasis: [Run]) -> [Run] {
+        var units = Array(text.utf16)
+        for run in emphasis where run.kind == .code {
+            for i in run.outer.location..<NSMaxRange(run.outer) { units[i] = 1 }
+        }
+        let masked = String(decoding: units, as: UTF16.self)
+        var found: [Run] = []
+        for (pattern, kind) in [(highlight, Kind.highlight), (underline, Kind.underline)] {
+            let (open, close) = markers(kind)
+            for match in pattern.matches(in: masked, range: NSRange(location: 0, length: units.count)) {
+                let outer = match.range
+                found.append(Run(kind: kind, outer: outer,
+                                 inner: NSRange(location: outer.location + open.utf16.count, length: outer.length - open.utf16.count - close.utf16.count)))
+            }
+        }
+        return found
+    }
+
+    /// The runs a reader sees with their markers taken out: every mark, and the outermost run of each
+    /// emphasis nesting. One answer for `plain` and the renderer, so the two cannot disagree.
+    public static func unwrapped(_ runs: [Run]) -> [Run] {
+        runs.enumerated().filter { i, run in
+            run.kind.isMark || !runs.enumerated().contains { j, other in
+                j != i && !other.kind.isMark && other.outer.location <= run.outer.location && NSMaxRange(run.outer) <= NSMaxRange(other.outer)
+            }
+        }.map(\.element)
+    }
+
+    /// `text` with its markers taken out and nothing put in their place, for the surfaces that cannot
+    /// draw: a notification, a widget, the running player.
     public static func plain(_ text: String) -> String {
         let rs = runs(text)
         if rs.isEmpty { return text }
-        let ns = text as NSString
-        var out = "", at = 0, lastEnd = -1
-        for r in rs {
-            if r.outer.location < lastEnd { continue }
-            out += ns.substring(with: NSRange(location: at, length: r.outer.location - at))
-            out += ns.substring(with: r.inner)
-            at = r.outer.location + r.outer.length
-            lastEnd = at
+        let units = Array(text.utf16)
+        var gone = [Bool](repeating: false, count: units.count)
+        for run in unwrapped(rs) {
+            for i in run.outer.location..<run.inner.location { gone[i] = true }
+            for i in NSMaxRange(run.inner)..<NSMaxRange(run.outer) { gone[i] = true }
         }
-        out += ns.substring(from: at)
-        return out
+        return String(decoding: units.indices.lazy.filter { !gone[$0] }.map { units[$0] }, as: UTF16.self)
     }
 
-    static func runsIn(_ text: NSString, from: Int, to: Int) -> [Run] {
+    /// A selection with the whitespace at its edges left out: a double-tap often takes a trailing
+    /// space, and `==word ==` is not a mark at all.
+    private static func trimmed(_ units: [UInt16], _ a: Int, _ b: Int) -> (Int, Int) {
+        var s = min(a, b), e = max(a, b)
+        func space(_ i: Int) -> Bool { i >= 0 && i < units.count && Unicode.Scalar(units[i]).map(KText.isWhitespace) == true }
+        while s < e, space(s) { s += 1 }
+        while e > s, space(e - 1) { e -= 1 }
+        return (s, e)
+    }
+
+    /// Toggles a mark over the selection `start`..`end` (UTF-16), and says where the selection should
+    /// land afterwards, over the same words. Nil when there is nothing to mark.
+    ///
+    /// Inside one mark of that kind, the **whole** mark is taken off: half-unhighlighting a phrase
+    /// leaves three things to look at for one tap. Otherwise the selection is marked, and marks of
+    /// the same kind it overlaps are absorbed into it.
+    public static func toggleMark(_ text: String, _ start: Int, _ end: Int, _ kind: Kind) -> (text: String, selection: NSRange)? {
+        let units = Array(text.utf16)
+        func clamp(_ i: Int) -> Int { min(max(i, 0), units.count) }
+        var (s, e) = trimmed(units, clamp(min(start, end)), clamp(max(start, end)))
+        if s >= e { return nil }
+        let (open, close) = markers(kind)
+        let same = runs(text).filter { $0.kind == kind }
+        func piece(_ from: Int, _ to: Int) -> String { String(decoding: units[from..<to], as: UTF16.self) }
+        func inside(_ run: Run) -> String { Links.slice(units, run.inner) }
+
+        if let run = same.first(where: { $0.outer.location <= s && e <= NSMaxRange($0.outer) }) {
+            let out = piece(0, run.outer.location) + inside(run) + piece(NSMaxRange(run.outer), units.count)
+            return (out, NSRange(location: run.outer.location, length: run.inner.length))
+        }
+
+        let absorbed = same.filter { $0.outer.location < e && s < NSMaxRange($0.outer) }
+        for run in absorbed { s = min(s, run.outer.location); e = max(e, NSMaxRange(run.outer)) }
+        var inner = "", at = s
+        for run in absorbed.sorted(by: { $0.outer.location < $1.outer.location }) {
+            inner += piece(at, run.outer.location) + inside(run)
+            at = NSMaxRange(run.outer)
+        }
+        inner += piece(at, e)
+        let out = piece(0, s) + open + inner + close + piece(e, units.count)
+        return (out, NSRange(location: s + open.utf16.count, length: inner.utf16.count))
+    }
+
+    /// Whether the selection sits inside a mark of `kind` — the chip's "on" state.
+    public static func isMarked(_ text: String, _ start: Int, _ end: Int, _ kind: Kind) -> Bool {
+        let (s, e) = trimmed(Array(text.utf16), start, end)
+        return runs(text).contains { $0.kind == kind && $0.outer.location <= s && e <= NSMaxRange($0.outer) }
+    }
+
+    static func runsIn(_ text: [UInt16], from: Int, to: Int) -> [Run] {
         if to - from < 3 { return [] }
-        let slice = text.substring(with: NSRange(location: from, length: to - from))
-        let sliceNS = slice as NSString
+        let slice = String(decoding: text[from..<to], as: UTF16.self)
         var found: [Run] = []
-        var claimed = [Bool](repeating: false, count: sliceNS.length)
+        var claimed = [Bool](repeating: false, count: to - from)
         func scan(_ re: NSRegularExpression, _ marker: Int, _ kind: Kind) {
-            for m in re.matches(in: slice, range: NSRange(location: 0, length: sliceNS.length)) {
+            for m in re.matches(in: slice, range: NSRange(location: 0, length: to - from)) {
                 let outer = m.range
                 if (outer.location..<(outer.location + outer.length)).contains(where: { claimed[$0] }) { continue }
                 let innerStart = outer.location + marker, innerEnd = outer.location + outer.length - marker

@@ -488,6 +488,53 @@ fun runCases(count: Int): List<RunCase> {
     }
 }
 
+/** A selection after a mark was toggled: the text, and where the selection lands (end exclusive). */
+@Serializable data class Toggled(val text: String, val from: Int, val to: Int)
+
+/**
+ * A string of inline markdown: every run (`KIND outer inner`, ends exclusive), what is left without
+ * the markers, and what a selection from [start] to [end] does with each mark.
+ */
+@Serializable data class InlineCase(
+    val text: String, val runs: List<String>, val plain: String, val withoutLinks: String, val start: Int, val end: Int,
+    val highlight: Toggled? = null, val underline: Toggled? = null, val highlighted: Boolean, val underlined: Boolean,
+    /** `Links.draft` with the caret at [start]: where the `[[` is and what was typed since. */
+    val draftAt: Int? = null, val draft: String? = null,
+)
+
+fun inlineCases(count: Int): List<InlineCase> {
+    val random = java.util.Random(20261231)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    fun case(text: String, a: Int, b: Int): InlineCase {
+        // A selection never splits a surrogate pair on a screen.
+        fun whole(i: Int) = if (i in 1 until text.length && text[i].isLowSurrogate() && text[i - 1].isHighSurrogate()) i - 1 else i
+        val start = whole(a)
+        val end = whole(b)
+        fun toggled(kind: Markdown.Kind) = Markdown.toggleMark(text, start, end, kind)?.let { (t, r) -> Toggled(t, r.first, r.last + 1) }
+        return InlineCase(
+            text,
+            Markdown.runs(text).map { "${it.kind} ${it.outer.first} ${it.outer.last + 1} ${it.inner.first} ${it.inner.last + 1}" },
+            Markdown.plain(text), Markdown.plain(Links.plain(text)), start, end,
+            toggled(Markdown.Kind.HIGHLIGHT), toggled(Markdown.Kind.UNDERLINE),
+            Markdown.isMarked(text, start, end, Markdown.Kind.HIGHLIGHT), Markdown.isMarked(text, start, end, Markdown.Kind.UNDERLINE),
+            Links.draft(text, start)?.first?.first, Links.draft(text, start)?.second,
+        )
+    }
+    val fixed = listOf("**ship it**", "*ship it*", "`ship it`", "***both***", "**a *b* c**", "`a *b* c`", "`**not bold**`", "2 * 3",
+        "**bold", "***a* b**", "`2 * 3`", "50% * ", "now ==look here== please", "a == b", "x == y == z", "=====", "== x ==", "<u> x </u>",
+        "`a ==b== <u>c</u>`", "`x ==` ==y==", "==**ship it**==", "**ship ==now==**", "==<u>both</u>==", "==a ==b== c==",
+        "**a ==b** c==", "See [[Call Bob|^abc]] ==before **Friday**== and <u>then</u>")
+    val selections = listOf("read the brief" to (5 to 8), "read the brief" to (4 to 9), "a   b" to (1 to 4),
+        "read ==the brief== now" to (9 to 13), "a ==b== c d" to (4 to 11), "read the brief" to (8 to 5), "one **two** three" to (4 to 11),
+        "one <u>**two**</u> three" to (7 to 14))
+    val tokens = arrayOf("**", "**", "*", "*", "***", "`", "==", "==", "=", "<u>", "<u>", "</u>", "</u>", " ", " ", " ", "a", "b", "word",
+        "\n", "\u00a0", "\u2028", "\u000b", "\u001c", "\u0085", "\u00e9", "\u0301", "\uD83D\uDE00", "[[x|^1]]", "[[", "]]", "|")
+    return fixed.map { case(it, 0, it.length) } + selections.map { (t, r) -> case(t, r.first, r.second) } + (0 until count).map {
+        val text = (0 until random.nextInt(14)).joinToString("") { pick(*tokens) }
+        case(text, random.nextInt(text.length + 3) - 1, random.nextInt(text.length + 3) - 1)
+    }
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -546,6 +593,7 @@ fun main(args: Array<String>) {
         "typed" -> write(args[1], TypedCase.serializer(), typedCases(args.getOrNull(2)?.toInt() ?: 500))
         "markers" -> write(args[1], MarkerCase.serializer(), markerCases(args.getOrNull(2)?.toInt() ?: 600))
         "runs" -> write(args[1], RunCase.serializer(), runCases(args.getOrNull(2)?.toInt() ?: 600))
+        "inline" -> write(args[1], InlineCase.serializer(), inlineCases(args.getOrNull(2)?.toInt() ?: 1500))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))
