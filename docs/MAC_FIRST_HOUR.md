@@ -1,8 +1,10 @@
 # First hour on a Mac
 
-Branch `ios/parity-2026-12`. Batches 1 to 5 were written and tested on Linux (Swift 6.4.4): `ios/YantraCore`
-only, never on Apple's Foundation, and **the app has never been built**. The item codes (S1, L1 ...) are those
-of `docs/IOS_PARITY.md`, whose "Waiting for a Mac" section has the code to paste and what to try.
+Branch `ios/parity-2026-12`. Batches 1 to 5 were written and tested on Linux (Swift 6.4.4). On 24 December 2026
+GitHub's Mac (Xcode 16.4) built the branch: the core tests pass and the app compiles for the simulator
+([run 51599295545](https://github.com/batunii/yantra/actions/runs/51599295545)). **It has never been run or
+looked at.** The item codes (S1, L1 ...) are those of `docs/IOS_PARITY.md`, whose "Waiting for a Mac" section
+has the code to paste and what to try.
 
 ## 1. Get the branch
 
@@ -23,12 +25,14 @@ choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
 cd ios/YantraCore && swift test
 ```
 
-Linux gave 620 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on the zone: if your Mac
-is ahead of Dublin, use `TZ=Europe/Dublin swift test`.
+Linux and GitHub's Mac both give 620 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on
+the zone: if your Mac is ahead of Dublin, use `TZ=Europe/Dublin swift test`.
 
-A failure here is most likely Apple's Foundation differing from Linux's; see section 7. The first commit,
-`1ee54ce`, is Linux build support: on a Mac `Package.swift` should resolve with **no dependencies** and no
-`CZlib` target. If it gets in the way, `git revert 1ee54ce` (the core then no longer builds on Linux).
+The first commit, `1ee54ce`, is Linux build support: on a Mac `Package.swift` resolves with no dependencies and
+no `CZlib` target.
+
+Apple's compiler gives up on long expressions that Linux's accepts ("unable to type-check this expression in
+reasonable time"). Name the parts and give them types, as in `FocusSession.line` (`Focus.swift`).
 
 ## 3. Generate the project and build
 
@@ -41,11 +45,10 @@ xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>'
 
 The simulator needs no signing team. `project.yml` is the truth; never edit the generated project.
 
-## 4. Fix compile errors, in this order
+## 4. Run the app and try what changed
 
-These nine app files changed with no compiler (`git diff --stat e2ef250..HEAD -- ios/Yantra ios/Shared
-ios/Widgets ios/Share`; nothing under `Widgets` or `Share`). `Shared` comes first: it is built into the app, the
-widgets and the share extension, so one error there fails all three.
+CI compiles these nine app files and nothing has run them (`git diff --stat e2ef250..HEAD -- ios/Yantra
+ios/Shared ios/Widgets ios/Share`). "Waiting for a Mac" says what to try for each.
 
 | # | File | What changed | Batch and items |
 |---|---|---|---|
@@ -59,9 +62,8 @@ widgets and the share extension, so one error there fails all three.
 | 8 | `ios/Yantra/Sources/TaskPageView.swift` | bullet and numbered pictures | 3: F11 |
 | 9 | `ios/Yantra/Sources/SettingsView.swift` | stats count your sessions | 5: R6 |
 
-If the compiler objects to `UIDevice` off the main actor, that is `AppGroup.deviceName`. Then make the
-`TaskPageView.convert` change under "Waiting for a Mac" (a live bug: it orphans a task's page), build again, and
-run the UI tests, one destination at a time:
+First make the `TaskPageView.convert` change under "Waiting for a Mac" (a live bug: it orphans a task's page),
+build again, then try the screens by hand and run the UI tests, one destination at a time:
 
 ```bash
 xcodebuild ... build-for-testing
@@ -70,7 +72,7 @@ xcodebuild ... test-without-building -skip-testing:YantraUITests/SyncLiveTests
 
 ## 5. Wire what the core already does, most useful first
 
-Until 1 to 4 are done, using both apps side by side shows real differences.
+Until these are wired, using both apps side by side shows real differences.
 
 1. **R2, R3 — one clock across devices.** iOS still starts a second clock while one runs elsewhere.
 2. **R4, R5 — notifications.** Today only task reminders are scheduled; no event, sitting, deadline or
@@ -125,6 +127,8 @@ Run `xcodegen generate` without `--spec` to go back, and again with it after `pr
   again, and only a few such apps can be on one phone.
 
 ## 7. Where Apple's Foundation could differ
+
+The tests named here pass on GitHub's Mac. What they do not cover is still open.
 
 - `WorkspaceWriter.setInProgress` and `FocusLock.isMine` compare logins with `caseInsensitiveCompare`.
 - `WorkspaceWriter.convertBlock` deletes an empty task page through `WorkspaceStore.deletePage`.

@@ -4,7 +4,9 @@
 was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
 touching `app/`; some are dated late September and merged in December) and re-checks the September list.
 The list was written by reading code; batches 1 to 5 (steps 1 to 7 under "Order of work") have since been
-built and tested on Linux (`ios/YantraCore` only: **the app has not been built**). What to run first on a Mac: `docs/MAC_FIRST_HOUR.md`.
+built and tested on Linux (`ios/YantraCore`), and on 24 December 2026 GitHub's Mac built them for the first
+time (see "What the first Mac build found"): **the core tests pass there and the app compiles for the simulator;
+it has still never been run or looked at.** What to do first on a Mac: `docs/MAC_FIRST_HOUR.md`.
 
 Android is the specification. Parity means the same wording, metrics, ordering rules and odd-case
 behaviour. `CLAUDE.md` still says Android is frozen at `17d0beb`; it is not.
@@ -63,6 +65,23 @@ rewritten just by opening it, and a line whose file is missing is left alone. Un
 that picture. A one-time pass over every page would cure that sooner and was not done: it writes to pages
 nobody touched.
 
+## What the first Mac build found
+
+GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workflow started by hand.
+
+- [Run 51598526762](https://github.com/batunii/yantra/actions/runs/51598526762): both jobs stopped on one error,
+  `Focus.swift:83`, "unable to type-check this expression in reasonable time" (the focus log line). Linux's Swift
+  6.4.4 compiles it without complaint.
+- Fixed in `204f73e` by naming the parts, with the same output. Two point lists in `ShapeTests.swift`, the slowest
+  in the package to type-check, were split the same way before they could fail; no assertion changed.
+- [Run 51599295545](https://github.com/batunii/yantra/actions/runs/51599295545), on `204f73e`: **green**. 620
+  tests, 18 opt-in skipped, 0 failures on macOS; the app, widgets and share extension build for the simulator.
+  No app file needed a change. The package resolved without `swift-crypto`.
+- **Not covered by that run:** nothing was launched; the UI tests were not compiled or run (the workflow's `build`
+  action leaves them out); no device build; no Xcode newer than 16.4 (`project.yml` names 26.0).
+- Two warnings: `Shared/DeviceEvents.swift:23` (`authorized` deprecated in iOS 17) and
+  `YantraCore/CaptureParse.swift:307` (a trailing closure that reads like the statement's body).
+
 ## Waiting for a Mac
 
 - **The `convert` bug** — `ios/Yantra/Sources/TaskPageView.swift`, `convert(_:to:)`: replace the body with
@@ -74,7 +93,7 @@ nobody touched.
 
   Then by hand: on a task with notes under it, tap Task (the notes must still open) and tap Bullet (it stays
   a task, as on Android; nothing says why on either app).
-- **Batch 2 screen code, changed and never compiled.** Build first, then try each by hand:
+- **Batch 2 screen code, compiled, never run.** Try each by hand:
   - `ios/Yantra/Sources/SmartListBuilder.swift`, `save()` (F5): make a smart list on Android with a title or
     "has subtasks" rule and a chosen sort; open its rules on iOS, save without touching anything, and diff
     `.yantra/meta/smartlists/<id>.json`. Then change one thing and check the rest is still there.
@@ -84,10 +103,9 @@ nobody touched.
 - F10 needs no change in `S/TaskPageView.swift`: `addImage` still passes `<uuid>.jpg` and the writer drops the
   `.jpg`; showing a picture already drops it before looking for the file. Check that a new picture and one
   added before this branch both show.
-- **Batch 3 screen code, changed and never compiled.** Build first, then try each by hand:
+- **Batch 3 screen code, compiled, never run.** Try each by hand:
   - `ios/Shared/AppGroup.swift` (F7): new `import UIKit` and `deviceName`; `openWorkspaces()` now gives shared
-    writers their `author`; `SessionCommands.start` and `end` go through `newSession` and `closingRow`. If the
-    compiler objects to `UIDevice` off the main actor, that is this. On a shared list, start and stop a session
+    writers their `author`; `SessionCommands.start` and `end` go through `newSession` and `closingRow`. On a shared list, start and stop a session
     from the app, a widget and the Live Activity: each `.yantra/focus/<month>.log` line carries your login and
     the device name, and Android counts it as yours. In Personal there is no login.
   - `ios/Shared/Keychain.swift`, `engine()` (F13): passes the login to `GitHubTransport`. Sign in, add a task,
@@ -103,9 +121,9 @@ nobody touched.
     the rule picks it up.
   - F9 needs no app change (`Notifications.swift` already schedules offset 0, by reading): capture "x at 6pm"
     and check the notification arrives.
-- **Batch 4, focus and player.** App code changed and never compiled, then the wiring that is not written.
+- **Batch 4, focus and player.** App code compiled and never run, then the wiring that is not written.
   - `ios/Yantra/Sources/AppModel.swift`, `rebuildRunning`, `FocusTimer.State.readingSecs`, and
-    `ios/Yantra/Sources/Running.swift`, `NowPlayer` (R1). Build. In a shared list the player shows only tasks
+    `ios/Yantra/Sources/Running.swift`, `NowPlayer` (R1). In a shared list the player shows only tasks
     that are yours or nobody's; a card for a sitting alone has no coloured ring; a session with a length
     counts down.
   - `ios/Shared/AppGroup.swift`, `SessionCommands.start` (R3): now marks the task. Start from the focus screen
@@ -146,7 +164,7 @@ nobody touched.
     rows `copyLines`, `removeLines`, `completeTasks`, `moveLines`. Call each once per workspace with the ids
     that live there; join copies with a newline, skipping empty ones (`Repos.kt:320-334`). Do not offer Today
     or Inbox for delete. A move to another workspace is `WorkspaceMove.moveLines`, once per source.
-- **Batch 5. App code changed and never compiled**, then the wiring that is not written. Build first.
+- **Batch 5. App code compiled and never run**, then the wiring that is not written.
   - `ios/Shared/AppGroup.swift`, `readIndex(_:)`, and `ios/Yantra/Sources/AppModel.swift`, `reindex` and
     `completedRows` (S1): the index now gets who you are (`Viewer(fallback: SyncSettings.login)`) and each
     workspace's `owner/name`. On Android make one view per new rule (in a list, title, has subtasks, is a
@@ -207,9 +225,9 @@ nobody touched.
     `reminderWanted(ix, …, expectedAt: at)` is true. Remove delivered ones whose `nodeId` is in no
     `NotificationPlanner.alarms(…)`. Call it on every index change and after a sync, not only on a Due edit.
     Try a task with two reminders, a sitting whose task you then finish, a deadline, and the morning note.
-- **Linux build support**, `1ee54ce`: check on a Mac before it is kept.
+- **Linux build support**, `1ee54ce`: checked on GitHub's Mac, it gets in nobody's way there.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
-  `ios/Widgets` and `ios/Share`, not from a build.
+  `ios/Widgets` and `ios/Share`; they compile, and none of it has been run.
 
 ## Decisions for the owners
 
@@ -399,7 +417,7 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| R1 done `84fa67c` (app not compiled) | **The player carries only your tasks** (`on:` empty or you); a sitting alone does not mark a task started; a committed session's card counts **down** | `a:domain/RunningTask.kt` `isMineToPlay`, `readingSecs` | `C/Running.swift`, `S/Running.swift` | S | core |
+| R1 done `84fa67c` (app compiled, not run) | **The player carries only your tasks** (`on:` empty or you); a sitting alone does not mark a task started; a committed session's card counts **down** | `a:domain/RunningTask.kt` `isMineToPlay`, `readingSecs` | `C/Running.swift`, `S/Running.swift` | S | core |
 | R2 core done `d3cbe05`; nothing calls it yet | One clock across devices: refuse a start while yours runs elsewhere, "Stop it here", "Stopped on another device"; stale at planned end, stopwatch after 90 min | `a:domain/FocusLock.kt`, `FocusTimer.kt` | new `C/FocusLock.swift` (test on `focus/lock.json`) | M | core |
 | R3 core done `37f3c78`; the prompt and notice are not written | The prompt and notice for R2 | `FocusTimer.kt` `Elsewhere` | `S/AppModel.swift`, `S/FocusView.swift` | S | compile |
 | R4 core done `a634b97`; nothing calls it yet | Notifications for starting now, planned for today, deadlines, a morning note; actions on tasks and events; snooze | `a:reminders/NotificationPlanner.kt:77-225` | new `C/NotificationPlanner.swift` | M | core |
@@ -411,9 +429,9 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| S1 done `2bbd546` (app not compiled) | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
+| S1 done `2bbd546` (app compiled, not run) | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
 | S2 | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `C/SmartListRule.swift` | L | eyes |
-| S3 done `e52bf6d`, `69fbe7a` (app not compiled) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
+| S3 done `e52bf6d`, `69fbe7a` (app compiled, not run) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
 | S4 | Screen: rule said in words (iOS: "N rules"), "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
 | S5 core done `eaefded`; not wired | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
 | S6 | Its strip above the keyboard | `a:ui/components/LabelSuggestions.kt` | `S/LinkSuggestions.swift`, `S/TaskPageView.swift` | S | compile |
@@ -467,19 +485,19 @@ Ordered by what it costs a person using both apps side by side.
 
 About a day each, core first. Each batch ends with `swift test` green in CI.
 
-1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug. *Done on Linux, not yet through CI or a Mac.*
-2. **Data loss and crash:** F5, F6, F10, F14. *Done on Linux, not yet through CI or a Mac.*
-3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, not yet through CI or a Mac.*
-4. **Focus and player:** R1, R2, R3, S3. *Core done on Linux, not yet through CI or a Mac; R2 and R3 are not wired.*
-5. **Core for the page:** P3, P5, P7, P9. *Done on Linux, not yet through CI or a Mac; screens not wired.*
-6. **Core for rows, rules and capture:** L1, S1, S5. *Done on Linux, not yet through CI or a Mac; rows and the `#` strip not wired.*
-7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Done on Linux, not yet through CI or a Mac; no screen draws from them.*
+1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug. *Done on Linux, green in CI, not yet run.*
+2. **Data loss and crash:** F5, F6, F10, F14. *Done on Linux, green in CI, not yet run.*
+3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, green in CI, not yet run.*
+4. **Focus and player:** R1, R2, R3, S3. *Core done on Linux, green in CI, not yet run; R2 and R3 are not wired.*
+5. **Core for the page:** P3, P5, P7, P9. *Done on Linux, green in CI, not yet run; screens not wired.*
+6. **Core for rows, rules and capture:** L1, S1, S5. *Done on Linux, green in CI, not yet run; rows and the `#` strip not wired.*
+7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Done on Linux, green in CI, not yet run; no screen draws from them.*
 8. **Compile-only wiring:** H5, P10, S4, S6, S7, C3, W3.
 9. **From here a simulator is needed:** H1, then P1-P2, L2-L4, P4, P6, S2, C1-C2, the rest.
 
 ## Could not be determined by reading
 
-- Whether the app compiles; whether anything here passes on Apple's Foundation. F14 did crash (a 2,000-line
+- Whether the app works when run: it compiles and the core tests pass on Apple's Foundation. F14 did crash (a 2,000-line
   page on Linux, before the fix; by the arithmetic the limit was 769 lines). F10 is tested on files written
   by the tests, not on a repository both apps have used.
 - Not read in detail, so their rows rest on commit messages, signatures and greps: `WeekHome.kt`,
