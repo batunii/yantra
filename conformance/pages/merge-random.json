@@ -1,0 +1,1202 @@
+[
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[ink:k2]]\n    - Charlie\n    @ 2026-12-11T10:00/PT1H Alpha ^g1\n    ![[ink:k2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    Delta #x\n    ![[ink:k2]]\n    - Charlie\n    @ 2026-12-11T10:00/PT1H Alpha ^g1\n    ![[ink:k2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    ![[ink:k2]]\n    - Charlie\n    ![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    Delta #x\n\n    ![[ink:k2]]\n\n    ![[ink:k2]]\n\n    @ 2026-12-11T10:00/PT1H Alpha ^g1\n\n    ![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[ink:k2]]\n@ 2026-12-11T10:00/PT1H Delta #x ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [~] Café ^g1\n![[image:p2]]\n- [x] Delta #x ^c1\n@ 2026-12-11T10:00/PT1H Delta #x ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n@ 2026-12-11T10:00/PT1H Delta #x ^e1\n    ![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n@ 2026-12-11T10:00/PT1H Delta #x ^e1\n\n    - [~] Café ^g1\n\n![[image:p2]]\n\n- [x] Delta #x ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [x] Delta #x ^e1\n- [ ] Alpha ^e1\n## Café\n  ![[ink:k2]]\n- [ ] Echo\n  - Echo\n  - [ ] Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [x] Delta #x ^e1\n- [ ] Alpha ^e1\n## Café\n  ![[ink:k2]]\n- [ ] Echo\n  - [ ] Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - [x] Delta #x ^e1\n- [ ] Alpha ^e1\n## Café\n    Charlie\n- [ ] Echo\n  - Echo\n  - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - [x] Delta #x ^e1\n\n- [ ] Alpha ^e1\n\n## Café\n\n    Charlie\n\n- [ ] Echo\n\n  - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - Alpha\n    @ 2026-12-11T10:00/PT1H Charlie ^a1\n![[ink:k1]]\n- [~] Bravo ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  - Alpha\n    ![[ink:k2]]\n    @ 2026-12-11T10:00/PT1H Charlie ^a1\n![[ink:k1]]\n- [~] Bravo ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - Alpha\n    @ 2026-12-11T10:00/PT1H Charlie ^a1\n![[ink:k1]]\n1. Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - Alpha\n\n    ![[ink:k2]]\n\n![[ink:k1]]\n\n1. Café\n\n    @ 2026-12-11T10:00/PT1H Charlie ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-10T10:00/PT1H Echo ^f1\n    @ 2026-12-12T10:00/PT1H Echo ^d1\nCafé\n  - [ ] Café ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    @ 2026-12-10T10:00/PT1H Echo ^f1\nCafé\n    @ 2026-12-12T10:00/PT1H Echo ^d1\n  - [ ] Café ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-10T10:00/PT1H Echo ^f1\n    @ 2026-12-12T10:00/PT1H Echo ^d1\n## Café\nCafé\n  - [ ] Café ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-10T10:00/PT1H Echo ^f1\n\nCafé\n\n## Café\n\nCafé\n\n  - [ ] Café ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[image:p1]]\n  Alpha\n    - [ ] Bravo ^c1\n  2. Charlie\n  ![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    ![[image:p1]]\n  Alpha\n    - [ ] Bravo ^c1\n  ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    @ 2026-12-10T10:00/PT1H Alpha\n  Alpha\n    - [ ] Bravo ^c1\n  2. Charlie\n  ![[ink:k1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    @ 2026-12-10T10:00/PT1H Alpha\n\n  Alpha\n\n    - [ ] Bravo ^c1\n\n  ![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Echo ^d1\n  Bravo\nCafé\n    ![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  - [ ] Echo ^d1\n  Bravo\nCafé\n    ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  Bravo\n  - [ ] Echo ^d1\n    ![[ink:k1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  Bravo\n\n  - [ ] Echo ^d1\n\n    ![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n    ![[ink:k2]]\n  - Alpha\n    @ 2026-12-12T10:00/PT1H Café ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    - [ ] Alpha\n  - Alpha\n    @ 2026-12-12T10:00/PT1H Café ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  ![[image:p2]]\n    ![[ink:k2]]\n  - Alpha\n    @ 2026-12-12T10:00/PT1H Café ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    - [ ] Alpha\n\n  - Alpha\n\n    @ 2026-12-12T10:00/PT1H Café ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[image:p2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    ![[ink:k2]]\n![[image:p2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n## Café\n![[image:p2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n## Café\n\n    ![[ink:k2]]\n\n![[image:p2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    Delta #x\n    - [~] Charlie ^c1\n  ![[image:p2]]\n    - [ ] Bravo ^f1\n  - Charlie\n    @ 2026-12-12T10:00/PT1H Bravo ^d1\n    - [ ] Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    Delta #x\n    - [~] Charlie ^c1\n    - [ ] Bravo ^f1\n![[image:p2]]\n  - Charlie\n    - [ ] Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    Delta #x\n    - [~] Charlie ^c1\n  ![[image:p2]]\n    - [ ] Bravo ^f1\n  - Charlie\n    @ 2026-12-12T10:00/PT1H Bravo ^d1\n    - [ ] Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    Delta #x\n\n    - [~] Charlie ^c1\n\n    - [ ] Bravo ^f1\n\n  - Charlie\n\n    - [ ] Charlie\n\n![[image:p2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Echo\n    3. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  @ 2026-12-12T10:00/PT1H Charlie ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [ ] Echo\n    3. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-12T10:00/PT1H Charlie ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Alpha\n  - [ ] Café ^a1\n## Delta #x\n  ![[ink:k2]]\n  - [x] Echo ^e1\n    3. Delta #x\n  1. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[ink:k2]]\n  - [ ] Café ^a1\n## Delta #x\n  - [x] Echo ^e1\n    3. Delta #x\n  3. Bravo\n  1. Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  Alpha\n  - [ ] Café ^a1\n## Delta #x\n  ![[ink:k2]]\n  - [x] Echo ^e1\n    3. Delta #x\n- [x] Café ^f1\n  1. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[ink:k2]]\n\n  - [ ] Café ^a1\n\n## Delta #x\n\n  - [x] Echo ^e1\n\n    3. Delta #x\n\n  3. Bravo\n\n  1. Charlie\n\n- [x] Café ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Bravo ^d1\n  - [x] Café ^c1\n@ 2026-12-12T10:00/PT1H Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    ![[ink:k1]]\n@ 2026-12-12T10:00/PT1H Bravo ^d1\n  - [x] Café ^c1\n    - [ ] Charlie\n@ 2026-12-12T10:00/PT1H Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n@ 2026-12-12T10:00/PT1H Bravo ^d1\n  ![[ink:k1]]\n  - [x] Café ^c1\n@ 2026-12-12T10:00/PT1H Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    ![[ink:k1]]\n\n@ 2026-12-12T10:00/PT1H Bravo ^d1\n\n  - [x] Café ^c1\n\n    - [ ] Charlie\n\n@ 2026-12-12T10:00/PT1H Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - Echo\n## Echo\n- [ ] Café\n    @ 2026-12-11T10:00/PT1H Café ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  - Echo\n## Echo\n  - [ ] Café ^b1\n    @ 2026-12-11T10:00/PT1H Café ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - Echo\n## Echo\n  ## Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - Echo\n\n## Echo\n\n  ## Alpha\n\n    @ 2026-12-11T10:00/PT1H Café ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n1. Charlie\n  Charlie\n    - [x] Charlie ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  Charlie\n    @ 2026-12-10T10:00/PT1H Café ^b1\n1. Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n1. Charlie\n  Charlie\n    @ 2026-12-12T10:00/PT1H Café\n    - [x] Charlie ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n1. Charlie\n\n  Charlie\n\n    @ 2026-12-12T10:00/PT1H Café\n\n    - [x] Charlie ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Café ^d1\n  - [ ] Echo ^e1\n    - Alpha\n## Echo\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n- [x] Echo ^b1\n1. Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [x] Café ^d1\n    - Alpha\n## Echo\n1. Bravo\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n- [x] Echo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [x] Café ^d1\n  - [ ] Echo ^e1\n    - Alpha\n## Echo\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n- [x] Echo ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [x] Café ^d1\n\n    - Alpha\n\n## Echo\n\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n\n- [x] Echo ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [~] Charlie ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Charlie ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  - [~] Charlie ^g1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Charlie ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - Café\n  ## Bravo\n    ## Echo\n![[image:p2]]\n    ![[image:p1]]\n    - [ ] Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[image:p2]]\n  - Café\n  ## Bravo\n    ## Echo\n    1. Café\n    ![[image:p1]]\n    - [ ] Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - Café\n  ## Bravo\n![[image:p2]]\n    ## Echo\n    ![[image:p1]]\n    - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[image:p2]]\n\n  - Café\n\n  ## Bravo\n\n    ## Echo\n\n    1. Café\n\n    ![[image:p1]]\n\n    - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n  ![[ink:k1]]\n1. Charlie\n  - [ ] Café ^g1\n    @ 2026-12-11T10:00/PT1H Café ^g1\nBravo\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n  ![[ink:k1]]\n1. Charlie\n  - [ ] Café ^g1\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n    @ 2026-12-11T10:00/PT1H Café ^g1\nBravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  ![[image:p2]]\n  ![[ink:k1]]\n1. Charlie\n    @ 2026-12-11T10:00/PT1H Café ^g1\n  ![[image:p1]]\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  ![[image:p2]]\n\n  ![[ink:k1]]\n\n1. Charlie\n\n    @ 2026-12-11T10:00/PT1H Café ^g1\n\n  ![[image:p1]]\n\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    3. Alpha\n    Delta #x\n![[ink:k2]]\n    - [ ] Alpha\n  - [~] Café ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    3. Alpha\n    Delta #x\n![[ink:k2]]\n    - [ ] Alpha\n  - [~] Café ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    3. Alpha\n    Delta #x\n  - [~] Café ^f1\n![[ink:k2]]\n    - [ ] Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    3. Alpha\n\n    Delta #x\n\n  - [~] Café ^f1\n\n![[ink:k2]]\n\n    - [ ] Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[ink:k2]]\nDelta #x\n    Echo\n  ![[ink:k1]]\n  - Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    ![[ink:k2]]\nDelta #x\n    Echo\n    ![[image:p1]]\n  ![[ink:k1]]\n  - Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n@ 2026-12-11T10:00/PT1H Alpha ^e1\nDelta #x\n    Echo\n  ![[ink:k1]]\n  - Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\nDelta #x\n\n    Echo\n\n  ![[ink:k1]]\n\n    ![[image:p1]]\n\n  ![[ink:k1]]\n\n  - Café\n\n@ 2026-12-11T10:00/PT1H Alpha ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Charlie ^c1\n  ![[image:p1]]\n    - [~] Charlie ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  ![[image:p1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  - [ ] Charlie ^c1\n  ![[image:p1]]\n    - [~] Charlie ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  ![[image:p1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  ![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  ![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n2. Charlie\n@ 2026-12-11T10:00/PT1H Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n2. Charlie\n@ 2026-12-11T10:00/PT1H Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n2. Charlie\n@ 2026-12-11T10:00/PT1H Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n1. Charlie\n@ 2026-12-11T10:00/PT1H Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\nAlpha\n  ## Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\nAlpha now now\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\nCafé\nAlpha\n    Café\n    ![[ink:k2]]\n  ## Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\nCafé\n\nAlpha\n\n    Café\n\n    ![[ink:k2]]\n\n  ## Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[image:p1]]\n    ![[ink:k1]]\n## Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ![[image:p1]]\n- [ ] Bravo\n    ![[ink:k1]]\n## Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n## Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n## Bravo\n\n- [ ] Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n1. Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n1. Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-10T10:00/PT1H Echo ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-10T10:00/PT1H Echo ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [x] Delta #x ^g1\n    ## Bravo\n    ![[image:p2]]\nCafé\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    ## Bravo\n    ![[image:p2]]\nCafé\n    - [x] Delta #x ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  @ 2026-12-11T10:00/PT1H Café ^a1\n![[ink:k1]]\n    ![[image:p2]]\n    ## Bravo\nCafé\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    ## Bravo\n\n    ![[image:p2]]\n\nCafé\n\n    - [x] Delta #x ^g1\n\n![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Café ^c1\n  Delta #x\n@ 2026-12-11T10:00/PT1H Echo ^g1\n    - [ ] Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[image:p1]]\n  Delta #x\n@ 2026-12-11T10:00/PT1H Echo ^g1\n  - [ ] Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  - [ ] Café ^c1\n  Delta #x\n@ 2026-12-11T10:00/PT1H Echo ^g1\n    - [ ] Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[image:p1]]\n\n  Delta #x\n\n@ 2026-12-11T10:00/PT1H Echo ^g1\n\n  - [ ] Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  @ 2026-12-12T10:00/PT1H Echo ^a1\n    ![[image:p1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  @ 2026-12-12T10:00/PT1H Echo ^a1\n\n    ![[image:p1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-12T10:00/PT1H Echo ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  @ 2026-12-12T10:00/PT1H Echo ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n@ 2026-12-12T10:00/PT1H Delta #x ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  3. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n@ 2026-12-12T10:00/PT1H Delta #x ^g1\n\n  3. Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-11T10:00/PT1H Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-11T10:00/PT1H Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n@ 2026-12-11T10:00/PT1H Café ^c1\n    ![[image:p2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[ink:k1]]\n@ 2026-12-11T10:00/PT1H Café ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[ink:k1]]\n@ 2026-12-11T10:00/PT1H Café ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[ink:k1]]\n\n@ 2026-12-11T10:00/PT1H Café ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Café ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Café ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^a1\n    - [~] Café ^b1\n    - [ ] Echo\nCafé\n    ## Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [ ] Charlie ^a1\n    - [~] Café ^b1\n    - [~] Delta #x ^a1\nCafé\n    ## Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^a1\n![[ink:k2]]\n    - [ ] Echo\nCafé\n    - Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [ ] Charlie ^a1\n\n    - [ ] Echo\n\n    - [~] Delta #x ^a1\n\n    - Echo\n\n![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - Bravo\n    Café\n@ 2026-12-12T10:00/PT1H Bravo ^b1\nAlpha\n    - [ ] Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - Bravo\n    Café\n    - [x] Café ^f1\n- Echo\n    - [ ] Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - Bravo\n    Café\n@ 2026-12-12T10:00/PT1H Bravo ^b1\nAlpha\n    - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - Bravo\n\n    Café\n\n    - [x] Café ^f1\n\n- Echo\n\n    - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Delta #x\n  - [x] Alpha ^e1\n    @ 2026-12-11T10:00/PT1H Café ^e1\n  Delta #x\n    @ 2026-12-10T10:00/PT1H Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  Delta #x\n  - [x] Alpha ^e1\n- [~] Café ^g1\n    @ 2026-12-11T10:00/PT1H Café ^e1\n  Delta #x\n  Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Delta #x\n  - [x] Alpha ^e1\n    @ 2026-12-11T10:00/PT1H Café ^e1\n  Delta #x\n    @ 2026-12-10T10:00/PT1H Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Delta #x\n\n  - [x] Alpha ^e1\n\n- [~] Café ^g1\n\n    @ 2026-12-11T10:00/PT1H Café ^e1\n\n  Delta #x\n\n  Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Echo\n  - [~] Alpha ^g1\n## Alpha\n    - [~] Bravo ^a1\n  - Charlie\n    - [x] Bravo ^g1\n    3. Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n- [ ] Echo\n  - [~] Alpha ^g1\n## Alpha\n    - [~] Bravo ^a1\n  - Charlie\n    - [x] Bravo ^g1\n    3. Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Echo\n  - [~] Alpha ^g1\n## Alpha\n    - [~] Bravo ^a1\n  - Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Echo\n\n  - [~] Alpha ^g1\n\n## Alpha\n\n    - [~] Bravo ^a1\n\n  - Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[image:p1]]\n    1. Charlie\n- Café\n    2. Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    ![[image:p1]]\n    1. Charlie\n- Café\n    2. Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    ![[image:p1]]\n    2. Echo\n    1. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    ![[image:p1]]\n\n    2. Echo\n\n    1. Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ## Alpha\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  @ 2026-12-10T10:00/PT1H Alpha now ^f1\n    ## Alpha now\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n  2. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n\n  2. Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    Café\n![[image:p1]]\n  - [ ] Bravo ^f1\n    ## Bravo\n@ 2026-12-10T10:00/PT1H Café ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    Café\n![[image:p1]]\n  - [ ] Bravo ^f1\n  ![[image:p1]]\n@ 2026-12-10T10:00/PT1H Café ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    Café\n![[image:p1]]\n  - [ ] Bravo ^f1\n    ## Bravo\n@ 2026-12-10T10:00/PT1H Café ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    Café\n\n![[image:p1]]\n\n  - [ ] Bravo ^f1\n\n  ![[image:p1]]\n\n@ 2026-12-10T10:00/PT1H Café ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Café\n  Charlie\n  Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [ ] Café\n  Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [ ] Café\n  Charlie\n  Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [ ] Café\n\n  Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Bravo\n    ![[ink:k1]]\n- [ ] Charlie ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n@ 2026-12-12T10:00/PT1H Bravo\n    ![[ink:k1]]\n- [ ] Charlie ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    ![[ink:k1]]\n- [ ] Charlie ^g1\n@ 2026-12-12T10:00/PT1H Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n@ 2026-12-12T10:00/PT1H Bravo\n\n    ![[ink:k1]]\n\n- [ ] Charlie ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Delta #x\n![[ink:k2]]\n- [x] Café ^a1\n- Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n- Alpha\n  - [ ] Delta #x\n@ 2026-12-11T10:00/PT1H Delta #x ^e1\n![[ink:k2]]\n- [x] Café ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n- [x] Café ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n\n- [x] Café ^a1\n@ 2026-12-11T10:00/PT1H Delta #x ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Echo ^b1\n- Café\n@ 2026-12-10T10:00/PT1H Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Echo ^b1\n- Café\n@ 2026-12-10T10:00/PT1H Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Echo ^b1\n- Café\n@ 2026-12-10T10:00/PT1H Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Echo ^b1\n\n- Café\n@ 2026-12-10T10:00/PT1H Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Café ^a1\n  - [ ] Charlie ^c1\n  ![[ink:k2]]\n  Café\n  Bravo\n- [x] Delta #x ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [ ] Café ^a1\n  - [~] Alpha ^e1\n  Café\n  Bravo\n- [x] Delta #x ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- [x] Café ^a1\n  - [ ] Charlie ^c1\n  ![[ink:k2]]\n  Café\n  Bravo\n- [x] Delta #x ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- [x] Delta #x ^a1\n\n  - [~] Alpha ^e1\n\n  Café\n\n  Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n2. Alpha\nAlpha\n  1. Alpha\n    - Echo\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n  Bravo\n  Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\nAlpha\n2. Alpha\n    - Echo\n  1. Alpha\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n  Bravo\n  Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\nAlpha\n  1. Alpha\n    - Echo\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n@ 2026-12-10T10:00/PT1H Café ^a1\n  Bravo\n  Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\nAlpha\n\n    - Echo\n\n  1. Alpha\n\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n\n  Bravo\n\n  Bravo\n\n@ 2026-12-10T10:00/PT1H Café ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Café ^d1\n    - [~] Charlie ^b1\n    Alpha\n    - [ ] Charlie ^g1\n  1. Café\n  - [ ] Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Café ^d1\n    3. Café\n    Alpha\n    - [ ] Charlie ^g1\n  1. Café\n  - [ ] Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Café ^d1\n    - [~] Charlie ^b1\n    Alpha\n    - [ ] Charlie ^g1\n  1. Café\n  - [ ] Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Café ^d1\n\n    3. Café\n\n    Alpha\n\n    - [ ] Charlie ^g1\n\n  1. Café\n\n  - [ ] Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Delta #x ^c1\n    Alpha\n@ 2026-12-11T10:00/PT1H Delta #x ^d1\n    - [x] Echo ^g1\n    Café\n  @ 2026-12-11T10:00/PT1H Café ^e1\n  - [ ] Delta #x ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Delta #x ^c1\n    Alpha\n@ 2026-12-11T10:00/PT1H Delta #x ^d1\n    - [x] Echo ^g1\n    Café\n  @ 2026-12-11T10:00/PT1H Café ^e1\n  - [ ] Delta #x ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    Alpha\n@ 2026-12-11T10:00/PT1H Delta #x ^d1\n    - [x] Echo ^g1\n    Café\n  @ 2026-12-11T10:00/PT1H Café ^e1\n  - [ ] Delta #x ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    Alpha\n\n@ 2026-12-11T10:00/PT1H Delta #x ^d1\n\n    - [x] Echo ^g1\n\n    Café\n\n  @ 2026-12-11T10:00/PT1H Café ^e1\n\n  - [ ] Delta #x ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Delta #x\n    - [~] Bravo ^c1\n    3. Alpha\n  @ 2026-12-10T10:00/PT1H Café ^e1\n- Charlie\n- Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n  Delta #x\n    - [~] Bravo ^c1\n    3. Alpha\n  @ 2026-12-10T10:00/PT1H Café ^e1\n- Charlie\n- Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  Delta #x\n  Echo\n  - [ ] Delta #x\n    3. Alpha\n  @ 2026-12-10T10:00/PT1H Café ^e1\n- Charlie\n- Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  Delta #x\n\n  Echo\n\n  - [ ] Delta #x\n\n    3. Alpha\n\n  @ 2026-12-10T10:00/PT1H Café ^e1\n\n- Charlie\n- Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n![[image:p2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- Echo\n  ![[image:p2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n\n- Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [ ] Bravo ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [ ] Bravo ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n## Delta #x\n- Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n## Delta #x\n- [x] Echo ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n## Delta #x\n- Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n## Delta #x\n\n- [x] Echo ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [~] Charlie ^c1\n    - [ ] Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n- [~] Charlie ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [~] Charlie ^c1\n  ![[ink:k2]]\n    - Café\n    - [ ] Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [~] Charlie ^c1\n\n  ![[ink:k2]]\n\n    - Café\n\n    - [ ] Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n    @ 2026-12-11T10:00/PT1H Charlie\n- [ ] Echo\n- [ ] Delta #x\n![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[ink:k1]]\n- [ ] Echo\n- [ ] Delta #x\n![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n    @ 2026-12-11T10:00/PT1H Charlie\n- [ ] Echo\n- [ ] Delta #x\n![[ink:k1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n\n- [ ] Echo\n- [ ] Delta #x\n\n![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Delta #x ^d1\n![[image:p1]]\n  ## Echo\n## Bravo\n- [ ] Alpha\n![[image:p2]]\n    ## Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [ ] Delta #x ^d1\n![[image:p1]]\n  ## Echo\n## Bravo\n- [x] Alpha now\n![[image:p2]]\n    ## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [ ] Delta #x ^d1\n![[image:p1]]\n  ## Echo\n    ## Café\n## Bravo\n- [ ] Alpha\n![[image:p2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [ ] Delta #x ^d1\n\n![[image:p1]]\n\n  ## Echo\n\n    ## Café\n\n- [x] Alpha now\n\n![[image:p2]]\n\n## Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Bravo\n    ## Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Bravo\n    ## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - [ ] Bravo\n    ## Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Bravo\n\n    ## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  2. Bravo\n- [x] Alpha ^b1\n    Alpha\n    ![[ink:k1]]\n    Café\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n    - Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  2. Bravo\n- [x] Alpha ^b1\n    Alpha\n    ![[ink:k1]]\n    Café\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n  ## Delta #x\n    - Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  2. Bravo\n- [x] Alpha ^b1\n    Alpha\n    ![[ink:k1]]\n    Café\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n    - Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  2. Bravo\n\n- [x] Alpha ^b1\n\n    Alpha\n\n    ![[ink:k1]]\n\n    Café\n\n    @ 2026-12-10T10:00/PT1H Alpha ^g1\n\n  ## Delta #x\n\n    - Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Café ^d1\n  - [ ] Delta #x ^c1\n    ## Echo\n  ![[ink:k1]]\n  1. Bravo\n  @ 2026-12-11T10:00/PT1H Charlie ^f1\n- Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [x] Café ^d1\n  - [ ] Delta #x ^c1\n  1. Café\n  ![[ink:k1]]\n  1. Bravo\n  @ 2026-12-11T10:00/PT1H Charlie ^f1\n- Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [ ] Café ^d1\n  - [ ] Delta #x ^c1\n    ## Echo\n  ![[ink:k1]]\n  1. Bravo\n  @ 2026-12-11T10:00/PT1H Charlie ^f1\n- Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [x] Café ^d1\n\n  - [ ] Delta #x ^c1\n\n  1. Café\n\n  ![[ink:k1]]\n\n  1. Bravo\n\n  @ 2026-12-11T10:00/PT1H Charlie ^f1\n\n- Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Café ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  2. Café\n  @ 2026-12-11T10:00/PT1H Café ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Alpha now ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Alpha now ^b1\n\n  @ 2026-12-11T10:00/PT1H Café ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Echo\n    2. Charlie\n  @ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    - [ ] Echo\n    - [~] Charlie ^b1\n- [~] Delta #x ^b1\n    2. Charlie\n  Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [x] Echo\n![[ink:k2]]\n  @ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [x] Echo\n\n![[ink:k2]]\n\n  @ 2026-12-10T10:00/PT1H Café ^a1\n\n- [~] Delta #x ^b1\n\n    2. Charlie\n\n  Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-10T10:00/PT1H Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-10T10:00/PT1H Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[image:p2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Café ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[image:p2]]\n\n    - [ ] Café ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[ink:k1]]\n  @ 2026-12-12T10:00/PT1H Echo ^a1\n    ![[ink:k2]]\nEcho\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    ![[ink:k1]]\n    ![[ink:k2]]\n  @ 2026-12-12T10:00/PT1H Echo ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n    ![[ink:k1]]\n  @ 2026-12-12T10:00/PT1H Echo ^a1\n    ![[ink:k2]]\nEcho\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    ![[ink:k1]]\n\n    ![[ink:k2]]\n\n  @ 2026-12-12T10:00/PT1H Echo ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n2. Café\n  @ 2026-12-10T10:00/PT1H Café ^d1\n  @ 2026-12-10T10:00/PT1H Café ^c1\n- [x] Bravo ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n2. Café\n  @ 2026-12-10T10:00/PT1H Café ^d1\n  @ 2026-12-10T10:00/PT1H Café ^c1\n- [x] Bravo ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n2. Café\n  @ 2026-12-10T10:00/PT1H Café ^d1\n  @ 2026-12-10T10:00/PT1H Café ^c1\n- [x] Bravo ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n1. Café\n\n  @ 2026-12-10T10:00/PT1H Café ^d1\n\n  @ 2026-12-10T10:00/PT1H Café ^c1\n\n- [x] Bravo ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[image:p1]]\n    - Café\nBravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    ![[ink:k2]]\n    - Café\nBravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    ![[image:p1]]\n    - Café\nBravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    ![[ink:k2]]\n\n    - Café\n\nBravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Charlie ^c1\n    - Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n- [x] Charlie ^c1\n    - Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Charlie ^c1\n    - Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Charlie ^c1\n\n    - Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[image:p1]]\n- [ ] Echo\n    - [ ] Alpha\n  2. Alpha\n  - [~] Café ^d1\n    @ 2026-12-11T10:00/PT1H Café ^f1\n@ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[image:p1]]\n- [ ] Echo\n    - [ ] Alpha\n  2. Alpha now\n  - [~] Café ^d1\n    @ 2026-12-11T10:00/PT1H Café ^f1\n@ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  ![[image:p1]]\n- [ ] Echo\n@ 2026-12-10T10:00/PT1H Café ^a1\n  2. Alpha\n  - [~] Café ^d1\n    @ 2026-12-11T10:00/PT1H Café ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ![[image:p1]]\n\n- [ ] Echo\n\n  2. Alpha\n\n  2. Alpha now\n\n    @ 2026-12-11T10:00/PT1H Café ^f1\n\n    @ 2026-12-11T10:00/PT1H Café ^f1\n\n@ 2026-12-10T10:00/PT1H Café ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - Delta #x\n  - [ ] Delta #x ^g1\n![[ink:k1]]\n  - [ ] Café ^g1\n    ![[ink:k1]]\n  Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - Delta #x\n  - [ ] Delta #x ^g1\n![[ink:k1]]\n  - [ ] Café ^g1\n    ![[ink:k1]]\n- [x] Alpha ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\nEcho\n    - Delta #x\n  - [ ] Delta #x ^g1\n![[ink:k1]]\n  - [ ] Café ^g1\n    ![[ink:k1]]\n  Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\nEcho\n\n    - Delta #x\n\n  - [ ] Delta #x ^g1\n\n![[ink:k1]]\n\n  - [ ] Café ^g1\n\n    ![[ink:k1]]\n\n  Alpha\n\n- [x] Alpha ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [~] Café ^d1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  - [ ] Café\n- [~] Café ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    Alpha\n\n  - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  3. Delta #x\n    3. Café\n- [x] Delta #x ^e1\n2. Bravo\n    3. Echo\n  Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  3. Delta #x\n    3. Café\n- [x] Delta #x ^e1\n2. Bravo\n    3. Echo\n    ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  3. Delta #x\n- [x] Delta #x ^e1\n2. Bravo\n    3. Echo\n  Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  3. Delta #x\n\n- [x] Delta #x ^e1\n1. Bravo\n\n    3. Echo\n\n  Charlie\n\n    ![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Café ^e1\n  Charlie\n  Charlie\n  Café\n    Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  @ 2026-12-11T10:00/PT1H Café ^e1\n  Charlie\n  Charlie\n  Café\n    Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Café ^e1\n  Charlie\n  Charlie\n  Café\n    Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  @ 2026-12-11T10:00/PT1H Café ^e1\n\n  Charlie\n\n  Charlie\n\n  Café\n\n    Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\nCafé\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\nCafé\n\n    - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [x] Alpha ^g1\n    2. Café\n    - Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - [x] Alpha ^g1\n  ![[ink:k1]]\n    2. Café\n1. Delta #x\n    - Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [x] Alpha ^g1\n    - Echo\n  - [ ] Delta #x\n## Delta #x\n    2. Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [x] Alpha ^g1\n\n    - Echo\n\n  - [ ] Delta #x\n\n## Delta #x\n\n    - Echo\n\n    2. Café\n\n1. Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Café ^g1\n  ![[image:p1]]\n  - [ ] Bravo\n- [x] Delta #x ^c1\n  - [ ] Delta #x ^c1\n  @ 2026-12-11T10:00/PT1H Café ^g1\n  - [ ] Alpha ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Café ^g1\n  ![[image:p1]]\n  - [ ] Bravo\n- [x] Delta #x ^c1\n- [~] Café ^c1\n  @ 2026-12-11T10:00/PT1H Café ^g1\n  - [ ] Alpha ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    - [ ] Café ^g1\n  ![[image:p1]]\n- [~] Café ^g1\n  - [ ] Bravo\n  ![[ink:k2]]\n  - [ ] Delta #x ^c1\n  @ 2026-12-11T10:00/PT1H Café ^g1\n  - [ ] Alpha ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Café ^g1\n\n  ![[image:p1]]\n\n  - [ ] Bravo\n\n- [~] Café ^c1\n\n  @ 2026-12-11T10:00/PT1H Café ^g1\n\n  - [ ] Alpha ^e1\n\n- [~] Café ^g1\n\n  @ 2026-12-11T10:00/PT1H Café ^g1\n\n  - [ ] Alpha ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[image:p2]]\n![[image:p1]]\n  @ 2026-12-10T10:00/PT1H Echo ^d1\n3. Alpha\n1. Alpha\n  - [x] Café ^d1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[image:p2]]\n![[image:p1]]\n  @ 2026-12-10T10:00/PT1H Echo ^d1\n3. Alpha\n1. Alpha\n  - [x] Café ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n![[image:p2]]\n![[image:p1]]\n  @ 2026-12-10T10:00/PT1H Echo ^d1\n3. Alpha\n1. Alpha\n  - [x] Café ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[image:p2]]\n\n![[image:p1]]\n\n  @ 2026-12-10T10:00/PT1H Echo ^d1\n\n1. Alpha\n2. Alpha\n\n  - [x] Café ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[image:p2]]\n  - [x] Café ^a1\n## Echo\n    - [ ] Echo\n    ![[ink:k2]]\n    @ 2026-12-10T10:00/PT1H Alpha ^c1\n  @ 2026-12-12T10:00/PT1H Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    ![[image:p2]]\n## Echo\n    - [x] Echo\n    ![[ink:k2]]\n    @ 2026-12-10T10:00/PT1H Alpha ^c1\n  @ 2026-12-12T10:00/PT1H Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    ![[image:p2]]\n  Bravo\n## Echo\n    - [ ] Echo\n    @ 2026-12-10T10:00/PT1H Alpha ^c1\n  @ 2026-12-12T10:00/PT1H Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    ![[image:p2]]\n\n## Echo\n\n    - [x] Echo\n\n    ![[ink:k2]]\n\n    @ 2026-12-10T10:00/PT1H Alpha ^c1\n\n  @ 2026-12-12T10:00/PT1H Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\nEcho\n@ 2026-12-12T10:00/PT1H Alpha\n  ![[image:p2]]\n    - [~] Charlie ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n@ 2026-12-12T10:00/PT1H Alpha\n  ![[image:p2]]\nEcho\n    - [~] Charlie ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\nEcho\n  ![[image:p2]]\n    - [x] Café ^a1\n@ 2026-12-12T10:00/PT1H Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  ![[image:p2]]\n\nEcho\n\n    - [x] Café ^a1\n\n@ 2026-12-12T10:00/PT1H Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n  @ 2026-12-11T10:00/PT1H Echo ^e1\n    ![[image:p2]]\nCafé\n![[ink:k2]]\n- [ ] Café\n  @ 2026-12-11T10:00/PT1H Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n  @ 2026-12-11T10:00/PT1H Echo ^e1\n    ![[image:p2]]\nCafé\n![[ink:k2]]\n  @ 2026-12-11T10:00/PT1H Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Echo ^e1\n    ![[ink:k2]]\n![[ink:k2]]\nCafé\n- [ ] Café\n  @ 2026-12-11T10:00/PT1H Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n\n  @ 2026-12-11T10:00/PT1H Echo ^e1\n\n    ![[ink:k2]]\n\nCafé\n\n  @ 2026-12-11T10:00/PT1H Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [ ] Café ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Café ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Charlie\n3. Charlie\n    Charlie\n  - [ ] Delta #x\n  @ 2026-12-12T10:00/PT1H Delta #x\nBravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  - [ ] Charlie\n3. Charlie\n    Charlie\n  - [ ] Delta #x\nBravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\nBravo\n  - [ ] Charlie\n3. Charlie\n    Charlie\n  - [ ] Delta #x\n  @ 2026-12-12T10:00/PT1H Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\nBravo\n\n1. Charlie\n\n  - [ ] Charlie\n\n    Charlie\n\nBravo\n\n  @ 2026-12-12T10:00/PT1H Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Echo ^f1\n  - [ ] Bravo\n    - [ ] Delta #x\n  - [ ] Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  - [x] Echo ^f1\n  - [ ] Bravo\n    - [ ] Delta #x\n  - [ ] Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  - [ ] Echo ^f1\n  - [ ] Bravo\n2. Café\n  - [ ] Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  - [x] Echo ^f1\n\n  - [ ] Bravo\n\n1. Café\n\n  - [ ] Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Alpha\n- [~] Alpha ^d1\n- [ ] Bravo ^a1\n    - [~] Bravo ^c1\n- [ ] Café ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Bravo ^a1\n    - [~] Bravo ^c1\n- [~] Alpha ^d1\n- [~] Charlie ^e1\n- [ ] Café ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  Alpha\n## Alpha\n    - [~] Bravo ^c1\n- [ ] Café ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Café ^a1\n\n    - [~] Bravo ^c1\n\n- [~] Charlie ^e1\n\n## Alpha\n\n    - [~] Bravo ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ## Café\n  - [x] Bravo ^b1\n    - [ ] Delta #x\n    - [ ] Delta #x\n    ![[ink:k2]]\n  @ 2026-12-11T10:00/PT1H Café\n    @ 2026-12-12T10:00/PT1H Delta #x ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  ## Café\n  - [x] Bravo ^b1\n    - [ ] Delta #x\n    - [ ] Delta #x\n    ![[ink:k2]]\n  @ 2026-12-11T10:00/PT1H Café\n    @ 2026-12-12T10:00/PT1H Delta #x ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ## Café\n  - [x] Bravo ^b1\n  ![[ink:k2]]\n    - [ ] Delta #x\n    - [ ] Delta #x\n    ![[ink:k2]]\n- Delta #x\n  @ 2026-12-11T10:00/PT1H Café\n    @ 2026-12-12T10:00/PT1H Delta #x ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ## Café\n\n  - [x] Bravo ^b1\n\n  ![[ink:k2]]\n\n    - [ ] Delta #x\n\n    - [ ] Delta #x\n\n    ![[ink:k2]]\n\n- Delta #x\n\n  @ 2026-12-11T10:00/PT1H Café\n\n    @ 2026-12-12T10:00/PT1H Delta #x ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-10T10:00/PT1H Charlie ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-10T10:00/PT1H Charlie ^g1\n\n- [ ] Alpha ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ## Delta #x\n3. Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  ## Delta #x\n3. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ## Delta #x\n3. Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ## Delta #x\n\n1. Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    3. Charlie\n    - Charlie\n    ## Charlie\n  ![[ink:k1]]\n  @ 2026-12-12T10:00/PT1H Alpha ^a1\n@ 2026-12-12T10:00/PT1H Bravo ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [x] Bravo ^d1\n    ## Charlie\n    - Charlie\n  ![[ink:k1]]\n  @ 2026-12-12T10:00/PT1H Alpha ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    3. Charlie\n    - Charlie\n    ## Charlie\n  @ 2026-12-12T10:00/PT1H Alpha ^a1\n@ 2026-12-12T10:00/PT1H Bravo ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [x] Bravo ^d1\n\n    ## Charlie\n\n    - Charlie\n\n  ![[ink:k1]]\n\n  @ 2026-12-12T10:00/PT1H Alpha ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ## Charlie\n    @ 2026-12-12T10:00/PT1H Bravo\n- Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    ## Charlie\n    @ 2026-12-12T10:00/PT1H Bravo\n- Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    ## Charlie\n    @ 2026-12-12T10:00/PT1H Bravo\n- Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    ## Charlie\n\n    @ 2026-12-12T10:00/PT1H Bravo\n\n- Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Bravo\nCharlie\n    @ 2026-12-12T10:00/PT1H Alpha\n  - Charlie\n    2. Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n- [ ] Bravo\nCharlie\n    2. Bravo\n    @ 2026-12-12T10:00/PT1H Alpha\n  - Charlie\n    2. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n![[image:p2]]\n    @ 2026-12-12T10:00/PT1H Alpha\nCharlie\n  @ 2026-12-12T10:00/PT1H Café ^g1\n  - Charlie\n    2. Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Alpha\n\n    2. Bravo\n\n    @ 2026-12-12T10:00/PT1H Alpha\n\n  - Charlie\n\n    2. Café\n\n![[image:p2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Charlie\n  - [~] Charlie ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    @ 2026-12-11T10:00/PT1H Café\n  ![[ink:k2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  Charlie\n    ![[image:p2]]\n  - [~] Charlie ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-11T10:00/PT1H Café\n\n    ![[image:p2]]\n\n  - [~] Charlie ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n## Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  - [ ] Echo\n    ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  - [ ] Echo\n\n    ![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Café ^e1\n  - [ ] Delta #x\n  - Alpha\n  Echo\n    Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Café ^e1\n  - [ ] Delta #x\n  - Alpha now\n    Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    Echo\n  - [ ] Delta #x\n  - Alpha\n  Echo\n    Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    Echo\n\n  - [ ] Delta #x\n\n  - Alpha\n\n  Echo\n\n    Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n1. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n1. Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Bravo\n![[image:p2]]\n  - [ ] Charlie ^b1\n    Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[image:p2]]\n  - [ ] Charlie ^b1\n- [x] Bravo\n    Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [ ] Bravo\n![[image:p2]]\n  - [ ] Charlie ^b1\n    Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[image:p2]]\n\n  - [ ] Charlie ^b1\n\n- [x] Bravo\n\n    Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  2. Charlie\n    - Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  Delta #x\n    - Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  2. Charlie\n1. Café\n    - Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  Delta #x\n\n1. Café\n\n    - Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    ## Delta #x\n  ## Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    ## Delta #x\n\n  ## Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n@ 2026-12-12T10:00/PT1H Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Bravo ^b1\n@ 2026-12-12T10:00/PT1H Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Bravo ^b1\n\n@ 2026-12-12T10:00/PT1H Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[image:p2]]\n- Echo\n  ![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[image:p2]]\n- Echo\n  ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  ## Charlie\n![[image:p2]]\n- Bravo\n  ![[ink:k1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[image:p2]]\n\n- Bravo\n\n  ## Charlie\n\n  ![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Charlie\n@ 2026-12-10T10:00/PT1H Charlie ^f1\n![[image:p2]]\n  3. Delta #x\n- [x] Café ^g1\n![[ink:k2]]\n- Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    - [ ] Charlie\n    @ 2026-12-11T10:00/PT1H Bravo\n@ 2026-12-10T10:00/PT1H Charlie ^f1\n![[image:p2]]\n  3. Delta #x\n- [x] Café ^g1\n  - [x] Café ^f1\n- Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    - [ ] Charlie\n@ 2026-12-10T10:00/PT1H Charlie ^f1\n![[image:p2]]\n  3. Delta #x\n- [x] Café ^g1\n![[ink:k2]]\n- Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    - [ ] Charlie\n\n@ 2026-12-10T10:00/PT1H Charlie ^f1\n\n![[image:p2]]\n\n    @ 2026-12-11T10:00/PT1H Bravo\n\n- [x] Café ^g1\n- Delta #x\n\n  3. Delta #x\n\n  - [x] Café ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Bravo ^e1\n  ![[ink:k2]]\n- [x] Charlie ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  ## Café\n  ![[ink:k2]]\n- [x] Charlie ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [ ] Bravo ^e1\n  ![[ink:k2]]\n- [x] Charlie ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  ## Café\n\n  ![[ink:k2]]\n\n- [x] Charlie ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n1. Alpha\n## Echo\n    - [ ] Echo\n@ 2026-12-11T10:00/PT1H Echo\n  - [ ] Café ^f1\n- [x] Café ^g1\n    - [x] Café ^d1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n1. Alpha\n## Echo\n    - [ ] Echo\n@ 2026-12-11T10:00/PT1H Echo\n  - [ ] Café ^f1\n- [x] Café ^g1\n    - [x] Café ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n1. Alpha\n## Echo\n    - [ ] Echo\n@ 2026-12-11T10:00/PT1H Echo\n  - [ ] Café ^f1\n- [x] Café ^g1\n    - [x] Café ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n1. Alpha\n\n## Echo\n\n    - [ ] Echo\n\n@ 2026-12-11T10:00/PT1H Echo\n\n  - [ ] Café ^f1\n\n- [x] Café ^g1\n\n    - [x] Café ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [x] Charlie ^d1\n    ![[ink:k2]]\n    Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  @ 2026-12-10T10:00/PT1H Café ^f1\n    - [x] Charlie ^d1\n    ![[ink:k2]]\n## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    - [x] Charlie ^d1\n    ![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  @ 2026-12-10T10:00/PT1H Café ^f1\n\n    - [x] Charlie ^d1\n\n    ![[ink:k2]]\n\n## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n## Café\n@ 2026-12-11T10:00/PT1H Charlie ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n## Café\n@ 2026-12-11T10:00/PT1H Charlie ^g1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - Bravo\n    - [ ] Echo ^b1\n  ## Café\n## Delta #x\n  ## Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n## Delta #x\n    - Bravo\n    - [ ] Echo ^b1\n  ## Café\n    @ 2026-12-12T10:00/PT1H Café ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  ## Café\nCafé\n## Delta #x\n  ## Bravo\n    - Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  ## Café\n\nCafé\n\n## Delta #x\n\n  ## Bravo\n\n    - Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [~] Delta #x ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  - [~] Delta #x ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Delta #x ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Delta #x ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n## Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  @ 2026-12-10T10:00/PT1H Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n## Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  @ 2026-12-10T10:00/PT1H Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [x] Charlie ^c1\n    Café\n![[ink:k1]]\n    - [ ] Echo\n@ 2026-12-12T10:00/PT1H Alpha ^e1\n    @ 2026-12-10T10:00/PT1H Delta #x ^g1\n  ![[ink:k2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [x] Café ^c1\n    Café\n![[ink:k1]]\n    - [ ] Echo\n@ 2026-12-12T10:00/PT1H Alpha ^e1\n    @ 2026-12-10T10:00/PT1H Delta #x ^g1\n  ![[ink:k2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  - [x] Charlie ^c1\n    Café\n![[ink:k1]]\n    - [ ] Echo\n@ 2026-12-12T10:00/PT1H Alpha ^e1\n    @ 2026-12-10T10:00/PT1H Delta #x ^g1\n  ![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [x] Café ^c1\n\n    Café\n\n![[ink:k1]]\n\n    - [ ] Echo\n\n@ 2026-12-12T10:00/PT1H Alpha ^e1\n\n    @ 2026-12-10T10:00/PT1H Delta #x ^g1\n\n  ![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Bravo ^c1\n@ 2026-12-11T10:00/PT1H Alpha ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    - [ ] Bravo ^c1\n    Delta #x\n    - Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- [ ] Café\n\n    Delta #x\n\n    - Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [~] Café ^d1\n    2. Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-12T10:00/PT1H Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [~] Café ^d1\n\n  @ 2026-12-12T10:00/PT1H Charlie\n\n    2. Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [~] Echo ^f1\n- [x] Echo ^b1\n3. Café\nAlpha\n- [ ] Bravo\nDelta #x\n@ 2026-12-12T10:00/PT1H Bravo ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [x] Echo ^b1\n  - [~] Echo ^f1\n3. Café\n- [ ] Bravo\nAlpha\nDelta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [x] Echo ^b1\n3. Café\nAlpha\n- [ ] Bravo\n  - [~] Echo ^f1\nDelta #x\n@ 2026-12-12T10:00/PT1H Bravo ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [x] Echo ^b1\n\nAlpha\n\n1. Café\n- [ ] Bravo\n\n  - [~] Echo ^f1\n\nDelta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[image:p1]]\n@ 2026-12-12T10:00/PT1H Café ^b1\n  ## Delta #x\n    - [x] Echo ^g1\n- [x] Bravo ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[image:p1]]\n@ 2026-12-12T10:00/PT1H Café ^b1\n  ## Delta #x\n  ![[ink:k1]]\n    - [x] Echo ^g1\n- [x] Bravo ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[image:p1]]\n@ 2026-12-12T10:00/PT1H Café ^b1\n  ## Delta #x\n    - [x] Echo ^g1\n- [x] Bravo ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[image:p1]]\n\n@ 2026-12-12T10:00/PT1H Café ^b1\n\n  ## Delta #x\n\n  ![[ink:k1]]\n\n- [x] Bravo ^c1\n\n    - [x] Echo ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Bravo ^g1\n    @ 2026-12-11T10:00/PT1H Delta #x ^c1\n- [x] Café ^d1\n  @ 2026-12-12T10:00/PT1H Echo\n    Delta #x\n@ 2026-12-10T10:00/PT1H Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n- [x] Bravo ^g1\n    @ 2026-12-11T10:00/PT1H Delta #x ^c1\n- [x] Café ^d1\n  @ 2026-12-12T10:00/PT1H Echo\n    - [ ] Echo\n@ 2026-12-10T10:00/PT1H Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n- [x] Bravo ^g1\n    @ 2026-12-11T10:00/PT1H Delta #x ^c1\n- [x] Café ^d1\n  @ 2026-12-12T10:00/PT1H Echo\n    Delta #x\n@ 2026-12-10T10:00/PT1H Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n- [x] Bravo ^g1\n\n    @ 2026-12-11T10:00/PT1H Delta #x ^c1\n\n- [x] Café ^d1\n\n  @ 2026-12-12T10:00/PT1H Echo\n\n    - [ ] Echo\n\n@ 2026-12-10T10:00/PT1H Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Charlie ^a1\n    Café\n    - [ ] Café\n  - [ ] Café\n- [ ] Bravo\n    1. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Charlie ^a1\n    Café\n  - [ ] Café\n- [ ] Bravo\n## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    Café\n  - [ ] Café\n- [ ] Bravo\n    1. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    Café\n\n  - [ ] Café\n\n- [ ] Bravo\n\n    1. Charlie\n\n## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [x] Café ^d1\n    - [x] Charlie ^d1\n    - [~] Echo ^e1\n  ![[ink:k2]]\n  - [ ] Alpha\n  ![[ink:k2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  - [x] Café ^d1\n    - [x] Charlie ^d1\n  ![[ink:k2]]\n    - [~] Echo ^e1\n  - [ ] Alpha\n  ![[ink:k2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [x] Café ^d1\n    - [x] Charlie ^d1\n    - [~] Echo ^e1\n  ![[ink:k2]]\n  - [ ] Alpha\n  ![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [x] Café ^d1\n\n    - [x] Charlie ^d1\n\n  ![[ink:k2]]\n\n    - [~] Echo ^e1\n\n  - [ ] Alpha\n\n  ![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ## Charlie\n@ 2026-12-10T10:00/PT1H Bravo ^e1\nCafé\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  ## Charlie\n@ 2026-12-10T10:00/PT1H Bravo ^e1\nCafé\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n@ 2026-12-10T10:00/PT1H Bravo ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n@ 2026-12-10T10:00/PT1H Bravo ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  - [x] Café ^g1\n    - Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  - Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  - [x] Café ^g1\n\n    - Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [~] Café ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [~] Café ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    3. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n  ![[ink:k1]]\n    3. Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Echo ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Echo ^e1\n\n    3. Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - Alpha\n  - [ ] Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    - Alpha now\n  - [ ] Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - Alpha\n  - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    - Alpha now\n\n  - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\nBravo\n  - [ ] Charlie ^d1\n  - [~] Bravo ^b1\n- Bravo\n## Café\nDelta #x\n    3. Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\nBravo\n  - [ ] Charlie ^d1\n  - [~] Bravo ^b1\n- Bravo\nDelta #x\n    3. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\nBravo\n  - [ ] Charlie ^d1\n  - [~] Bravo ^b1\n- Bravo\n## Café\nDelta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\nBravo\n\n  - [ ] Charlie ^d1\n\n  - [~] Bravo ^b1\n\n- Bravo\n\nDelta #x\n\n    3. Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    Café\n![[image:p1]]\n  ![[image:p1]]\n  @ 2026-12-11T10:00/PT1H Bravo ^a1\n  Café\n    @ 2026-12-10T10:00/PT1H Bravo ^d1\n![[image:p1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n![[image:p1]]\n  ![[image:p1]]\n  @ 2026-12-11T10:00/PT1H Bravo ^a1\n    @ 2026-12-10T10:00/PT1H Bravo ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    Café\n![[image:p1]]\n  @ 2026-12-11T10:00/PT1H Bravo ^a1\n  Café\n    @ 2026-12-10T10:00/PT1H Bravo ^d1\n![[image:p1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  ![[image:p1]]\n\n![[image:p1]]\n\n  @ 2026-12-11T10:00/PT1H Bravo ^a1\n\n  Café\n\n    @ 2026-12-10T10:00/PT1H Bravo ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n- [ ] Café ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n- [ ] Café ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  1. Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  3. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Café\n3. Café\n  - Bravo\n## Café\n## Delta #x\nEcho\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n  Café\n  - Bravo\n## Café\n## Delta #x\nEcho\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  Café\n3. Café\n  - Bravo\n## Café\n## Delta #x\nEcho\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  Café\n\n  - Bravo\n\n## Café\n\n## Delta #x\n\nEcho\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n    ## Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  ![[image:p2]]\n    ## Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  ![[image:p2]]\n    ## Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  ![[image:p2]]\n\n    ## Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n## Delta #x\n  - Bravo\n- [ ] Café ^g1\n    ## Charlie\n    - [x] Café ^g1\n  Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  2. Delta #x\n## Delta #x\n  ![[image:p2]]\n  - Bravo\n- [ ] Café ^g1\n    ## Charlie\n    - [x] Café ^g1\n  Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [~] Alpha ^f1\n  - Bravo\n- [ ] Café ^g1\n2. Alpha\n    ## Charlie\n    - [x] Café ^g1\n  Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  2. Delta #x\n\n## Delta #x\n\n  ![[image:p2]]\n\n  - Bravo\n\n- [ ] Café ^g1\n\n    ## Charlie\n\n    - [x] Café ^g1\n\n  Alpha\n\n- [~] Alpha ^f1\n1. Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [ ] Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [ ] Alpha\n\n@ 2026-12-10T10:00/PT1H Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    3. Alpha\n  @ 2026-12-11T10:00/PT1H Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n    3. Alpha\n  - [ ] Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    3. Alpha\n  @ 2026-12-11T10:00/PT1H Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    3. Alpha\n\n  - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n  ![[image:p1]]\n- Café\n  ![[image:p1]]\n- Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  ![[ink:k1]]\n  ![[image:p1]]\n  ![[image:p1]]\n- Café\n- Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- Café\n  ![[image:p1]]\n- Echo\n  ![[image:p1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- Café\n\n  ![[image:p1]]\n\n- Echo\n\n  ![[image:p1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Charlie ^c1\n- [ ] Charlie ^a1\n  - Bravo\n  - [ ] Delta #x ^c1\n@ 2026-12-11T10:00/PT1H Echo ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Charlie ^c1\n- [ ] Charlie ^a1\n  - Bravo\n@ 2026-12-11T10:00/PT1H Echo ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Charlie ^c1\n  - Bravo\n- [ ] Charlie ^a1\n- [ ] Alpha ^f1\n  - [ ] Delta #x ^c1\n@ 2026-12-10T10:00/PT1H Delta #x ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Charlie ^c1\n\n- [ ] Charlie ^a1\n\n  - Bravo\n\n- [ ] Alpha ^f1\n@ 2026-12-10T10:00/PT1H Delta #x ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [~] Charlie ^c1\n  @ 2026-12-11T10:00/PT1H Echo ^g1\n    - Charlie\n- [ ] Alpha ^e1\n@ 2026-12-10T10:00/PT1H Bravo\n  Delta #x\n  - [~] Bravo ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    ![[ink:k1]]\n  @ 2026-12-11T10:00/PT1H Echo ^g1\n    - Charlie\n  - [~] Café ^e1\n@ 2026-12-10T10:00/PT1H Bravo\n  ![[image:p1]]\n  Delta #x\n  - [~] Bravo ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [~] Charlie ^c1\n    - Charlie\n## Charlie\n@ 2026-12-10T10:00/PT1H Bravo\n  Delta #x\n  - [~] Bravo ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    ![[ink:k1]]\n\n    - Charlie\n\n## Charlie\n\n@ 2026-12-10T10:00/PT1H Bravo\n\n  - [~] Café ^e1\n\n  ![[image:p1]]\n\n  Delta #x\n\n  - [~] Bravo ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    Café\n    ![[image:p1]]\n## Café\n  - [x] Alpha ^g1\n  @ 2026-12-10T10:00/PT1H Bravo ^f1\n@ 2026-12-10T10:00/PT1H Delta #x ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    Café\n    ![[image:p1]]\n## Café\n  - [x] Alpha ^g1\n  @ 2026-12-10T10:00/PT1H Bravo ^f1\n@ 2026-12-10T10:00/PT1H Delta #x ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    Café\n    ![[image:p1]]\n## Café\n  @ 2026-12-10T10:00/PT1H Bravo ^f1\n@ 2026-12-12T10:00/PT1H Bravo ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    Café\n\n    ![[image:p1]]\n\n## Café\n\n  @ 2026-12-10T10:00/PT1H Bravo ^f1\n\n@ 2026-12-12T10:00/PT1H Bravo ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Alpha\n- [ ] Café\n    ![[image:p1]]\n  ![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    - [ ] Alpha\n- [ ] Café\n    ![[image:p1]]\n  ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n@ 2026-12-12T10:00/PT1H Echo ^f1\n    - [ ] Alpha\n- [ ] Café\n  ![[ink:k1]]\n    ![[image:p1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    - [ ] Alpha\n\n- [ ] Café\n\n  ![[ink:k1]]\n\n    ![[image:p1]]\n\n@ 2026-12-12T10:00/PT1H Echo ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Alpha ^d1\n    @ 2026-12-11T10:00/PT1H Café ^d1\n  - [ ] Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - [ ] Alpha ^d1\n    @ 2026-12-11T10:00/PT1H Café ^d1\n  - [ ] Echo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [ ] Alpha\n## Café\n    @ 2026-12-11T10:00/PT1H Café ^d1\n  - [ ] Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - [ ] Alpha\n\n## Café\n\n    @ 2026-12-11T10:00/PT1H Café ^d1\n\n  - [ ] Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Bravo ^d1\n    - [ ] Café ^c1\n  ![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n![[ink:k2]]\n    - [ ] Café ^c1\n  ![[ink:k1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-11T10:00/PT1H Bravo ^d1\n    - [ ] Café ^c1\n  ![[ink:k1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Café ^c1\n\n  ![[ink:k1]]\n\n![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Café ^c1\n  ![[image:p1]]\n- [~] Alpha ^d1\n  1. Café\n- [x] Bravo ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Café ^c1\n  ![[ink:k1]]\n- [~] Alpha ^d1\n  1. Café\n- [x] Bravo ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Café ^c1\n- [~] Alpha ^d1\n  1. Café\n- [x] Bravo ^g1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Café ^c1\n\n  ![[ink:k1]]\n\n- [~] Alpha ^d1\n- [x] Bravo ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Delta #x\n![[ink:k1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  - [ ] Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [ ] Delta #x\n  1. Café\n## Café\n![[ink:k1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [ ] Delta #x\n\n  1. Café\n\n## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\nCafé\n  ## Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\nCafé\n  ## Café\nAlpha\n  ## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [x] Charlie ^e1\n  ## Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n  - [x] Charlie ^e1\n\n  ## Café\n\nAlpha\n\n  ## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n- Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n- Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [~] Café ^g1\n  Alpha\n    - [x] Charlie ^g1\n    @ 2026-12-10T10:00/PT1H Café ^a1\n  ## Bravo\n  - [x] Café ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n    - [~] Café ^g1\n  Alpha\n    - [x] Charlie ^g1\n  ## Bravo\n  - [x] Café ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    - [~] Café ^g1\n- [x] Echo ^a1\n![[image:p2]]\n    - [x] Charlie ^g1\n    @ 2026-12-10T10:00/PT1H Café ^a1\n  ## Bravo\n  - [x] Café ^g1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  ![[ink:k1]]\n\n- [x] Echo ^a1\n\n![[image:p2]]\n\n    - [x] Charlie ^g1\n\n    @ 2026-12-10T10:00/PT1H Café ^a1\n\n  ## Bravo\n\n  - [x] Café ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-10T10:00/PT1H Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-10T10:00/PT1H Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-10T10:00/PT1H Delta #x ^c1\n    ## Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  @ 2026-12-10T10:00/PT1H Delta #x ^c1\n    ## Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  @ 2026-12-10T10:00/PT1H Delta #x ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  @ 2026-12-10T10:00/PT1H Delta #x ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n@ 2026-12-12T10:00/PT1H Charlie ^e1\n    ![[ink:k1]]\n## Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n@ 2026-12-12T10:00/PT1H Charlie ^e1\n    ![[ink:k1]]\n## Bravo\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n@ 2026-12-12T10:00/PT1H Charlie ^e1\n    ![[ink:k1]]\n## Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n@ 2026-12-12T10:00/PT1H Charlie ^e1\n\n    ![[ink:k1]]\n\n## Bravo\n\n@ 2026-12-10T10:00/PT1H Alpha ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [~] Charlie ^a1\n  3. Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Charlie ^a1\n  3. Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  - [~] Charlie ^a1\n  3. Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  - [~] Charlie ^a1\n\n  3. Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[ink:k2]]\n  - [x] Café ^g1\n- [ ] Echo\n    - Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  ![[ink:k2]]\n  - [ ] Delta #x ^a1\n  - [x] Café ^g1\n- [ ] Echo\n    - Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  ![[ink:k2]]\n  - [x] Café ^g1\n  ## Alpha\n- [ ] Echo\n    - Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  ![[ink:k2]]\n\n  - [ ] Delta #x ^a1\n\n  - [x] Café ^g1\n\n- [ ] Echo\n\n    - Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n1. Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n1. Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [ ] Café\n    @ 2026-12-12T10:00/PT1H Delta #x ^g1\n@ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [ ] Café\n    @ 2026-12-12T10:00/PT1H Delta #x ^g1\n@ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Delta #x ^g1\n@ 2026-12-10T10:00/PT1H Café ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    @ 2026-12-12T10:00/PT1H Delta #x ^g1\n\n@ 2026-12-10T10:00/PT1H Café ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [x] Café ^d1\n  Charlie\n![[image:p1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  - [x] Café ^d1\n    ![[ink:k1]]\n  Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  - [x] Café ^d1\n  Charlie\n![[image:p1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  - [x] Café ^d1\n\n    ![[ink:k1]]\n\n  Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [~] Echo ^e1\n@ 2026-12-12T10:00/PT1H Echo\n    - [ ] Café ^b1\n    - [ ] Charlie ^d1\n    ## Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n@ 2026-12-12T10:00/PT1H Echo\n    - [ ] Café ^b1\n    ## Café\n    - [ ] Charlie ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [ ] Café ^e1\n@ 2026-12-12T10:00/PT1H Echo\n    - [ ] Café ^b1\n    - [ ] Charlie ^d1\n    ## Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [ ] Café ^e1\n@ 2026-12-12T10:00/PT1H Echo\n\n    - [ ] Café ^b1\n\n    - [ ] Charlie ^d1\n\n    ## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Bravo ^c1\n  @ 2026-12-11T10:00/PT1H Café ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  @ 2026-12-11T10:00/PT1H Café ^b1\n    @ 2026-12-12T10:00/PT1H Charlie\n@ 2026-12-10T10:00/PT1H Bravo ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n  @ 2026-12-11T10:00/PT1H Café ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  @ 2026-12-11T10:00/PT1H Café ^b1\n\n    @ 2026-12-12T10:00/PT1H Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Echo ^f1\n![[ink:k1]]\n  ![[image:p1]]\n  - [ ] Alpha ^f1\n![[image:p2]]\n    ![[ink:k2]]\n  2. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n@ 2026-12-10T10:00/PT1H Echo ^f1\n![[ink:k1]]\n  ![[image:p1]]\n  - [ ] Alpha ^f1\n![[image:p2]]\n    ![[ink:k2]]\n  2. Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Echo ^f1\n![[ink:k1]]\n  ![[image:p1]]\n  - [ ] Alpha ^f1\n![[image:p2]]\n    ![[ink:k2]]\n  2. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Echo ^f1\n\n![[ink:k1]]\n\n  ![[image:p1]]\n\n  - [ ] Alpha ^f1\n\n![[image:p2]]\n\n    ![[ink:k2]]\n\n  2. Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Bravo\n![[ink:k1]]\n  ## Alpha\n    - Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Bravo\n![[ink:k1]]\n  ## Alpha\n    - Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Charlie ^b1\n@ 2026-12-12T10:00/PT1H Bravo\n  ## Alpha\n    - Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Bravo\n\n  ## Alpha\n\n    - Café\n\n- [x] Charlie ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n![[ink:k1]]\n  - [~] Bravo ^f1\n    - [x] Café ^c1\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n![[ink:k1]]\n  ![[image:p1]]\n  - [~] Bravo ^f1\n    - [x] Café ^c1\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n  - [~] Bravo ^f1\n  - [ ] Alpha\n    - [x] Café ^c1\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n![[ink:k2]]\n\n  ![[image:p1]]\n\n  - [ ] Alpha\n\n    - [x] Café ^c1\n\n  @ 2026-12-10T10:00/PT1H Alpha ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\nBravo\n![[image:p1]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\nBravo\n![[image:p1]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\nEcho\nBravo\n![[image:p1]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\nEcho\n\n![[image:p1]]\n\nBravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n## Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n- [ ] Charlie ^b1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n## Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Bravo ^a1\n  @ 2026-12-11T10:00/PT1H Delta #x ^e1\n- [ ] Echo ^b1\n@ 2026-12-11T10:00/PT1H Echo\n- [x] Café ^f1\n![[ink:k2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    @ 2026-12-12T10:00/PT1H Bravo ^a1\n  @ 2026-12-11T10:00/PT1H Delta #x ^e1\n- [ ] Echo ^b1\n@ 2026-12-11T10:00/PT1H Echo\n- [x] Café ^f1\n![[ink:k2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Bravo ^a1\n  @ 2026-12-11T10:00/PT1H Delta #x ^e1\n- [ ] Echo ^b1\n@ 2026-12-11T10:00/PT1H Echo\n- [x] Café ^f1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Bravo ^a1\n\n  @ 2026-12-11T10:00/PT1H Delta #x ^e1\n\n- [ ] Echo ^b1\n@ 2026-12-11T10:00/PT1H Echo\n- [x] Café ^f1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n@ 2026-12-10T10:00/PT1H Café ^e1\n2. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n@ 2026-12-10T10:00/PT1H Café ^e1\n1. Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- [ ] Bravo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n- [ ] Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ## Café\n@ 2026-12-12T10:00/PT1H Charlie\n  Alpha\n    1. Delta #x\n    - [x] Alpha ^f1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n  ## Café\n  Alpha\n    1. Delta #x\n    - [x] Alpha ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  ## Café\n    - [x] Alpha ^f1\n@ 2026-12-12T10:00/PT1H Charlie\n  Alpha\n    1. Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  ## Café\n\n    - [x] Alpha ^f1\n\n  Alpha\n\n    1. Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Alpha ^c1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Alpha ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-10T10:00/PT1H Charlie ^a1\n![[image:p2]]\n    - [x] Charlie ^a1\n  Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n![[image:p2]]\n  @ 2026-12-10T10:00/PT1H Charlie ^a1\n1. Echo\n    - [x] Charlie ^a1\n  Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-10T10:00/PT1H Charlie ^a1\n  Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-10T10:00/PT1H Charlie ^a1\n\n  Café\n\n1. Echo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Bravo\n  ![[ink:k2]]\n  - [~] Echo ^g1\n    - [ ] Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    - [~] Delta #x ^d1\n  - [~] Echo ^g1\n    - [ ] Bravo\n    - [x] Alpha now\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n    - [ ] Bravo\n  ![[ink:k2]]\n    - [ ] Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    - [~] Delta #x ^d1\n\n  - [~] Echo ^g1\n\n    - [ ] Bravo\n\n    - [x] Alpha now\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Charlie\n  - Echo\n  - [~] Café ^b1\n- Alpha\n  - [~] Alpha ^c1\n  - [ ] Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  - Echo\n    @ 2026-12-12T10:00/PT1H Charlie\n  - [~] Café ^b1\n- Alpha\n  - [~] Alpha ^c1\n  - [ ] Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Charlie\n  - Echo\n  - [~] Café ^b1\n- Alpha\n  - [~] Alpha ^c1\n  - [ ] Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  - Echo\n\n    @ 2026-12-12T10:00/PT1H Charlie\n\n  - [~] Café ^b1\n\n- Alpha\n\n  - [~] Alpha ^c1\n\n  - [ ] Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Café ^d1\n    Echo\n    - [ ] Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    Echo\n    - [ ] Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- [ ] Café ^d1\n    - [~] Echo ^g1\n    - [ ] Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    - [~] Echo ^g1\n\n    - [ ] Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Café\n  @ 2026-12-11T10:00/PT1H Delta #x ^e1\nBravo\n    1. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\nBravo\n  2. Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\nBravo\n  @ 2026-12-11T10:00/PT1H Delta #x ^e1\n1. Delta #x\n    1. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\nBravo\n\n  2. Alpha\n\n1. Delta #x\n\n    1. Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Charlie ^b1\n    - [ ] Café ^g1\n    - [x] Charlie ^b1\nEcho\n- [x] Charlie ^e1\n- Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Charlie ^b1\n1. Delta #x\n    - [ ] Café ^g1\n    - [x] Charlie ^b1\nEcho\n- [x] Charlie ^e1\n- Delta #x\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[image:p2]]\n    - [ ] Café ^g1\n    - [x] Charlie ^b1\nEcho\n- [x] Charlie ^e1\n- Delta #x\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  ![[image:p2]]\n\n    - [ ] Café ^g1\n\n    - [x] Charlie ^b1\n\nEcho\n\n- [x] Charlie ^e1\n- Delta #x\n1. Delta #x\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  - [x] Charlie ^c1\n    @ 2026-12-10T10:00/PT1H Café ^g1\n  @ 2026-12-10T10:00/PT1H Delta #x\n    ## Alpha\n    - [~] Bravo ^b1\n    - [~] Alpha ^d1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [x] Charlie ^c1\n    @ 2026-12-10T10:00/PT1H Café ^g1\n    - [~] Echo ^a1\n  @ 2026-12-10T10:00/PT1H Delta #x\n  - [ ] Alpha ^c1\n    - [~] Bravo ^b1\n    - [~] Alpha ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  - [x] Charlie ^c1\n    @ 2026-12-10T10:00/PT1H Café ^g1\n  @ 2026-12-10T10:00/PT1H Delta #x\n    ## Charlie\n    ## Alpha\n    - [~] Bravo ^b1\n    - [~] Alpha ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n  - [x] Charlie ^c1\n\n    @ 2026-12-10T10:00/PT1H Café ^g1\n\n    - [~] Echo ^a1\n\n  @ 2026-12-10T10:00/PT1H Delta #x\n\n  - [ ] Alpha ^c1\n\n    - [~] Bravo ^b1\n\n    - [~] Alpha ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    - Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    - Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Café ^a1\n    - [ ] Delta #x\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  - [~] Echo ^c1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n- [x] Café ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  - [~] Echo ^c1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n## Alpha\n  - Delta #x\n  ![[image:p2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n  - [~] Café ^g1\n  - Delta #x\n  2. Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  ![[ink:k1]]\n  - Delta #x\n  ![[image:p2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  ![[ink:k1]]\n\n  - Delta #x\n\n  ![[image:p2]]\n\n  2. Bravo\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Charlie\n- Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n@ 2026-12-12T10:00/PT1H Charlie\n- Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n@ 2026-12-12T10:00/PT1H Charlie\n- Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n@ 2026-12-12T10:00/PT1H Charlie\n- Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Delta #x\n  - [x] Echo ^d1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n- [ ] Café\n  - [x] Echo ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  1. Café\n- [x] Delta #x\n  - [x] Echo ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n  1. Café\n\n- [x] Delta #x\n\n  - [x] Echo ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Delta #x\n  - [~] Café ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Bravo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Echo ^e1\n3. Echo\n    ## Bravo\n  - [~] Café ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Echo ^e1\n\n1. Echo\n\n    ## Bravo\n\n  - [~] Café ^a1\n\n- [ ] Bravo ^b1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ![[ink:k2]]\n  Café\n    Alpha\n  - [x] Bravo ^f1\n    ## Café\n    - Echo\n  2. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n  Café\n    Alpha\n  - [x] Bravo ^f1\n    ## Café\n    - Echo\n  2. Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    ![[ink:k2]]\n  Café\n  - [x] Bravo ^f1\n    ## Café\n    - Echo\n    Alpha\n  2. Charlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  Café\n\n    Alpha\n\n  - [x] Bravo ^f1\n\n    ## Café\n\n    - Echo\n\n    Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n@ 2026-12-10T10:00/PT1H Delta #x\n## Bravo\n    1. Delta #x\n  - [ ] Café\n    Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n@ 2026-12-10T10:00/PT1H Delta #x\n## Bravo\n    1. Delta #x\n  - [ ] Café\n    Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n@ 2026-12-10T10:00/PT1H Delta #x\n## Bravo\n    Café\n    1. Delta #x\n    - Café\n  - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n@ 2026-12-10T10:00/PT1H Delta #x\n\n## Bravo\n\n    Café\n\n    1. Delta #x\n\n    - Café\n\n  - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ## Café\n    ![[ink:k1]]\n    Charlie\n![[ink:k2]]\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    ## Café\n    ![[ink:k1]]\n    Charlie\n![[ink:k2]]\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    ## Café\n    ![[ink:k1]]\n    Charlie\n![[ink:k2]]\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    ## Café\n\n    ![[ink:k1]]\n\n    Charlie\n\n![[ink:k2]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Delta #x ^e1\nCafé\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n    - [ ] Delta #x ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    - [ ] Delta #x ^e1\nCafé\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: sm-s921b\n---\n    - [ ] Delta #x ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^a1\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n  - [ ] Café ^g1\n  ![[ink:k2]]\n  ![[image:p2]]\n    - [x] Café ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^a1\n  Delta #x\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n- [ ] Bravo\n  - [ ] Café ^g1\n  ![[ink:k2]]\n  - [ ] Café ^g1\n  ![[image:p2]]\n    - [x] Café ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^a1\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n  - [ ] Café ^g1\n  ![[ink:k2]]\n  ![[image:p2]]\n    - [x] Café ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^a1\n\n@ 2026-12-12T10:00/PT1H Bravo ^e1\n\n  Delta #x\n\n  - [ ] Café ^g1\n\n  ![[ink:k2]]\n\n  - [ ] Café ^g1\n\n- [ ] Bravo\n\n  ![[image:p2]]\n\n    - [x] Café ^e1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Echo ^b1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [x] Echo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Alpha\n    @ 2026-12-12T10:00/PT1H Alpha\n- [ ] Alpha\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    ![[image:p2]]\n    - Café\n- [ ] Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n  Alpha\n    - [x] Delta #x ^b1\n- [ ] Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n    ![[image:p2]]\n\n    - Café\n\n- [ ] Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^f1\n  Alpha\n  - [ ] Alpha\n  Echo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^f1\n  Alpha\n  - [ ] Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^f1\n  - [ ] Alpha\n  Alpha\n  Echo\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    @ 2026-12-12T10:00/PT1H Charlie ^f1\n\n  - [ ] Alpha\n\n  Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Charlie\n- [x] Café ^f1\n2. Café\n  Echo\n  Café\n    2. Charlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Charlie\n- [x] Café ^f1\n  Bravo\n  Echo\n    2. Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [ ] Charlie\n- [x] Café ^f1\n2. Café\n  Echo\n  Café\n    2. Charlie\n  - [ ] Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n- [ ] Charlie\n- [x] Café ^f1\n\n  Bravo\n\n  Echo\n\n    2. Charlie\n\n  - [ ] Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n- Alpha\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n- Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [ ] Bravo ^b1\n    - Echo\n    @ 2026-12-10T10:00/PT1H Delta #x\n- [ ] Delta #x\n  ![[image:p1]]\n    - [~] Bravo ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Bravo ^b1\n    - Echo\n    @ 2026-12-10T10:00/PT1H Delta #x\n- [ ] Delta #x\n    - [~] Bravo ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [ ] Bravo ^b1\n    - Echo\n    @ 2026-12-10T10:00/PT1H Delta #x\n- [ ] Delta #x\n  ![[image:p1]]\n    - [~] Bravo ^g1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-b\n---\n    - [ ] Bravo ^b1\n\n    - Echo\n\n    @ 2026-12-10T10:00/PT1H Delta #x\n\n- [ ] Delta #x\n\n    - [~] Bravo ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n2. Alpha\n    ![[image:p1]]\n    1. Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n2. Alpha\n    ![[image:p1]]\n    1. Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    Delta #x\n    ![[image:p1]]\n    1. Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    Delta #x\n\n    ![[image:p1]]\n\n    1. Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [~] Echo ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n    - [~] Echo ^d1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  ![[ink:k1]]\n    ## Alpha\n    - [x] Delta #x ^a1\n2. Charlie\n    - [~] Delta #x ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [x] Delta #x ^a1\n2. Charlie\n    - [~] Delta #x ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n![[ink:k1]]\n  ![[ink:k1]]\n    ## Alpha\n    - [x] Delta #x ^a1\n2. Charlie\n    - [~] Delta #x ^e1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - [x] Delta #x ^a1\n\n1. Charlie\n\n    - [~] Delta #x ^e1\n\n![[ink:k1]]\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-11T10:00/PT1H Bravo ^a1\n  ## Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Charlie ^b1\n  ## Café\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-11T10:00/PT1H Bravo ^a1\n    ## Café\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n    - [ ] Charlie ^b1\n\n    ## Café\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    ## Charlie\n    ![[image:p1]]\n    @ 2026-12-10T10:00/PT1H Café ^d1\n  - [x] Alpha ^f1\n    - [~] Alpha ^g1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: iphone16,2\n---\n    ## Charlie\n    ![[image:p1]]\n    @ 2026-12-10T10:00/PT1H Café ^d1\n  - [x] Alpha ^f1\n    - [~] Alpha ^g1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n    ## Charlie\n    ![[image:p1]]\n    ![[image:p1]]\n    @ 2026-12-10T10:00/PT1H Café ^d1\n  - [x] Alpha ^f1\n    - [~] Alpha ^g1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n    ## Charlie\n\n    ![[image:p1]]\n\n    ![[image:p1]]\n\n    @ 2026-12-10T10:00/PT1H Café ^d1\n\n  - [x] Alpha ^f1\n\n    - [~] Alpha ^g1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    - [x] Charlie ^b1\n- [ ] Café\n    @ 2026-12-10T10:00/PT1H Charlie\n  ## Charlie\n  @ 2026-12-10T10:00/PT1H Delta #x ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  2. Café\n    ## Bravo\n  ## Charlie\n  @ 2026-12-10T10:00/PT1H Delta #x ^a1\n    @ 2026-12-10T10:00/PT1H Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n    - Café\n    @ 2026-12-10T10:00/PT1H Charlie\n- [ ] Café\n  ## Charlie\n  @ 2026-12-10T10:00/PT1H Delta #x ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: iphone16,2\n---\n  2. Café\n\n    ## Bravo\n\n  ## Charlie\n\n  @ 2026-12-10T10:00/PT1H Delta #x ^a1\n\n    @ 2026-12-10T10:00/PT1H Charlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  @ 2026-12-12T10:00/PT1H Bravo ^a1\n  - [ ] Bravo\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  @ 2026-12-12T10:00/PT1H Bravo ^a1\n  - [ ] Bravo\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: sm-s921b\n---\n  @ 2026-12-12T10:00/PT1H Bravo ^a1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n  @ 2026-12-12T10:00/PT1H Bravo ^a1\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n    3. Bravo\n- [~] Café ^b1\n    Alpha\n- Café\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [x] Café ^b1\n- [~] Café ^b1\n    Alpha\n    Charlie\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n    3. Bravo\n  - Café\n    - [ ] Alpha\n- [~] Café ^b1\n    Alpha\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [~] Café ^b1\n\n    Alpha\n\n    Charlie\n\n    - [ ] Alpha\n\n    Alpha\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n  Café\n    Echo\n@ 2026-12-11T10:00/PT1H Alpha ^f1\n  @ 2026-12-11T10:00/PT1H Delta #x ^f1\nCharlie\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  Café\n    Echo\n  @ 2026-12-11T10:00/PT1H Delta #x ^f1\nCharlie\n@ 2026-12-11T10:00/PT1H Alpha ^f1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: sm-s921b\n---\n  Café\n    Echo\n@ 2026-12-11T10:00/PT1H Alpha ^f1\n    ![[ink:k2]]\n  @ 2026-12-11T10:00/PT1H Delta #x ^f1\nCharlie\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:32:00Z\ndevice: phone-a\n---\n  Café\n\n    Echo\n\n    ![[ink:k2]]\n\n  @ 2026-12-11T10:00/PT1H Delta #x ^f1\n\n@ 2026-12-11T10:00/PT1H Alpha ^f1\n\nCharlie\n"
+    },
+    {
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [x] Charlie ^d1\n  @ 2026-12-10T10:00/PT1H Café ^c1\n@ 2026-12-10T10:00/PT1H Delta #x ^a1\n## Café\n- [ ] Charlie ^d1\n  Charlie\n  @ 2026-12-11T10:00/PT1H Charlie ^d1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: iphone16,2\n---\n- [x] Charlie ^d1\n  @ 2026-12-10T10:00/PT1H Café ^c1\n@ 2026-12-10T10:00/PT1H Delta #x ^a1\n- [ ] Charlie ^d1\n  Charlie\n  @ 2026-12-11T10:00/PT1H Charlie ^d1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [x] Charlie ^d1\n  @ 2026-12-10T10:00/PT1H Café ^c1\n@ 2026-12-10T10:00/PT1H Delta #x ^a1\n## Café\n- [ ] Charlie ^d1\n  Charlie\n  @ 2026-12-11T10:00/PT1H Charlie ^d1\n",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Charlie ^d1\n\n  @ 2026-12-10T10:00/PT1H Café ^c1\n\n@ 2026-12-10T10:00/PT1H Delta #x ^a1\n\n  Charlie\n\n  @ 2026-12-11T10:00/PT1H Charlie ^d1\n"
+    }
+]

@@ -70,6 +70,16 @@
         "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n\nChased it\n\nAsked legal\n"
     },
     {
+        "name": "a composed and a decomposed letter are two edits",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\nCafe\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\nCafé\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\nCafé\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\nCafé\n"
+    },
+    {
         "name": "the earliest end of a session wins",
         "path": "focus/2026-12.log",
         "base": "s1\tt1\t1000\t\t0\t\t0\t\n",

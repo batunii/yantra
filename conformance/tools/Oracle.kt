@@ -153,6 +153,7 @@ fun mergeCases(): List<MergeCase> {
         m("an event moved past a task leads", listOf(a, x), listOf(x, a), listOf("- [x] Alpha ^a1", x)),
         m("two events added at once are both kept", listOf(a), listOf(a, x), listOf(a, y)),
         m("two notes added at once are both kept", listOf(a), listOf(a, "Asked legal"), listOf(a, "Chased it")),
+        m("a composed and a decomposed letter are two edits", listOf("Cafe"), listOf("Caf\u00e9"), listOf("Cafe\u0301")),
         merge("the earliest end of a session wins", log, "s1\tt1\t1000\t\t0\t\t0\t\n",
             "s1\tt1\t1000\t\t0\t\t0\t\ns1\tt1\t1000\t61000\t0\t60\t0\tstopped\tsai\n",
             "s1\tt1\t1000\t\t0\t\t0\t\ns1\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\tpixel\n"),
@@ -242,6 +243,51 @@ fun logCases(count: Int): List<LogCase> {
         val lines = listOf(local, remote).flatMap { text -> text.reader().readLines().filter { it.isNotBlank() } }
         val read = oracle.cut.readSessions(oracle.cut.LogFiles(lines), setOf("t1", "t2"), "w", mutableListOf())
         LogCase(local, remote, merged, read.map { oracle.cut.sessionLine(it) })
+    }
+}
+
+@Serializable data class PageCase(val base: String, val local: String, val remote: String, val merged: String)
+
+/** Random three-way page merges: both sides move, edit, drop and add lines of one base. */
+fun pageCases(count: Int): List<PageCase> {
+    val random = java.util.Random(20261225)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    fun id() = pick("a1", "b1", "c1", "d1", "e1", "f1", "g1")
+    fun words() = pick("Alpha", "Bravo", "Charlie", "Caf\u00e9", "Cafe\u0301", "Delta #x", "Echo")
+    fun line(): String = pick("", "  ", "    ") + when (random.nextInt(12)) {
+        0, 1, 2 -> "- [${pick(" ", "x", "~")}] ${words()} ^${id()}"
+        3 -> "- [ ] ${words()}"
+        4, 5 -> "@ 2026-12-1${random.nextInt(3)}T10:00/PT1H ${words()}" + pick(" ^" + id(), " ^" + id(), "")
+        6 -> "![[ink:${pick("k1", "k2")}]]"
+        7 -> "![[image:${pick("p1", "p2")}]]"
+        8 -> "## ${words()}"
+        9 -> "- ${words()}"
+        10 -> "${1 + random.nextInt(3)}. ${words()}"
+        else -> words()
+    }
+    fun change(of: List<String>): List<String> {
+        val out = of.toMutableList()
+        repeat(random.nextInt(4)) {
+            val at = if (out.isEmpty()) 0 else random.nextInt(out.size)
+            when (if (out.isEmpty()) 3 else random.nextInt(5)) {
+                0 -> out.add(random.nextInt(out.size), out.removeAt(at))
+                1 -> out.removeAt(at)
+                2 -> out[at] = out[at].replace("[ ]", "[x]").replace("Alpha", "Alpha now").replace("Caf\u00e9", "Cafe\u0301")
+                3 -> out.add(at, line())
+                else -> out[at] = line()
+            }
+        }
+        return out
+    }
+    fun stamp() = "2026-12-01T09:3${random.nextInt(3)}:00Z"
+    return (0 until count).map {
+        val base = (0 until random.nextInt(8)).map { line() }
+        val local = page(stamp(), pick("phone-a", "phone-b", "iphone16,2"), *change(base).toTypedArray())
+        val remote = page(stamp(), pick("phone-a", "phone-b", "sm-s921b"), *change(base).toTypedArray())
+        val old = page("2026-12-01T09:00:00Z", "phone-a", *base.toTypedArray())
+        val merged = ConflictResolver.resolve("pages/p1.md", local = local.toByteArray(), remote = remote.toByteArray(),
+            device = "phone-a", otherDevice = "phone-b", base = old.toByteArray()).bytes!!.decodeToString()
+        PageCase(old, local, remote, merged)
     }
 }
 
@@ -342,6 +388,8 @@ fun main(args: Array<String>) {
         "log" -> write(args[1], SessionCase.serializer(), sessionCases())
         // logmerge <out.json> [cases]
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
+        // pagemerge <out.json> [cases]
+        "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))
         "words" -> write(args[1], WordCase.serializer(), wordCases())
         // ranks <out.json> [random pairs]
         "ranks" -> File(args[1]).writeText(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(

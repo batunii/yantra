@@ -118,6 +118,7 @@ case "${1:-fixtures}" in
     run filterfile "$HERE/filter-sources.json" "$F/meta/filters-random.json"
     run log "$F/focus/log.json"
     run logmerge "$F/focus/merge-random.json" 200
+    run pagemerge "$F/pages/merge-random.json" 200
     run words "$F/labels/words.json"
     run ranks "$F/rank/positions.json"
     ;;
