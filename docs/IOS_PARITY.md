@@ -3,7 +3,8 @@
 **Updated 2026-12-24**, branch `ios/parity-2026-12`. Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
 was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
 touching `app/`; some are dated late September and merged in December) and re-checks the September list.
-Written by reading code on Linux: **nothing was built or run.**
+The list was written by reading code; batch 1 has since been built and tested on Linux (`ios/YantraCore`
+only: **the app has not been built**). What to run first on a Mac: `docs/MAC_FIRST_HOUR.md`.
 
 Android is the specification. Parity means the same wording, metrics, ordering rules and odd-case
 behaviour. `CLAUDE.md` still says Android is frozen at `17d0beb`; it is not.
@@ -27,13 +28,14 @@ meeting headers, row salience, calendar paging and tap-to-place.
 ## Format and conformance: must be done first
 
 Until these are in, using both apps on one repository can lose or change data. All are `core` unless marked.
+**Done** rows are ticked with their commit; their columns still describe how things were before.
 
 | # | What Android does now | Android | What iOS does | iOS files | Size | Verify |
 |---|---|---|---|---|---|---|
-| F1 | The fixtures have not followed: only `focus/lock.json` and `pair/vector.json` are new. Regenerate `pages/` and `meta/json.json` from current Kotlin, with cases for F2-F9 and F12. `oracle.sh` compiles four files; `Filter.kt` now imports `data.time` and uses `db.NodeType`, so by reading it no longer compiles as listed | `conformance/tools/oracle.sh`, `Oracle.kt` | Tests pass against stale fixtures; nothing reads `focus/lock.json` | `conformance/**`, `ConformanceTests.swift` | M | core |
-| F2 | **`^id` ends the token scan** on task and event lines, so `test #hi ^id` keeps `#hi` in the title | `a:data/format/PageCodec.kt:240,338` | Scans on past the id: a title ending `#x`, `!x`, `@x` becomes metadata | `C/PageCodec.swift` `parseTask`, `parseEvent` (keep the unknown-token leniency after the id) | S | core |
-| F3 | `by:` and `on:` are fields, written **after** all other tokens; `on:` only while in progress. Ones stranded before `^id` are recovered | `PageCodec.kt:264,671-673` | Keeps them verbatim in `extras` and writes them **before** `^id`; a done line keeps `on:` | `C/PageCodec.swift`, `C/Workspace.swift` | M | core |
-| F4 | Starting adds your `on:`; stopping removes only yours and the task stays `[~]` while others are on it; Done clears all. Not in Personal | `a:data/repo/Repos.kt:621,636`; `WorkspaceWriter.kt:622` | Flips the box only; never writes `on:` | `C/WorkspaceWriter.swift` `setInProgress`, `setDone` | S | core |
+| F1 done `9412195` | The fixtures have not followed: only `focus/lock.json` and `pair/vector.json` are new. Regenerate `pages/` and `meta/json.json` from current Kotlin, with cases for F2-F9 and F12. `oracle.sh` compiles four files; `Filter.kt` now imports `data.time` and uses `db.NodeType`, so by reading it no longer compiles as listed | `conformance/tools/oracle.sh`, `Oracle.kt` | Tests pass against stale fixtures; nothing reads `focus/lock.json` | `conformance/**`, `ConformanceTests.swift` | M | core |
+| F2 done `ac82b54` | **`^id` ends the token scan** on task and event lines, so `test #hi ^id` keeps `#hi` in the title | `a:data/format/PageCodec.kt:240,338` | Scans on past the id: a title ending `#x`, `!x`, `@x` becomes metadata | `C/PageCodec.swift` `parseTask`, `parseEvent` (keep the unknown-token leniency after the id) | S | core |
+| F3 done `e24738d` | `by:` and `on:` are fields, written **after** all other tokens; `on:` only while in progress. Ones stranded before `^id` are recovered | `PageCodec.kt:264,671-673` | Keeps them verbatim in `extras` and writes them **before** `^id`; a done line keeps `on:` | `C/PageCodec.swift`, `C/Workspace.swift` | M | core |
+| F4 done `2b697ba` | Starting adds your `on:`; stopping removes only yours and the task stays `[~]` while others are on it; Done clears all. Not in Personal | `a:data/repo/Repos.kt:621,636`; `WorkspaceWriter.kt:622` | Flips the box only; never writes `on:` | `C/WorkspaceWriter.swift` `setInProgress`, `setDone` | S | core |
 | F5 | **Smart-list rule JSON** has new kinds (`in_list`, `title`, `has_subtasks`, `is_subtask`, `time_spent`), new fields (`prop.day`, `prop.me`, `in_workspace.slug`), a `newer` wrapper, and keeps what it cannot read | `a:data/filter/Filter.kt:93,171,342-441` | An unknown kind makes the view empty, and **saving it in the builder overwrites the rule** with defaults. Wrapped kinds match everything; new fields are dropped on save | `C/Filter.swift`, `C/SmartListRule.swift`, `S/SmartListBuilder.swift` `load` | M | core |
 | F6 | A rule with a label stores `applyOnCreate` `defId:"label"`, derived from the rule at add time | `Filter.kt:638-673` | Never writes it, ignores it on capture | `C/Filter.swift`, `S/AppModel.swift` `capture` | S | core |
 | F7 | Focus log gains field 9 `by` and field 10 device; trailing tabs trimmed. **The earliest end per id wins**, in reads and merges | `a:data/workspace/WorkspaceReconciler.kt:291-316`, `FocusLog.kt`; `ConflictResolver.kt:265` | Writes 8 fields, so on a shared list its sessions count as everyone's; **last** line wins | `C/Focus.swift`, `C/ConflictResolver.swift` `mergeLog`, `Shared/AppGroup.swift` | M | core |
@@ -46,7 +48,36 @@ Until these are in, using both apps on one repository can lose or change data. A
 | F14 | Ranks are positional (`Rank.at`), and `between` has no 128-character limit | `a:data/rank/Rank.kt:33,83` | **Likely crash:** `WorkspaceIndex.read` chains `Rank.after`; around 700 blocks on one page hits `preconditionFailure` | `C/Rank.swift`, `C/Workspace.swift` | S | core |
 
 Also seen, not from these commits: `TaskPageView.convert` mints a new id even when the line is already a task,
-which orphans its page (S, `core` once moved into the writer). Fix with F4.
+which orphans its page (S, `core` once moved into the writer). Core done `5aeaa3d`; **the app still has the
+bug** until the change under "Waiting for a Mac".
+
+Fixtures already written by Kotlin for later rows, and read by no Swift test yet: `meta/filters.json` (F5, F6,
+S1), `focus/log.json` and the log cases in `pages/merge.json` (F7), the page cases in `pages/merge.json` (F8),
+`pages/embeds.json` (F11), `labels/words.json` (F12). F9, F10, F13 and F14 have none.
+
+## Waiting for a Mac
+
+- **The `convert` bug** — `ios/Yantra/Sources/TaskPageView.swift`, `convert(_:to:)`: replace the body with
+
+  ```swift
+  let text = draft
+  model.write { try model.writerFor(nodeId).convertBlock(pageId: nodeId, index: i, to: type, text: text) }
+  ```
+
+  Then by hand: on a task with notes under it, tap Task (the notes must still open) and tap Bullet (it stays
+  a task, as on Android; nothing says why on either app).
+- **Linux build support**, `1ee54ce`: check on a Mac before it is kept.
+- F2, F3 and F4 need no app change. That is from reading `ios/Yantra/Sources` and `ios/Shared`, not from a build.
+
+## Found while doing batch 1
+
+- Two tests in `ios/YantraCore/Tests/YantraCoreTests/CalendarTests.swift`
+  (`testAllDayTaskSortsAfterEverythingTimed`, `testFinishedTasksSortLastRatherThanVanish`) fail on a machine
+  whose zone is ahead of Dublin (seen: Paris, Kolkata), and the second crashes the rest of the run. An
+  all-day task is turned into an instant in the machine's zone (`Workspace.swift` `Node.dueDate`) and bucketed
+  in the zone the test passes. The app passes the machine's own, and Kotlin is built the same way
+  (`data/time/Days.kt`, `ui/calendar/CalendarModel.kt`), so this is the tests, not the behaviour. Not fixed.
+- `conformance/tools/oracle.sh` ignored a failed Kotlin compile and reused its output folder (fixed, `9412195`).
 
 ## Missing, by area
 
@@ -151,7 +182,7 @@ Ordered by what it costs a person using both apps side by side.
 
 About a day each, core first. Each batch ends with `swift test` green in CI.
 
-1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug.
+1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug. *Done on Linux, not yet through CI or a Mac.*
 2. **Data loss and crash:** F5, F6, F10, F14.
 3. **Sync and log:** F7, F8, F9, F11, F12, F13.
 4. **Focus and player:** R1, R2, R3, S3.
@@ -163,9 +194,8 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 
 ## Could not be determined by reading
 
-- Whether anything here compiles or passes; whether F14 crashes at the stated size (inferred from the code and
+- Whether the app compiles; whether anything here passes on Apple's Foundation; whether F14 crashes at the stated size (inferred from the code and
   Android's account of the same limit). F10 is read from both sides but not reproduced with a real repository.
-- Whether the fixtures can be regenerated: this machine has Java but no Kotlin jars in the Gradle cache.
 - Not read in detail, so their rows rest on commit messages, signatures and greps: `WeekHome.kt`,
   `SearchEngine.kt`, `RuleForm.kt`, `FilterCompiler.kt`, `NotificationPlanner.kt`, `StatsScreen.kt`, the new
   widgets, DueSheet, InkScreen/PenKit, SettingsScreen, SignInScreen, the splash, page transitions and motion.
