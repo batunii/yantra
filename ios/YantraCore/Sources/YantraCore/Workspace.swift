@@ -633,6 +633,13 @@ public struct WorkspaceIndex: Sendable {
     public var labelRows: [String: String] = [:]
     public var properties: [PropertyDef] = []
     public var problems: [String] = []
+    /// Seconds given to each task: its sessions that count (`time_spent`).
+    public var spentSecs: [String: Int64] = [:]
+    /// The workspaces read, each with its `owner/name` where it has one: how a rule that names a
+    /// workspace by another device's id still finds it.
+    public var places: [Place] = []
+    /// Who "assigned to me" means here.
+    public var viewer = Viewer()
 
     public static func blockId(pageId: String, index: Int) -> String { "\(pageId)~\(index)" }
 
@@ -640,7 +647,9 @@ public struct WorkspaceIndex: Sendable {
         var ix = WorkspaceIndex()
         let ws = store.id
         let pages = store.readPages()
-        let stamp = store.readManifest()?.createdAt ?? 0
+        // `created_at` in the index is the modified time of the page the row was read from: nothing
+        // records when a line was written (`PageMapper.toRows`).
+        func millis(_ p: PageDoc) -> Int64 { p.modifiedInstant.epochSecond * 1000 + Int64(p.modifiedInstant.nano / 1_000_000) }
         var lineNodes: [String: Node] = [:]     // nodes produced by lines, by id
         var pageDocs: [String: PageDoc] = [:]
         for p in pages { pageDocs[p.id] = p }
@@ -649,9 +658,9 @@ public struct WorkspaceIndex: Sendable {
             for (i, b) in p.blocks.enumerated() {
                 let rank = Rank.at(i)
                 var n = Node(id: "", workspaceId: ws, parentId: p.id, type: b.nodeType, title: b.text, rank: rank, done: false, inProgress: false,
-                             indent: b.indent, systemKey: nil, createdAt: stamp, due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
+                             indent: b.indent, systemKey: nil, createdAt: millis(p), due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
                              doneAt: nil, homePageId: p.id, lineIndex: i, payload: nil)
-                n.updatedAt = Int64(p.modifiedAt.timeIntervalSince1970 * 1000)
+                n.updatedAt = millis(p)
                 switch b {
                 case let .task(t):
                     n.id = t.id.isEmpty ? blockId(pageId: p.id, index: i) : t.id
@@ -677,13 +686,14 @@ public struct WorkspaceIndex: Sendable {
         for p in pages {
             if p.parent == nil {
                 ix.nodes[p.id] = Node(id: p.id, workspaceId: ws, parentId: nil, type: p.type, title: p.title, rank: Rank.first, done: false, inProgress: false,
-                                      indent: 0, systemKey: p.systemKey, createdAt: stamp, due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
+                                      indent: 0, systemKey: p.systemKey, createdAt: millis(p), due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
                                       doneAt: nil, homePageId: nil, lineIndex: nil, payload: nil,
                                       icon: p.icon, color: p.color)
                 ix.nodes[p.id]?.pinned = p.pinned ?? (p.type == NodeType.smartList)
             } else if let line = lineNodes[p.id] {
                 // The page file supplies identity and body; the parent's line supplies title, status, indent, rank.
                 var n = line; n.systemKey = p.systemKey
+                n.createdAt = millis(p)
                 n.pinned = p.pinned ?? false
                 // A grouped list's look is on its own page too, as `PageMapper` reads it.
                 n.icon = p.icon ?? n.icon; n.color = p.color ?? n.color
@@ -691,7 +701,7 @@ public struct WorkspaceIndex: Sendable {
             } else {
                 ix.problems.append("page \(p.id) has a parent but no line names it")
                 ix.nodes[p.id] = Node(id: p.id, workspaceId: ws, parentId: p.parent, type: p.type, title: p.title, rank: Rank.first, done: false, inProgress: false,
-                                      indent: 0, systemKey: p.systemKey, createdAt: stamp, due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
+                                      indent: 0, systemKey: p.systemKey, createdAt: millis(p), due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
                                       doneAt: nil, homePageId: nil, lineIndex: nil, payload: nil)
             }
         }
@@ -699,13 +709,10 @@ public struct WorkspaceIndex: Sendable {
         for def in store.readSmartLists() { ix.smartLists[def.nodeId] = def }
         let registry = store.readLabels()
         ix.labels = LabelRegistry.merged(workspaceId: ws, registry) ?? registry
-        // The registry's spelling first, then a line's (`WorkspaceReconciler.resolveLabels`).
+        // The registry's spelling first, then a task line's (`WorkspaceReconciler.resolveLabels`).
         let tagged = pages.flatMap { $0.blocks }.compactMap { block -> [String]? in
-            switch block {
-            case let .task(t): return t.labels
-            case let .event(e): return e.labels
-            default: return nil
-            }
+            if case let .task(t) = block { return t.labels }
+            return nil
         }.joined()
         for name in ix.labels.map(\.name) + tagged {
             let key = LabelCanon.key(name)
@@ -713,6 +720,15 @@ public struct WorkspaceIndex: Sendable {
             if !key.isEmpty, ix.labelRows[id] == nil { ix.labelRows[id] = name }
         }
         ix.properties = store.readProperties()
+        // `WorkspaceReconciler.readSessions`: a session naming a task that is not here is left out,
+        // and one line per session counts.
+        let known = store.readFocusLines().compactMap(FocusSession.parse).filter { ix.nodes[$0.nodeId] != nil }
+        for s in FocusLog.collapse(known, id: \.id, endedAt: \.endedAt) where s.counts {
+            ix.spentSecs[s.nodeId, default: 0] += Int64(s.actualSecs ?? 0)
+        }
+        // Linked workspaces sit beside the registry that names their repositories.
+        let linked = WorkspaceRegistry(root: store.root.deletingLastPathComponent())
+        ix.places = [Place(id: ws, slug: ws.isEmpty ? nil : linked.entry(ws)?.slug)]
         return ix
     }
 
@@ -729,106 +745,4 @@ public struct WorkspaceIndex: Sendable {
     }
     public func hasOpenChildren(_ id: String) -> Bool { children(of: id).contains { $0.type == NodeType.task && !$0.done } }
     public func openChildCount(_ id: String) -> Int { children(of: id).filter { $0.type == NodeType.task && !$0.done }.count }
-}
-
-// MARK: - evaluating a smart list over the index
-
-/// The read side of a smart list, over the in-memory index. Semantically what `FilterCompiler`'s
-/// SQL asks; the SQL port comes with the SQLite index.
-public enum SmartListQuery {
-    public static func run(_ def: SmartListDef, in ix: WorkspaceIndex, now: Date = Date()) -> [Node] {
-        guard let f = def.filter else { return [] }
-        let todayStart = LocalDate.today().startOfDay()
-        let todayEnd = LocalDate.today().adding(days: 1).startOfDay().addingTimeInterval(-0.001)
-        var pool = Array(ix.nodes.values)
-        if let scope = def.scopeRootId { pool = pool.filter { ix.ancestors(of: $0.id).contains { $0.id == scope } } }
-        var out = pool.filter { matches(f, $0, ix, todayStart: todayStart, todayEnd: todayEnd) }
-        let specs = def.sort
-        out.sort { a, b in
-            // Started tasks first, always.
-            if a.inProgress != b.inProgress { return a.inProgress }
-            for s in specs {
-                switch s.by {
-                case .propDate:
-                    let da = s.defId == BuiltIns.deadline ? a.deadline?.startOfDay() : a.dueDate
-                    let db = s.defId == BuiltIns.deadline ? b.deadline?.startOfDay() : b.dueDate
-                    if da == db { continue }
-                    guard let x = da else { return !s.nullsLast }
-                    guard let y = db else { return s.nullsLast }
-                    return s.desc ? x > y : x < y
-                case .title:
-                    let x = (a.title ?? "").lowercased(), y = (b.title ?? "").lowercased()
-                    if x == y { continue }
-                    return s.desc ? x > y : x < y
-                case .created:
-                    if a.createdAt == b.createdAt { continue }
-                    return s.desc ? a.createdAt > b.createdAt : a.createdAt < b.createdAt
-                case .propText:
-                    let x = a.priority ?? "", y = b.priority ?? ""
-                    if x == y { continue }
-                    return s.desc ? x > y : x < y
-                case .propNumber: continue
-                }
-            }
-            if specs.isEmpty, a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
-            return a.rank < b.rank
-        }
-        return out
-    }
-
-    static func matches(_ f: Filter, _ n: Node, _ ix: WorkspaceIndex, todayStart: Date, todayEnd: Date) -> Bool {
-        switch f {
-        case let .all(fs): return fs.allSatisfy { matches($0, n, ix, todayStart: todayStart, todayEnd: todayEnd) }
-        case let .anyOf(fs): return fs.isEmpty || fs.contains { matches($0, n, ix, todayStart: todayStart, todayEnd: todayEnd) }
-        // A clause not asked yet is "no condition" either way round: turned over by `not` it would
-        // hide every task, and a view missing tasks looks complete.
-        case let .not(x): return notAskedYet(x) || !matches(x, n, ix, todayStart: todayStart, todayEnd: todayEnd)
-        case let .done(v): return n.done == v
-        case let .inProgress(v): return n.inProgress == v
-        case let .type(t): return n.type == t
-        case let .hasLabel(id):
-            let name = KText.lowercase(id.components(separatedBy: ":label:").last ?? id)
-            return n.labels.contains { KText.lowercase($0) == name }
-        case let .inWorkspace(w, _): return n.workspaceId == w
-        // Kept and written back, but not asked yet (docs/IOS_PARITY.md, S1); `.unknown` never is.
-        case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent, .unknown: return true
-        case let .prop(defId, op, text, number, date, bool, dateRel, _, _):
-            let value: Any?
-            switch defId {
-            case BuiltIns.due: value = n.dueDate
-            case BuiltIns.deadline: value = n.deadline?.startOfDay()
-            case BuiltIns.priority: value = n.priority
-            case BuiltIns.assignee: value = n.assignee
-            default: value = nil
-            }
-            switch op {
-            case .isSet: return value != nil
-            case .notSet: return value == nil
-            default: break
-            }
-            if let rel = dateRel {
-                guard let d = value as? Date else { return false }
-                let bound = rel == .todayStart ? todayStart : todayEnd
-                return compare(op, d.timeIntervalSince1970, bound.timeIntervalSince1970)
-            }
-            if let t = text { guard let v = value as? String else { return false }; return op == .neq ? v != t : v == t }
-            if let ms = date { guard let d = value as? Date else { return false }; return compare(op, d.timeIntervalSince1970 * 1000, Double(ms)) }
-            if let x = number { guard let v = value as? Double else { return false }; return compare(op, v, x) }
-            if let b = bool { guard let v = value as? Bool else { return false }; return op == .neq ? v != b : v == b }
-            return false
-        }
-    }
-
-    private static func notAskedYet(_ f: Filter) -> Bool {
-        switch f {
-        case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent: return true
-        case let .all(fs), let .anyOf(fs): return fs.contains(where: notAskedYet)
-        case let .not(x): return notAskedYet(x)
-        default: return false
-        }
-    }
-
-    static func compare(_ op: Op, _ a: Double, _ b: Double) -> Bool {
-        switch op { case .eq: return a == b; case .neq: return a != b; case .lt: return a < b; case .lte: return a <= b; case .gt: return a > b; case .gte: return a >= b; default: return false }
-    }
 }

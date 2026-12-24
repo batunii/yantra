@@ -157,7 +157,7 @@ final class AppModel: ObservableObject {
 
     func reindex() {
         // What the screen needs, straight away.
-        index = WorkspaceIndex.read(allStores)
+        index = AppGroup.readIndex(allStores)
         sessions = allStores.flatMap { FocusLedger.read($0) }.sorted { $0.startedAt < $1.startedAt }
         rebuildRunning()
         // What nothing on screen is waiting for, once the writing stops.
@@ -528,9 +528,8 @@ final class AppModel: ObservableObject {
     }
 
     func completedRows(_ n: Node) -> [Node] {
-        guard let def = index.smartLists[n.id], let f = def.filter, let flipped = completedVariant(f) else { return [] }
-        let v = SmartListDef(nodeId: def.nodeId, scopeRootId: def.scopeRootId, filterJson: FilterJSON.encode(flipped), sortJson: def.sortJson)
-        return SmartListQuery.run(v, in: index)
+        guard let def = index.smartLists[n.id] else { return [] }
+        return SmartListQuery.completed(def, in: index) ?? []
     }
 
     // MARK: archive — the threshold is the workspace's, in its manifest; the sweep runs on launch too

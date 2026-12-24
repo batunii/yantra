@@ -84,7 +84,14 @@ public enum AppGroup {
     /// would leave half of Today off the home screen, and a Live Activity button would refuse to
     /// tick a task that is plainly on the screen above it.
     public static func readIndex() -> WorkspaceIndex {
-        WorkspaceIndex.read(openWorkspaces().map(\.0))
+        readIndex(openWorkspaces().map(\.0))
+    }
+
+    /// The same over stores already open, with what a smart list asks besides the files: who "me"
+    /// is, and the local workspace's `owner/name`.
+    public static func readIndex(_ stores: [WorkspaceStore]) -> WorkspaceIndex {
+        WorkspaceIndex.read(stores, viewer: Viewer(fallback: SyncSettings.login),
+                            slugs: SyncSettings.repo.map { ["": $0.slug] } ?? [:])
     }
 
     /// The store and writer that own a node, for the processes that have no `AppModel` to ask.

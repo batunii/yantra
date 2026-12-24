@@ -139,8 +139,12 @@ public extension WorkspaceIndex {
     /// Smart lists come from the local workspace alone. A smart list is a view *over* repositories
     /// rather than a thing inside one — it can name any of them — so no repository it names can own
     /// it without becoming unreadable when cloned on its own.
-    static func read(_ stores: [WorkspaceStore]) -> WorkspaceIndex {
+    ///
+    /// `viewer` is who "assigned to me" means; `slugs` names a repository the registry does not,
+    /// which is the local workspace's when it is linked to one.
+    static func read(_ stores: [WorkspaceStore], viewer: Viewer = Viewer(), slugs: [String: String] = [:]) -> WorkspaceIndex {
         var out = WorkspaceIndex()
+        out.viewer = viewer
         for store in stores {
             let ix = read(store)
             out.nodes.merge(ix.nodes) { a, _ in a }
@@ -148,6 +152,8 @@ public extension WorkspaceIndex {
             out.labelRows.merge(ix.labelRows) { a, _ in a }
             out.properties += ix.properties
             out.problems += ix.problems
+            out.spentSecs.merge(ix.spentSecs) { $0 + $1 }
+            out.places += ix.places.map { Place(id: $0.id, slug: slugs[$0.id] ?? $0.slug) }
             if store.id.isEmpty { out.smartLists = ix.smartLists }
         }
         // A label registered in two workspaces is one label with two colours, and the palette reads

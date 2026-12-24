@@ -106,7 +106,7 @@ final class SmartListPreservationTests: XCTestCase {
         XCTAssertNil(new.scopeRootId)
     }
 
-    // MARK: asking a rule that has parts not asked yet
+    // MARK: asking a rule with parts from a newer build
 
     private func index() -> (WorkspaceIndex, String) {
         var ix = WorkspaceIndex()
@@ -115,14 +115,19 @@ final class SmartListPreservationTests: XCTestCase {
         return (ix, "t")
     }
 
-    func testAnUnaskedClauseDoesNotEmptyTheView() {
+    /// A clause nothing here can read is no condition (`FilterCompiler.kt:208-209`, `1=1`), and `not`
+    /// turns that over like any other (`FilterCompiler.kt:103-107`): the view shows what Android shows.
+    func testAClauseNobodyCanReadIsNoCondition() {
         let (ix, t) = index()
-        for json in [#"{"kind":"moon_phase"}"#,
-                     #"{"kind":"not","filter":{"kind":"in_list","listId":"elsewhere"}}"#,
-                     #"{"kind":"not","filter":{"kind":"any","filters":[{"kind":"in_list","listId":"a"},{"kind":"in_list","listId":"b"}]}}"#,
-                     #"{"kind":"all","filters":[],"newer":{"kind":"title","contains":"zzz"}}"#] {
+        for (json, ids) in [
+            (#"{"kind":"moon_phase"}"#, [t]),
+            (#"{"kind":"not","filter":{"kind":"moon_phase"}}"#, []),
+            (#"{"kind":"not","filter":{"kind":"in_list","listId":"elsewhere"}}"#, [t]),
+            (#"{"kind":"not","filter":{"kind":"any","filters":[{"kind":"in_list","listId":"a"},{"kind":"in_list","listId":"b"}]}}"#, [t]),
+            (#"{"kind":"all","filters":[],"newer":{"kind":"title","contains":"zzz"}}"#, []),
+        ] {
             let def = SmartListDef(nodeId: "s", filterJson: json)
-            XCTAssertEqual(SmartListQuery.run(def, in: ix).map(\.id), [t], json)
+            XCTAssertEqual(SmartListQuery.run(def, in: ix).map(\.id), ids, json)
         }
     }
 }

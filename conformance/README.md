@@ -30,6 +30,7 @@ not change for iOS; nothing here is written by a modified Android.
 | `pages/merge-random.json` | 200 random three-way page merges: moves, edits, drops and additions on both sides | `tools/oracle.sh` | iOS |
 | `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | iOS |
 | `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
+| `meta/views-random.json` | 900 random saved views over random workspaces: the tasks each shows, in order, and its done half (`tools/Views.kt`; `tools/run-views.py` runs `FilterCompiler`'s SQL on the tables in `app/schemas`) | `tools/oracle.sh` | iOS |
 | `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | iOS |
 | `focus/merge-random.json` | 200 random pairs of focus logs, hand-broken lines among them: the merged bytes, and the sessions read | `tools/oracle.sh` | iOS |
 | `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | iOS |
@@ -55,6 +56,9 @@ the Gradle cache. On a machine with neither, these are what was used, unpacked u
 | Temurin JDK 17.0.21.1+2 | `github.com/adoptium/temurin17-binaries`, release `jdk-17.0.21.1+2` | SHA-256, via `api.adoptium.net` |
 | `kotlin-compiler-2.2.21.zip` | `github.com/JetBrains/kotlin`, release `v2.2.21` | SHA-256, `.zip.sha256` |
 | `kotlinx-serialization-{core,json}-jvm` 1.8.1 | `repo1.maven.org/maven2/org/jetbrains/kotlinx` | SHA-1, `.jar.sha1` |
+
+`tools/oracle.sh views out.json 1200 100` writes a bigger set of the same views;
+`YANTRA_VIEWS=out.json swift test --filter SmartListViewsTests` checks iOS against it.
 
 `tools/make-sources.py`, `tools/make-pages.py` and `tools/make-filters.py` hold the line, page and rule
 inputs; the inputs for the other oracle fixtures are in `tools/Oracle.kt`. To check iOS against a real workspace clone (Swift

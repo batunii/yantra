@@ -45,29 +45,18 @@ cut_out() {
   printf '%s\n' "$out"
 }
 
-ENTITIES="$SRC/db/Entities.kt"
-{ echo "package ie.shoonya.yantra.data.db"
-  cut_out "$ENTITIES" '^object NodeType [{]' '^}'
-  cut_out "$ENTITIES" '^object FocusOutcome [{]' '^}'
-  cut_out "$ENTITIES" '^data class FocusSessionEntity[(]' '^[)]' \
-    | sed -e 's/@ColumnInfo([^)]*) *//g' -e 's/@PrimaryKey *//g'
-} > "$GEN/Db.kt"
+# The entities and the reconciler's own store are compiled whole: Room's annotations come off the
+# first, and the two classes the store takes from Repos.kt are cut out of it.
+python3 -I "$HERE/strip-room.py" "$SRC/db/Entities.kt" "$GEN/Db.kt"
 
-{ echo "package ie.shoonya.yantra.data.workspace"
-  echo "object WorkspaceStore {"
-  grep -E 'const val (LEGACY_)?FOCUS_DIR *=' "$SRC/workspace/WorkspaceStore.kt"
-  echo "}"
-} > "$GEN/Store.kt"
+{ echo "package ie.shoonya.yantra.data.repo"
+  echo "import kotlinx.serialization.Serializable"
+  grep -E -B1 '^data class Select(Option|Config)[(]' "$SRC/repo/Repos.kt" | grep -v '^--$'
+} > "$GEN/Select.kt"
 
-# LabelRegistry is compiled whole; these are the three things it takes from files that need Room.
-{ echo "package ie.shoonya.yantra.data.workspace"
-  echo "@kotlinx.serialization.Serializable"
-  grep -E '^data class LabelDef[(]' "$SRC/workspace/WorkspaceStore.kt"
-  echo "object WorkspaceReconciler {"
-  grep -E '^    fun idFor[(]' "$SRC/workspace/WorkspaceReconciler.kt"
-  grep -E 'const val LABEL_MARK *=' "$SRC/workspace/WorkspaceReconciler.kt"
-  echo "}"
-} > "$GEN/Registry.kt"
+# The store's two logging calls, which only say something when it refuses a write.
+printf 'package ie.shoonya.yantra\nobject Trace { fun error(tag: String, message: String) {} }\n' > "$GEN/Trace.kt"
+printf 'package android.util\nobject Log { fun w(tag: String, message: String) {} }\n' > "$GEN/Log.kt"
 
 { echo "package ie.shoonya.yantra.data.label"
   echo "object LabelCanon {"
@@ -118,8 +107,10 @@ ENTITIES="$SRC/db/Entities.kt"
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
-  "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
-  "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Registry.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
+  "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
+  "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
 )
 
 if [ -x "$KOTLINC_HOME/bin/kotlinc" ]; then
@@ -164,7 +155,11 @@ case "${1:-fixtures}" in
     run runs "$F/pages/runs.json" 600
     run inline "$F/pages/inline.json" 1500
     run selection "$F/pages/selection.json" 600
+    run views "$OUT/views.json" 30 30
+    python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
     ;;
+  # views OUT [worlds] [rules each]: a bigger run of the same, for comparing the two apps.
+  views) run views "$OUT/views.json" "${3:-300}" "${4:-100}"; python3 -I "$HERE/run-views.py" "$OUT/views.json" "$2" ;;
   roundtrip) run roundtrip "$2" "$3" ;;
   *) run "$@" ;;
 esac
