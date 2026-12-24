@@ -407,16 +407,20 @@ final class AppModel: ObservableObject {
 
     /// A line written under a day of the week (nil for Someday): captured as any line is, then
     /// given that day unless it named one of its own.
-    func writeLine(_ line: String, on day: LocalDate?) {
+    ///
+    /// False when nothing was written (no title, or the write was refused): the field keeps the words.
+    @discardableResult
+    func writeLine(_ line: String, on day: LocalDate?) -> Bool {
         let typed = line.trimmingCharacters(in: .whitespaces)
-        guard !typed.isEmpty else { return }
+        guard !typed.isEmpty else { return false }
         let lists = index.children(of: nil).filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
         let read = CaptureParse.parse(typed, lists: lists, people: People.shared.everyLogin(index: index))
-        guard let id = capture(typed, into: nil),
-              let due = WeekModel.dueOnDay(read, current: read.due(), day: day) else { return }
+        guard let id = capture(typed, into: nil) else { return false }
+        guard let due = WeekModel.dueOnDay(read, current: read.due(), day: day) else { return true }
         // Read back first, so the writer is the one the task's workspace has.
         reindex()
         write { try writerFor(id).setDue(id, due) }
+        return true
     }
 
     /// The colour a list wears, as a palette name — its own if somebody chose one, else the one its

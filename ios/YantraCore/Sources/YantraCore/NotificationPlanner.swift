@@ -362,6 +362,12 @@ extension NotificationPlanner {
         public init(id: String, nodeId: String, tag: String) { self.id = id; self.nodeId = nodeId; self.tag = tag }
     }
 
+    /// Whether "Done" on a notification still has something to finish: a task that is there and open.
+    /// Finishing one twice would write today over the day it was done.
+    public static func doneApplies(_ index: WorkspaceIndex, tag: String) -> Bool {
+        index.nodes[tag].map { !$0.done } ?? false
+    }
+
     /// The ones to take down: what they were about has no alarm left (finished, deleted or cleared,
     /// here or by a sync), or the task they ask about is done. The morning note stays, and so does
     /// anything the planner did not write.

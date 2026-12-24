@@ -92,4 +92,104 @@ final class ConvertBlockTests: XCTestCase {
         XCTAssertNil(try writer.convertBlock(pageId: list, index: 3, to: NodeType.task))
         XCTAssertEqual(body(), ["- a"])
     }
+
+    // MARK: a line held open while a sync moves the page
+
+    private func open(_ i: Int) -> LineRef { LineRef(store.readPage(list)!.blocks[i], at: i) }
+    /// What a sync from another device does: a line lands above the ones here.
+    private func arrives(_ line: String) throws {
+        try writer.editPage(list) { var p = $0; p.blocks.insert(PageCodec.decodeBlock(line), at: 0); return p }
+    }
+
+    func testTypedWordsFollowTheirLineAndNeverLandOnAnother() throws {
+        try put("- [ ] First ^t1", "- [ ] Second ^t2", "- milk")
+        let task = open(1), bullet = open(2)
+        try arrives("- [ ] From the phone ^t3")
+        XCTAssertTrue(try writer.editBlockText(pageId: list, line: task, text: "Second, edited"))
+        XCTAssertTrue(try writer.editBlockText(pageId: list, line: bullet, text: "oat milk"))
+        XCTAssertEqual(body(), ["- [ ] From the phone ^t3", "- [ ] First ^t1", "- [ ] Second, edited ^t2", "- oat milk"])
+    }
+
+    func testAConvertFindsItsLineAndLeavesTheTaskNowInItsPlaceAlone() throws {
+        try put("- [ ] Has notes ^t1", "plain")
+        _ = try writer.addBlock(to: "t1", type: NodeType.paragraph, text: "keep")
+        let held = open(1)
+        try arrives("- new above")
+        let now = try writer.convertBlock(pageId: list, line: held, to: NodeType.bullet, text: "plain words")
+        XCTAssertEqual(now, LineRef(.bullet("plain words"), at: 2))
+        XCTAssertEqual(body(), ["- new above", "- [ ] Has notes ^t1", "- plain words"])
+        XCTAssertEqual(store.readPage("t1")?.blocks.first?.text, "keep")
+    }
+
+    func testNothingIsWrittenWhenTheLineHasChanged() throws {
+        try put("alpha", "- [ ] Second ^t2")
+        _ = try writer.addBlock(to: "t2", type: NodeType.paragraph, text: "keep")
+        let held = open(0)
+        try writer.editBlockText(pageId: list, index: 0, text: "alpha, changed elsewhere")
+        let before = body()
+        XCTAssertNil(try writer.convertBlock(pageId: list, line: held, to: NodeType.bullet, text: "mine"))
+        XCTAssertFalse(try writer.editBlockText(pageId: list, line: held, text: "mine"))
+        XCTAssertFalse(try writer.indentBlock(pageId: list, line: held, by: 1))
+        XCTAssertFalse(try writer.removeBlock(pageId: list, line: held))
+        XCTAssertEqual(body(), before)
+        XCTAssertTrue(hasPage("t2"))
+    }
+
+    func testWordsWhoseLineHasGoneAreKeptAsANoteWhereItWas() throws {
+        try put("one", "- two", "three")
+        let held = open(1)
+        try writer.removeBlock(pageId: list, index: 1)
+        XCTAssertFalse(try writer.commitLine(pageId: list, line: held, text: "two and a half"))
+        XCTAssertEqual(store.readPage(list)?.blocks.compactMap(\.text), ["one", "two and a half", "three"])
+        // Nothing typed, nothing added.
+        XCTAssertFalse(try writer.commitLine(pageId: list, line: held, text: "two"))
+        XCTAssertEqual(store.readPage(list)?.blocks.count, 3)
+    }
+
+    func testALineLeftAsItWasKeepsATitleChangedElsewhere() throws {
+        try put("- [ ] Old name ^t1")
+        let held = open(0)
+        try writer.setTitle("t1", "New name")
+        XCTAssertTrue(try writer.commitLine(pageId: list, line: held, text: "Old name"))
+        XCTAssertEqual(body(), ["- [ ] New name ^t1"])
+    }
+
+    func testDeletingFollowsTheTaskByItsId() throws {
+        try put("- [ ] First ^t1", "- [ ] Second ^t2")
+        let held = open(0)
+        try arrives("- [ ] Above ^t3")
+        XCTAssertTrue(try writer.removeBlock(pageId: list, line: held))
+        XCTAssertEqual(body(), ["- [ ] Above ^t3", "- [ ] Second ^t2"])
+    }
+
+    func testOfTwoLinesThatReadAlikeTheNearestIsTheOne() {
+        let line = LineRef(.bullet(""), at: 2)
+        XCTAssertEqual(line.find(in: [.bullet(""), .prose("x"), .prose("y"), .bullet("")]), 3)
+        XCTAssertNil(line.find(in: [.prose("")]))
+    }
+
+    /// A label put on the line while it is open survives the words being saved after it.
+    func testSavingTheWordsKeepsALabelAddedWhileTheLineWasOpen() throws {
+        try put("- [ ] Call #wo ^t1")
+        let held = open(0)
+        try writer.editTask("t1") { var t = $0; t.labels = ["work"]; return t }
+        XCTAssertTrue(try writer.commitLine(pageId: list, line: held, text: "Call Bob"))
+        XCTAssertEqual(body(), ["- [ ] Call Bob ^t1 #work"])
+    }
+
+    /// The page's view opens a line the moment it is made, while it is still empty, and closes one it
+    /// cannot find. So every kind of empty line has to be found again as it was read back.
+    func testAFreshEmptyLineOfEveryKindIsFoundAndSaved() throws {
+        for type in [NodeType.paragraph, NodeType.task, NodeType.heading, NodeType.bullet, NodeType.numbered] {
+            try put("before")
+            _ = try writer.addBlock(to: list, type: type, text: "")
+            let blocks = store.readPage(list)!.blocks
+            XCTAssertEqual(blocks.count, 2, type)
+            let held = LineRef(blocks[1], at: 1)
+            XCTAssertEqual(held.find(in: store.readPage(list)!.blocks), 1, type)
+            XCTAssertTrue(try writer.commitLine(pageId: list, line: held, text: "words"), type)
+            XCTAssertEqual(store.readPage(list)?.blocks.map(\.nodeType), [NodeType.paragraph, type])
+            XCTAssertEqual(store.readPage(list)?.blocks.last?.text, "words", type)
+        }
+    }
 }

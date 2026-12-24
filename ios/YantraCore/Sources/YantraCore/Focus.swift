@@ -109,8 +109,8 @@ public struct FocusSession: Identifiable, Equatable, Sendable {
 
     /// `yyyy-MM` of the start, in the system zone — the log file the line goes to.
     public var monthKey: String {
-        let c = Calendar.current.dateComponents([.year, .month], from: Date(timeIntervalSince1970: TimeInterval(startedAt) / 1000))
-        return String(format: "%04d-%02d", c.year!, c.month!)
+        let day = LocalDate.of(Date(timeIntervalSince1970: TimeInterval(startedAt) / 1000))
+        return String(format: "%04d-%02d", day.year, day.month)
     }
 }
 

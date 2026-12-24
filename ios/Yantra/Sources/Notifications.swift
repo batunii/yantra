@@ -154,10 +154,20 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     // MARK: what comes back
 
     // Foreground delivery still shows the banner.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await handle(response.actionIdentifier, response.notification.request)
+    // The completion-handler form, so the system's handler is called on the main thread: the `async`
+    // form can finish off it, and UIKit traps there.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let action = response.actionIdentifier, request = response.notification.request
+        Task { @MainActor in
+            await self.handle(action, request)
+            completionHandler()
+        }
     }
 
     private func handle(_ action: String, _ request: UNNotificationRequest) async {
@@ -192,7 +202,10 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     /// "Done": the task, and every notification it has on screen.
     private func finish(_ taskId: String) async {
-        if let onMarkDone {
+        // An old notification for a task finished since only goes away: the day it was done stays.
+        if !NotificationPlanner.doneApplies(AppGroup.readIndex(), tag: taskId) {
+            // Nothing to write.
+        } else if let onMarkDone {
             onMarkDone(taskId)
         } else {
             try? AppGroup.owning(taskId).1.setDone(taskId, true)

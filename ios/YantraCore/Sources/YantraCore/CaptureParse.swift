@@ -28,7 +28,7 @@ public struct Captured: Equatable {
         guard let d = date else { return nil }
         if let t = time {
             var c = DateComponents(); c.year = d.year; c.month = d.month; c.day = d.day; c.hour = t.hour; c.minute = t.minute
-            if let at = Calendar.current.date(from: c) { return DueSpec(.at(at), reminders: [0]) }
+            if let at = LocalDate.iso().date(from: c) { return DueSpec(.at(at), reminders: [0]) }
         }
         return DueSpec(.allDay(d))
     }

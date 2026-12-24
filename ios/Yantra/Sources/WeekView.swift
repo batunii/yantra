@@ -20,6 +20,9 @@ struct WeekView: View {
     @State private var writing: (key: String, day: LocalDate?)?
     @State private var text = ""
     @FocusState private var typing: Bool
+    /// Each workspace's colour, read with the index: naming one reads its manifest, and the page is
+    /// drawn again for every line that scrolls past.
+    @State private var colours: [String: Int64] = [:]
 
     private var today: LocalDate { .today() }
 
@@ -51,6 +54,8 @@ struct WeekView: View {
             if top == nil { DispatchQueue.main.async { top = "h|\(today.description)" } }
         }
         .onReceive(model.$index) { rebuild($0) }
+        // Back, a task opened from the week, the calendar: what is typed is written on the way.
+        .onDisappear { writePending() }
     }
 
     private func rebuild(_ index: WorkspaceIndex) {
@@ -62,12 +67,14 @@ struct WeekView: View {
             : []
         days = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device, from: from, toExclusive: to)
         someday = WeekModel.someday(index)
+        colours = model.workspaceColours
     }
 
     /// Puts a day on the page and brings it to the top.
     private func go(to day: LocalDate) {
         let window = WeekModel.window(today)
         guard let first = window.first, let last = window.last, day >= first, day <= last else { return }
+        writePending()
         showingSomeday = false
         opened = day
         DispatchQueue.main.async { withAnimation { top = "h|\(day.description)" } }
@@ -75,13 +82,14 @@ struct WeekView: View {
 
     private func header(_ week: [LocalDate]) -> some View {
         HStack(spacing: 10) {
-            NavCircle(mark: .back) { path.removeLast() }.accessibilityIdentifier("nav.back")
+            NavCircle(mark: .back) { writePending(); if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
             Text(WeekModel.monthTitle(week, today)).font(Face.display(24)).foregroundStyle(y.ink)
             Spacer()
             if week.first != WeekModel.mondayOf(today) || showingSomeday {
                 Button("Today") { go(to: today) }.font(Face.text(13, .bold)).foregroundStyle(y.accentText)
             }
             Button(someday.isEmpty ? "Someday" : "Someday \(someday.count)") {
+                writePending()
                 showingSomeday.toggle()
                 writing = nil
             }
@@ -122,8 +130,7 @@ struct WeekView: View {
     }
 
     private func page(_ lines: [PageLine]) -> some View {
-        let colours = model.workspaceColours
-        return ScrollView {
+        ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(lines, id: \.key) { line in row(line, colours) }
                 // Room for the last day to reach the top.
@@ -229,8 +236,10 @@ struct WeekView: View {
             }
         } else {
             Button {
+                // Another line was open: its words are written first. Words that make no task yet
+                // come along to this one rather than being thrown away.
+                writePending()
                 writing = (key, day)
-                text = ""
                 DispatchQueue.main.async { typing = true }
             } label: {
                 HStack {
@@ -251,9 +260,14 @@ struct WeekView: View {
     /// Done on an empty line puts it away; otherwise the line is written and another waits.
     private func commit(_ day: LocalDate?) {
         if text.trimmingCharacters(in: .whitespaces).isEmpty { writing = nil; return }
-        model.writeLine(text, on: day)
-        text = ""
+        if model.writeLine(text, on: day) { text = "" }
         DispatchQueue.main.async { typing = true }
+    }
+
+    /// Writes what is on the open line, on its own day. The field is emptied only once it is written.
+    private func writePending() {
+        guard let current = writing, model.writeLine(text, on: current.day) else { return }
+        text = ""
     }
 }
 

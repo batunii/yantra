@@ -21,7 +21,7 @@ struct StatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }.accessibilityIdentifier("nav.back"); Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back"); Spacer() }
                 Text("Focus").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink).padding(.top, 18)
                     .accessibilityIdentifier("stats.title")
                 if let stats {

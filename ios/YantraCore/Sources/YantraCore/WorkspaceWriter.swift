@@ -345,26 +345,29 @@ public final class WorkspaceWriter {
         default: ownId = here
         }
         if block.nodeType == NodeType.event {
-            if let text, text != block.text { try editBlockText(pageId: pageId, index: index, text: text) }
+            if let text, text != block.text { try editBlockText(pageId: pageId, line: LineRef(block, at: index), text: text) }
             return try addBlock(to: pageId, type: type, text: "", afterIndex: index, indent: block.indent)
         }
         guard NodeType.textual.contains(block.nodeType) else { return ownId }
         if block.nodeType == type {
-            if let text, text != block.text { try editBlockText(pageId: pageId, index: index, text: text) }
+            if let text, text != block.text { try editBlockText(pageId: pageId, line: LineRef(block, at: index), text: text) }
             return ownId
         }
         if case let .task(t) = block, !t.id.isEmpty, store.readPage(t.id) != nil {
             if store.readPage(t.id)?.blocks.isEmpty == false {
-                if let text, text != t.title { try editBlockText(pageId: pageId, index: index, text: text) }
+                if let text, text != t.title { try editBlockText(pageId: pageId, line: LineRef(block, at: index), text: text) }
                 return t.id
             }
             store.deletePage(t.id)
         }
         let words = text ?? block.text ?? ""
         let id = type == NodeType.task ? newId() : here
+        var applied = false
         try editPage(pageId, change: .structural) { page in
             var p = page
-            guard p.blocks.indices.contains(index) else { return p }
+            // Still the line that was read above: a sync may have written between.
+            guard p.blocks.indices.contains(index), p.blocks[index] == block else { return p }
+            applied = true
             let indent = p.blocks[index].indent
             switch type {
             case NodeType.task: p.blocks[index] = .task(TaskRef(id: id, title: words, indent: indent, author: signedIn()))
@@ -375,7 +378,63 @@ public final class WorkspaceWriter {
             }
             return p
         }
-        return id
+        return applied ? id : nil
+    }
+
+    // MARK: a line held open while the page may move under it
+
+    /// `convertBlock` for a line that was opened a while ago, found again wherever it now is. Returns
+    /// the line as it is afterwards, or nil, with nothing written, when it is no longer on the page.
+    public func convertBlock(pageId: String, line: LineRef, to type: String, text: String? = nil) throws -> LineRef? {
+        guard let page = store.readPage(pageId), let i = line.find(in: page.blocks) else { return nil }
+        // Nothing typed: the words the line has now are kept.
+        let words = text == line.text ? nil : text
+        guard try convertBlock(pageId: pageId, index: i, to: type, text: words) != nil,
+              let now = store.readPage(pageId)?.blocks, now.indices.contains(i) else { return nil }
+        return LineRef(now[i], at: i)
+    }
+
+    /// Saves what was typed on `line`, found again inside the edit, so the words never land on
+    /// whatever has taken its place. False when the line is no longer on the page.
+    ///
+    /// Words left as they were write nothing, so a title changed elsewhere meanwhile stays.
+    @discardableResult
+    public func editBlockText(pageId: String, line: LineRef, text: String) throws -> Bool {
+        var found = false
+        try editPage(pageId) { page in
+            var p = page
+            guard let i = line.find(in: p.blocks) else { return p }
+            found = true
+            if text != line.text { p.blocks[i] = p.blocks[i].withText(text) }
+            return p
+        }
+        return found
+    }
+
+    /// Closes an open line. When it has been changed or taken away meanwhile, what was typed is kept
+    /// as a note where it was: neither written over another line nor lost. False in that case.
+    public func commitLine(pageId: String, line: LineRef, text: String) throws -> Bool {
+        if try editBlockText(pageId: pageId, line: line, text: text) { return true }
+        // A page that has gone is not made again for it.
+        if text != line.text, !KText.isBlank(text), store.readPage(pageId) != nil {
+            _ = try addBlock(to: pageId, type: NodeType.paragraph, text: text, afterIndex: line.index - 1)
+        }
+        return false
+    }
+
+    /// `indentBlock` on the line that was opened. False when it is no longer there.
+    @discardableResult
+    public func indentBlock(pageId: String, line: LineRef, by delta: Int) throws -> Bool {
+        guard let i = store.readPage(pageId).flatMap({ line.find(in: $0.blocks) }) else { return false }
+        try indentBlock(pageId: pageId, index: i, by: delta)
+        return true
+    }
+
+    /// `removeBlock` on the line that was opened. False, with nothing removed, when it is no longer there.
+    @discardableResult
+    public func removeBlock(pageId: String, line: LineRef) throws -> Bool {
+        guard let blocks = store.readPage(pageId)?.blocks, let i = line.find(in: blocks) else { return false }
+        return try removeBlock(pageId: pageId, index: i, expecting: blocks[i])
     }
 
     /// Edits a non-task block's text by its line on a page.
@@ -383,15 +442,7 @@ public final class WorkspaceWriter {
         try editPage(pageId) { page in
             var p = page
             guard index < p.blocks.count else { return p }
-            switch p.blocks[index] {
-            case let .prose(_, i, _): p.blocks[index] = .prose(text, indent: i)
-            case let .heading(_, i, _): p.blocks[index] = .heading(text, indent: i)
-            case let .bullet(_, i, _): p.blocks[index] = .bullet(text, indent: i)
-            case let .numbered(_, i, _): p.blocks[index] = .numbered(text, indent: i)
-            case .task(var t): t.title = text; p.blocks[index] = .task(t)
-            case .event(var e): e.title = text; p.blocks[index] = .event(e)
-            default: break
-            }
+            p.blocks[index] = p.blocks[index].withText(text)
             return p
         }
     }
@@ -411,11 +462,18 @@ public final class WorkspaceWriter {
     }
 
     public func removeBlock(pageId: String, index: Int) throws {
+        try removeBlock(pageId: pageId, index: index, expecting: nil)
+    }
+
+    @discardableResult
+    private func removeBlock(pageId: String, index: Int, expecting: Block?) throws -> Bool {
+        var removed = false
         var removedTask: String?
         var removedPicture: String?
         try editPage(pageId, change: .structural) { page in
             var p = page
-            guard index < p.blocks.count else { return p }
+            guard index < p.blocks.count, expecting.map({ $0 == p.blocks[index] }) ?? true else { return p }
+            removed = true
             if case let .task(t) = p.blocks[index] { removedTask = t.id }
             if case let .ink(id, _, _) = p.blocks[index] { store.writeInk(id, []) }
             removedPicture = p.blocks[index].picture
@@ -428,6 +486,7 @@ public final class WorkspaceWriter {
             store.deletePage(t)
             try dropSittings(for: t)
         }
+        return removed
     }
 
     /// Removes the time set aside for a task that no longer exists.

@@ -64,28 +64,36 @@ public struct LocalDate: Hashable, Comparable, Sendable, CustomStringConvertible
         self.init(year: yoe + era * 400 + (m <= 2 ? 1 : 0), month: m, day: d)
     }
 
+    /// The calendar a `LocalDate` is counted in: ISO's, as `java.time` counts it, whatever the phone
+    /// is set to. Only the time zone is taken from `zoneOf`, so a Buddhist or Japanese year never
+    /// reaches a file.
+    public static func iso(_ zoneOf: Calendar = .current) -> Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = zoneOf.timeZone
+        return c
+    }
+
     public static func today(_ cal: Calendar = .current) -> LocalDate {
-        let c = cal.dateComponents([.year, .month, .day], from: Date())
+        let c = iso(cal).dateComponents([.year, .month, .day], from: Date())
         return LocalDate(year: c.year!, month: c.month!, day: c.day!)
     }
 
     public static func of(_ date: Date, _ cal: Calendar = .current) -> LocalDate {
-        let c = cal.dateComponents([.year, .month, .day], from: date)
+        let c = iso(cal).dateComponents([.year, .month, .day], from: date)
         return LocalDate(year: c.year!, month: c.month!, day: c.day!)
     }
 
     /// Local midnight of this day.
     public func startOfDay(_ cal: Calendar = .current) -> Date {
         var c = DateComponents(); c.year = year; c.month = month; c.day = day
-        return cal.date(from: c)!
+        return LocalDate.iso(cal).date(from: c)!
     }
 
     public func adding(days: Int, _ cal: Calendar = .current) -> LocalDate {
-        LocalDate.of(cal.date(byAdding: .day, value: days, to: startOfDay(cal))!, cal)
+        LocalDate.of(LocalDate.iso(cal).date(byAdding: .day, value: days, to: startOfDay(cal))!, cal)
     }
 
     public func days(until other: LocalDate, _ cal: Calendar = .current) -> Int {
-        cal.dateComponents([.day], from: startOfDay(cal), to: other.startOfDay(cal)).day ?? 0
+        LocalDate.iso(cal).dateComponents([.day], from: startOfDay(cal), to: other.startOfDay(cal)).day ?? 0
     }
 
     /// `LocalDate.toString()`: four digits, a sign below year 0 and above 9999.
@@ -414,6 +422,18 @@ public enum Block: Equatable, Sendable {
         case let .image(uri, _, _): return uri
         case let .bullet(t, _, _), let .numbered(t, _, _): return ImageEmbed.idOf(t)
         default: return nil
+        }
+    }
+    /// The same kind of line saying `text`. A drawing or a picture has no words and is left alone.
+    public func withText(_ text: String) -> Block {
+        switch self {
+        case let .prose(_, i, _): return .prose(text, indent: i)
+        case let .heading(_, i, _): return .heading(text, indent: i)
+        case let .bullet(_, i, _): return .bullet(text, indent: i)
+        case let .numbered(_, i, _): return .numbered(text, indent: i)
+        case var .task(t): t.title = text; return .task(t)
+        case var .event(e): e.title = text; return .event(e)
+        case .ink, .image: return self
         }
     }
     public var nodeType: String {

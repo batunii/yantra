@@ -206,7 +206,7 @@ public enum WeekModel {
             var parts = DateComponents()
             parts.year = day.year; parts.month = day.month; parts.day = day.day
             parts.hour = time.hour; parts.minute = time.minute
-            if let at = calendar.date(from: parts) { value = .at(at) }
+            if let at = LocalDate.iso(calendar).date(from: parts) { value = .at(at) }
         }
         guard var due = current else { return DueSpec(value) }
         due.value = value

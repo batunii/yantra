@@ -10,10 +10,15 @@ struct TaskPageView: View {
     @Binding var path: NavigationPath
     let nodeId: String
     @State private var editing: Int? = nil
+    /// Which line that is, so a sync that moves the page's lines cannot send the words to another.
+    /// Set and cleared with `editing`.
+    @State private var line: LineRef?
     @State private var draft = ""
     /// Where the typing is in `draft`, in UTF-16 units — read from each edit, for `#`.
     @State private var caret = 0
     @State private var titleDraft = ""
+    /// The title as the field was filled with it: only a title somebody changed is saved on leaving.
+    @State private var titleWas = ""
     /// Deleting takes the page and everything inside it, and none of it comes back. The title is
     /// read back in the question because that is the one thing that stops the wrong page going.
     @State private var confirmingDelete = false
@@ -49,7 +54,13 @@ struct TaskPageView: View {
         .sheet(isPresented: $editingTime) {
             if let n = node, n.event != nil { EventSheet(target: .editing(n.id), cal: CalendarModel()) {} }
         }
-        .onAppear { titleDraft = node?.title ?? "" }
+        .onAppear { titleDraft = node?.title ?? ""; titleWas = titleDraft }
+        // Leaving with a line or the title open saves it: Back, a tap on a notification, a child page.
+        .onDisappear {
+            if let e = editing { commit(e) }
+            if titleDraft != titleWas { commitTitle() }
+        }
+        .onReceive(model.$index) { _ in follow() }
     }
 
     private var document: some View {
@@ -64,7 +75,7 @@ struct TaskPageView: View {
                         }.buttonStyle(.plain)
                     }
                     ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, editing: $editing, draft: $draft, caret: $caret,
+                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, editing: $editing, line: $line, draft: $draft, caret: $caret,
                                  focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onOpen: { id in path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
@@ -81,7 +92,7 @@ struct TaskPageView: View {
     /// `LabelSuggestions.kt`. Tasks only; a heading or a bullet has nowhere to put a label.
     @ViewBuilder
     private var labelStrip: some View {
-        if let i = editing, case let .task(t) = page?.blocks[safe: i], !t.id.isEmpty,
+        if editing != nil, let line, line.type == NodeType.task, !line.id.isEmpty,
            let (span, typed) = CaptureParse.labelDraft(draft, caret: caret) {
             let strip = CaptureParse.rowLabelStrip(typed, model.index.labelNames)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -90,10 +101,10 @@ struct TaskPageView: View {
                         Text("Type a label, then space to add it").font(Face.text(12)).foregroundStyle(y.dim)
                     }
                     ForEach(strip.offered, id: \.self) { name in
-                        SelectChip(label: name, selected: false, mark: .label) { settleLabel(t.id, span, name) }
+                        SelectChip(label: name, selected: false, mark: .label) { settleLabel(line.id, span, name) }
                     }
                     if let new = strip.new {
-                        SelectChip(label: "New label \u{201C}\(new)\u{201D}", selected: false, mark: .label) { settleLabel(t.id, span, new) }
+                        SelectChip(label: "New label \u{201C}\(new)\u{201D}", selected: false, mark: .label) { settleLabel(line.id, span, new) }
                     }
                 }
                 .padding(.horizontal, Layout.pageMargin).padding(.vertical, 6)
@@ -103,15 +114,18 @@ struct TaskPageView: View {
 
     /// The word leaves the title as the label lands on the task.
     private func settleLabel(_ taskId: String, _ span: NSRange, _ name: String) {
+        var attached = false
+        model.write { try model.writerFor(nodeId).attachLabel(taskId, name, known: model.index); attached = true }
+        // Refused (read-only, or the task has gone): the word stays in the title.
+        guard attached else { return }
         let (next, at) = CaptureParse.withoutToken(draft, span)
         draft = next; caret = at
-        model.write { try model.writerFor(taskId).attachLabel(taskId, name, known: model.index) }
     }
 
     private var band: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                NavCircle(mark: .back) { path.removeLast() }.accessibilityIdentifier("nav.back")
+                NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
                 Spacer()
                 if let n = node, n.type == NodeType.task {
                     if let s = model.timer.state, s.nodeId == n.id, !s.isFinished {
@@ -188,7 +202,7 @@ struct TaskPageView: View {
                          ("Bullet", NodeType.bullet, .list),
                          ("Numbered", NodeType.numbered, .numbered)], id: \.1) { label, type, mark in
                     SelectChip(label: label,
-                               selected: editing.flatMap { i in page?.blocks[safe: i]?.nodeType } == type,
+                               selected: line?.type == type,
                                mark: mark) {
                         if let i = editing { convert(i, to: type) } else { addBlock(type) }
                     }
@@ -198,18 +212,14 @@ struct TaskPageView: View {
                 imageChip
                 // Indent is *visual*, not nesting — a guillemet on the front of the line, which
                 // markdown reads as nothing. It only means something with a line in hand.
-                if let i = editing {
+                if editing != nil {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
-                    SelectChip(label: "Outdent", selected: false, mark: .indentOut) {
-                        model.write { try model.writerFor(nodeId).indentBlock(pageId: nodeId, index: i, by: -1) }
-                    }
-                    SelectChip(label: "Indent", selected: false, mark: .indentIn) {
-                        model.write { try model.writerFor(nodeId).indentBlock(pageId: nodeId, index: i, by: 1) }
-                    }
+                    SelectChip(label: "Outdent", selected: false, mark: .indentOut) { indent(-1) }
+                    SelectChip(label: "Indent", selected: false, mark: .indentIn) { indent(1) }
                 }
-                if let i = editing {
+                if editing != nil {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
-                    Button { model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, index: i) }; editing = nil } label: {
+                    Button { removeOpenLine() } label: {
                         Text("Delete").font(Face.text(13, .bold)).foregroundStyle(y.overdue).padding(.horizontal, 14).padding(.vertical, 9)
                             .background(RoundedRectangle(cornerRadius: Layout.chipRadius).fill(y.overdue.opacity(0.14)))
                     }.buttonStyle(.plain)
@@ -229,19 +239,49 @@ struct TaskPageView: View {
     }
 
     private func begin(_ i: Int, _ b: Block) {
+        let tapped = LineRef(b, at: i)
         if let e = editing, e != i { commit(e) }
-        editing = i; draft = b.text ?? ""; focus = i
+        // Saving the other line may have put a note above this one.
+        let at = tapped.find(in: page?.blocks ?? []) ?? i
+        line = LineRef(b, at: at); editing = at; draft = b.text ?? ""; focus = at
         caret = draft.utf16.count
     }
 
     private func commit(_ i: Int) {
-        guard editing == i else { return }
-        model.write { try model.writerFor(nodeId).editBlockText(pageId: nodeId, index: i, text: draft) }
-        editing = nil; focus = nil
+        guard editing == i, let held = line else { return }
+        let text = draft
+        editing = nil; line = nil; focus = nil
+        model.write {
+            if try !model.writerFor(nodeId).commitLine(pageId: nodeId, line: held, text: text), text != held.text {
+                model.refusal = "That line changed elsewhere. What you typed is kept as a note."
+            }
+        }
+    }
+
+    /// A sync may have moved the open line: the field goes with it. One that has gone is closed, and
+    /// what was typed on it kept.
+    private func follow() {
+        guard let e = editing, let held = line, let blocks = page?.blocks else { return }
+        guard let at = held.find(in: blocks) else { commit(e); return }
+        guard at != e else { return }
+        line?.index = at; editing = at
+        DispatchQueue.main.async { focus = at }
+    }
+
+    private func indent(_ delta: Int) {
+        guard let held = line else { return }
+        model.write { try model.writerFor(nodeId).indentBlock(pageId: nodeId, line: held, by: delta) }
+    }
+
+    private func removeOpenLine() {
+        guard let held = line else { return }
+        editing = nil; line = nil
+        model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, line: held) }
     }
 
     private func commitTitle() {
         guard let n = node else { return }
+        titleWas = titleDraft
         let t = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if n.type == NodeType.task { model.write { try model.writerFor(n.id).setTitle(n.id, t) } } else { model.write { try model.writerFor(n.id).renamePage(n.id, t) } }
     }
@@ -290,25 +330,31 @@ struct TaskPageView: View {
         }
         if type == NodeType.ink {
             if let inkId = model.storeFor(nodeId).readPage(nodeId)?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
-        } else {
-            editing = newIndex; draft = ""; caret = 0; focus = newIndex
+        } else if let b = page?.blocks[safe: newIndex] {
+            line = LineRef(b, at: newIndex); editing = newIndex; draft = ""; caret = 0; focus = newIndex
         }
     }
 
     /// The core's convert keeps a task's id when the line stays a task, and takes its page with it
     /// when it stops being one.
     private func convert(_ i: Int, to type: String) {
+        guard editing == i, let held = line else { return }
         let text = draft
-        model.write { _ = try model.writerFor(nodeId).convertBlock(pageId: nodeId, index: i, to: type, text: text) }
+        model.write {
+            guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: type, text: text) else { return }
+            line = now
+        }
     }
 
     private func delete() {
         guard let n = node else { return }
+        // Nothing on a page being deleted is saved on the way out.
+        editing = nil; line = nil; titleWas = titleDraft
         model.write {
             let w = model.writerFor(n.id)
             if let (home, i) = w.locate(taskId: n.id) { try w.removeBlock(pageId: home, index: i) } else { try w.deletePage(n.id) }
         }
-        path.removeLast()
+        if !path.isEmpty { path.removeLast() }
     }
 }
 
@@ -324,6 +370,8 @@ struct BlockRow: View {
     let isEditing: Bool
     /// Which line `draft` belongs to now, read when the text changes.
     @Binding var editing: Int?
+    /// The line `draft` belongs to, which is not `block` once a sync has moved the page's lines.
+    @Binding var line: LineRef?
     @Binding var draft: String
     @Binding var caret: Int
     var focus: FocusState<Int?>.Binding
@@ -398,27 +446,34 @@ struct BlockRow: View {
     private func typed(_ old: String, _ new: String) {
         // `draft` is shared by every line: a change that is another line being loaded into it is not
         // typing here, and must not turn this line into something else.
-        guard editing == index else { return }
+        guard editing == index, let held = line else { return }
         let at = CaptureParse.caretAfter(before: old, after: new)
         caret = at
-        if let become = BlockMarkdown.typed(old: old, new: new, currentType: block.nodeType) {
+        if let become = BlockMarkdown.typed(old: old, new: new, currentType: held.type) {
             draft = become.rest
             caret = become.rest.utf16.count
-            model.write { _ = try model.writerFor(pageId).convertBlock(pageId: pageId, index: index, to: become.type, text: become.rest) }
+            model.write {
+                guard let now = try model.writerFor(pageId).convertBlock(pageId: pageId, line: held, to: become.type, text: become.rest) else { return }
+                line = now
+            }
             // A new kind of line is a new field, so the keyboard is asked back into it.
             DispatchQueue.main.async { focus.wrappedValue = index }
             return
         }
         var next = new
-        if case let .task(t) = block, !t.id.isEmpty,
+        if held.type == NodeType.task, !held.id.isEmpty,
            let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
-            // On Enter the newline goes first; the word is just before it.
-            let kept = new.hasSuffix("\n") ? String(new.dropLast()) : new
-            let settled = CaptureParse.withoutToken(kept, span)
-            next = new.hasSuffix("\n") ? settled.0 + "\n" : settled.0
-            draft = next
-            caret = settled.1
-            model.write { try model.writerFor(t.id).attachLabel(t.id, name, known: model.index) }
+            var attached = false
+            model.write { try model.writerFor(pageId).attachLabel(held.id, name, known: model.index); attached = true }
+            // The word leaves the title only once the label is on the task.
+            if attached {
+                // On Enter the newline goes first; the word is just before it.
+                let kept = new.hasSuffix("\n") ? String(new.dropLast()) : new
+                let settled = CaptureParse.withoutToken(kept, span)
+                next = new.hasSuffix("\n") ? settled.0 + "\n" : settled.0
+                draft = next
+                caret = settled.1
+            }
         }
         if next.hasSuffix("\n") { draft = String(next.dropLast()); onCommit() }
     }

@@ -109,6 +109,16 @@ final class NotificationPlannerTests: XCTestCase {
                        ["n:t1@60"])
     }
 
+    func testDoneOnAnOldNotificationFinishesOnlyATaskStillOpen() throws {
+        let ix = try index("""
+        - [ ] Open ^t1
+        - [x] Finished ^t2 done:2026-12-01
+        """)
+        XCTAssertTrue(NotificationPlanner.doneApplies(ix, tag: "t1"))
+        XCTAssertFalse(NotificationPlanner.doneApplies(ix, tag: "t2"))
+        XCTAssertFalse(NotificationPlanner.doneApplies(ix, tag: "gone"))
+    }
+
     func testSavedSettingsFallBackAndStayInsideADay() {
         XCTAssertEqual(NotifySettings.stored(summary: nil, summaryAt: nil, startingNow: nil, deadlines: nil), NotifySettings())
         XCTAssertEqual(NotifySettings.stored(summary: false, summaryAt: 5000, startingNow: false, deadlines: false),

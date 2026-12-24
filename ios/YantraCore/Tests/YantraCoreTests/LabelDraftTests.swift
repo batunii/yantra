@@ -89,4 +89,14 @@ final class LabelDraftTests: XCTestCase {
         XCTAssertNil(CaptureParse.labelClosedBy(before: "#tag", beforeCaret: caret("#tag", "#tags") - 1, after: "#tags",
                                                 afterCaret: caret("#tag", "#tags")))
     }
+
+    /// The view asks after every edit, with the caret read from it: an emptied line gives -1, a paste
+    /// gives a caret past the end of what was there. Neither is a finished label, and neither traps.
+    func testACaretOutsideTheTextOrMoreThanOneCharacterClosesNothing() {
+        XCTAssertNil(CaptureParse.labelClosedBy(before: "#home", beforeCaret: -1, after: "", afterCaret: 0))
+        XCTAssertNil(CaptureParse.labelClosedBy(before: "", beforeCaret: 11, after: "a pasted #x ", afterCaret: 12))
+        XCTAssertNil(CaptureParse.labelClosedBy(before: "#ho", beforeCaret: 9, after: "#ho ", afterCaret: 10))
+        XCTAssertNil(CaptureParse.labelClosedBy(before: "#ho", beforeCaret: 3, after: "#home ", afterCaret: 6))
+        XCTAssertNil(CaptureParse.labelClosedBy(before: "", beforeCaret: -1, after: "", afterCaret: 0))
+    }
 }

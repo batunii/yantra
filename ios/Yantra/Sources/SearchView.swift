@@ -12,6 +12,8 @@ struct SearchView: View {
     @State private var corpus: SearchCorpus?
     /// Counts the corpora, so a query typed before the first was ready is asked once it is.
     @State private var read = 0
+    /// Counts the changes to the index while the screen is up, so a sync's are searched too.
+    @State private var changes = 0
     @State private var results: SearchResults?
     @State private var recent = AppGroup.defaults.stringArray(forKey: SearchView.recentKey) ?? []
     @FocusState private var typing: Bool
@@ -42,9 +44,15 @@ struct SearchView: View {
         }
         .background(y.page.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task {
+        .onReceive(model.$index.dropFirst()) { _ in changes += 1 }
+        .task(id: changes) {
             if !arrived { arrived = true; typing = true }
-            corpus = await Self.gather(model.index, model.allStores)
+            // One gathering for a run of writes, not one each.
+            if corpus != nil { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
+            let next = await Self.gather(model.index, model.allStores)
+            guard !Task.isCancelled else { return }
+            corpus = next
             read += 1
         }
         .task(id: Asked(query: query.trimmingCharacters(in: .whitespaces), read: read)) { await ask() }
@@ -70,7 +78,7 @@ struct SearchView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { NavCircle(mark: .back) { path.removeLast() }.accessibilityIdentifier("nav.back"); Spacer() }
+            HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back"); Spacer() }
             Text("Search").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink)
         }
         .padding(.horizontal, Layout.pageMargin).padding(.top, 8).padding(.bottom, 8)

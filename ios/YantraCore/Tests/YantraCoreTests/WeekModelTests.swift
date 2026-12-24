@@ -123,6 +123,21 @@ final class WeekDayOrderTests: XCTestCase {
     }
 
     /// `CalendarViewModel.write`: the day written on is the due, unless the line named one.
+    /// The phone's calendar setting gives the time zone and nothing else: a `LocalDate` is ISO's,
+    /// as `java.time`'s is, so a Buddhist year never reaches a file and a day is not read as one.
+    func testAPhoneOnAnotherCalendarStillCountsDaysAsIsoDoes() throws {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        var buddhist = Calendar(identifier: .buddhist); buddhist.timeZone = utc.timeZone
+        let day = try XCTUnwrap(LocalDate("2026-12-24"))
+        let noon = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 12)))
+        XCTAssertEqual(LocalDate.of(noon, buddhist), day)
+        XCTAssertEqual(day.startOfDay(buddhist), day.startOfDay(utc))
+        XCTAssertEqual(day.adding(days: 8, buddhist), LocalDate("2027-01-01"))
+        let read = CaptureParse.parse("call 3pm", today: day)
+        let three = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 15)))
+        XCTAssertEqual(WeekModel.dueOnDay(read, current: read.due(), day: day, calendar: buddhist)?.value, .at(three))
+    }
+
     func testALineWrittenOnADayIsDueThen() {
         let day = LocalDate(year: 2026, month: 12, day: 29)
         let today = LocalDate(year: 2026, month: 12, day: 24)
