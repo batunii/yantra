@@ -21,12 +21,14 @@ public struct Captured: Equatable {
         date != nil || time != nil || !labels.isEmpty || priority != nil || list != nil || assignee != nil || spans.contains { $0.kind == .link }
     }
 
-    /// The due instant: all-day when no time was written, else the exact local time.
+    /// The due instant: all-day when no time was written, else the exact local time, with a reminder
+    /// at that time — a typed time is the same promise as "On time" in the Due sheet
+    /// (`NodeRepository.applyCaptured`).
     public func due() -> DueSpec? {
         guard let d = date else { return nil }
         if let t = time {
             var c = DateComponents(); c.year = d.year; c.month = d.month; c.day = d.day; c.hour = t.hour; c.minute = t.minute
-            if let at = Calendar.current.date(from: c) { return DueSpec(.at(at)) }
+            if let at = Calendar.current.date(from: c) { return DueSpec(.at(at), reminders: [0]) }
         }
         return DueSpec(.allDay(d))
     }

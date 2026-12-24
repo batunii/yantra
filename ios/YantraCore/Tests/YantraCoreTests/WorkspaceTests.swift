@@ -393,6 +393,17 @@ final class CaptureTests: XCTestCase {
         guard case .at? = c.due()?.value else { return XCTFail("a time should give an instant, not a day") }
     }
 
+    /// A typed time is the same promise as "On time" in the Due sheet (`NodeRepository.applyCaptured`,
+    /// `Repos.kt:505-515`): one reminder, at the time itself. A day alone asks for none.
+    func testATypedTimeAddsAReminderAtThatTime() {
+        for line in ["Call the dentist 2026-10-02 2pm", "Call the bank 3pm"] {
+            guard let due = parse(line).due() else { XCTFail("no due: \(line)"); continue }
+            XCTAssertEqual(due.reminders, [0], line)
+            XCTAssertTrue(PageCodec.encodeBlock(.task(TaskRef(id: "t1", title: "T", due: due))).hasSuffix("+r0"), line)
+        }
+        XCTAssertEqual(parse("Renew the passport 2026-10-02").due()?.reminders, [])
+    }
+
     func testADateWithNoTimeStaysAllDay() {
         let c = parse("Renew the passport 2026-10-02")
         guard case .allDay? = c.due()?.value else { return XCTFail("no time means the whole day") }
