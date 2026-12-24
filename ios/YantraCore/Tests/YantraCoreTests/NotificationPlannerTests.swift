@@ -51,4 +51,68 @@ final class NotificationPlannerTests: XCTestCase {
         XCTAssertFalse(cases.isEmpty)
         XCTAssertTrue(wrong.isEmpty, "\(wrong.count) differ\n" + wrong.prefix(4).joined(separator: "\n"))
     }
+
+    // MARK: - what the iOS app names them, and takes down
+
+    private func utc() -> TimeZone { TimeZone(identifier: "UTC")! }
+
+    private func index(_ lines: String) throws -> WorkspaceIndex {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("notify-ids-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("pages"), withIntermediateDirectories: true)
+        try Data("---\nid: p\ntype: list\ntitle: L\n---\n\(lines)\n".utf8).write(to: dir.appendingPathComponent("pages/p.md"))
+        return WorkspaceIndex.read(WorkspaceStore(root: dir))
+    }
+
+    /// 2026-12-24 06:00 UTC.
+    private let morning: Int64 = 1_798_092_000_000
+
+    func testEveryNoticeHasItsOwnNameAndADeclaredSetOfButtons() throws {
+        let ix = try index("""
+        - [ ] Pay rent ^t1 due:2026-12-24T12:00:00Z+r60,10 deadline:2026-12-26
+        @ 2026-12-24T14:00/PT30M Standup ^e1 remind:10
+        """)
+        let out = NotificationPlanner.upcoming(ix, settings: NotifySettings(), now: morning, zone: utc(), is24: true,
+                                               locale: Locale(identifier: "en_US_POSIX"))
+        let ids = out.map { NotificationPlanner.requestId($0, zone: utc()) }
+        XCTAssertEqual(Set(ids).count, ids.count)
+        XCTAssertTrue(ids.allSatisfy(NotificationPlanner.isPlanned))
+        XCTAssertTrue(ids.contains("n:t1@60"))
+        XCTAssertTrue(ids.contains("n:summary:today@0:2026-12-24"))
+        XCTAssertTrue(out.allSatisfy { $0.actions.isEmpty || NotificationPlanner.actionSets.contains($0.actions) })
+        XCTAssertEqual(NotificationPlanner.categoryId([.open, .snooze]), "yantra.open.snooze")
+        XCTAssertEqual(NotificationPlanner.snoozeId(nodeId: "t1", offsetMin: 60), "snooze:t1:60")
+        XCTAssertFalse(NotificationPlanner.isPlanned("focus-bell"))
+    }
+
+    func testWhatIsTakenDownIsWhatHasNothingLeftToSay() throws {
+        let ix = try index("""
+        - [ ] Open ^t1 due:2026-12-24T12:00:00Z+r60
+        - [x] Finished ^t2 due:2026-12-24T12:00:00Z+r60
+        """)
+        func shown(_ id: String, _ node: String, _ tag: String? = nil) -> NotificationPlanner.Delivered {
+            .init(id: id, nodeId: node, tag: tag ?? node)
+        }
+        let stale = NotificationPlanner.stale([
+            shown("n:t1@60", "t1"),
+            shown("n:t2@60", "t2"),
+            shown("snooze:gone:10", "gone"),
+            // A sitting whose task has been finished asks about nothing.
+            shown("n:t1@0", "t1", "t2"),
+            shown("n:summary:today@0:2026-12-24", NotificationPlanner.summaryNode, NotificationPlanner.summaryTag),
+            shown("focus-bell", "gone"),
+        ], ix, settings: NotifySettings(), now: morning, zone: utc())
+        XCTAssertEqual(stale, ["n:t2@60", "snooze:gone:10", "n:t1@0"])
+        // Turned off, a reminder already on screen goes with the ones still to come.
+        XCTAssertEqual(NotificationPlanner.stale([shown("n:t1@60", "t1")], ix,
+                                                 settings: NotifySettings(startingNow: false), now: morning, zone: utc()),
+                       ["n:t1@60"])
+    }
+
+    func testSavedSettingsFallBackAndStayInsideADay() {
+        XCTAssertEqual(NotifySettings.stored(summary: nil, summaryAt: nil, startingNow: nil, deadlines: nil), NotifySettings())
+        XCTAssertEqual(NotifySettings.stored(summary: false, summaryAt: 5000, startingNow: false, deadlines: false),
+                       NotifySettings(summary: false, summaryAt: 1439, startingNow: false, deadlines: false))
+        XCTAssertEqual(NotifySettings.stored(summary: nil, summaryAt: -3, startingNow: nil, deadlines: nil).summaryAt, 0)
+    }
 }

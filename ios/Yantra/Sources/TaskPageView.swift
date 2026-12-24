@@ -260,23 +260,11 @@ struct TaskPageView: View {
         }
     }
 
+    /// The core's convert keeps a task's id when the line stays a task, and takes its page with it
+    /// when it stops being one.
     private func convert(_ i: Int, to type: String) {
         let text = draft
-        model.write {
-            try model.writerFor(nodeId).editPage(nodeId, change: .structural) { page in
-                var p = page
-                guard i < p.blocks.count else { return p }
-                let indent = p.blocks[i].indent
-                switch type {
-                case NodeType.task: p.blocks[i] = .task(TaskRef(id: UUID().uuidString.lowercased(), title: text, indent: indent))
-                case NodeType.heading: p.blocks[i] = .heading(text, indent: indent)
-                case NodeType.bullet: p.blocks[i] = .bullet(text, indent: indent)
-                case NodeType.numbered: p.blocks[i] = .numbered(text, indent: indent)
-                default: p.blocks[i] = .prose(text, indent: indent)
-                }
-                return p
-            }
-        }
+        model.write { _ = try model.writerFor(nodeId).convertBlock(pageId: nodeId, index: i, to: type, text: text) }
     }
 
     private func delete() {

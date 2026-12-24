@@ -11,6 +11,8 @@ struct YantraApp: App {
     /// called and says nothing about it.
     init() {
         BackgroundSync.register()
+        // Before launching finishes, or a button pressed on a notification that opened the app is lost.
+        MainActor.assumeIsolated { Notifications.shared.install() }
         Diagnostics.logLaunch()
         Diagnostics.watchForTheEnd()
     }
@@ -43,6 +45,43 @@ struct RootView: View {
     private func openNode(_ id: String) {
         guard let node = model.index.nodes[id] else { return }
         path.append(node.type == NodeType.smartList ? Route.smart(id) : Route.node(id))
+    }
+
+    /// yantra://open/<id> · yantra://focus[/<id>] · yantra://calendar/<date> · yantra://quickadd ·
+    /// yantra://home — the contract this app's own widgets, notifications and Live Activity use.
+    ///
+    /// A custom scheme is not owned: any app on the device can open one of these, so every one of
+    /// them has to be a *navigation* and nothing else. None of these writes, deletes, signs
+    /// anything out or spends a token, and an id that names nothing navigates nowhere rather than
+    /// to a blank page. The reachable surface is "show the person a screen of their own data",
+    /// which is the same thing the app icon does.
+    private func follow(_ url: URL) {
+        guard url.scheme == "yantra" else { return }
+        let first = url.pathComponents.dropFirst().first
+        switch url.host {
+        case "open":
+            first.map(openNode)
+        case "home":
+            path = NavigationPath()
+        case "focus":
+            path.append(Route.focus(first.flatMap { model.index.nodes[$0]?.id }))
+        case "calendar":
+            // A date that will not parse means "the calendar", not a crash and not a nil day.
+            let day = first.flatMap { LocalDate($0) }
+            path.append(Route.calendar(day?.description))
+        case "quickadd":
+            // `yantra://quickadd/<list>` from a list widget. The id was ignored, so every task
+            // added from a list's own widget went to the Inbox instead. An id that names no list
+            // is dropped rather than trusted: this link can come from any app.
+            quickAddInto = first.flatMap { model.index.nodes[$0] }.flatMap { $0.type == NodeType.list ? $0.id : nil }
+            quickAdd = true
+        default:
+            break
+        }
+    }
+
+    private var elsewhereShown: Binding<Bool> {
+        Binding(get: { model.timer.elsewhere != nil }, set: { if !$0 { model.timer.elsewhere = nil } })
     }
 
     var body: some View {
@@ -99,37 +138,20 @@ struct RootView: View {
                     .task { try? await Task.sleep(for: .seconds(3.5)); model.refusal = nil }
             }
         }
-        .onOpenURL { url in
-            // yantra://open/<id> · yantra://focus · yantra://calendar/<date> · yantra://quickadd
-            // — the contract this app's own widgets, notifications and Live Activity use.
-            //
-            // A custom scheme is not owned: any app on the device can open one of these, so every
-            // one of them has to be a *navigation* and nothing else. None of these writes, deletes,
-            // signs anything out or spends a token, and an id that names nothing navigates nowhere
-            // rather than to a blank page. The reachable surface is "show the person a screen of
-            // their own data", which is the same thing the app icon does.
-            guard url.scheme == "yantra" else { return }
-            switch url.host {
-            case "open":
-                url.pathComponents.dropFirst().first.map(openNode)
-            case "focus":
-                path.append(Route.focus(nil))
-            case "calendar":
-                // A date that will not parse means "the calendar", not a crash and not a nil day.
-                let day = url.pathComponents.dropFirst().first.flatMap { LocalDate($0) }
-                path.append(Route.calendar(day?.description))
-            case "quickadd":
-                // `yantra://quickadd/<list>` from a list widget. The id was ignored, so every task
-                // added from a list's own widget went to the Inbox instead. An id that names no
-                // list is dropped rather than trusted: this link can come from any app.
-                let id = url.pathComponents.dropFirst().first
-                quickAddInto = id.flatMap { model.index.nodes[$0] }.flatMap { $0.type == NodeType.list ? $0.id : nil }
-                quickAdd = true
-            default:
-                break
-            }
+        .onOpenURL(perform: follow)
+        .onReceive(Notifications.shared.$link.compactMap { $0 }.receive(on: DispatchQueue.main)) { url in
+            Notifications.shared.link = nil
+            follow(url)
         }
         .sheet(isPresented: $quickAdd) { CreateSheet(path: $path, into: quickAddInto) }
+        // Your clock is running on another device — `RunningElsewhereHost`. One place for every
+        // start, whichever screen asked.
+        .alert(model.timer.elsewhere?.heading ?? "", isPresented: elsewhereShown, presenting: model.timer.elsewhere) { e in
+            Button(FocusLock.Elsewhere.confirm) { model.stopElsewhereAndStart(e) }
+            Button(FocusLock.Elsewhere.dismiss, role: .cancel) {}
+        } message: { e in
+            Text(e.message)
+        }
         .onChange(of: phase) { _, p in
             if p == .active {
                 Diagnostics.log("foreground")

@@ -404,6 +404,8 @@ struct BottomBar<Capture: View>: View {
         switch model.startTiming(now.nodeId, title: now.title) {
         case .started: break
         case let .occupied(_, byTitle): wanted = now; occupiedBy = byTitle
+        // The root asks "Stop it here?".
+        case .elsewhere: break
         }
     }
 

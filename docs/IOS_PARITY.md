@@ -50,8 +50,8 @@ Until these are in, using both apps on one repository can lose or change data. A
 | F14 done `52b8753` | Ranks are positional (`Rank.at`), and `between` has no 128-character limit | `a:data/rank/Rank.kt:33,83` | **Likely crash:** `WorkspaceIndex.read` chains `Rank.after`; around 700 blocks on one page hits `preconditionFailure` | `C/Rank.swift`, `C/Workspace.swift` | S | core |
 
 Also seen, not from these commits: `TaskPageView.convert` mints a new id even when the line is already a task,
-which orphans its page (S, `core` once moved into the writer). Core done `5aeaa3d`; **the app still has the
-bug** until the change under "Waiting for a Mac".
+which orphans its page (S, `core` once moved into the writer). Core done `5aeaa3d`; the app now calls it
+(compiles, not run; see "Waiting for a Mac").
 
 Fixtures written by Kotlin and read by no Swift test yet: `pair/vector.json` (W5).
 F9's and F13's tests are written from reading the Kotlin (`Repos.kt:505-515`, `SyncEngine.kt:180-186`), and so
@@ -84,15 +84,19 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
 
 ## Waiting for a Mac
 
-- **The `convert` bug** — `ios/Yantra/Sources/TaskPageView.swift`, `convert(_:to:)`: replace the body with
-
-  ```swift
-  let text = draft
-  model.write { try model.writerFor(nodeId).convertBlock(pageId: nodeId, index: i, to: type, text: text) }
-  ```
-
-  Then by hand: on a task with notes under it, tap Task (the notes must still open) and tap Bullet (it stays
-  a task, as on Android; nothing says why on either app).
+- **Screen code written without a screen: compiles, not run.** Nothing below has been launched, looked at or
+  UI-tested; CI builds the app and runs no UI test. What to try, in order: `docs/MAC_FIRST_HOUR.md`.
+  - **The `convert` bug**: `TaskPageView.convert(_:to:)` now calls `writer.convertBlock`.
+  - **R2 and R3, one clock across devices**: `FocusTimer.start` asks `FocusLock.refusal` before every start
+    (`SessionCommands.refusal` in `Shared/AppGroup.swift`); the root of the app shows "Running on …" with
+    "Stop it here" / "Leave it running"; every 15 s and after a sync a clock closed elsewhere is put away with
+    "Stopped on another device". A refused start from a widget is kept and asked about when the app is next
+    opened (the widget itself can show nothing). Session lines written from the app are now filed for sync.
+  - **R4 and R5, notifications**: `Notifications.swift` schedules `NotificationPlanner.upcoming`, planned again
+    after every change and after a background sync, with Start focus / Open / Snooze 10 min / Done; Settings has
+    a Notifications section in Android's words. The morning note's time is an inline picker, not Android's
+    sheet; its expanded list of three lines is not shown (iOS shows the one-line body). A task ticked from a
+    widget is not replanned until the app next runs.
 - **Batch 2 screen code, compiled, never run.** Try each by hand:
   - `ios/Yantra/Sources/SmartListBuilder.swift`, `save()` (F5): make a smart list on Android with a title or
     "has subtasks" rule and a chosen sort; open its rules on iOS, save without touching anything, and diff
@@ -128,24 +132,6 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     counts down.
   - `ios/Shared/AppGroup.swift`, `SessionCommands.start` (R3): now marks the task. Start from the focus screen
     and from a widget: the line shows `[~]`, with your `on:` on a shared list.
-  - **R2 and R3, not wired: iOS still starts a second clock.** Before every start (`AppModel.startTiming`,
-    **before** its `startRunning`; `switchTimingTo`; both starts in `FocusView.swift`; the launch route in
-    `YantraApp.swift`; the widget intent in `Shared/Intents.swift`):
-
-    ```swift
-    let elsewhere = FocusLock.refusal(
-        wantNodeId: nodeId, wantTitle: title, wantPlannedSecs: plannedSecs,
-        AppGroup.openWorkspaces().map(\.0), index: AppGroup.readIndex(),
-        hereId: LiveSession.load()?.sessionId, logins: [SyncSettings.login].compactMap { $0 },
-        now: Int64(Date().timeIntervalSince1970 * 1000))
-    ```
-
-    When it is not nil, start nothing: show an alert with title `heading`, message `message`, and buttons
-    `FocusLock.Elsewhere.confirm` and `.dismiss`. On confirm,
-    `writerFor(e.session.nodeId).stopElsewhere(e.session, now:)`, then start. Every 15 s and after a sync:
-    if `LiveSession.load()` is there and `FocusLock.closedElsewhere(sessionId, stores)`, clear it **without
-    writing a line**, refresh, and show `FocusLock.stoppedNotice` once. Try with an Android phone: run a clock
-    there, sync, start on iOS; then stop from iOS and watch the phone.
   - `ios/Yantra/Sources/AppModel.swift`, `capture` (S3): in a smart list add `x #new ~other tomorrow 6pm`. The
     task lands in the view's list with the rule's labels and your login. A view with no home list should show
     no bar (Android shows none, `SmartListScreen.kt:370`; iOS still draws one and files to Inbox). `[[name]]`
@@ -214,17 +200,6 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     row, `row.note(isTask:)`, `Durations.ofSeconds(row.totalSecs)`, the bar `totalSecs / the largest shown`,
     and `review.strataDayCounts` for `FocusGlyph`. A task row's line is
     `rowMetaParts(…, RowMetaContext(today:, history: true))`.
-  - **R4, notifications** (R5 is this and the settings page). Replace the body of `syncReminders` in
-    `ios/Yantra/Sources/Notifications.swift`: take
-    `NotificationPlanner.upcoming(ix, settings: NotifySettings(…), now:)`, remove the pending requests you
-    added before, and add one per notice (identifier `notice.key`, with the day added when `kind` is
-    `.summary`; trigger at `notice.at`; thread `notice.tag`; put `nodeId`, `offsetMin`, `at`, `opens`, `focus`
-    and `tag` in `userInfo`). Register a category per set of `actions`, in the order given. "Done" finishes
-    `tag`; "Start focus" times `focus`; "Snooze" adds the same content at
-    `NotificationPlanner.snoozeUntil(now)`, keeping the old `at`, and after a change keep it only while
-    `reminderWanted(ix, …, expectedAt: at)` is true. Remove delivered ones whose `nodeId` is in no
-    `NotificationPlanner.alarms(…)`. Call it on every index change and after a sync, not only on a Due edit.
-    Try a task with two reminders, a sitting whose task you then finish, a deadline, and the morning note.
 - **Linux build support**, `1ee54ce`: checked on GitHub's Mac, it gets in nobody's way there.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
   `ios/Widgets` and `ios/Share`; they compile, and none of it has been run.

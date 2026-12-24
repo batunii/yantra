@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 import YantraCore
 
 struct SettingsView: View {
@@ -86,6 +87,8 @@ struct SettingsView: View {
                 } else {
                     row(title: "Nothing recorded yet", subtitle: "It fills as the app is used", chevron: false)
                 }
+
+                NotificationSetting()
 
                 CalendarSetting()
 
@@ -304,6 +307,87 @@ struct CalendarSetting: View {
             // something the app can no longer do.
             if CalendarChoice.enabled, !calendars.authorized { on = false; CalendarChoice.enabled = false }
         }
+    }
+}
+
+/// What the person is told about — `NotificationSettings.kt`, in its words.
+struct NotificationSetting: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.y) private var y
+    @Environment(\.scenePhase) private var phase
+    @State private var settings = Notifications.settings
+    @State private var status: UNAuthorizationStatus?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionLabel(text: "Notifications").padding(.top, 28).padding(.bottom, 10)
+            if status == .denied || status == .notDetermined { banner }
+            toggle("Planned for today", "A quiet note each morning: what is on today, and what is due", \.summary)
+            if settings.summary {
+                DatePicker("Morning note at", selection: summaryTime, displayedComponents: .hourAndMinute)
+                    .font(Face.text(14.5)).foregroundStyle(y.ink).tint(y.accent).padding(.vertical, 6)
+            }
+            toggle("Starting now", "When a sitting, a timed task or an event begins — with Start focus and Snooze", \.startingNow)
+            toggle("Deadlines", "The day before, and the morning of, at the morning note's time", \.deadlines)
+        }
+        .task(id: phase) { await readStatus() }
+    }
+
+    private var banner: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("YANTRA is not allowed to notify, so none of these will arrive.")
+                .font(Face.text(12.5)).foregroundStyle(y.warning)
+            YantraButton(label: status == .denied ? "Open notification settings" : "Allow notifications", tone: .quiet) {
+                if status == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                } else {
+                    ask()
+                }
+            }
+        }
+        .padding(.bottom, 10)
+    }
+
+    private func toggle(_ title: String, _ note: String, _ key: WritableKeyPath<NotifySettings, Bool>) -> some View {
+        Toggle(isOn: Binding(get: { settings[keyPath: key] }, set: { on in
+            settings[keyPath: key] = on
+            keep()
+            if on { ask() }
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Face.text(14.5)).foregroundStyle(y.ink)
+                Text(note).font(Face.text(12)).foregroundStyle(y.muted)
+            }
+        }
+        .tint(y.accent)
+        .padding(.vertical, 6)
+    }
+
+    private var summaryTime: Binding<Date> {
+        Binding(get: {
+            Calendar.current.date(bySettingHour: settings.summaryAt / 60, minute: settings.summaryAt % 60, second: 0, of: Date()) ?? Date()
+        }, set: { date in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+            settings.summaryAt = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            keep()
+        })
+    }
+
+    private func keep() {
+        Notifications.settings = settings
+        Notifications.shared.syncReminders(model.index)
+    }
+
+    private func ask() {
+        Task {
+            _ = await Notifications.shared.requestPermission()
+            await readStatus()
+            Notifications.shared.syncReminders(model.index)
+        }
+    }
+
+    private func readStatus() async {
+        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 }
 

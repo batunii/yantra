@@ -203,6 +203,42 @@ public struct LiveSession: Codable, Equatable {
 /// The three ways a session ends, and the one way it starts — shared so a widget button and the
 /// focus screen do exactly the same thing to the ledger.
 public enum SessionCommands {
+    /// Asked before a start: your clock running on another device, or nil to go ahead. Only what
+    /// this device has synced is known.
+    public static func refusal(nodeId: String, title: String, plannedSecs: Int) -> FocusLock.Elsewhere? {
+        let stores = AppGroup.openWorkspaces().map(\.0)
+        return FocusLock.refusal(wantNodeId: nodeId, wantTitle: title, wantPlannedSecs: plannedSecs, stores,
+                                 index: AppGroup.readIndex(stores), hereId: LiveSession.load()?.sessionId,
+                                 logins: [SyncSettings.login].compactMap { $0 },
+                                 now: Int64(Date().timeIntervalSince1970 * 1000))
+    }
+
+    /// A start a widget asked for and was refused. A widget has nowhere to ask "Stop it here?", so
+    /// the app asks when it is next opened.
+    struct Wanted: Codable {
+        var nodeId: String
+        var title: String
+        var plannedSecs: Int
+    }
+    private static let wantedKey = "refused_start"
+
+    public static func keepRefused(nodeId: String, title: String, plannedSecs: Int) {
+        let wanted = Wanted(nodeId: nodeId, title: title, plannedSecs: plannedSecs)
+        AppGroup.defaults.set(try? JSONEncoder().encode(wanted), forKey: wantedKey)
+    }
+
+    /// The kept start, once: nil when there is none or the other clock has since stopped.
+    public static func takeRefused() -> FocusLock.Elsewhere? {
+        guard let data = AppGroup.defaults.data(forKey: wantedKey) else { return nil }
+        AppGroup.defaults.removeObject(forKey: wantedKey)
+        guard let w = try? JSONDecoder().decode(Wanted.self, from: data) else { return nil }
+        return refusal(nodeId: w.nodeId, title: w.title, plannedSecs: w.plannedSecs)
+    }
+
+    /// The last session this device ended itself. A widget ends one in another process, and the app
+    /// must not read that closing line as somebody else's "Stop it here".
+    public static var endedHere: String? { AppGroup.defaults.string(forKey: "ended_here") }
+
     public static func start(nodeId: String, title: String, plannedSecs: Int) {
         // The ledger row belongs beside the task it is about, so a session on a shared task syncs
         // to the repository that task lives in rather than to this device's own workspace.
@@ -251,6 +287,7 @@ public enum SessionCommands {
         let clock = FocusSession(id: s.sessionId, nodeId: s.nodeId, startedAt: Int64(s.startedAt.timeIntervalSince1970 * 1000), plannedSecs: s.plannedSecs)
         let row = writer.closingRow(clock, device: AppGroup.deviceName)
         let settled = FocusLedger.settle(row, actualSecs: actual, outcome: outcome, now: Int64(Date().timeIntervalSince1970 * 1000))
+        AppGroup.defaults.set(s.sessionId, forKey: "ended_here")
         try? writer.appendFocus(settled.line, month: settled.monthKey)
         LiveSession.clear()
         // Tell the app, if it is alive, that the ledger moved.

@@ -74,7 +74,12 @@ public enum FocusLock {
     /// Whether the session this device is timing has been closed somewhere else: its closing line
     /// arrived by sync. Ask only while the clock is still on it — this device's own stop writes one too.
     public static func closedElsewhere(_ sessionId: String, _ stores: [WorkspaceStore]) -> Bool {
-        stores.contains { store in FocusLedger.read(store).contains { $0.id == sessionId && $0.endedAt != nil } }
+        closedElsewhere(sessionId, stores.flatMap { FocusLedger.read($0) })
+    }
+
+    /// The same, over ledger rows already read — after a sync the app has just read every one.
+    public static func closedElsewhere(_ sessionId: String, _ sessions: [FocusSession]) -> Bool {
+        sessions.contains { $0.id == sessionId && $0.endedAt != nil }
     }
 
     /// A start that was refused because your clock is running on another device —

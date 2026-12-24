@@ -171,4 +171,12 @@ final class FocusLockTests: XCTestCase {
         try writer.stopElsewhere(session("nope"), now: 1)
         XCTAssertEqual(store.readFocusLines().count, 2)
     }
+
+    /// After a sync the rows are already read: an open row is not a closed one, and another
+    /// session's end says nothing about this one.
+    func testClosedElsewhereAnswersFromRowsAlreadyRead() {
+        XCTAssertFalse(FocusLock.closedElsewhere("s", [FocusSession]()))
+        XCTAssertFalse(FocusLock.closedElsewhere("s", [session("s"), session("other", ended: 5)]))
+        XCTAssertTrue(FocusLock.closedElsewhere("s", [session("s"), session("s", ended: 5)]))
+    }
 }

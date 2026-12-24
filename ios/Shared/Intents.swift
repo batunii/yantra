@@ -27,7 +27,12 @@ public struct FocusIntent: AppIntent {
         case .done: SessionCommands.done()
         case .startLast:
             if let node = AppGroup.defaults.string(forKey: "last_focus_node") {
-                SessionCommands.start(nodeId: node, title: AppGroup.defaults.string(forKey: "last_focus_title") ?? "", plannedSecs: 25 * 60)
+                let title = AppGroup.defaults.string(forKey: "last_focus_title") ?? ""
+                if SessionCommands.refusal(nodeId: node, title: title, plannedSecs: 25 * 60) != nil {
+                    SessionCommands.keepRefused(nodeId: node, title: title, plannedSecs: 25 * 60)
+                } else {
+                    SessionCommands.start(nodeId: node, title: title, plannedSecs: 25 * 60)
+                }
             }
         }
         FocusActivity.sync()

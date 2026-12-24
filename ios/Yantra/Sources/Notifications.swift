@@ -3,87 +3,135 @@ import UserNotifications
 import WidgetKit
 import YantraCore
 
-/// Reminders and the completion bell — `ReminderScheduler` and `SessionNotification.showCompleted`.
+/// Reminders, deadlines, the morning note and the completion bell — `ReminderManager`,
+/// `ReminderReceiver` and `SessionNotification.showCompleted`.
 ///
-/// iOS persists scheduled notifications across reboots, so there is no boot receiver; it runs no
-/// code at delivery, so every Due edit reschedules; and it caps pending notifications at 64, so the
-/// soonest are scheduled and the rest topped up on each foreground.
+/// iOS persists scheduled notifications across reboots, so there is no boot receiver. It runs no
+/// code at delivery, so `NotificationPlanner.upcoming` writes every one ahead of time and they are
+/// planned again after every change and every sync. The words and the choosing are all there.
 @MainActor
 final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifications()
-    static let reminderCategory = "reminder", bellCategory = "focus-complete", markDone = "mark-done"
+    nonisolated static let bellCategory = "focus-complete", markDone = "mark-done"
+    /// Set by the app once it has a model to write through. A button pressed while the app is closed
+    /// can arrive before that.
     var onMarkDone: ((String) -> Void)?
+    /// Where a tapped notification leads. Kept rather than opened, so a launch from cold finds it.
+    @Published var link: URL?
 
     func install() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        let done = UNNotificationAction(identifier: Self.markDone, title: "Mark done", options: [])
-        center.setNotificationCategories([
-            UNNotificationCategory(identifier: Self.reminderCategory, actions: [done], intentIdentifiers: []),
-            UNNotificationCategory(identifier: Self.bellCategory, actions: [UNNotificationAction(identifier: Self.markDone, title: "Done", options: [])], intentIdentifiers: []),
-        ])
+        var categories = Set(NotificationPlanner.actionSets.map { actions in
+            UNNotificationCategory(identifier: NotificationPlanner.categoryId(actions),
+                                   actions: actions.map(Self.button), intentIdentifiers: [])
+        })
+        let done = UNNotificationAction(identifier: Self.markDone, title: "Done", options: [])
+        categories.insert(UNNotificationCategory(identifier: Self.bellCategory, actions: [done], intentIdentifiers: []))
+        center.setNotificationCategories(categories)
     }
 
-    /// Asked at the moment it is honest to ask: when a session starts or a reminder is set.
+    private static func button(_ action: NoticeAction) -> UNNotificationAction {
+        // Starting and opening need the app on screen; finishing and snoozing do not.
+        let opens = action == .startFocus || action == .open
+        return UNNotificationAction(identifier: action.rawValue, title: action.label, options: opens ? [.foreground] : [])
+    }
+
+    /// Asked at the moment it is honest to ask: a session started, a reminder or a switch turned on.
     func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    /// How a scheduled reminder is named.
-    ///
-    /// The offset is part of the identifier, because a task now has more than one: keying on the
-    /// node alone meant the day-before reminder and the half-hour-before one were the same request,
-    /// and the second one scheduled silently replaced the first.
-    static func requestId(node: String, offset: Int) -> String { "reminder:\(node):\(offset)" }
+    // MARK: what the person asked to be told about
 
-    /// Rebuilds every reminder from the index: fire instant = due − offset minutes, one per offset.
-    func syncReminders(_ ix: WorkspaceIndex) {
+    private static let summaryKey = "notify_summary", summaryAtKey = "notify_summary_at"
+    private static let startingKey = "notify_starting", deadlinesKey = "notify_deadlines"
+
+    static var settings: NotifySettings {
+        get {
+            let d = AppGroup.defaults
+            return NotifySettings.stored(summary: d.object(forKey: summaryKey) as? Bool,
+                                         summaryAt: d.object(forKey: summaryAtKey) as? Int,
+                                         startingNow: d.object(forKey: startingKey) as? Bool,
+                                         deadlines: d.object(forKey: deadlinesKey) as? Bool)
+        }
+        set {
+            let d = AppGroup.defaults
+            d.set(newValue.summary, forKey: summaryKey)
+            d.set(newValue.summaryAt, forKey: summaryAtKey)
+            d.set(newValue.startingNow, forKey: startingKey)
+            d.set(newValue.deadlines, forKey: deadlinesKey)
+        }
+    }
+
+    // MARK: planning
+
+    /// The last plan under way. Each waits for the one before, so an older one cannot finish last.
+    private var planning: Task<Void, Never>?
+
+    func syncReminders(_ index: WorkspaceIndex) {
+        let before = planning
+        planning = Task {
+            await before?.value
+            await plan(index)
+        }
+    }
+
+    /// The same, waited for — for the moments the process may be suspended straight after.
+    func replan(_ index: WorkspaceIndex) async {
+        syncReminders(index)
+        await planning?.value
+    }
+
+    private func plan(_ index: WorkspaceIndex) async {
         let center = UNUserNotificationCenter.current()
-        var wanted: [(id: String, node: String, fire: Date, title: String, offset: Int)] = []
-        for n in ix.nodes.values where n.type == NodeType.task && !n.done {
-            guard let due = n.due, let at = n.dueDate else { continue }
-            let title = inlinePlain(n.title ?? "").isEmpty ? "Reminder" : inlinePlain(n.title ?? "")
-            for offset in due.reminders {
-                let fire = at.addingTimeInterval(-TimeInterval(offset * 60))
-                guard fire > Date() else { continue }
-                wanted.append((Self.requestId(node: n.id, offset: offset), n.id, fire, title, offset))
+        let settings = Self.settings
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let requests = NotificationPlanner.upcoming(index, settings: settings, now: now).map(Self.request)
+        let wanted = Set(requests.map(\.identifier))
+
+        var gone: [String] = []
+        for pending in await center.pendingNotificationRequests() {
+            let id = pending.identifier
+            // `reminder:` is what the first build named them.
+            if id.hasPrefix("reminder:") || (NotificationPlanner.isPlanned(id) && !wanted.contains(id)) {
+                gone.append(id)
+            } else if NotificationPlanner.isSnooze(id) {
+                let info = pending.content.userInfo
+                let still = NotificationPlanner.reminderWanted(index, settings: settings, nodeId: info["nodeId"] as? String ?? "",
+                                                               offsetMin: Self.number(info["offsetMin"]).map { Int($0) } ?? 0,
+                                                               expectedAt: Self.number(info["at"]) ?? 0)
+                if !still { gone.append(id) }
             }
         }
-        // Soonest first, because the cap below has to keep the ones that are about to matter. iOS
-        // allows 64 pending notifications per app and silently drops the rest, so the choice of
-        // which 60 to keep is ours to make rather than the system's to make badly.
-        wanted.sort { $0.fire < $1.fire }
-        let keep = Array(wanted.prefix(60))
-        let keepIds = Set(keep.map(\.id))
-        center.getPendingNotificationRequests { pending in
-            let stale = pending.filter { $0.content.categoryIdentifier == Self.reminderCategory }.map(\.identifier)
-            center.removePendingNotificationRequests(withIdentifiers: stale.filter { !keepIds.contains($0) })
-            for r in keep {
-                let content = UNMutableNotificationContent()
-                content.title = r.title
-                content.body = Self.offsetLabel(r.offset)
-                content.categoryIdentifier = Self.reminderCategory
-                content.userInfo = ["nodeId": r.node]
-                content.sound = .default
-                let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: r.fire)
-                center.add(UNNotificationRequest(identifier: r.id, content: content,
-                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
-            }
+        center.removePendingNotificationRequests(withIdentifiers: gone)
+        for request in requests { try? await center.add(request) }
+
+        let shown = await center.deliveredNotifications().map { n in
+            let info = n.request.content.userInfo
+            let node = info["nodeId"] as? String ?? ""
+            return NotificationPlanner.Delivered(id: n.request.identifier, nodeId: node, tag: info["tag"] as? String ?? node)
         }
+        center.removeDeliveredNotifications(withIdentifiers: NotificationPlanner.stale(shown, index, settings: settings, now: now))
     }
 
-    /// What a reminder says about itself. With more than one per task, "Reminder" twice in a day
-    /// tells you nothing about which one you are looking at.
-    static func offsetLabel(_ minutes: Int) -> String {
-        if minutes == 0 { return "Due now" }
-        if minutes < 0 { return "Was due \(spell(-minutes)) ago" }
-        return "Due in \(spell(minutes))"
-    }
+    private static func number(_ value: Any?) -> Int64? { (value as? NSNumber)?.int64Value }
 
-    private static func spell(_ minutes: Int) -> String {
-        if minutes % 1440 == 0 { let d = minutes / 1440; return d == 1 ? "a day" : "\(d) days" }
-        if minutes % 60 == 0 { let h = minutes / 60; return h == 1 ? "an hour" : "\(h) hours" }
-        return "\(minutes) min"
+    private static func request(_ n: Notice) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = n.title
+        content.body = n.body
+        content.sound = .default
+        content.threadIdentifier = n.tag
+        if !n.actions.isEmpty { content.categoryIdentifier = NotificationPlanner.categoryId(n.actions) }
+        var info: [String: Any] = ["nodeId": n.nodeId, "offsetMin": n.offsetMin, "at": NSNumber(value: n.at), "tag": n.tag]
+        if let opens = n.opens { info["opens"] = opens }
+        if let focus = n.focus { info["focus"] = focus }
+        content.userInfo = info
+        let fire = Date(timeIntervalSince1970: Double(n.at) / 1000)
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fire)
+        return UNNotificationRequest(identifier: NotificationPlanner.requestId(n), content: content,
+                                     trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
     }
 
     /// The bell, scheduled for the moment a committed session's promise comes due. Cancelled on pause
@@ -103,20 +151,57 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: "focus-bell", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)))
     }
 
+    // MARK: what comes back
+
     // Foreground delivery still shows the banner.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let info = response.notification.request.content.userInfo
+        await handle(response.actionIdentifier, response.notification.request)
+    }
+
+    private func handle(_ action: String, _ request: UNNotificationRequest) async {
+        let info = request.content.userInfo
         let nodeId = info["nodeId"] as? String
-        let category = response.notification.request.content.categoryIdentifier
-        await MainActor.run {
-            if response.actionIdentifier == Self.markDone, let nodeId {
-                if category == Self.bellCategory { SessionCommands.done() } else { onMarkDone?(nodeId) }
+        if request.content.categoryIdentifier == Self.bellCategory {
+            if action == Self.markDone {
+                SessionCommands.done()
                 WidgetCenter.shared.reloadAllTimelines()
-            } else if let nodeId, let url = URL(string: "yantra://open/\(nodeId)") {
-                UIApplication.shared.open(url)
+            } else if let nodeId {
+                link = URL(string: "yantra://open/\(nodeId)")
             }
+            return
         }
+        switch action {
+        case NoticeAction.done.rawValue:
+            if let tag = info["tag"] as? String { await finish(tag) }
+        case NoticeAction.snooze.rawValue:
+            // The same words again, still carrying the instant they were first for, so a task that
+            // moves or is finished in the meantime takes the snooze with it.
+            let id = NotificationPlanner.snoozeId(nodeId: nodeId ?? "", offsetMin: Self.number(info["offsetMin"]).map { Int($0) } ?? 0)
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Double(NotificationPlanner.snoozeMin * 60), repeats: false)
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: request.content, trigger: trigger))
+        case NoticeAction.startFocus.rawValue:
+            // Opens the focus screen on the task; the clock is started there, as on Android.
+            if let focus = info["focus"] as? String { link = URL(string: "yantra://focus/\(focus)") }
+        default:
+            // A tap, or "Open". The morning note has nothing to open and goes Home.
+            link = URL(string: (info["opens"] as? String).map { "yantra://open/\($0)" } ?? "yantra://home")
+        }
+    }
+
+    /// "Done": the task, and every notification it has on screen.
+    private func finish(_ taskId: String) async {
+        if let onMarkDone {
+            onMarkDone(taskId)
+        } else {
+            try? AppGroup.owning(taskId).1.setDone(taskId, true)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        let center = UNUserNotificationCenter.current()
+        let mine = await center.deliveredNotifications().filter { $0.request.content.userInfo["tag"] as? String == taskId }
+        center.removeDeliveredNotifications(withIdentifiers: mine.map(\.request.identifier))
+        // The app may be suspended again before its own follow-up runs.
+        await replan(AppGroup.readIndex())
     }
 }

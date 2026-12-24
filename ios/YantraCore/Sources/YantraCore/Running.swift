@@ -174,5 +174,8 @@ public enum RunningStack {
         /// the clock closes the other session as interrupted, in a ledger someone will read later,
         /// so the person says when rather than the button.
         case occupied(byId: String, byTitle: String)
+        /// Your clock is running on another device. Nothing started here; `FocusLock` has the words
+        /// for the offer to stop it.
+        case elsewhere
     }
 }

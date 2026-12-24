@@ -33,7 +33,7 @@ public struct Alarm: Equatable, Sendable {
 }
 
 /// The buttons under a notification, in Android's words.
-public enum NoticeAction: Sendable {
+public enum NoticeAction: String, CaseIterable, Sendable {
     case startFocus, open, snooze, done
     public var label: String {
         switch self {
@@ -42,6 +42,16 @@ public enum NoticeAction: Sendable {
         case .snooze: return "Snooze \(NotificationPlanner.snoozeMin) min"
         case .done: return "Done"
         }
+    }
+}
+
+extension NotifySettings {
+    /// What this device has saved, each thing falling back to its default until it has been chosen,
+    /// and the time kept inside a day.
+    public static func stored(summary: Bool?, summaryAt: Int?, startingNow: Bool?, deadlines: Bool?) -> NotifySettings {
+        let d = NotifySettings()
+        return NotifySettings(summary: summary ?? d.summary, summaryAt: min(max(summaryAt ?? d.summaryAt, 0), 24 * 60 - 1),
+                              startingNow: startingNow ?? d.startingNow, deadlines: deadlines ?? d.deadlines)
     }
 }
 
@@ -317,5 +327,50 @@ public enum NotificationPlanner {
         }
         out.sort { $0.at != $1.at ? $0.at < $1.at : $0.key.utf16.lexicographicallyPrecedes($1.key.utf16) }
         return Array(out.prefix(limit))
+    }
+}
+
+// MARK: - naming them on a device that writes them ahead
+
+extension NotificationPlanner {
+    /// Every set of buttons `upcoming` puts under a notification: iOS has to be told them all first.
+    public static let actionSets: [[NoticeAction]] = [[.startFocus, .snooze, .done], [.open, .snooze], [.startFocus, .done]]
+
+    public static func categoryId(_ actions: [NoticeAction]) -> String {
+        "yantra." + actions.map(\.rawValue).joined(separator: ".")
+    }
+
+    static let plannedPrefix = "n:", snoozePrefix = "snooze:"
+
+    /// The name a notice is scheduled under, so that scheduling it again replaces it. Every morning
+    /// note has the same key, so its day is added.
+    public static func requestId(_ n: Notice, zone: TimeZone = .current) -> String {
+        plannedPrefix + n.key + (n.kind == .summary ? ":\(day(of: n.at, zone))" : "")
+    }
+
+    /// One snooze a task and lead time: snoozing again moves it.
+    public static func snoozeId(nodeId: String, offsetMin: Int) -> String { "\(snoozePrefix)\(nodeId):\(offsetMin)" }
+
+    public static func isPlanned(_ id: String) -> Bool { id.hasPrefix(plannedPrefix) }
+    public static func isSnooze(_ id: String) -> Bool { id.hasPrefix(snoozePrefix) }
+
+    /// A notification already on screen: its name, the node its alarm was for, and what "Done" finishes.
+    public struct Delivered: Equatable, Sendable {
+        public var id: String
+        public var nodeId: String
+        public var tag: String
+        public init(id: String, nodeId: String, tag: String) { self.id = id; self.nodeId = nodeId; self.tag = tag }
+    }
+
+    /// The ones to take down: what they were about has no alarm left (finished, deleted or cleared,
+    /// here or by a sync), or the task they ask about is done. The morning note stays, and so does
+    /// anything the planner did not write.
+    public static func stale(_ shown: [Delivered], _ index: WorkspaceIndex, settings: NotifySettings, now: Int64,
+                             zone: TimeZone = .current) -> [String] {
+        let alive = Set(alarms(index, settings: settings, now: now, zone: zone).map(\.nodeId))
+        return shown.filter { d in
+            guard isPlanned(d.id) || isSnooze(d.id), d.tag != summaryTag else { return false }
+            return !alive.contains(d.nodeId) || index.nodes[d.tag]?.done == true
+        }.map(\.id)
     }
 }

@@ -49,10 +49,18 @@ final class AppModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &bag)
-        Notifications.shared.install()
+        // The root draws "Running on …" and watches the model, not the clock.
+        timer.$elsewhere
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &bag)
+        timer.onLedgerWrite = { [weak self] node in self?.ledgerWritten(node) }
+        timer.onStoppedElsewhere = { [weak self] in self?.refusal = FocusLock.stoppedNotice }
+        timer.ledger = { [weak self] in self?.allStores.flatMap { FocusLedger.read($0) } ?? [] }
         Notifications.shared.onMarkDone = { [weak self] id in self?.write { try self?.writerFor(id).setDone(id, true) } }
         reindex()
         timer.wake()
+        timer.offerRefused()
         startMinuteTick()
         sweepArchive()
     }
@@ -159,6 +167,8 @@ final class AppModel: ObservableObject {
         // What the screen needs, straight away.
         index = AppGroup.readIndex(allStores)
         sessions = allStores.flatMap { FocusLedger.read($0) }.sorted { $0.startedAt < $1.startedAt }
+        // A sync may have just brought the line that closes the clock here.
+        timer.dropIfClosedElsewhere(sessions)
         rebuildRunning()
         // What nothing on screen is waiting for, once the writing stops.
         scheduleFollowUp()
@@ -195,7 +205,7 @@ final class AppModel: ObservableObject {
 
     /// Called when the app comes to the foreground: another process (a widget, the island, the
     /// share sheet) may have written files or moved the session.
-    func wake() { reindex(); timer.wake(); startMinuteTick() }
+    func wake() { reindex(); timer.wake(); timer.offerRefused(); startMinuteTick() }
 
     /// Sync observes; it never participates in a write. Runs on open, on leaving, and on request.
     @Published private(set) var syncing = false
@@ -454,19 +464,35 @@ final class AppModel: ObservableObject {
         if let busy = timingId, busy != nodeId {
             return .occupied(byId: busy, byTitle: inlinePlain(index.nodes[busy]?.title ?? ""))
         }
-        // Starting a session marks the task: you cannot be focusing on something you have not
-        // started. The reverse does not hold, which is why nothing here puts anything down.
-        if index.nodes[nodeId]?.inProgress == false { startRunning(nodeId) }
-        timer.start(nodeId: nodeId, title: inlinePlain(title), plannedSecs: 0)
+        // Starting a session marks the task (`startSession`): you cannot be focusing on something
+        // you have not started. The reverse does not hold, so nothing here puts anything down.
+        guard timer.start(nodeId: nodeId, title: inlinePlain(title), plannedSecs: 0) else { return .elsewhere }
         rebuildRunning()
         return .started
     }
 
     /// Takes the clock. The previous session closes as interrupted; its time still counts.
     func switchTimingTo(_ nodeId: String, title: String) {
-        if index.nodes[nodeId]?.inProgress == false { startRunning(nodeId) }
-        timer.start(nodeId: nodeId, title: inlinePlain(title), plannedSecs: 0)
+        guard timer.start(nodeId: nodeId, title: inlinePlain(title), plannedSecs: 0) else { return }
         rebuildRunning()
+    }
+
+    /// "Stop it here": closes the other device's session as though it had been stopped there, then
+    /// starts what was asked for.
+    func stopElsewhereAndStart(_ e: FocusLock.Elsewhere) {
+        timer.elsewhere = nil
+        write {
+            try writerFor(e.session.nodeId).stopElsewhere(e.session, now: Int64(Date().timeIntervalSince1970 * 1000))
+        }
+        timer.start(nodeId: e.wantNodeId, title: e.wantTitle, plannedSecs: e.wantPlannedSecs)
+        rebuildRunning()
+    }
+
+    /// A session line was written by a writer the app does not listen to (the one the widgets use
+    /// too), so it is filed for sync and read back here.
+    private func ledgerWritten(_ nodeId: String) {
+        schedulers[index.nodes[nodeId]?.workspaceId ?? ""]?.record(.edit)
+        reindex()
     }
 
     /// Ends the session but leaves the task started.
@@ -777,6 +803,15 @@ final class FocusTimer: ObservableObject {
         var progress: Double { isOpen ? min(Double(elapsedSecs) / 3600, 1) : plannedSecs == 0 ? 0 : Double(plannedSecs - remainingSecs) / Double(plannedSecs) }
     }
     @Published private(set) var state: State?
+    /// A start refused because your clock is running on another device. Drawn once, at the root.
+    @Published var elsewhere: FocusLock.Elsewhere?
+    /// A line about this node's session went into the log from here; the app files it for sync.
+    var onLedgerWrite: ((String) -> Void)?
+    /// This session was closed on another device, so the clock here was put away.
+    var onStoppedElsewhere: (() -> Void)?
+    /// Every ledger row on this device, for the look every fifteen seconds.
+    var ledger: (() -> [FocusSession])?
+    private var beats = 0
     private var ticker: Timer?
     /// A finished session shown until dismissed, as Android keeps `isFinished` on screen.
     private var finished: State?
@@ -787,25 +822,66 @@ final class FocusTimer: ObservableObject {
     // started, how many were paused and never resumed, how many ran to the bell — is the question
     // the stats screen answers from the ledger, and the log is how to tell whether the stats screen
     // is telling the truth. How long was planned, never what the task was called.
-    func start(nodeId: String, title: String, plannedSecs: Int) {
+    ///
+    /// Every start in the app comes through here, so this is where the one-clock rule is kept: false
+    /// means nothing started, and `elsewhere` will ask.
+    @discardableResult
+    func start(nodeId: String, title: String, plannedSecs: Int) -> Bool {
+        if let refused = SessionCommands.refusal(nodeId: nodeId, title: title, plannedSecs: plannedSecs) {
+            offer(refused)
+            return false
+        }
         finished = nil
+        let interrupted = LiveSession.load()?.nodeId
         SessionCommands.start(nodeId: nodeId, title: title, plannedSecs: plannedSecs)
         Diagnostics.log("focus.start", ["planned": plannedSecs, "open": plannedSecs == 0])
         afterChange()
+        if let interrupted { onLedgerWrite?(interrupted) }
+        onLedgerWrite?(nodeId)
+        return true
+    }
+
+    /// Shown a moment later: a start often comes from a button in another alert, which has to be
+    /// gone before this one can open.
+    private func offer(_ refused: FocusLock.Elsewhere) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            elsewhere = refused
+        }
+    }
+
+    /// A widget's start that was refused while the app was away.
+    func offerRefused() {
+        if let refused = SessionCommands.takeRefused() { offer(refused) }
+    }
+
+    /// The other device pressed "Stop it here": put the clock away and write nothing, because the
+    /// closing line is already in the log. A session that has run out is left to end as it would.
+    func dropIfClosedElsewhere(_ sessions: [FocusSession]) {
+        guard let s = LiveSession.load(), !s.isSpent, SessionCommands.endedHere != s.sessionId,
+              FocusLock.closedElsewhere(s.sessionId, sessions) else { return }
+        LiveSession.clear()
+        finished = nil
+        afterChange()
+        onStoppedElsewhere?()
     }
     func pause() { SessionCommands.pause(); Diagnostics.log("focus.pause"); afterChange() }
     func resume() { SessionCommands.resume(); Diagnostics.log("focus.resume"); afterChange() }
     func finish() {
         finished = nil
         Diagnostics.log("focus.finish", ["ran": LiveSession.load().map { Int(Date().timeIntervalSince($0.startedAt)) } ?? -1])
-        SessionCommands.stop()
-        afterChange()
+        stop()
     }
     func abandon() {
         finished = nil
         Diagnostics.log("focus.abandon", ["ran": LiveSession.load().map { Int(Date().timeIntervalSince($0.startedAt)) } ?? -1])
+        stop()
+    }
+    private func stop() {
+        let node = LiveSession.load()?.nodeId
         SessionCommands.stop()
         afterChange()
+        if let node { onLedgerWrite?(node) }
     }
     func dismissFinished() { finished = nil; refresh() }
 
@@ -822,6 +898,7 @@ final class FocusTimer: ObservableObject {
             finished = State(sessionId: s.sessionId, nodeId: s.nodeId, nodeTitle: s.title, plannedSecs: s.plannedSecs, remainingSecs: 0, elapsedSecs: s.plannedSecs, isRunning: false, isFinished: true)
             _ = SessionCommands.settleIfSpent()
             FocusActivity.sync()
+            onLedgerWrite?(s.nodeId)
         }
         refresh()
     }
@@ -841,7 +918,15 @@ final class FocusTimer: ObservableObject {
 
     private func tick() {
         ticker?.invalidate()
-        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.beat() } }
+    }
+
+    private func beat() {
+        refresh()
+        beats += 1
+        // The log is only read while there is a clock on it.
+        guard beats % 15 == 0, let s = state, !s.isFinished, let ledger else { return }
+        dropIfClosedElsewhere(ledger())
     }
 }
 

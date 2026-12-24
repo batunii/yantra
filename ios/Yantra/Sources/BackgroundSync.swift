@@ -59,7 +59,9 @@ enum BackgroundSync {
                 _ = await SyncSettings.syncNow(store: store, message: "scheduled")
             }
             // The index the app and the widgets read is rebuilt from files, so what arrived is on
-            // the home screen before anybody opens anything.
+            // the home screen before anybody opens anything. Reminders are planned from it too: a
+            // task added or finished on another device changes what should ring here.
+            await Notifications.shared.replan(AppGroup.readIndex())
             WidgetCenter.shared.reloadAllTimelines()
             Diagnostics.log("bgsync.finished")
             task.setTaskCompleted(success: true)
