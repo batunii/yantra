@@ -3,7 +3,7 @@
 **Updated 2026-12-24**, branch `ios/parity-2026-12`. Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
 was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
 touching `app/`; some are dated late September and merged in December) and re-checks the September list.
-The list was written by reading code; batches 1 to 4 (steps 1 to 5 under "Order of work") have since been
+The list was written by reading code; batches 1 to 5 (steps 1 to 7 under "Order of work") have since been
 built and tested on Linux (`ios/YantraCore` only: **the app has not been built**). What to run first on a Mac: `docs/MAC_FIRST_HOUR.md`.
 
 Android is the specification. Parity means the same wording, metrics, ordering rules and odd-case
@@ -53,8 +53,8 @@ bug** until the change under "Waiting for a Mac".
 
 Fixtures written by Kotlin and read by no Swift test yet: `pair/vector.json` (W5).
 F9's and F13's tests are written from reading the Kotlin (`Repos.kt:505-515`, `SyncEngine.kt:180-186`), and so
-are F10's, not from running it. `meta/filters.json` is read for F5 and F6; what a rule matches (S1) has no
-fixture.
+are F10's, not from running it. `meta/filters.json` is read for F5 and F6; what a rule matches (S1) is pinned by
+`meta/views-random.json` since batch 5.
 
 **How F10 reads lines iOS already wrote** (`![[image:<id>.jpg]]`): the id is first read as Android reads it
 (`pages/<uri>.jpg`), and only if there is no such file is a trailing `.jpg` dropped, so the picture is still
@@ -146,9 +146,103 @@ nobody touched.
     rows `copyLines`, `removeLines`, `completeTasks`, `moveLines`. Call each once per workspace with the ids
     that live there; join copies with a newline, skipping empty ones (`Repos.kt:320-334`). Do not offer Today
     or Inbox for delete. A move to another workspace is `WorkspaceMove.moveLines`, once per source.
+- **Batch 5. App code changed and never compiled**, then the wiring that is not written. Build first.
+  - `ios/Shared/AppGroup.swift`, `readIndex(_:)`, and `ios/Yantra/Sources/AppModel.swift`, `reindex` and
+    `completedRows` (S1): the index now gets who you are (`Viewer(fallback: SyncSettings.login)`) and each
+    workspace's `owner/name`. On Android make one view per new rule (in a list, title, has subtasks, is a
+    subtask, time spent, due before or after a day, "assigned to me", in a workspace), sync, and open each on
+    iOS: the same tasks in the same order, open and done. Check "assigned to me" signed in and signed out.
+  - `ios/Yantra/Sources/SettingsView.swift`, `StatsView` (R6): counts your sessions only. On a shared list
+    with another person's sessions, their time is not in it.
+  - **L1, rows.** In `ios/Yantra/Sources/ListView.swift` draw a task row's second line from the core:
+
+    ```swift
+    let open = model.allStores.map { (id: $0.id, name: model.workspaceName($0.id),
+                                      color: Optional(model.workspaceColorName($0.id))) }
+    let timing = model.timer.state?.nodeId == node.id
+    let task = model.index.rowMetaTask(node, list: isSmart ? model.index.parentList(of: node) : nil,
+                                       workspaceColour: WorkspaceIndex.workspaceColours(open)[node.workspaceId])
+    let context = RowContext(grammar: grammar,   // the one ListView already builds
+                             expected: Expected(logins: SyncSettings.login.map { [Expected.account: $0] } ?? [:]))
+        .metaContext(labelIds: task.tags.map(\.id), workspaceId: node.workspaceId, timing: timing)
+    let parts = rowMetaParts(task, context)
+    ```
+
+    `parts` say which are chips and which coloured words; drop tags with `tagsToDrop` and say "+N". The line no
+    longer says "by @x" (Android's row does not; the task page does). Put the same tasks side by side with an
+    Android phone: chips only for overdue, today and "You"; the workspace dot only with two workspaces open.
+    Widgets and notifications use `rowMetaText(parts)`.
+  - **S5, `#` in a row title** (and S6, its strip). On each edit call `CaptureParse.labelDraft(text, caret:)`
+    (UTF-16 offsets); on a space call `labelClosedBy`, on Enter use the draft; then `withoutToken` and
+    `writerFor(taskId).attachLabel(taskId, name, known: model.index)`. The strip is
+    `rowLabelStrip(draft, model.index.labelNames)`: chips, and "New label “x”" when `new` is not nil. The
+    capture bar uses `captureLabelMatches` and `settle`. Tasks only. Try `#Ba`, `a#b`, an emoji before the `#`.
+  - **H2, the week** (H1 is the screen). `WeekModel.window(today)`; `WeekModel.dayLines(days,
+    CalendarBucketer.bucket(…), pending:, today:, opened:)`; `somedayLines(WeekModel.someday(model.index))`;
+    headings from `todayNote(items, bookedMinutes: HomeDay.bookedMinutes(…))`, `weekName`, `monthTitle`,
+    `Dates.weekSpan`; strip dots from `hasOpen`; scrolling from `weekIndex`, `headIndex`, `placeInView`. Rows
+    use `rowMetaTask(list: ix.owningList(of:))` with `RowMetaContext(today:, now:, listedUnder: the day,
+    showDate: !timing, timeOnLine: true, me:)`. The month's day list uses `withoutSatTasks`. Now, without
+    new code: days in the calendar order equal times by title, as Android's do.
+  - **H4, search** (H3 is the screen). Off the main thread:
+    `SearchCorpus.build(model.index, archived: stores.flatMap(SearchArchive.read))`, then
+    `SearchEngine.search(corpus, query, abandoned: { Task.isCancelled })`. Say where with
+    `hit.place(names)`, passing names only with two or more workspaces open; highlight and snippet marks are
+    UTF-16 ranges. Time the first build on a real workspace.
+  - **R6, the stats screen** (R7). `FocusStats.build(sessions: FocusStats.log(stores, index: model.index),
+    index: model.index,
+    open: open.map { ($0.id, $0.name) }, logins:)` (`open` as above); then `openingSpan`, `cutsOffered`, `words(span)`,
+    `FocusStats.figure(breakdown(span).secs)`, `breakdown(span).of(cut)` and `.inside(cut, key)` for a tapped
+    row, `row.note(isTask:)`, `Durations.ofSeconds(row.totalSecs)`, the bar `totalSecs / the largest shown`,
+    and `review.strataDayCounts` for `FocusGlyph`. A task row's line is
+    `rowMetaParts(…, RowMetaContext(today:, history: true))`.
+  - **R4, notifications** (R5 is this and the settings page). Replace the body of `syncReminders` in
+    `ios/Yantra/Sources/Notifications.swift`: take
+    `NotificationPlanner.upcoming(ix, settings: NotifySettings(…), now:)`, remove the pending requests you
+    added before, and add one per notice (identifier `notice.key`, with the day added when `kind` is
+    `.summary`; trigger at `notice.at`; thread `notice.tag`; put `nodeId`, `offsetMin`, `at`, `opens`, `focus`
+    and `tag` in `userInfo`). Register a category per set of `actions`, in the order given. "Done" finishes
+    `tag`; "Start focus" times `focus`; "Snooze" adds the same content at
+    `NotificationPlanner.snoozeUntil(now)`, keeping the old `at`, and after a change keep it only while
+    `reminderWanted(ix, …, expectedAt: at)` is true. Remove delivered ones whose `nodeId` is in no
+    `NotificationPlanner.alarms(…)`. Call it on every index change and after a sync, not only on a Due edit.
+    Try a task with two reminders, a sitting whose task you then finish, a deadline, and the morning note.
 - **Linux build support**, `1ee54ce`: check on a Mac before it is kept.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
   `ios/Widgets` and `ios/Share`, not from a build.
+
+## Decisions for the owners
+
+Three places where iOS differs from Android on purpose. None has been changed since; each waits for an answer.
+Android is the specification, so "match Android" is the default if the answer is only that they should agree.
+`W` = `ios/YantraCore/Sources/YantraCore/WorkspaceWriter.swift`; `Kt` =
+`app/src/main/java/ie/shoonya/yantra/data/workspace/WorkspaceWriter.kt`.
+
+1. **A picture that is a list item, when the line goes.**
+   - Kotlin: `Kt:389` takes a picture's file only for a picture line of its own (`ImageRef`); the same test at
+     `Kt:547`, `:589`, `:718`, `WorkspaceStore.kt:403`, `:437` and `Workspaces.kt:246`. A bullet or numbered
+     item's file stays.
+   - Swift: `picture` (`PageCodec.swift:412`) counts items too, so `W:426` and `W:685` delete the file once no
+     line names it (`Workspace.swift` `deleteUnnamedPictures`). It also keeps a picture line's file while
+     another line names it, where Android deletes it.
+   - Keep: no unreachable pictures pile up in the repository; the two apps leave different files after the
+     same action. Match Android: orphaned `.jpg` files stay in the repository until someone removes them.
+2. **Sittings of deleted tasks.**
+   - Kotlin: `Kt:362` `removeBlock` and `Kt:572` `removeLines` remove only the lines asked for; a sitting
+     (`@ … for:<task>`) stays.
+   - Swift: `W:429` (one line), `W:460` (a page), `W:779` (several) and `W:860` (a text selection) drop them.
+     The single delete did this before this branch.
+   - Keep: the calendar holds no block with nothing to name it; a delete on iOS also edits other pages, which
+     then sync. Match Android: the lines stay, and Android raises no notification for them.
+3. **Moving several lines where Android loses some.**
+   - Kotlin: `Kt:509-515` `moveLines` strikes the lines after `appendLines` (`Kt:784-793`), which writes
+     nothing when the destination has no page; and `pick` (`Kt:753-782`) can carry, inside a picked line's
+     indented run, the line that owns the destination.
+   - Swift: `W:718` moves nothing when the destination cannot be opened; `W:631` leaves a run that holds the
+     destination where it is.
+   - Keep: no line is lost; on such a move iOS does nothing where Android drops lines. Match Android: iOS
+     loses the same lines. A fix on Android would settle it without that. Read from the code, not reproduced
+     on a phone.
 
 ## Found while doing batch 1
 
@@ -166,7 +260,7 @@ Seen while porting; none of these is fixed unless it says so.
 
 - **The new rule kinds are kept, not asked** (S1). Each matches everything, under `not` too, so an iOS view can
   show more than Android's. `in_workspace` is still matched by id only, never by `slug`; ids are per device,
-  so a view narrowed to a workspace on Android can be **empty** on iOS.
+  so a view narrowed to a workspace on Android can be **empty** on iOS. Closed in batch 5, `2bbd546`.
 - The iOS rules builder dropped `scopeRootId` and replaced the saved sort on every edit. Fixed, `1a04b4f`.
 - A rule names a label as `<workspace id>:label:<name>`. Workspace ids differ between devices (Personal's is
   empty on both), so a rule naming a shared workspace's label, made on another device, attaches nothing on
@@ -189,7 +283,7 @@ was not changed.
 - **Android keeps the file of a picture that is a list item** when the line is deleted or the list moves to
   another workspace: only a picture line of its own is handled (`WorkspaceWriter.kt:389`,
   `WorkspaceStore.kt:403,437`, `Workspaces.kt:246`). iOS takes it in both cases. iOS also keeps a file that
-  another line still names, where Android deletes it.
+  another line still names, where Android deletes it. See "Decisions for the owners".
 - A new label is registered in the task's workspace on iOS; Android registers it in Personal (`Repos.kt`
   `getOrCreate`). Android recolours a label in every workspace that has it; iOS only in the task's.
 - With several workspaces, iOS's index keeps one label per exact name, the local one first; Android's prefers
@@ -203,7 +297,7 @@ was not changed.
   the file differently.
 - The device field is `UIDevice.current.name`, which is just "iPhone" without the entitlement for the owner's
   name, so two iPhones are not told apart.
-- iOS Stats still count everyone's sessions (R6).
+- iOS Stats still counted everyone's sessions (R6). Fixed in batch 5, `c274eb8`.
 
 Checked against Kotlin with random input, same seed both sides, with no difference left: 50,000 focus log
 merges, 30,000 page merges, 20,000 label registry merges (the fixtures keep 200 of each).
@@ -223,9 +317,10 @@ reading, and Android was not changed.
 - The focus screen writes time as `%d:%02d` of whole minutes (`FocusView.swift:83`), past an hour too.
 - **Android loses lines on two moves of several** (`WorkspaceWriter.kt`): `appendLines` writes nothing when
   the destination has no page, and the lines are struck anyway; and a picked line carries an indented line
-  that owns the destination into its own contents. iOS leaves those lines where they are.
+  that owns the destination into its own contents. iOS leaves those lines where they are. See "Decisions for
+  the owners".
 - Android keeps the sittings of a deleted task; iOS removes them, from a multi-select delete too, as its
-  single delete already did. The owner's call whether that stays.
+  single delete already did. The owner's call whether that stays. See "Decisions for the owners".
 - "Move to list" for one task on iOS (`moveTask`) writes the line again from its fields; Android keeps the
   bytes it read. The new `moveLines` keeps them.
 
@@ -233,6 +328,41 @@ Checked against Kotlin with random input, same seed both sides, with no differen
 all of it): 300 lock stores, 500 typed lines, 720 lines of typed markers, 600 drags, 1,534 strings of inline
 markdown, 600 selections. The writer's multi-select methods are tested with Android's own test expectations,
 not by running its writer.
+
+## Found while doing batch 5
+
+Steps 6 and 7 of "Order of work". None of these is fixed unless it says so; those about Android are by
+reading, and Android was not changed.
+
+Older iOS differences in rules, closed with S1 (`2bbd546`): `not` of an unreadable clause now shows nothing;
+a comparison with nothing to compare is no condition (one old test said otherwise,
+`FilterCompiler.kt:208-209,103-107`); text compares ignore ASCII case only; a task's "created" is its page's
+`modified_at`; an event line's priority and labels are matched; the done half used the view's sort.
+
+Left as they are:
+
+- Rules: iOS and Android can still differ for a nested page whose frontmatter `parent` or `type` disagrees
+  with the line that holds it, for a parentless page that a line names, and when two pages claim one system
+  key (Android ignores the older). The only login iOS knows is `SyncSettings.login`. Whether a phone's SQLite
+  folds only ASCII was not checked. The iOS widget's done half still sorts as the view does; Android's Today
+  widget sorts it by last change.
+- Rows: iOS rows still draw their own line, and put a branched tag first, which Android's does not. A new
+  label typed on iOS is registered in the task's workspace (batch 3); the row facts follow either way.
+- Week: the iOS rail (`TimelineLayout.swift`, `railShelves`) lacks Android's "day" shelf (`RailBuckets.kt`)
+  and sorts titles its own way. iOS has no week screen (H1).
+- Search: iOS had no search at all, and its page rows had no "last changed" time (fixed, `6a6a629`).
+- Stats: the app's screen is still the first cut (seven days, by task), now counting only your sessions. Two
+  logins that differ only in capitals make two rows under People with one key, as on Android.
+- Notifications: iOS has to write them ahead, so it arms a morning note for each of the next seven days and
+  applies Android's checks at planning time; after a week with the app never opened there are none. Only an
+  event line's own start reminds, not later repeats, as on Android. Tasks due at the same instant are listed
+  by id in the morning note; Android's order there is whatever its database gives. The app's
+  `Notifications.swift` still schedules task reminders only, in other words.
+- `conformance/README.md` says the fixtures come from Android 0.7.5; those of batch 5 come from the same tree.
+
+Checked against Kotlin with random input, same seed both sides, with no difference left (the fixtures keep a
+small share): 120,000 views, 150,000 row lines, 200,000 label drafts, 30,000 weeks, 60,000 searches, 5,000
+focus logs, 10,000 sets of pages for notifications. The app screens that would show any of it were not built.
 
 ## Missing, by area
 
@@ -243,9 +373,9 @@ Ordered by what it costs a person using both apps side by side.
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
 | H1 | Home is two sides, **Week** and **Lists**, swiped or tabbed. Week is the arrival screen: days, write line, someday, today's events, swipe to start | `a:ui/home/HomeScreen.kt:352-399,1399`; `WeekHome.kt:217-1340`; `ui/calendar/WeekModel.kt` | `S/HomeView.swift`, new week view | L | eyes |
-| H2 | Week model: what falls on which day, ordering, someday, booked time | `a:ui/calendar/WeekModel.kt` | new `C/WeekModel.swift` | M | core |
+| H2 core done `db6c17b`; no screen | Week model: what falls on which day, ordering, someday, booked time | `a:ui/calendar/WeekModel.kt` | new `C/WeekModel.swift` | M | core |
 | H3 | Search over tasks, notes and archive, from a field under "Lists", with recents | `a:data/search/`, `ui/search/SearchScreen.kt:102` | new `S/SearchView.swift` | M | eyes |
-| H4 | Search matching and ranking | `a:data/search/SearchEngine.kt`, `SearchText.kt` | new `C/Search.swift` | M | core |
+| H4 core done `6a6a629`; no screen | Search matching and ranking | `a:data/search/SearchEngine.kt`, `SearchText.kt` | new `C/Search.swift` | M | core |
 | H5 | List long-press: Rename, Move to group, Delete (iOS has Pin and Icon & colour). Group long-press: Rename, Delete group | `HomeScreen.kt:658-670,1081-1232` | `S/HomeView.swift`, `C/WorkspaceWriter.swift` | M | compile |
 
 ### 2. Task page
@@ -272,20 +402,20 @@ Ordered by what it costs a person using both apps side by side.
 | R1 done `84fa67c` (app not compiled) | **The player carries only your tasks** (`on:` empty or you); a sitting alone does not mark a task started; a committed session's card counts **down** | `a:domain/RunningTask.kt` `isMineToPlay`, `readingSecs` | `C/Running.swift`, `S/Running.swift` | S | core |
 | R2 core done `d3cbe05`; nothing calls it yet | One clock across devices: refuse a start while yours runs elsewhere, "Stop it here", "Stopped on another device"; stale at planned end, stopwatch after 90 min | `a:domain/FocusLock.kt`, `FocusTimer.kt` | new `C/FocusLock.swift` (test on `focus/lock.json`) | M | core |
 | R3 core done `37f3c78`; the prompt and notice are not written | The prompt and notice for R2 | `FocusTimer.kt` `Elsewhere` | `S/AppModel.swift`, `S/FocusView.swift` | S | compile |
-| R4 | Notifications for starting now, planned for today, deadlines, a morning note; actions on tasks and events; snooze | `a:reminders/NotificationPlanner.kt:77-225` | new `C/NotificationPlanner.swift` | M | core |
+| R4 core done `a634b97`; nothing calls it yet | Notifications for starting now, planned for today, deadlines, a morning note; actions on tasks and events; snooze | `a:reminders/NotificationPlanner.kt:77-225` | new `C/NotificationPlanner.swift` | M | core |
 | R5 | Scheduling those (64 pending cap), actions, settings page | `a:reminders/`, `ui/settings/NotificationSettings.kt` | `S/Notifications.swift`, `S/SettingsView.swift` | M | eyes |
-| R6 | Stats: yours only; This week / All time; cuts Tasks, Lists, Workspaces, People with drill-in; week review | `a:ui/focus/StatsScreen.kt:182-267,469` | move maths to `C/` | M | core |
+| R6 core done `c274eb8`; screen not drawn from it | Stats: yours only; This week / All time; cuts Tasks, Lists, Workspaces, People with drill-in; week review | `a:ui/focus/StatsScreen.kt:182-267,469` | move maths to `C/` | M | core |
 | R7 | The stats screen for R6 (iOS: seven days by task) | `StatsScreen.kt:444-540` | `StatsView` in `S/SettingsView.swift` | M | eyes |
 
 ### 4. Smart lists and capture
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| S1 | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
+| S1 done `2bbd546` (app not compiled) | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
 | S2 | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `C/SmartListRule.swift` | L | eyes |
 | S3 done `e52bf6d`, `69fbe7a` (app not compiled) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
 | S4 | Screen: rule said in words (iOS: "N rules"), "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
-| S5 | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
+| S5 core done `eaefded`; not wired | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
 | S6 | Its strip above the keyboard | `a:ui/components/LabelSuggestions.kt` | `S/LinkSuggestions.swift`, `S/TaskPageView.swift` | S | compile |
 | S7 | A line typed on a list page is read for date and time when you leave it | `Repos.kt:571` | `S/TaskPageView.swift`, `S/AppModel.swift` | S | compile |
 
@@ -301,7 +431,7 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| L1 | One meta line everywhere: chip only for overdue, today, and "You" in a shared workspace; coloured list name, workspace dot only with two or more open | `a:ui/format/RowMeta.kt:116-196` | new `C/RowMeta.swift` | M | core |
+| L1 core done `a373800`; rows not drawn from it | One meta line everywhere: chip only for overdue, today, and "You" in a shared workspace; coloured list name, workspace dot only with two or more open | `a:ui/format/RowMeta.kt:116-196` | new `C/RowMeta.swift` | M | core |
 | L2 | Rows, rail and widgets drawn from L1 | `a:ui/components/TaskRow.kt:61` | `S/ListView.swift`, `ios/Widgets/` | M | eyes |
 | L3 | Accents are Neel (default), Rani, Panna, Firozi, with retired names mapped; iOS has Coral (default), Jade, Azure, Indigo, Orchid. Icons too | `a:ui/theme/AccentColor.kt` | `S/Theme.swift`, asset catalog | M | eyes |
 | L4 | Design system: one ground, no hairlines, round pressables, one container corner, large titles that fold | `a:ui/components/Page.kt`, `Chrome.kt:279-440`, `ui/theme/Space.kt`; `docs/design-system.md` | most of `S/` | L | eyes |
@@ -342,8 +472,8 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, not yet through CI or a Mac.*
 4. **Focus and player:** R1, R2, R3, S3. *Core done on Linux, not yet through CI or a Mac; R2 and R3 are not wired.*
 5. **Core for the page:** P3, P5, P7, P9. *Done on Linux, not yet through CI or a Mac; screens not wired.*
-6. **Core for rows, rules and capture:** L1, S1, S5.
-7. **Core for week, search, stats, notifications:** H2, H4, R6, R4.
+6. **Core for rows, rules and capture:** L1, S1, S5. *Done on Linux, not yet through CI or a Mac; rows and the `#` strip not wired.*
+7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Done on Linux, not yet through CI or a Mac; no screen draws from them.*
 8. **Compile-only wiring:** H5, P10, S4, S6, S7, C3, W3.
 9. **From here a simulator is needed:** H1, then P1-P2, L2-L4, P4, P6, S2, C1-C2, the rest.
 
@@ -353,7 +483,7 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
   page on Linux, before the fix; by the arithmetic the limit was 769 lines). F10 is tested on files written
   by the tests, not on a repository both apps have used.
 - Not read in detail, so their rows rest on commit messages, signatures and greps: `WeekHome.kt`,
-  `SearchEngine.kt`, `RuleForm.kt`, `FilterCompiler.kt`, `NotificationPlanner.kt`, `StatsScreen.kt`, the new
+  `RuleForm.kt`, the new
   widgets, DueSheet, InkScreen/PenKit, SettingsScreen, SignInScreen, the splash, page transitions and motion.
   **Ink, settings, the date sheet and animation may have gaps not listed here.**
 - Whether iOS's UI tests still pass, and how anything looks or feels on a device.

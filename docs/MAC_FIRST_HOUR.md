@@ -1,68 +1,152 @@
 # First hour on a Mac
 
-Branch `ios/parity-2026-12`. Batches 1 to 4 were written and tested on Linux (Swift 6.4.4): core only,
-never on Apple's Foundation, and the app was never built.
+Branch `ios/parity-2026-12`. Batches 1 to 5 were written and tested on Linux (Swift 6.4.4): `ios/YantraCore`
+only, never on Apple's Foundation, and **the app has never been built**. The item codes (S1, L1 ...) are those
+of `docs/IOS_PARITY.md`, whose "Waiting for a Mac" section has the code to paste and what to try.
 
-## 1. Core tests (10 min)
+## 1. Get the branch
+
+When this was written the branch was only on the Linux machine: nothing had been pushed. Either push it from
+there, or carry it over as a file:
+
+```bash
+# on the Linux machine, in the clone
+git bundle create yantra-ios.bundle ios/parity-2026-12
+# on the Mac, in a clone of the repository
+git fetch <path>/yantra-ios.bundle ios/parity-2026-12:ios/parity-2026-12
+git checkout ios/parity-2026-12
+```
+
+## 2. Core tests
 
 ```bash
 cd ios/YantraCore && swift test
 ```
 
-Linux gave 605 tests, 18 opt-in skipped, 0 failures, in UTC and Europe/Dublin. If your Mac's zone is ahead of Dublin,
-use `TZ=Europe/Dublin swift test`: two calendar tests depend on the zone (see `docs/IOS_PARITY.md`).
+Linux gave 620 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on the zone: if your Mac
+is ahead of Dublin, use `TZ=Europe/Dublin swift test`.
 
-The first commit, `1ee54ce`, is Linux build support. On a Mac, `Package.swift` should resolve with **no
-dependencies** and no `CZlib` target. If anything it touches behaves differently, revert it
-(`git revert 1ee54ce`; the core then no longer builds on Linux).
+A failure here is most likely Apple's Foundation differing from Linux's; see section 7. The first commit,
+`1ee54ce`, is Linux build support: on a Mac `Package.swift` should resolve with **no dependencies** and no
+`CZlib` target. If it gets in the way, `git revert 1ee54ce` (the core then no longer builds on Linux).
 
-## 2. The app (20 min)
+## 3. Generate the project and build
 
 ```bash
+brew install xcodegen          # if you do not have it
 cd ios && xcodegen generate
+xcrun simctl list devices available      # pick a simulator's UDID
 xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>' -derivedDataPath build build
 ```
 
-Batches 2 and 3 changed files that no compiler has seen: `Yantra/Sources/SmartListBuilder.swift`,
-`Yantra/Sources/AppModel.swift`, `Yantra/Sources/TaskPageView.swift`, `Yantra/Sources/Sheets.swift`,
-`Shared/AppGroup.swift`, `Shared/Keychain.swift` and `Shared/UITestFixture.swift`. Errors are most likely
-there; `AppGroup.swift` now imports UIKit and is built into the widgets and share extension too. Batch 4
-changed `AppModel.swift` and `AppGroup.swift` again, and `Yantra/Sources/Running.swift`. What to try in each
-is in `docs/IOS_PARITY.md`, "Waiting for a Mac".
+The simulator needs no signing team. `project.yml` is the truth; never edit the generated project.
 
-Then make the `TaskPageView.convert` change in `docs/IOS_PARITY.md`, "Waiting for a Mac", and build again.
-The first wiring to do after that is the focus lock (R2, R3): until then iOS starts a second clock while one
-runs on another device.
+## 4. Fix compile errors, in this order
 
-## 3. UI tests (20 min)
+These nine app files changed with no compiler (`git diff --stat e2ef250..HEAD -- ios/Yantra ios/Shared
+ios/Widgets ios/Share`; nothing under `Widgets` or `Share`). `Shared` comes first: it is built into the app, the
+widgets and the share extension, so one error there fails all three.
+
+| # | File | What changed | Batch and items |
+|---|---|---|---|
+| 1 | `ios/Shared/Keychain.swift` | the login goes to the transport | 3: F13 |
+| 2 | `ios/Shared/AppGroup.swift` | new `import UIKit` and `deviceName`; session start and end; `readIndex(_:)` | 3, 4, 5: F7, R3, S1 |
+| 3 | `ios/Shared/UITestFixture.swift` | the picture line | 2: F10 |
+| 4 | `ios/Yantra/Sources/AppModel.swift` | capture, the running session, `reindex`, `completedRows` | 2 to 5: F6, F12, R1, S3, S1 |
+| 5 | `ios/Yantra/Sources/Running.swift` | the player | 4: R1 |
+| 6 | `ios/Yantra/Sources/SmartListBuilder.swift` | `save()`, creating a label | 2, 3: F5, F12 |
+| 7 | `ios/Yantra/Sources/Sheets.swift` | `LabelPicker` | 3: F12 |
+| 8 | `ios/Yantra/Sources/TaskPageView.swift` | bullet and numbered pictures | 3: F11 |
+| 9 | `ios/Yantra/Sources/SettingsView.swift` | stats count your sessions | 5: R6 |
+
+If the compiler objects to `UIDevice` off the main actor, that is `AppGroup.deviceName`. Then make the
+`TaskPageView.convert` change under "Waiting for a Mac" (a live bug: it orphans a task's page), build again, and
+run the UI tests, one destination at a time:
 
 ```bash
 xcodebuild ... build-for-testing
 xcodebuild ... test-without-building -skip-testing:YantraUITests/SyncLiveTests
 ```
 
-One destination at a time.
+## 5. Wire what the core already does, most useful first
 
-## 4. Where Apple's Foundation could differ
+Until 1 to 4 are done, using both apps side by side shows real differences.
 
-- `WorkspaceWriter.setInProgress` compares logins with `caseInsensitiveCompare`.
+1. **R2, R3 — one clock across devices.** iOS still starts a second clock while one runs elsewhere.
+2. **R4, R5 — notifications.** Today only task reminders are scheduled; no event, sitting, deadline or
+   morning note. `NotificationPlanner.upcoming` writes them all.
+3. **L1, L2 — rows.** `rowMetaParts`, in `ListView.swift`, then widgets and notifications.
+4. **R6, R7 — the stats screen.** `FocusStats`.
+5. **S5, S6 — `#` in a row and its strip.** `CaptureParse.labelDraft` and friends.
+6. **P3, P7 — markdown as you type, highlight and underline chips.** `BlockMarkdown.typed`, `Markdown.toggleMark`.
+7. **H3, H4 — search.** A new screen over `SearchEngine`.
+8. **H1, H2 — the week.** The largest screen; `WeekModel`.
+9. **P8, P9 and P4, P5 — selection, multi-select, drag to reorder.** `WorkspaceWriter`.
+
+Smart-list rules (S1) need no wiring: after the build, make views on Android and compare them on iOS.
+
+Before changing any behaviour around deleting or moving, read "Decisions for the owners" in
+`docs/IOS_PARITY.md`: three places differ from Android on purpose and wait for an answer.
+
+## 6. Put it on an iPhone with a free Apple ID
+
+1. In Xcode, Settings > Accounts, add your Apple ID. It makes a "Personal Team".
+2. On the iPhone, Settings > Privacy & Security > Developer Mode, on.
+3. `project.yml` names somebody else's team (`DEVELOPMENT_TEAM[sdk=iphoneos*]: 4WXM6V82MV`, in three
+   targets). Use your own in a copy that is never committed. Your team id is the `OU` here (the certificate
+   appears once Xcode has made one, under the account's "Manage Certificates"):
+
+   ```bash
+   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+   ```
+
+   ```bash
+   cd ios
+   sed 's/4WXM6V82MV/<YOURTEAMID>/' project.yml > project.local.yml
+   echo /ios/project.local.yml >> ../.git/info/exclude
+   xcodegen generate --spec project.local.yml
+   open Yantra.xcodeproj
+   ```
+
+4. Plug in the phone, choose it as the destination, and run the `Yantra` scheme. If Xcode says a bundle
+   identifier is not available, it is registered to the other team: change the prefix in your copy only
+   (`sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: ie.shoonya.yantra/PRODUCT_BUNDLE_IDENTIFIER: <your.prefix>.yantra/'
+   project.local.yml`), generate again.
+5. The first launch is refused until the phone trusts you: Settings > General > VPN & Device Management.
+
+Run `xcodegen generate` without `--spec` to go back, and again with it after `project.yml` changes.
+
+**What a free account cannot do** (the comments in `ios/project.yml` and `ios/Signing/`):
+
+- No App Group. The device entitlements are deliberately empty, so **the widgets and the share extension
+  cannot see your workspace** on the phone (they can on the simulator).
+- No TestFlight and no App Store: submission needs a paid account (`docs/APP_STORE_SUBMISSION.md`).
+- Apple's usual limits, not checked here: the app stops opening after 7 days until you run it from Xcode
+  again, and only a few such apps can be on one phone.
+
+## 7. Where Apple's Foundation could differ
+
+- `WorkspaceWriter.setInProgress` and `FocusLock.isMine` compare logins with `caseInsensitiveCompare`.
 - `WorkspaceWriter.convertBlock` deletes an empty task page through `WorkspaceStore.deletePage`.
 - `registry.json`'s first write: Linux takes a move, Apple keeps `replaceItemAt` (`WorkspaceRegistry.swift`).
-- Smart-list rules: `KotlinElement.swift` turns numbers to and from text with Swift's own `Double`, which has
-  only run on Linux. `ConformanceTests` and `SmartListPreservationTests` compare the results with Kotlin's.
-- Inline markdown and links: `Markdown` and `Links` use `NSRegularExpression` and cut by UTF-16 units.
-  `InlineMarkdownTests` and `SelectionTests` compare them with Kotlin's.
+- Smart-list rules: `KotlinElement.swift` turns numbers to and from text with Swift's own `Double`
+  (`ConformanceTests`, `SmartListPreservationTests`, `SmartListViewsTests`).
+- Inline markdown and links use `NSRegularExpression` and cut by UTF-16 units (`InlineMarkdownTests`,
+  `SelectionTests`).
+- Time zones: a wall clock in a skipped or repeated hour, and all-day dates
+  (`NotificationPlannerTests`, `WeekModelTests`, `StatsTests`).
+- Search folds letters with `decomposedStringWithCompatibilityMapping` (`SearchTests`).
 
-## 5. Check the two apps agree (10 min)
+## 8. Check the two apps agree
 
 ```bash
 bash conformance/tools/oracle.sh fixtures && git diff --exit-code conformance
 conformance/tools/roundtrip.sh <a clone of a real workspace>
 ```
 
-The fixtures here were written with a JDK and `kotlinc` under `~/.local` (versions in
-`conformance/README.md`). The script's other path, the Gradle cache, was rewritten and **has not been run**.
+The fixtures were written with a JDK and `kotlinc` under `~/.local` (versions in `conformance/README.md`). The
+script's other path, the Gradle cache, was rewritten and **has not been run**.
 
 On a shared list with an Android phone: start a task on each, stop one, and check the other is still started
-and the line ends `on:<login> by:<login>`. Then run a focus session on each and check both show in the
+and the line ends `on:<login> by:<login>`. Run a focus session on each and check both show in the
 `.yantra/focus/` log with a login and a device, and that the iPhone's commits are under your login.
