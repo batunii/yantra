@@ -1,0 +1,98 @@
+[
+    {
+        "name": "in_list",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "title wrapped",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "title bare",
+        "input": "{\"kind\":\"title\",\"contains\":\"invoice\",\"not\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\",\"not\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "has_subtasks",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "is_subtask",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "time_spent",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "a moving day",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lt\",\"date\":1798070400000,\"day\":{\"rel\":\"weekday\",\"n\":5}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lt\",\"date\":1798070400000,\"day\":{\"rel\":\"weekday\",\"n\":5}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "a fixed day",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"date\":1798070400000,\"day\":{\"date\":\"2026-12-24\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"date\":1798070400000,\"day\":{\"date\":\"2026-12-24\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "assigned to me",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"eq\",\"text\":\"sai\",\"me\":true}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"eq\",\"text\":\"sai\",\"me\":true}",
+        "applyOnCreate": "[{\"defId\":\"builtin-assignee\",\"text\":\"sai\"}]"
+    },
+    {
+        "name": "workspace by slug",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w9\",\"slug\":\"owner/name\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w9\",\"slug\":\"owner/name\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "an unknown kind",
+        "input": "{\"kind\":\"moon_phase\",\"phase\":\"full\",\"n\":2}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"moon_phase\",\"phase\":\"full\",\"n\":2}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "an unknown kind among known ones",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"moon_phase\",\"phase\":\"full\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"moon_phase\",\"phase\":\"full\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "an unknown newer kind stays wrapped",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"moon_phase\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"moon_phase\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "a known kind with a value nobody reads",
+        "input": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"sounds_like\",\"text\":\"x\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"sounds_like\",\"text\":\"x\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "a label rule",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":false},{\"kind\":\"has_label\",\"labelId\":\"w:label:bug\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":false},{\"kind\":\"has_label\",\"labelId\":\"w:label:bug\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:bug\"}]"
+    },
+    {
+        "name": "unreadable",
+        "input": "{\"kind\":",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\"]}",
+        "applyOnCreate": "[]"
+    }
+]

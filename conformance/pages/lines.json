@@ -420,18 +420,6 @@
         "passthrough": "- [ ] x ^t1 #a #b #c @me"
     },
     {
-        "source": "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai",
-        "kind": "TaskRef",
-        "rendered": "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai",
-        "passthrough": "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai"
-    },
-    {
-        "source": "- [ ] Added by:batunii ^t2",
-        "kind": "TaskRef",
-        "rendered": "- [ ] Added by:batunii ^t2",
-        "passthrough": "- [ ] Added by:batunii ^t2"
-    },
-    {
         "source": "- [ ] Fix login re:bug",
         "kind": "TaskRef",
         "rendered": "- [ ] Fix login re:bug",

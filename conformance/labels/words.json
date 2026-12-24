@@ -1,0 +1,62 @@
+[
+    {
+        "typed": "bug",
+        "word": "bug",
+        "key": "bug"
+    },
+    {
+        "typed": "#Bug",
+        "word": "Bug",
+        "key": "#bug"
+    },
+    {
+        "typed": "work trips",
+        "word": "work-trips",
+        "key": "work trips"
+    },
+    {
+        "typed": "  ##a  b ",
+        "word": "a-b",
+        "key": "##a  b"
+    },
+    {
+        "typed": "[[x]]",
+        "word": "x",
+        "key": "[[x]]"
+    },
+    {
+        "typed": "#[",
+        "word": "",
+        "key": "#["
+    },
+    {
+        "typed": "#",
+        "word": "",
+        "key": "#"
+    },
+    {
+        "typed": "",
+        "word": "",
+        "key": ""
+    },
+    {
+        "typed": "a\tb\nc",
+        "word": "a-b-c",
+        "key": "a\tb\nc"
+    },
+    {
+        "typed": "Café au lait",
+        "word": "Café-au-lait",
+        "key": "café au lait"
+    },
+    {
+        "typed": "# lead",
+        "word": "lead",
+        "key": "# lead"
+    },
+    {
+        "typed": "a # b",
+        "word": "a-#-b",
+        "key": "a # b"
+    }
+]

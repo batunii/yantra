@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """The inputs the Kotlin oracle turns into conformance/pages/lines.json.
 
-Every line here is fed to 17d0beb's PageCodec.decodeBlock, and the kind, the re-render without raw,
+Every line here is fed to Android's PageCodec.decodeBlock, and the kind, the re-render without raw,
 and the passthrough with raw are recorded. The first block is the set the older fixture carried; the
 rest are the places a Swift port is most likely to read differently from Kotlin — graphemes versus
 UTF-16, Unicode versus ASCII character classes, java.time's exact grammars.
 
-Deliberately absent: lines with `by:`/`on:` or other unknown tokens *after* a known one. There iOS is
-more tolerant than 17d0beb on purpose (PROMPT §1.2), so those are pinned by Swift tests instead.
+Deliberately absent: lines with a `key:value` token nobody knows *after* the `^id`. There iOS is more
+tolerant than Android on purpose (PROMPT §1.2), so those are pinned by Swift tests instead.
 """
 import json, os
 
@@ -47,8 +47,6 @@ new = [
     "- [ ] x #́", "- [ ] x !́", "- [ ] x @́", "- [ ] x ^́",
     "- [ ] a ́b ^t1", "- [ ] Buy milk ^t1", "- [ ] x ^t1", "- [ ] x  ^t1",
     "- [ ] Call \U0001F600 #\U0001F600", "- [ ] x ^t1 #a #b #c @me",
-    # 17d0beb reads these as title; a newer build writes them straight after it. Same bytes either way.
-    "- [~] Draft the doc on:sai by:sai ^t1 due:2026-10-01 @sai", "- [ ] Added by:batunii ^t2",
     "- [ ] Fix login re:bug", "- [ ] Read https://example.com/a", "- [ ] Meet at 10:30",
     # --- due grammar: java.time's, exactly ---
     "- [ ] x ^i due:2026-08-26T09:00Z", "- [ ] x ^i due:2026-08-26T09:00:00+01:00",

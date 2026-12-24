@@ -1,14 +1,16 @@
 package oracle
 
+import ie.shoonya.yantra.data.db.FocusSessionEntity
 import ie.shoonya.yantra.data.filter.*
 import ie.shoonya.yantra.data.format.*
+import ie.shoonya.yantra.data.sync.ConflictResolver
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
 
-// Verbatim copies of the 17d0beb metadata classes (WorkspaceStore.kt, Repos.kt).
+// Verbatim copies of the metadata classes (WorkspaceStore.kt, Repos.kt), unchanged since 17d0beb.
 @Serializable
 data class Manifest(
     val formatVersion: Int = 2,
@@ -54,6 +56,158 @@ fun builtInProperties(): List<PropertyDef> = listOf(
     PropertyDef("builtin-assignee", "Assignee", "text"),
 )
 
+// ---- the newer rules: what each app has to do, asked of Android ----
+
+@Serializable data class StatusCase(val source: String, val action: String, val me: String? = null, val line: String)
+@Serializable data class EmbedCase(val text: String, val id: String? = null)
+@Serializable data class MergeCase(
+    val name: String, val path: String, val base: String, val local: String, val remote: String,
+    val device: String, val otherDevice: String, val merged: String,
+)
+@Serializable data class FilterCase(val name: String, val input: String, val written: String, val applyOnCreate: String)
+@Serializable data class SessionCase(
+    val id: String, val nodeId: String, val startedAt: Long, val endedAt: Long? = null, val plannedSecs: Int,
+    val actualSecs: Int? = null, val outcome: String, val by: String? = null, val device: String? = null, val line: String,
+)
+@Serializable data class WordCase(val typed: String, val word: String, val key: String)
+
+/** The day a task is ticked in the status cases, fixed so the fixture does not change daily. */
+val TODAY: java.time.LocalDate = java.time.LocalDate.parse("2026-12-24")
+
+val pretty = kotlinx.serialization.json.Json { prettyPrint = true; encodeDefaults = false }
+
+fun <T> write(path: String, serializer: kotlinx.serialization.KSerializer<T>, cases: List<T>) =
+    File(path).writeText(pretty.encodeToString(ListSerializer(serializer), cases) + "\n")
+
+fun status(source: String, action: String, me: String? = null): StatusCase {
+    val task = PageCodec.decodeBlock(source) as TaskRef
+    val next = when (action) {
+        "start" -> oracle.cut.setInProgress(task, true, me)
+        "stop" -> oracle.cut.setInProgress(task, false, me)
+        "done" -> oracle.cut.setDone(task, true, TODAY)
+        "reopen" -> oracle.cut.setDone(task, false, TODAY)
+        else -> error(action)
+    }
+    return StatusCase(source, action, me, PageCodec.encodeBlock(next))
+}
+
+fun statusCases() = listOf(
+    status("- [ ] Draft ^t1", "start"),
+    status("- [ ] Draft ^t1", "start", "sai"),
+    status("- [~] Draft ^t1 on:batunii", "start", "sai"),
+    status("- [~] Draft ^t1 on:Sai", "start", "sai"),
+    status("- [~] Draft ^t1", "start", "sai"),
+    status("- [~] Draft ^t1 on:sai on:batunii", "stop", "sai"),
+    status("- [~] Draft ^t1 on:sai", "stop", "SAI"),
+    status("- [~] Draft ^t1 on:batunii", "stop", "sai"),
+    status("- [~] Draft ^t1 on:sai on:batunii", "stop"),
+    status("- [~] Draft ^t1", "stop", "sai"),
+    status("- [x] Done ^t1 done:2026-09-11", "start", "sai"),
+    status("- [ ] Draft on:batunii ^t1", "start", "sai"),
+    status("- [~] Draft ^t1 due:2026-10-01 !High #a @sai on:sai by:sai", "done"),
+    status("- [~] Draft on:sai by:sai ^t1", "done"),
+    status("- [x] Draft ^t1 done:2026-09-11 by:sai", "reopen"),
+    status("» - [~] Nested ^t2 on:a%20b on:c", "stop", "a b"),
+)
+
+fun embedCases() = listOf(
+    "![[image:abc]]", "![[image:abc.jpg]]", "![[image:3f2a9c1e-0000-4000-8000-000000000001]]",
+    "![[image:abc]] and words", "words ![[image:abc]]", "![[image:]]", "![[image:a]b]]", "![[ink:abc]]",
+    " ![[image:abc]]", "![[image:abc]]\n",
+).map { EmbedCase(it, ImageEmbed.idOf(it)) }
+
+private fun page(stamp: String, device: String, vararg body: String) =
+    "---\nid: p1\ntype: list\ntitle: L\nmodified_at: $stamp\ndevice: $device\n---\n" +
+        body.joinToString("") { it + "\n" }
+
+private fun merge(name: String, path: String, base: String, local: String, remote: String): MergeCase {
+    fun go(l: String, r: String, d: String, o: String) = ConflictResolver.resolve(
+        path, local = l.toByteArray(), remote = r.toByteArray(), device = d, otherDevice = o, base = base.toByteArray(),
+    ).bytes!!.decodeToString()
+    val merged = go(local, remote, "phone-a", "phone-b")
+    // A page has to come out the same whichever device is asking; a log only has to hold the same lines.
+    if (path.endsWith(".md")) check(merged == go(remote, local, "phone-b", "phone-a")) { "$name: the two sides disagree" }
+    return MergeCase(name, path, base, local, remote, "phone-a", "phone-b", merged)
+}
+
+fun mergeCases(): List<MergeCase> {
+    val t0 = "2026-12-01T09:00:00Z"
+    val early = "2026-12-01T09:30:00Z"
+    val late = "2026-12-01T09:31:00Z"
+    val a = "- [ ] Alpha ^a1"; val b = "- [ ] Bravo ^b1"; val c = "- [ ] Charlie ^c1"; val d = "- [ ] Delta ^d1"
+    val x = "@ 2026-12-11T10:00/PT1H Standup ^e1"; val y = "@ 2026-12-12T10:00/PT1H Review ^e2"
+    val p = "pages/p1.md"
+    fun m(name: String, base: List<String>, mine: List<String>, theirs: List<String>, mineAt: String = early, theirsAt: String = late) =
+        merge(name, p, page(t0, "phone-a", *base.toTypedArray()), page(mineAt, "phone-a", *mine.toTypedArray()),
+            page(theirsAt, "phone-b", *theirs.toTypedArray()))
+    val log = "focus/2026-12.log"
+    return listOf(
+        m("a reorder survives a later tick", listOf(a, b, c), listOf(c, a, b), listOf(a, "- [x] Bravo ^b1", c)),
+        m("a reorder made last is kept", listOf(a, b, c), listOf(c, a, b), listOf(a, "- [x] Bravo ^b1", c), late, early),
+        m("a reorder survives a later addition", listOf(a, b, c), listOf(c, a, b), listOf(a, b, c, d)),
+        m("two reorders go to the later page", listOf(a, b, c), listOf(c, a, b), listOf(b, a, c)),
+        m("an event moved past a task leads", listOf(a, x), listOf(x, a), listOf("- [x] Alpha ^a1", x)),
+        m("two events added at once are both kept", listOf(a), listOf(a, x), listOf(a, y)),
+        m("two notes added at once are both kept", listOf(a), listOf(a, "Asked legal"), listOf(a, "Chased it")),
+        merge("the earliest end of a session wins", log, "s1\tt1\t1000\t\t0\t\t0\t\n",
+            "s1\tt1\t1000\t\t0\t\t0\t\ns1\tt1\t1000\t61000\t0\t60\t0\tstopped\tsai\n",
+            "s1\tt1\t1000\t\t0\t\t0\t\ns1\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\tpixel\n"),
+        merge("a start line never reopens a session", log, "",
+            "s1\tt1\t1000\t61000\t0\t60\t0\tstopped\ns2\tt1\t2000\t\t0\t\t0\t\n",
+            "s1\tt1\t1000\t\t0\t\t0\t\n"),
+    )
+}
+
+private fun filterCase(name: String, input: String): FilterCase {
+    val written = FilterJson.encodeToString(Filter.serializer(), parseFilter(input))
+    val apply = FilterJson.encodeToString(ListSerializer(ApplyOnCreate.serializer()), applyOnCreateFor(input, null))
+    return FilterCase(name, input, written, apply)
+}
+
+fun filterCases() = listOf(
+    filterCase("in_list", """{"kind":"in_list","listId":"l1"}"""),
+    filterCase("title wrapped", """{"kind":"all","filters":[],"newer":{"kind":"title","contains":"invoice"}}"""),
+    filterCase("title bare", """{"kind":"title","contains":"invoice","not":true}"""),
+    filterCase("has_subtasks", """{"kind":"all","filters":[],"newer":{"kind":"has_subtasks","value":true}}"""),
+    filterCase("is_subtask", """{"kind":"all","filters":[],"newer":{"kind":"is_subtask","value":false}}"""),
+    filterCase("time_spent", """{"kind":"all","filters":[],"newer":{"kind":"time_spent","op":"gt","minutes":30}}"""),
+    filterCase("a moving day", """{"kind":"prop","defId":"builtin-due","op":"lt","date":1798070400000,"day":{"rel":"weekday","n":5}}"""),
+    filterCase("a fixed day", """{"kind":"prop","defId":"builtin-due","op":"lte","date":1798070400000,"day":{"date":"2026-12-24"}}"""),
+    filterCase("assigned to me", """{"kind":"prop","defId":"builtin-assignee","op":"eq","text":"sai","me":true}"""),
+    filterCase("workspace by slug", """{"kind":"in_workspace","workspaceId":"w9","slug":"owner/name"}"""),
+    filterCase("an unknown kind", """{"kind":"moon_phase","phase":"full","n":2}"""),
+    filterCase("an unknown kind among known ones", """{"kind":"all","filters":[{"kind":"done","value":false},{"kind":"moon_phase","phase":"full"}]}"""),
+    filterCase("an unknown newer kind stays wrapped", """{"kind":"all","filters":[],"newer":{"kind":"moon_phase"}}"""),
+    filterCase("a known kind with a value nobody reads", """{"kind":"prop","defId":"d","op":"sounds_like","text":"x"}"""),
+    filterCase("a label rule", """{"kind":"all","filters":[{"kind":"type","value":"task"},{"kind":"done","value":false},{"kind":"has_label","labelId":"w:label:bug"}]}"""),
+    filterCase("unreadable", """{"kind":"""),
+)
+
+private fun session(
+    ended: Long? = null, actual: Int? = null, outcome: String = "stopped", by: String? = null, device: String? = null,
+): SessionCase {
+    val s = FocusSessionEntity(
+        id = "s1", nodeId = "t1", startedAt = 1_000L, endedAt = ended, plannedSecs = 1500, actualSecs = actual,
+        outcome = outcome, by = by, device = device, createdAt = 1_000L, updatedAt = ended ?: 1_000L,
+    )
+    return SessionCase(s.id, s.nodeId, s.startedAt, ended, s.plannedSecs, actual, outcome, by, device, oracle.cut.sessionLine(s))
+}
+
+fun sessionCases() = listOf(
+    session(),
+    session(61_000L, 60),
+    session(61_000L, 60, by = "sai"),
+    session(61_000L, 60, device = "Pixel 8"),
+    session(61_000L, 60, by = "sai", device = " Pixel\t8\n"),
+    session(1_501_000L, 1500, outcome = "ran_out", by = "sai", device = "sm-s921b"),
+    session(by = "sai"),
+    session(outcome = "", device = "  "),
+)
+
+fun wordCases() = listOf(
+    "bug", "#Bug", "work trips", "  ##a  b ", "[[x]]", "#[", "#", "", "a\tb\nc", "Café au lait", "# lead", "a # b",
+).map { WordCase(it, oracle.cut.wordFor(it), oracle.cut.key(it)) }
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -98,6 +252,12 @@ fun main(args: Array<String>) {
                     FilterJson.encodeToString(SmartListDef.serializer(), FilterJson.decodeFromString(SmartListDef.serializer(), it.readText())))
             }
         }
+        "status" -> write(args[1], StatusCase.serializer(), statusCases())
+        "embeds" -> write(args[1], EmbedCase.serializer(), embedCases())
+        "merge" -> write(args[1], MergeCase.serializer(), mergeCases())
+        "filters" -> write(args[1], FilterCase.serializer(), filterCases())
+        "log" -> write(args[1], SessionCase.serializer(), sessionCases())
+        "words" -> write(args[1], WordCase.serializer(), wordCases())
         // one page from a file, re-encoded, to stdout
         "page" -> print(PageCodec.encode(PageCodec.decode(File(args[1]).readText())))
         "json" -> {

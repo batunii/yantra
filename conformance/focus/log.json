@@ -1,0 +1,84 @@
+[
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "plannedSecs": 1500,
+        "outcome": "stopped",
+        "line": "s1\tt1\t1000\t\t1500\t\t0\tstopped"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "endedAt": 61000,
+        "plannedSecs": 1500,
+        "actualSecs": 60,
+        "outcome": "stopped",
+        "line": "s1\tt1\t1000\t61000\t1500\t60\t0\tstopped"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "endedAt": 61000,
+        "plannedSecs": 1500,
+        "actualSecs": 60,
+        "outcome": "stopped",
+        "by": "sai",
+        "line": "s1\tt1\t1000\t61000\t1500\t60\t0\tstopped\tsai"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "endedAt": 61000,
+        "plannedSecs": 1500,
+        "actualSecs": 60,
+        "outcome": "stopped",
+        "device": "Pixel 8",
+        "line": "s1\tt1\t1000\t61000\t1500\t60\t0\tstopped\t\tPixel 8"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "endedAt": 61000,
+        "plannedSecs": 1500,
+        "actualSecs": 60,
+        "outcome": "stopped",
+        "by": "sai",
+        "device": " Pixel\t8\n",
+        "line": "s1\tt1\t1000\t61000\t1500\t60\t0\tstopped\tsai\tPixel 8"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "endedAt": 1501000,
+        "plannedSecs": 1500,
+        "actualSecs": 1500,
+        "outcome": "ran_out",
+        "by": "sai",
+        "device": "sm-s921b",
+        "line": "s1\tt1\t1000\t1501000\t1500\t1500\t1\tran_out\tsai\tsm-s921b"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "plannedSecs": 1500,
+        "outcome": "stopped",
+        "by": "sai",
+        "line": "s1\tt1\t1000\t\t1500\t\t0\tstopped\tsai"
+    },
+    {
+        "id": "s1",
+        "nodeId": "t1",
+        "startedAt": 1000,
+        "plannedSecs": 1500,
+        "outcome": "",
+        "device": "  ",
+        "line": "s1\tt1\t1000\t\t1500\t\t0"
+    }
+]

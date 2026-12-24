@@ -1,0 +1,92 @@
+[
+    {
+        "name": "a reorder survives a later tick",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n- [ ] Charlie ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n- [x] Bravo ^b1\n- [ ] Charlie ^c1\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [x] Bravo ^b1\n"
+    },
+    {
+        "name": "a reorder made last is kept",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n- [ ] Charlie ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n- [x] Bravo ^b1\n- [ ] Charlie ^c1\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [x] Bravo ^b1\n"
+    },
+    {
+        "name": "a reorder survives a later addition",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n- [ ] Charlie ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n- [ ] Charlie ^c1\n- [ ] Delta ^d1\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n- [ ] Delta ^d1\n"
+    },
+    {
+        "name": "two reorders go to the later page",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n- [ ] Charlie ^c1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Charlie ^c1\n- [ ] Alpha ^a1\n- [ ] Bravo ^b1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Bravo ^b1\n- [ ] Alpha ^a1\n- [ ] Charlie ^c1\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Bravo ^b1\n- [ ] Alpha ^a1\n- [ ] Charlie ^c1\n"
+    },
+    {
+        "name": "an event moved past a task leads",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n@ 2026-12-11T10:00/PT1H Standup ^e1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n@ 2026-12-11T10:00/PT1H Standup ^e1\n- [ ] Alpha ^a1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [x] Alpha ^a1\n@ 2026-12-11T10:00/PT1H Standup ^e1\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n@ 2026-12-11T10:00/PT1H Standup ^e1\n- [x] Alpha ^a1\n"
+    },
+    {
+        "name": "two events added at once are both kept",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n@ 2026-12-11T10:00/PT1H Standup ^e1\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n@ 2026-12-12T10:00/PT1H Review ^e2\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n@ 2026-12-12T10:00/PT1H Review ^e2\n@ 2026-12-11T10:00/PT1H Standup ^e1\n"
+    },
+    {
+        "name": "two notes added at once are both kept",
+        "path": "pages/p1.md",
+        "base": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:00:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\n",
+        "local": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:30:00Z\ndevice: phone-a\n---\n- [ ] Alpha ^a1\nAsked legal\n",
+        "remote": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\nChased it\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "---\nid: p1\ntype: list\ntitle: L\nmodified_at: 2026-12-01T09:31:00Z\ndevice: phone-b\n---\n- [ ] Alpha ^a1\n\nChased it\n\nAsked legal\n"
+    },
+    {
+        "name": "the earliest end of a session wins",
+        "path": "focus/2026-12.log",
+        "base": "s1\tt1\t1000\t\t0\t\t0\t\n",
+        "local": "s1\tt1\t1000\t\t0\t\t0\t\ns1\tt1\t1000\t61000\t0\t60\t0\tstopped\tsai\n",
+        "remote": "s1\tt1\t1000\t\t0\t\t0\t\ns1\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\tpixel\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "s1\tt1\t1000\t31000\t0\t30\t0\tstopped\tsai\tpixel\n"
+    },
+    {
+        "name": "a start line never reopens a session",
+        "path": "focus/2026-12.log",
+        "base": "",
+        "local": "s1\tt1\t1000\t61000\t0\t60\t0\tstopped\ns2\tt1\t2000\t\t0\t\t0\t\n",
+        "remote": "s1\tt1\t1000\t\t0\t\t0\t\n",
+        "device": "phone-a",
+        "otherDevice": "phone-b",
+        "merged": "s1\tt1\t1000\t61000\t0\t60\t0\tstopped\ns2\tt1\t2000\t\t0\t\t0\t\n"
+    }
+]

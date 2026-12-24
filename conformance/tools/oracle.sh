@@ -1,37 +1,116 @@
 #!/bin/bash
-# Runs Android's own codec — the Kotlin in app/, compiled as-is — to write the page and JSON
-# fixtures the Swift suite checks against. No Android SDK needed: PageCodec, PageDoc, Links and
-# Filter depend only on java.time and kotlinx.serialization, so the Kotlin compiler and those two
-# runtime jars out of the Gradle cache are enough.
+# Runs Android's own code, the Kotlin in app/, to write the fixtures the Swift suite checks
+# against. No Android SDK needed: what is compiled depends only on java.time and
+# kotlinx.serialization.
 #
-#   conformance/tools/oracle.sh fixtures          # rewrite pages/lines.json and meta/json.json
+#   conformance/tools/oracle.sh fixtures          # rewrite every fixture this oracle owns
 #   conformance/tools/oracle.sh roundtrip IN OUT  # re-encode every IN/*.md into OUT/ with Kotlin
 #
-# Versions follow gradle/libs.versions.toml (Kotlin 2.2.21, kotlinx.serialization 1.8.1).
+# Toolchain (see conformance/README.md for where each came from):
+#   JDK 17                       $JAVA_HOME, else ~/.local/jdk-17*, else `java` on PATH
+#   Kotlin 2.2.21                $KOTLINC_HOME, else ~/.local/kotlinc-2.2.21/kotlinc,
+#                                else the jars in the Gradle cache
+#   kotlinx.serialization 1.8.1  $KOTLIN_LIBS, else ~/.local/kotlin-libs-1.8.1, else the Gradle cache
+#
+# Whole files are compiled as they are. Where a rule sits inside a file that needs Android or Room
+# (in progress and done, the focus line, a label's word), the declaration is cut out of the real
+# source at run time, never retyped, so a change on Android shows up here or fails to compile.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SRC="$REPO/app/src/main/java/ie/shoonya/yantra/data"
 C=~/.gradle/caches/modules-2/files-2.1
-jar() { find "$C/$1" -name "*.jar" ! -name "*sources*" | head -1; }
-COMPILER="$(jar org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21):$(jar org.jetbrains.kotlin/kotlin-stdlib/2.2.21):$(jar org.jetbrains.kotlin/kotlin-script-runtime/2.2.21):$(jar org.jetbrains.kotlin/kotlin-reflect/2.2.10):$(jar org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21):$(jar org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0):$(jar org.jetbrains/annotations/13.0)"
-PLUGIN="$(jar org.jetbrains.kotlin/kotlin-serialization-compiler-plugin-embeddable/2.2.21)"
-RUNTIME="$(jar org.jetbrains.kotlin/kotlin-stdlib/2.2.21):$(jar org.jetbrains.kotlinx/kotlinx-serialization-json-jvm/1.8.1):$(jar org.jetbrains.kotlinx/kotlinx-serialization-core-jvm/1.8.1)"
-OUT="${TMPDIR:-/tmp}/yantra-oracle"
-mkdir -p "$OUT"
-java -Xmx2g -cp "$COMPILER" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn \
-  -no-stdlib -no-reflect -cp "$RUNTIME" -Xplugin="$PLUGIN" -d "$OUT" \
-  "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/filter/Filter.kt" \
-  "$HERE/Oracle.kt" 2>&1 | grep -v "^WARNING" >&2 || true
-run() { java -cp "$OUT:$RUNTIME" oracle.OracleKt "$@"; }
+jar() { find "$C/$1" -name "*.jar" ! -name "*sources*" 2>/dev/null | head -1; }
+
+if [ -z "${JAVA_HOME:-}" ]; then
+  for d in ~/.local/jdk-17*/jdk-17*; do [ -x "$d/bin/java" ] && export JAVA_HOME="$d"; done
+fi
+JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+KOTLINC_HOME="${KOTLINC_HOME:-$HOME/.local/kotlinc-2.2.21/kotlinc}"
+LIBS="${KOTLIN_LIBS:-$HOME/.local/kotlin-libs-1.8.1}"
+ser() { if [ -f "$LIBS/$1-1.8.1.jar" ]; then echo "$LIBS/$1-1.8.1.jar"; else jar "org.jetbrains.kotlinx/$1/1.8.1"; fi; }
+SERIALIZATION="$(ser kotlinx-serialization-json-jvm):$(ser kotlinx-serialization-core-jvm)"
+
+OUT="$(mktemp -d "${TMPDIR:-/tmp}/yantra-oracle.XXXXXX")"
+trap 'rm -rf "$OUT"' EXIT
+GEN="$OUT/gen"
+mkdir -p "$GEN" "$OUT/classes"
+
+# `cut FILE FIRST LAST`: the lines from the first match of FIRST to the next match of LAST. Fails if
+# there is nothing to cut, so a renamed declaration is an error and not an empty fixture.
+cut_out() {
+  local out
+  out="$(awk -v first="$2" -v last="$3" '$0 ~ first {on=1} on {print} on && $0 ~ last {exit}' "$1")"
+  [ -n "$out" ] || { echo "oracle: nothing matches /$2/ in $1" >&2; exit 1; }
+  printf '%s\n' "$out"
+}
+
+ENTITIES="$SRC/db/Entities.kt"
+{ echo "package ie.shoonya.yantra.data.db"
+  cut_out "$ENTITIES" '^object NodeType [{]' '^}'
+  cut_out "$ENTITIES" '^object FocusOutcome [{]' '^}'
+  cut_out "$ENTITIES" '^data class FocusSessionEntity[(]' '^[)]' \
+    | sed -e 's/@ColumnInfo([^)]*) *//g' -e 's/@PrimaryKey *//g'
+} > "$GEN/Db.kt"
+
+{ echo "package ie.shoonya.yantra.data.workspace"
+  echo "object WorkspaceStore {"
+  grep -E 'const val (LEGACY_)?FOCUS_DIR *=' "$SRC/workspace/WorkspaceStore.kt"
+  echo "}"
+} > "$GEN/Store.kt"
+
+{ echo "package oracle.cut"
+  echo "import ie.shoonya.yantra.data.db.*"
+  echo "import ie.shoonya.yantra.data.format.*"
+  echo "private fun editTask(t: TaskRef, transform: (TaskRef) -> TaskRef) = transform(t)"
+  # NodeRepository.setInProgress and setDone, the change each makes to the task line.
+  echo "fun setInProgress(id: TaskRef, inProgress: Boolean, me: String?): TaskRef ="
+  cut_out "$SRC/repo/Repos.kt" 'writer[.]editTask[(]id[)] [{] t ->' '^        [}]$' | sed 's/writer[.]editTask/editTask/'
+  echo "fun setDone(id: TaskRef, done: Boolean, today: java.time.LocalDate): TaskRef ="
+  cut_out "$SRC/repo/Repos.kt" 'suspend fun setDone[(]id: String, done: Boolean[)]' '^    [}]$' \
+    | sed -e 's/.*suspend fun setDone.*/    editTask(id) {/' -e 's/java[.]time[.]LocalDate[.]now[(][)]/today/'
+  # WorkspaceReconciler.sessionLine
+  cut_out "$SRC/workspace/WorkspaceReconciler.kt" '^    fun sessionLine[(]' 'joinToString[(]"\\\\t"[)][.]trimEnd'
+  # LabelCanon.wordFor and key
+  cut_out "$SRC/label/LabelCanon.kt" '^    fun wordFor[(]' 'joinToString[(]"-"[)]'
+  grep -E '^    fun key[(]name: String[)]' "$SRC/label/LabelCanon.kt"
+} > "$GEN/Cut.kt"
+
+SOURCES=(
+  "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt"
+  "$SRC/filter/Filter.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
+  "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
+)
+
+if [ -x "$KOTLINC_HOME/bin/kotlinc" ]; then
+  "$KOTLINC_HOME/bin/kotlinc" -nowarn -cp "$SERIALIZATION" \
+    -Xplugin="$KOTLINC_HOME/lib/kotlinx-serialization-compiler-plugin.jar" -d "$OUT/classes" "${SOURCES[@]}"
+  RUNTIME="$KOTLINC_HOME/lib/kotlin-stdlib.jar:$SERIALIZATION"
+else
+  COMPILER="$(jar org.jetbrains.kotlin/kotlin-compiler-embeddable/2.2.21):$(jar org.jetbrains.kotlin/kotlin-stdlib/2.2.21):$(jar org.jetbrains.kotlin/kotlin-script-runtime/2.2.21):$(jar org.jetbrains.kotlin/kotlin-reflect/2.2.10):$(jar org.jetbrains.kotlin/kotlin-daemon-embeddable/2.2.21):$(jar org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.8.0):$(jar org.jetbrains/annotations/13.0)"
+  RUNTIME="$(jar org.jetbrains.kotlin/kotlin-stdlib/2.2.21):$SERIALIZATION"
+  "$JAVA" -Xmx2g -cp "$COMPILER" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn \
+    -no-stdlib -no-reflect -cp "$RUNTIME" \
+    -Xplugin="$(jar org.jetbrains.kotlin/kotlin-serialization-compiler-plugin-embeddable/2.2.21)" \
+    -d "$OUT/classes" "${SOURCES[@]}"
+fi
+run() { "$JAVA" -Dfile.encoding=UTF-8 -cp "$OUT/classes:$RUNTIME" oracle.OracleKt "$@"; }
+
 case "${1:-fixtures}" in
   fixtures)
-    python3 "$HERE/make-sources.py"
-    python3 "$HERE/make-pages.py"
-    run lines "$HERE/lines-sources.json" "$REPO/conformance/pages/lines.json"
-    mkdir -p "$REPO/conformance/meta"
-    run json "$REPO/conformance/meta/json.json"
-    run roundtrip "$REPO/conformance/pages/roundtrip/in" "$REPO/conformance/pages/roundtrip/out"
+    python3 -I "$HERE/make-sources.py"
+    python3 -I "$HERE/make-pages.py"
+    F="$REPO/conformance"
+    mkdir -p "$F/meta" "$F/pages" "$F/focus" "$F/labels"
+    run lines "$HERE/lines-sources.json" "$F/pages/lines.json"
+    run json "$F/meta/json.json"
+    run roundtrip "$F/pages/roundtrip/in" "$F/pages/roundtrip/out"
+    run status "$F/pages/status.json"
+    run embeds "$F/pages/embeds.json"
+    run merge "$F/pages/merge.json"
+    run filters "$F/meta/filters.json"
+    run log "$F/focus/log.json"
+    run words "$F/labels/words.json"
     ;;
   roundtrip) run roundtrip "$2" "$3" ;;
   *) run "$@" ;;

@@ -4,8 +4,8 @@ The contract between the Android app and the iOS app, as files.
 
 Everything a workspace repository holds is written by one platform and read by the other, so the
 two implementations have to agree on **bytes**, not just meaning. These golden files pin that:
-each is an input and the exact output **Android at 17d0beb** produces for it. Android does not
-change for iOS; nothing here is written by a modified Android.
+each is an input and the exact output **Android at 0.7.5 (`4ead5d7`)** produces for it. Android does
+not change for iOS; nothing here is written by a modified Android.
 
 | Folder | What it pins | Written by | Checked by |
 | --- | --- | --- | --- |
@@ -14,19 +14,40 @@ change for iOS; nothing here is written by a modified Android.
 | `focus/lock.json` | the log's one-line-per-id rule (earliest end wins) and the cross-device timer lock | by hand | Android (`FocusLockTest`), web (`focus/log.test.ts`) |
 | `capture/` | the quick-capture grammar | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `labels/` | the label palette and list icons | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
-| `pages/lines.json` | 204 lines through `decodeBlock`: kind, rebuilt line, raw passthrough | `tools/oracle.sh` | iOS |
+| `pages/lines.json` | lines through `decodeBlock`: kind, rebuilt line, raw passthrough | `tools/oracle.sh` | iOS |
 | `pages/roundtrip/` | 26 whole pages, `in/` and what `encode(decode(in))` makes of them in `out/` | `tools/oracle.sh` | iOS |
-| `meta/json.json` | manifest, labels, properties, seeded smart lists, every filter shape, JVM doubles | `tools/oracle.sh` | iOS |
+| `meta/json.json` | manifest, labels, properties, seeded smart lists, the older filter shapes, JVM doubles | `tools/oracle.sh` | iOS |
+| `pages/status.json` | what starting, stopping, finishing and reopening do to a task line, `on:` included | `tools/oracle.sh` | iOS |
+| `pages/embeds.json` | which texts are exactly one picture embed (`ImageEmbed`) | `tools/oracle.sh` | not yet |
+| `pages/merge.json` | three-way page merges, and focus-log unions | `tools/oracle.sh` | not yet |
+| `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | not yet |
+| `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | not yet |
+| `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | not yet |
 | `ink/android/` | strokes the real androidx.ink wrote, beside the points it reads back | `scripts/ink-interop.sh` | iOS |
 | `ink/ios/` | strokes the iOS encoder wrote, what Android read from them, and its re-encoding | `scripts/ink-interop.sh` | both |
 
-**Pages and meta** are written by 17d0beb's own Kotlin, compiled straight out of `app/` with the
-Kotlin compiler in the Gradle cache — no Android SDK, no emulator:
+**Everything `tools/oracle.sh` owns** is written by Android's own Kotlin, compiled straight out of
+`app/`. No Android SDK and no emulator:
 
-    conformance/tools/oracle.sh fixtures
+    bash conformance/tools/oracle.sh fixtures
 
-`tools/make-sources.py` and `tools/make-pages.py` hold the inputs. To check iOS against a real
-workspace clone (Swift round trip, Kotlin round trip, and a diff of the two):
+Where a rule sits inside a file that needs Android or Room (starting and finishing a task, the focus
+line, a label's word), the script cuts that declaration out of the real source when it runs; nothing
+is retyped, and a renamed or reshaped declaration fails the run.
+
+It needs a JDK 17 and a Kotlin 2.2.21 compiler with kotlinx.serialization 1.8.1, or the same jars in
+the Gradle cache. On a machine with neither, these are what was used, unpacked under `~/.local`
+(checksums checked against the ones published beside each download):
+
+| What | From | Checksum |
+| --- | --- | --- |
+| Temurin JDK 17.0.21.1+2 | `github.com/adoptium/temurin17-binaries`, release `jdk-17.0.21.1+2` | SHA-256, via `api.adoptium.net` |
+| `kotlin-compiler-2.2.21.zip` | `github.com/JetBrains/kotlin`, release `v2.2.21` | SHA-256, `.zip.sha256` |
+| `kotlinx-serialization-{core,json}-jvm` 1.8.1 | `repo1.maven.org/maven2/org/jetbrains/kotlinx` | SHA-1, `.jar.sha1` |
+
+`tools/make-sources.py` and `tools/make-pages.py` hold the line and page inputs; the inputs for the
+other oracle fixtures are in `tools/Oracle.kt`. To check iOS against a real workspace clone (Swift
+round trip, Kotlin round trip, and a diff of the two):
 
     conformance/tools/roundtrip.sh ~/clones/yantra-tasks
 
