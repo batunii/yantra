@@ -436,6 +436,42 @@ fun typedCases(count: Int): List<TypedCase> {
     return out
 }
 
+/**
+ * A `#` being typed in a task's row: the draft under [caret], what the next keystroke makes of it
+ * (`labelClosedBy`), what is left once the token is taken out, and the tags offered for the word.
+ */
+@Serializable data class DraftCase(
+    val text: String, val caret: Int, val from: Int? = null, val typed: String? = null,
+    val after: String, val afterCaret: Int, val closed: String? = null,
+    val kept: String? = null, val keptCaret: Int? = null, val offered: List<String>? = null,
+)
+
+val DRAFT_LABELS = listOf("bug", "Bugfix", "home", "Home-office", "debug", "work", "Σας", "İpek", "ui_2", "x")
+
+fun labelDraftCases(count: Int): List<DraftCase> {
+    val random = java.util.Random(20261230)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    return (0 until count).map {
+        val text = (0 until random.nextInt(6)).joinToString("") {
+            pick("buy", " ", " ", " ", "#", "#", "#bug", "#Bu", "#ho", "#ome", "#σ", "#İ", "a#b", "##", "#é", "#!", "#a.b", "#\uD800\uDC00",
+                "\n", "\t", "\u00a0", "\u2028", "x".repeat(40), "#" + "y".repeat(41), "_", "-", "ui", "5", "work ")
+        }
+        val caret = if (random.nextBoolean()) text.length else random.nextInt(text.length + 3) - 1
+        val at = caret.coerceIn(0, text.length)
+        // Mostly the keystroke that closes a word; otherwise something that must not.
+        val typedIn = pick(" ", " ", " ", "\n", "\t", "a", "#", "\u00a0", "  ")
+        val after = if (random.nextInt(8) == 0) text + typedIn else text.substring(0, at) + typedIn + text.substring(at)
+        val afterCaret = if (random.nextInt(8) == 0) at else at + 1
+        val draft = CaptureParse.labelDraft(text, caret)
+        val closed = if (caret == at) CaptureParse.labelClosedBy(text, caret, after, afterCaret) else null
+        val kept = draft?.let { (span, _) -> CaptureParse.withoutToken(text, span) }
+        DraftCase(
+            text, caret, draft?.first?.first, draft?.second, after, afterCaret, closed?.second,
+            kept?.first, kept?.second, draft?.let { (_, typed) -> CaptureParse.labelSuggestions(typed, DRAFT_LABELS) },
+        )
+    }
+}
+
 /** What a line becomes as its marker is typed; [type] is what it is already. */
 @Serializable data class MarkerCase(val text: String, val type: String, val become: String? = null, val rest: String? = null)
 
@@ -654,6 +690,7 @@ fun main(args: Array<String>) {
         "markers" -> write(args[1], MarkerCase.serializer(), markerCases(args.getOrNull(2)?.toInt() ?: 600))
         "runs" -> write(args[1], RunCase.serializer(), runCases(args.getOrNull(2)?.toInt() ?: 600))
         "inline" -> write(args[1], InlineCase.serializer(), inlineCases(args.getOrNull(2)?.toInt() ?: 1500))
+        "labeldraft" -> write(args[1], DraftCase.serializer(), labelDraftCases(args.getOrNull(2)?.toInt() ?: 1500))
         "rowmeta" -> write(args[1], RowCase.serializer(), rowCases(args.getOrNull(2)?.toInt() ?: 1500))
         "views" -> writeViews(args[1], args[2].toInt(), args[3].toInt())
         "selection" -> write(args[1], SelectionCase.serializer(), selectionCases(args.getOrNull(2)?.toInt() ?: 600))

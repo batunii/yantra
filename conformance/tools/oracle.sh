@@ -175,6 +175,7 @@ case "${1:-fixtures}" in
     run inline "$F/pages/inline.json" 1500
     run selection "$F/pages/selection.json" 600
     run rowmeta "$F/meta/rowmeta.json" 1500
+    run labeldraft "$F/capture/label-draft.json" 1500
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
     ;;

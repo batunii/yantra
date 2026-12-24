@@ -308,3 +308,87 @@ public enum CaptureParse {
         return (ns as String).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
 }
+
+// MARK: - a `#` being typed
+
+/// A tag written in a task's row. A row saves as it is typed, so there is no submit to read the line
+/// on: the label becomes real when the word is finished, by a chip or by the space typed after it,
+/// and the word leaves the title as the label lands on the task. Tasks only — a heading or a bullet
+/// has nowhere to put a label. All positions are UTF-16 units, as the fields count them.
+extension CaptureParse {
+    private static let labelWord = re(#"\A[\p{L}\p{N}_-]{1,40}\z"#)
+
+    /// The `#…` under the caret, and what has been typed of its name.
+    public static func labelDraft(_ input: String, caret: Int) -> (NSRange, String)? {
+        let units = Array(input.utf16)
+        let at = max(0, min(caret, units.count))
+        guard at > 0, let mark = units[..<at].lastIndex(of: UInt16(UInt8(ascii: "#"))) else { return nil }
+        if mark > 0, !isSpace(units[mark - 1]) { return nil }
+        let word = units[(mark + 1)..<at]
+        if word.contains(where: isSpace) { return nil }
+        let typed = String(decoding: word, as: UTF16.self)
+        if !typed.isEmpty, labelWord.firstMatch(in: typed, range: NSRange(location: 0, length: typed.utf16.count)) == nil { return nil }
+        return (NSRange(location: mark, length: at - mark), typed)
+    }
+
+    /// Whether a keystroke just finished a label: `before` held a draft under its caret and `after`
+    /// is the same text with one space or newline typed there. A caret moved next to an old `#word`,
+    /// a paste or a deletion is not a decision.
+    public static func labelClosedBy(before: String, beforeCaret: Int, after: String, afterCaret: Int) -> (NSRange, String)? {
+        guard let (span, name) = labelDraft(before, caret: beforeCaret), !name.isEmpty else { return nil }
+        let was = Array(before.utf16), now = Array(after.utf16)
+        guard now.count == was.count + 1, afterCaret == beforeCaret + 1, beforeCaret <= was.count,
+              isSpace(now[beforeCaret]),
+              now[..<beforeCaret].elementsEqual(was[..<beforeCaret]),
+              now[(beforeCaret + 1)...].elementsEqual(was[beforeCaret...])
+        else { return nil }
+        return (span, name)
+    }
+
+    /// `text` without the token at `span` and the one space it was riding on, and where the caret goes.
+    public static func withoutToken(_ text: String, _ span: NSRange) -> (String, Int) {
+        var units = Array(text.utf16)
+        var from = span.location, to = NSMaxRange(span)
+        let space = UInt16(0x20)
+        if from > 0, units[from - 1] == space { from -= 1 }
+        else if to < units.count, units[to] == space { to += 1 }
+        units.removeSubrange(from..<to)
+        return (String(decoding: units, as: UTF16.self), from)
+    }
+
+    /// The tags worth offering for a partial name, best first, or all of them when nothing is typed.
+    public static func labelSuggestions(_ draft: String, _ labels: [String]) -> [String] {
+        let d = KText.lowercase(draft)
+        if d.isEmpty { return labels }
+        let starts = labels.filter { KText.starts(KText.lowercase($0), d) }
+        return starts + labels.filter { label in
+            KText.contains(KText.lowercase(label), d) && !starts.contains { KText.same($0, label) }
+        }
+    }
+
+    /// The strip under a row (`LabelSuggestions.kt`): the tags offered, and the typed word as a new
+    /// one when it is not the name of any. With neither and nothing typed it says
+    /// "Type a label, then space to add it".
+    public static func rowLabelStrip(_ draft: String, _ labels: [String]) -> (offered: [String], new: String?) {
+        let offered = labelSuggestions(draft, labels)
+        let exact = offered.contains { KText.sameIgnoringCase($0, draft) }
+        return (offered, !KText.isBlank(draft) && !exact ? draft : nil)
+    }
+
+    /// The strip over the capture bar (`ListSuggestions.kt`): empty when nothing is left to offer.
+    public static func captureLabelMatches(_ draft: String, _ labels: [String]) -> [String] {
+        let found = labelSuggestions(draft, labels)
+        return found.count == 1 && KText.sameIgnoringCase(found[0], draft) ? [] : found
+    }
+
+    /// What a chip picked in the capture bar makes of the line: the token replaced by `written` and
+    /// a space, the caret after it.
+    public static func settle(_ text: String, _ span: NSRange, _ written: String) -> (String, Int) {
+        var units = Array(text.utf16)
+        units.replaceSubrange(span.location..<NSMaxRange(span), with: "\(written) ".utf16)
+        return (String(decoding: units, as: UTF16.self), span.location + written.utf16.count + 1)
+    }
+
+    /// `Char.isWhitespace`; half a surrogate pair is not one.
+    private static func isSpace(_ u: UInt16) -> Bool { Unicode.Scalar(u).map(KText.isWhitespace) ?? false }
+}

@@ -1,0 +1,72 @@
+import XCTest
+@testable import YantraCore
+
+/// A `#word` typed in a task's row becomes a label exactly when Android's does.
+///
+/// `conformance/capture/label-draft.json` is `CaptureParse.kt`'s own answer (`tools/Oracle.kt`):
+///
+///     bash conformance/tools/oracle.sh labeldraft /tmp/draft.json 200000
+///     YANTRA_DRAFTS=/tmp/draft.json swift test --filter LabelDraftTests
+final class LabelDraftTests: XCTestCase {
+
+    private struct Case: Decodable {
+        var text: String; var caret: Int; var from: Int?; var typed: String?
+        var after: String; var afterCaret: Int; var closed: String?
+        var kept: String?; var keptCaret: Int?; var offered: [String]?
+    }
+
+    /// `DRAFT_LABELS` in `Oracle.kt`.
+    private let labels = ["bug", "Bugfix", "home", "Home-office", "debug", "work", "Σας", "İpek", "ui_2", "x"]
+
+    func testEveryDraftIsReadAsAndroidReadsIt() throws {
+        let file = ProcessInfo.processInfo.environment["YANTRA_DRAFTS"].map(URL.init(fileURLWithPath:))
+            ?? ConformanceTests.root.appendingPathComponent("capture/label-draft.json")
+        let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: file))
+        var wrong: [String] = []
+        for c in cases {
+            let draft = CaptureParse.labelDraft(c.text, caret: c.caret)
+            var ok = draft?.0.location == c.from && draft.map { Array($0.1.utf16) } == c.typed.map { Array($0.utf16) }
+            // `labelClosedBy` is asked with the field's own caret, which is never outside the text.
+            if c.caret >= 0, c.caret <= c.text.utf16.count {
+                let closed = CaptureParse.labelClosedBy(before: c.text, beforeCaret: c.caret, after: c.after, afterCaret: c.afterCaret)
+                ok = ok && closed.map { Array($0.1.utf16) } == c.closed.map { Array($0.utf16) }
+            }
+            if let draft {
+                let kept = CaptureParse.withoutToken(c.text, draft.0)
+                ok = ok && Array(kept.0.utf16) == c.kept.map { Array($0.utf16) } && kept.1 == c.keptCaret
+                ok = ok && CaptureParse.labelSuggestions(draft.1, labels) == c.offered
+            }
+            if !ok { wrong.append("\(c.text.debugDescription) caret \(c.caret) after \(c.after.debugDescription)") }
+        }
+        XCTAssertGreaterThanOrEqual(cases.count, 1500)
+        XCTAssertEqual(wrong.count, 0, "of \(cases.count); first:\n" + wrong.prefix(5).joined(separator: "\n"))
+    }
+
+    /// `LabelSuggestions.kt:54-101` under a row, `ListSuggestions.kt:92-94,182-185` in the capture bar.
+    func testWhatEachStripOffers() {
+        let row = CaptureParse.rowLabelStrip("Bug", labels)
+        XCTAssertEqual(row.offered, ["bug", "Bugfix", "debug"])
+        XCTAssertNil(row.new, "a name that exists is not offered as a new one")
+        XCTAssertEqual(CaptureParse.rowLabelStrip("zz", labels).new, "zz")
+        XCTAssertNil(CaptureParse.rowLabelStrip("", labels).new)
+        XCTAssertEqual(CaptureParse.captureLabelMatches("bugf", labels), ["Bugfix"])
+        XCTAssertEqual(CaptureParse.captureLabelMatches("work", labels), [], "nothing left to offer")
+        let settled = CaptureParse.settle("a #bu", NSRange(location: 2, length: 3), "#bug")
+        XCTAssertEqual(settled.0, "a #bug ")
+        XCTAssertEqual(settled.1, 7)
+    }
+
+    /// `LabelRepository.all`: one name per tag, the speaking row's, ordered as `LabelDao.all` sorts.
+    func testTheTagsOfferedAreOneNamePerTag() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("names-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let registry = WorkspaceRegistry(root: root)
+        let local = WorkspaceStore(root: registry.dir(for: ""), id: "")
+        local.scaffold(name: "Personal", now: 1)
+        local.writeLabels([LabelDef(id: ":label:zeta", name: "zeta"), LabelDef(id: ":label:beta", name: "beta", color: LabelPalette.defaultFor("beta"))])
+        let team = WorkspaceStore(root: registry.dir(for: "w1"), id: "w1")
+        team.scaffold(name: "Team", now: 2)
+        team.writeLabels([LabelDef(id: "w1:label:beta", name: "Beta", color: nil), LabelDef(id: "w1:label:alpha", name: "Alpha")])
+        XCTAssertEqual(WorkspaceIndex.read([local, team]).labelNames, ["Alpha", "Beta", "zeta"])
+    }
+}

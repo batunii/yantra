@@ -263,6 +263,20 @@ extension WorkspaceIndex {
         return best?.row
     }
 
+    /// Every tag there is, one name each, the speaking row's (`LabelRepository.all`), in the order
+    /// `LabelDao.all` sorts them: by name, folding only ASCII.
+    public var labelNames: [String] {
+        func folded(_ s: String) -> [UInt8] { s.utf8.map { (65...90).contains($0) ? $0 + 32 : $0 } }
+        var seen = Set<[UInt16]>()
+        return labelRows.sorted {
+            let a = folded($0.value), b = folded($1.value)
+            return a != b ? a.lexicographicallyPrecedes(b) : $0.key.utf16.lexicographicallyPrecedes($1.key.utf16)
+        }.compactMap { row in
+            let key = LabelCanon.key(row.value)
+            return seen.insert(Array(key.utf16)).inserted ? speaker(key)?.name : nil
+        }
+    }
+
     /// The facts of one task (`metaTaskOf`). `list` is where the screen says it lives:
     /// `parentList` on a smart list, `owningList` on the Week, Search and Stats, nil on a page.
     public func rowMetaTask(_ n: Node, list: (name: String, colour: Int64?)? = nil, workspaceColour: Int64? = nil,
