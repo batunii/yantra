@@ -1,6 +1,6 @@
 # First hour on a Mac
 
-Branch `ios/parity-2026-12`. Batches 1 to 3 were written and tested on Linux (Swift 6.4.4): core only,
+Branch `ios/parity-2026-12`. Batches 1 to 4 were written and tested on Linux (Swift 6.4.4): core only,
 never on Apple's Foundation, and the app was never built.
 
 ## 1. Core tests (10 min)
@@ -9,7 +9,7 @@ never on Apple's Foundation, and the app was never built.
 cd ios/YantraCore && swift test
 ```
 
-Linux gave 560 tests, 18 opt-in skipped, 0 failures, in UTC and Europe/Dublin. If your Mac's zone is ahead of Dublin,
+Linux gave 605 tests, 18 opt-in skipped, 0 failures, in UTC and Europe/Dublin. If your Mac's zone is ahead of Dublin,
 use `TZ=Europe/Dublin swift test`: two calendar tests depend on the zone (see `docs/IOS_PARITY.md`).
 
 The first commit, `1ee54ce`, is Linux build support. On a Mac, `Package.swift` should resolve with **no
@@ -26,10 +26,13 @@ xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>'
 Batches 2 and 3 changed files that no compiler has seen: `Yantra/Sources/SmartListBuilder.swift`,
 `Yantra/Sources/AppModel.swift`, `Yantra/Sources/TaskPageView.swift`, `Yantra/Sources/Sheets.swift`,
 `Shared/AppGroup.swift`, `Shared/Keychain.swift` and `Shared/UITestFixture.swift`. Errors are most likely
-there; `AppGroup.swift` now imports UIKit and is built into the widgets and share extension too. What to try
-in each is in `docs/IOS_PARITY.md`, "Waiting for a Mac".
+there; `AppGroup.swift` now imports UIKit and is built into the widgets and share extension too. Batch 4
+changed `AppModel.swift` and `AppGroup.swift` again, and `Yantra/Sources/Running.swift`. What to try in each
+is in `docs/IOS_PARITY.md`, "Waiting for a Mac".
 
 Then make the `TaskPageView.convert` change in `docs/IOS_PARITY.md`, "Waiting for a Mac", and build again.
+The first wiring to do after that is the focus lock (R2, R3): until then iOS starts a second clock while one
+runs on another device.
 
 ## 3. UI tests (20 min)
 
@@ -47,6 +50,8 @@ One destination at a time.
 - `registry.json`'s first write: Linux takes a move, Apple keeps `replaceItemAt` (`WorkspaceRegistry.swift`).
 - Smart-list rules: `KotlinElement.swift` turns numbers to and from text with Swift's own `Double`, which has
   only run on Linux. `ConformanceTests` and `SmartListPreservationTests` compare the results with Kotlin's.
+- Inline markdown and links: `Markdown` and `Links` use `NSRegularExpression` and cut by UTF-16 units.
+  `InlineMarkdownTests` and `SelectionTests` compare them with Kotlin's.
 
 ## 5. Check the two apps agree (10 min)
 

@@ -3,8 +3,8 @@
 **Updated 2026-12-24**, branch `ios/parity-2026-12`. Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
 was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
 touching `app/`; some are dated late September and merged in December) and re-checks the September list.
-The list was written by reading code; batches 1 to 3 have since been built and tested on Linux
-(`ios/YantraCore` only: **the app has not been built**). What to run first on a Mac: `docs/MAC_FIRST_HOUR.md`.
+The list was written by reading code; batches 1 to 4 (steps 1 to 5 under "Order of work") have since been
+built and tested on Linux (`ios/YantraCore` only: **the app has not been built**). What to run first on a Mac: `docs/MAC_FIRST_HOUR.md`.
 
 Android is the specification. Parity means the same wording, metrics, ordering rules and odd-case
 behaviour. `CLAUDE.md` still says Android is frozen at `17d0beb`; it is not.
@@ -51,7 +51,7 @@ Also seen, not from these commits: `TaskPageView.convert` mints a new id even wh
 which orphans its page (S, `core` once moved into the writer). Core done `5aeaa3d`; **the app still has the
 bug** until the change under "Waiting for a Mac".
 
-Fixtures written by Kotlin and read by no Swift test yet: `focus/lock.json` (R2) and `pair/vector.json` (W5).
+Fixtures written by Kotlin and read by no Swift test yet: `pair/vector.json` (W5).
 F9's and F13's tests are written from reading the Kotlin (`Repos.kt:505-515`, `SyncEngine.kt:180-186`), and so
 are F10's, not from running it. `meta/filters.json` is read for F5 and F6; what a rule matches (S1) has no
 fixture.
@@ -103,6 +103,49 @@ nobody touched.
     the rule picks it up.
   - F9 needs no app change (`Notifications.swift` already schedules offset 0, by reading): capture "x at 6pm"
     and check the notification arrives.
+- **Batch 4, focus and player.** App code changed and never compiled, then the wiring that is not written.
+  - `ios/Yantra/Sources/AppModel.swift`, `rebuildRunning`, `FocusTimer.State.readingSecs`, and
+    `ios/Yantra/Sources/Running.swift`, `NowPlayer` (R1). Build. In a shared list the player shows only tasks
+    that are yours or nobody's; a card for a sitting alone has no coloured ring; a session with a length
+    counts down.
+  - `ios/Shared/AppGroup.swift`, `SessionCommands.start` (R3): now marks the task. Start from the focus screen
+    and from a widget: the line shows `[~]`, with your `on:` on a shared list.
+  - **R2 and R3, not wired: iOS still starts a second clock.** Before every start (`AppModel.startTiming`,
+    **before** its `startRunning`; `switchTimingTo`; both starts in `FocusView.swift`; the launch route in
+    `YantraApp.swift`; the widget intent in `Shared/Intents.swift`):
+
+    ```swift
+    let elsewhere = FocusLock.refusal(
+        wantNodeId: nodeId, wantTitle: title, wantPlannedSecs: plannedSecs,
+        AppGroup.openWorkspaces().map(\.0), index: AppGroup.readIndex(),
+        hereId: LiveSession.load()?.sessionId, logins: [SyncSettings.login].compactMap { $0 },
+        now: Int64(Date().timeIntervalSince1970 * 1000))
+    ```
+
+    When it is not nil, start nothing: show an alert with title `heading`, message `message`, and buttons
+    `FocusLock.Elsewhere.confirm` and `.dismiss`. On confirm,
+    `writerFor(e.session.nodeId).stopElsewhere(e.session, now:)`, then start. Every 15 s and after a sync:
+    if `LiveSession.load()` is there and `FocusLock.closedElsewhere(sessionId, stores)`, clear it **without
+    writing a line**, refresh, and show `FocusLock.stoppedNotice` once. Try with an Android phone: run a clock
+    there, sync, start on iOS; then stop from iOS and watch the phone.
+  - `ios/Yantra/Sources/AppModel.swift`, `capture` (S3): in a smart list add `x #new ~other tomorrow 6pm`. The
+    task lands in the view's list with the rule's labels and your login. A view with no home list should show
+    no bar (Android shows none, `SmartListScreen.kt:370`; iOS still draws one and files to Inbox). `[[name]]`
+    is not resolved on capture.
+- **Batch 4, the core of the task page.** No app file changed.
+  - P3, `ios/Yantra/Sources/TaskPageView.swift`, the block row's `.onChange(of: draft)`, on paragraph,
+    heading, bullet, numbered and task rows: if `BlockMarkdown.typed(old:new:currentType:)` returns something,
+    set `draft` to its `rest` and call `convertBlock(pageId:index:to:text:)` with its `type`. Type `- `, `# `,
+    `1. ` and `[ ] ` at the start of a line; the caret must stay in the line.
+  - P5: nothing to wire until lines can be dragged (P4). A list page calls `moveRow(pageId:from:to:)` with
+    indices counted in the rows it shows; `moveBlock` takes indices into the whole page.
+  - P7: the Highlight and Underline chips call `Markdown.isMarked` (lit or not) and `Markdown.toggleMark`
+    (new text and selection), both in UTF-16 offsets. Now, without new code: a title holding `==x==` or
+    `<u>x</u>` should read `x` in widgets, notifications and the player.
+  - P9, for P8's screens: `copyTextRange`, `editTextRange` (`.delete`, `.highlight`, `.underline`), and for
+    rows `copyLines`, `removeLines`, `completeTasks`, `moveLines`. Call each once per workspace with the ids
+    that live there; join copies with a newline, skipping empty ones (`Repos.kt:320-334`). Do not offer Today
+    or Inbox for delete. A move to another workspace is `WorkspaceMove.moveLines`, once per source.
 - **Linux build support**, `1ee54ce`: check on a Mac before it is kept.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
   `ios/Widgets` and `ios/Share`, not from a build.
@@ -130,8 +173,8 @@ Seen while porting; none of these is fixed unless it says so.
   capture. Android does the same, by reading `data/label/`.
 - "Assigned to me" with no login: Android writes a bare `@`, which reads back as part of the title. iOS writes
   nothing. The one place capture deliberately differs.
-- `~list` typed in a smart list's capture bar: iOS files the task there and skips the rule; Android's
-  `captureIntoSmartList` (`data/repo/Repos.kt`) applies the rule and has no move. By reading.
+- `~list` typed in a smart list's capture bar: iOS filed the task there and skipped the rule; Android's
+  `captureIntoSmartList` (`data/repo/Repos.kt`) applies the rule and has no move. Fixed in batch 4, `69fbe7a`.
 - iOS reads smart list definitions from the local workspace only (`WorkspaceRegistry.swift`).
 - `WorkspaceWriter.removeBlock` left a removed picture's file in `pages/`; Android deletes it. Fixed in batch
   3, `333be09`.
@@ -165,6 +208,32 @@ was not changed.
 Checked against Kotlin with random input, same seed both sides, with no difference left: 50,000 focus log
 merges, 30,000 page merges, 20,000 label registry merges (the fixtures keep 200 of each).
 
+## Found while doing batch 4
+
+Steps 4 and 5 of "Order of work". None of these is fixed unless it says so; those about Android are by
+reading, and Android was not changed.
+
+- iOS marked a task in progress only when started from the player; Android marks it on any start
+  (`App.kt:836-845`). Fixed, `37f3c78`.
+- The player ordered iOS's started tasks by a stamp they all shared. Fixed, `84fa67c`.
+- Link reading in the core went through `NSString`, which on Linux moved a range off a combining mark and left
+  a bracket behind, and `Links.draft` was placed wrong after an emoji. Fixed, `5345102`.
+  `ios/Yantra/Sources/LinkSuggestions.swift` `pieces` still cuts with `NSString`; not checked on Apple.
+- `LinkedText` draws a line's words around a link with their markers in (P6).
+- The focus screen writes time as `%d:%02d` of whole minutes (`FocusView.swift:83`), past an hour too.
+- **Android loses lines on two moves of several** (`WorkspaceWriter.kt`): `appendLines` writes nothing when
+  the destination has no page, and the lines are struck anyway; and a picked line carries an indented line
+  that owns the destination into its own contents. iOS leaves those lines where they are.
+- Android keeps the sittings of a deleted task; iOS removes them, from a multi-select delete too, as its
+  single delete already did. The owner's call whether that stays.
+- "Move to list" for one task on iOS (`moveTask`) writes the line again from its fields; Android keeps the
+  bytes it read. The new `moveLines` keeps them.
+
+Checked against Kotlin with random input, same seed both sides, with no difference left (the fixtures keep
+all of it): 300 lock stores, 500 typed lines, 720 lines of typed markers, 600 drags, 1,534 strings of inline
+markdown, 600 selections. The writer's multi-select methods are tested with Android's own test expectations,
+not by running its writer.
+
 ## Missing, by area
 
 Ordered by what it costs a person using both apps side by side.
@@ -185,13 +254,13 @@ Ordered by what it costs a person using both apps side by side.
 |---|---|---|---|---|---|
 | P1 | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
 | P2 | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
-| P3 | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
+| P3 core done `6b6c1d2`; not wired | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
 | P4 | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `S/TaskPageView.swift` | L | eyes |
-| P5 | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
+| P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
 | P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
-| P7 | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
+| P7 done `5345102` (chips not drawn) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
 | P8 | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
-| P9 | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
+| P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
 | P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
 | P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
 | P12 | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
@@ -200,9 +269,9 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| R1 | **The player carries only your tasks** (`on:` empty or you); a sitting alone does not mark a task started; a committed session's card counts **down** | `a:domain/RunningTask.kt` `isMineToPlay`, `readingSecs` | `C/Running.swift`, `S/Running.swift` | S | core |
-| R2 | One clock across devices: refuse a start while yours runs elsewhere, "Stop it here", "Stopped on another device"; stale at planned end, stopwatch after 90 min | `a:domain/FocusLock.kt`, `FocusTimer.kt` | new `C/FocusLock.swift` (test on `focus/lock.json`) | M | core |
-| R3 | The prompt and notice for R2 | `FocusTimer.kt` `Elsewhere` | `S/AppModel.swift`, `S/FocusView.swift` | S | compile |
+| R1 done `84fa67c` (app not compiled) | **The player carries only your tasks** (`on:` empty or you); a sitting alone does not mark a task started; a committed session's card counts **down** | `a:domain/RunningTask.kt` `isMineToPlay`, `readingSecs` | `C/Running.swift`, `S/Running.swift` | S | core |
+| R2 core done `d3cbe05`; nothing calls it yet | One clock across devices: refuse a start while yours runs elsewhere, "Stop it here", "Stopped on another device"; stale at planned end, stopwatch after 90 min | `a:domain/FocusLock.kt`, `FocusTimer.kt` | new `C/FocusLock.swift` (test on `focus/lock.json`) | M | core |
+| R3 core done `37f3c78`; the prompt and notice are not written | The prompt and notice for R2 | `FocusTimer.kt` `Elsewhere` | `S/AppModel.swift`, `S/FocusView.swift` | S | compile |
 | R4 | Notifications for starting now, planned for today, deadlines, a morning note; actions on tasks and events; snooze | `a:reminders/NotificationPlanner.kt:77-225` | new `C/NotificationPlanner.swift` | M | core |
 | R5 | Scheduling those (64 pending cap), actions, settings page | `a:reminders/`, `ui/settings/NotificationSettings.kt` | `S/Notifications.swift`, `S/SettingsView.swift` | M | eyes |
 | R6 | Stats: yours only; This week / All time; cuts Tasks, Lists, Workspaces, People with drill-in; week review | `a:ui/focus/StatsScreen.kt:182-267,469` | move maths to `C/` | M | core |
@@ -214,7 +283,7 @@ Ordered by what it costs a person using both apps side by side.
 |---|---|---|---|---|---|
 | S1 | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
 | S2 | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `C/SmartListRule.swift` | L | eyes |
-| S3 mostly done `e52bf6d` (not compiled; `~list` differs) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
+| S3 done `e52bf6d`, `69fbe7a` (app not compiled) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
 | S4 | Screen: rule said in words (iOS: "N rules"), "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
 | S5 | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
 | S6 | Its strip above the keyboard | `a:ui/components/LabelSuggestions.kt` | `S/LinkSuggestions.swift`, `S/TaskPageView.swift` | S | compile |
@@ -271,8 +340,8 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug. *Done on Linux, not yet through CI or a Mac.*
 2. **Data loss and crash:** F5, F6, F10, F14. *Done on Linux, not yet through CI or a Mac.*
 3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, not yet through CI or a Mac.*
-4. **Focus and player:** R1, R2, R3, S3.
-5. **Core for the page:** P3, P5, P7, P9.
+4. **Focus and player:** R1, R2, R3, S3. *Core done on Linux, not yet through CI or a Mac; R2 and R3 are not wired.*
+5. **Core for the page:** P3, P5, P7, P9. *Done on Linux, not yet through CI or a Mac; screens not wired.*
 6. **Core for rows, rules and capture:** L1, S1, S5.
 7. **Core for week, search, stats, notifications:** H2, H4, R6, R4.
 8. **Compile-only wiring:** H5, P10, S4, S6, S7, C3, W3.
