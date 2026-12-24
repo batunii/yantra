@@ -113,7 +113,7 @@ ENTITIES="$SRC/db/Entities.kt"
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
-  "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Registry.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
 )
 
@@ -155,6 +155,7 @@ case "${1:-fixtures}" in
     run lock "$F/focus/lock-random.json" 300
     mkdir -p "$F/capture"
     run typed "$F/capture/typed-random.json" 500
+    run markers "$F/pages/markers.json" 600
     ;;
   roundtrip) run roundtrip "$2" "$3" ;;
   *) run "$@" ;;

@@ -11,6 +11,7 @@ import ie.shoonya.yantra.data.workspace.LabelDef as RegistryDef
 import ie.shoonya.yantra.data.rank.Rank
 import ie.shoonya.yantra.data.sync.ConflictResolver
 import ie.shoonya.yantra.domain.FocusLock
+import ie.shoonya.yantra.ui.node.BlockMarkdown
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -435,6 +436,24 @@ fun typedCases(count: Int): List<TypedCase> {
     return out
 }
 
+/** What a line becomes as its marker is typed; [type] is what it is already. */
+@Serializable data class MarkerCase(val text: String, val type: String, val become: String? = null, val rest: String? = null)
+
+fun markerCases(count: Int): List<MarkerCase> {
+    val random = java.util.Random(20261229)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    val types = arrayOf("paragraph", "bullet", "numbered", "heading", "task")
+    fun case(text: String, type: String) = BlockMarkdown.match(text, type).let { MarkerCase(text, type, it?.type, it?.rest) }
+    val fixed = listOf("# ", "## ", "### ", "#### ", "##### ", "- ", "* ", "+ ", "1. ", "12) ", "[] ", "[ ] ", "[x] ", "[X] ",
+        "## Today", "- milk", "see item 1. here", "a - b", " - x", "\u0661. x", "- \u0301x", "#\n", "-\u00a0x", "1.x")
+    return fixed.flatMap { text -> types.map { case(text, it) } } + (0 until count).map {
+        val start = pick("", "", "#", "##", "###", "####", "-", "*", "+", "1", "42", "\u0661", "[", "[ ", "[x", "[]", "[y")
+        val middle = pick("", "", ".", ")", "]", ".]", " ")
+        val tail = (0 until random.nextInt(5)).joinToString("") { pick(" ", " ", "a", "#", "-", "]", "\n", "\u0301", "\uD83D\uDE00") }
+        case(start + middle + tail, pick(*types))
+    }
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -491,6 +510,7 @@ fun main(args: Array<String>) {
         // logmerge <out.json> [cases]
         "lock" -> write(args[1], LockCase.serializer(), lockCases(args.getOrNull(2)?.toInt() ?: 300))
         "typed" -> write(args[1], TypedCase.serializer(), typedCases(args.getOrNull(2)?.toInt() ?: 500))
+        "markers" -> write(args[1], MarkerCase.serializer(), markerCases(args.getOrNull(2)?.toInt() ?: 600))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))
