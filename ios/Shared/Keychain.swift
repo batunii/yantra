@@ -193,7 +193,7 @@ public enum SyncSettings {
     /// workspace. Sharing one would have a second repository's tree treated as the first one's
     /// common ancestor, which is every file in both looking like a conflict.
     private static func engine(store: WorkspaceStore, repo: RepoRef, token: String) -> SyncEngine {
-        SyncEngine(store: store, transport: GitHubTransport(repo: repo, token: token),
+        SyncEngine(store: store, transport: GitHubTransport(repo: repo, token: token, login: login),
                    device: login ?? AppGroup.device,
                    stateDir: AppGroup.container.appendingPathComponent(
                        "sync/\(store.id.isEmpty ? "local" : store.id)", isDirectory: true))

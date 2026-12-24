@@ -275,18 +275,23 @@ public struct GitHubTransport: GitTransport {
 
     public let repo: RepoRef
     public let token: String
+    /// Who the commits are by — the signed-in account, or nil.
+    public let login: String?
     /// How a request reaches GitHub. Replaceable so the REST handling — the shapes GitHub answers
     /// in, which a `GitTransport` fake cannot prove — can be tested without a network.
     let http: HTTP
-    public init(repo: RepoRef, token: String, http: @escaping HTTP = { try await URLSession.shared.data(for: $0) }) {
-        self.repo = repo; self.token = token; self.http = http
+    public init(repo: RepoRef, token: String, login: String? = nil, http: @escaping HTTP = { try await URLSession.shared.data(for: $0) }) {
+        self.repo = repo; self.token = token; self.login = login.flatMap { $0.isEmpty ? nil : $0 }; self.http = http
     }
     var api: String { repo.host == "github.com" ? "https://api.github.com" : "https://\(repo.host)/api/v3" }
 
-    /// Who every commit this app makes is by — `Yantra <yantra@shoonya.ie>`, author and committer
-    /// both, as `commitAll(message, "Yantra", "yantra@shoonya.ie")` signs them on Android. Never the
-    /// signed-in login: GitHub fills in the authenticated user for any field left out.
-    static let signature: [String: String] = ["name": "Yantra", "email": "yantra@shoonya.ie"]
+    /// Author and committer both, as `SyncEngine.kt` signs them: signed in,
+    /// `<login> <login@users.noreply.github.com>` — GitHub's own no-reply form, which it attributes to
+    /// the account without publishing an address and which Android reads "added by" back out of —
+    /// and otherwise `Yantra <yantra@shoonya.ie>`. Both are always named, or GitHub fills one in.
+    var signature: [String: String] {
+        login.map { ["name": $0, "email": "\($0)@users.noreply.github.com"] } ?? ["name": "Yantra", "email": "yantra@shoonya.ie"]
+    }
 
     /// GitHub's own sentence for a refusal, from the `message` field every error body carries.
     static func message(_ data: Data) -> String? {
@@ -398,8 +403,8 @@ public struct GitHubTransport: GitTransport {
             "message": message,
             "content": content.base64EncodedString(),
             "branch": branch,
-            "committer": Self.signature,
-            "author": Self.signature,
+            "committer": signature,
+            "author": signature,
         ])
         guard code == 201 else { throw SyncError.http(code, "first commit", message: Self.message(data)) }
         return try await head(branch: branch)
@@ -428,7 +433,7 @@ public struct GitHubTransport: GitTransport {
         if let baseTree { treeBody["base_tree"] = baseTree }
         let (tc, td) = try await request("POST", "/repos/\(repo.slug)/git/trees", body: treeBody)
         guard tc == 201, let t = try JSONSerialization.jsonObject(with: td) as? [String: Any], let treeSha = t["sha"] as? String else { throw SyncError.http(tc, "tree write", message: Self.message(td)) }
-        var commitBody: [String: Any] = ["message": message, "tree": treeSha, "author": Self.signature, "committer": Self.signature]
+        var commitBody: [String: Any] = ["message": message, "tree": treeSha, "author": signature, "committer": signature]
         if let parent { commitBody["parents"] = [parent] }
         let (cc, cd) = try await request("POST", "/repos/\(repo.slug)/git/commits", body: commitBody)
         guard cc == 201, let cobj = try JSONSerialization.jsonObject(with: cd) as? [String: Any], let commitSha = cobj["sha"] as? String else { throw SyncError.http(cc, "commit write", message: Self.message(cd)) }

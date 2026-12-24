@@ -19,8 +19,8 @@ final class GitHubTransportTests: XCTestCase {
         var calls: [Call] = []
         var route: (String, String, [String: Any]?) -> (Int, Any) = { _, _, _ in (404, ["message": "Not Found"]) }
 
-        func transport() -> GitHubTransport {
-            GitHubTransport(repo: RepoRef(owner: "o", name: "r"), token: "t") { [self] req in
+        func transport(login: String? = nil) -> GitHubTransport {
+            GitHubTransport(repo: RepoRef(owner: "o", name: "r"), token: "t", login: login) { [self] req in
                 let path = String(req.url!.absoluteString.dropFirst("https://api.github.com".count))
                 let body = req.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
                 calls.append(Call(method: req.httpMethod ?? "GET", path: path, body: body))
@@ -166,6 +166,38 @@ final class GitHubTransportTests: XCTestCase {
         let body = try XCTUnwrap(gh.calls.first { $0.path == "/repos/o/r/git/commits" }?.body)
         XCTAssertEqual(body["author"] as? [String: String], ["name": "Yantra", "email": "yantra@shoonya.ie"])
         XCTAssertEqual(body["committer"] as? [String: String], ["name": "Yantra", "email": "yantra@shoonya.ie"])
+    }
+
+    /// Signed in, a commit is by you: `<login> <login@users.noreply.github.com>`, author and
+    /// committer (`SyncEngine.kt:180-186`). Android reads "added by" back out of that address.
+    func testTheCommitIsSignedWithYourLogin() async throws {
+        committing { _ in (200, ["ref": "refs/heads/yantra-tasks", "object": ["sha": "c2", "type": "commit"]]) }
+        for (login, name, email) in [("sai", "sai", "sai@users.noreply.github.com"), ("", "Yantra", "yantra@shoonya.ie")] {
+            gh.calls = []
+            _ = try await gh.transport(login: login).commit(branch: "yantra-tasks", parent: "c1", baseTree: "t1",
+                                                            files: ["pages/a.md": Data("x".utf8)], message: "m")
+            let body = try XCTUnwrap(gh.calls.first { $0.path == "/repos/o/r/git/commits" }?.body)
+            XCTAssertEqual(body["author"] as? [String: String], ["name": name, "email": email], login)
+            XCTAssertEqual(body["committer"] as? [String: String], ["name": name, "email": email], login)
+        }
+    }
+
+    /// The same for the one commit that goes through the Contents API.
+    func testTheFirstCommitIsSignedWithYourLoginToo() async throws {
+        gh.route = { method, path, _ in
+            switch (method, path) {
+            case ("PUT", "/repos/o/r/contents/a"): return (201, ["content": ["path": "a", "sha": "g"], "commit": ["sha": "c1"]])
+            case ("GET", "/repos/o/r/git/ref/heads/yantra-tasks"): return (200, ["object": ["sha": "c1", "type": "commit"]])
+            case ("GET", "/repos/o/r/git/commits/c1"): return (200, ["sha": "c1", "tree": ["sha": "t1"]])
+            case ("GET", "/repos/o/r/git/trees/t1?recursive=1"): return (200, ["sha": "t1", "truncated": false, "tree": []])
+            default: return (500, ["message": "unexpected \(method) \(path)"])
+            }
+        }
+        _ = try await gh.transport(login: "sai").bootstrapEmptyRepository(branch: "yantra-tasks", files: ["a": Data("a".utf8)], message: "scaffold")
+        let put = try XCTUnwrap(gh.calls.first { $0.method == "PUT" }?.body)
+        let you = ["name": "sai", "email": "sai@users.noreply.github.com"]
+        XCTAssertEqual(put["author"] as? [String: String], you)
+        XCTAssertEqual(put["committer"] as? [String: String], you)
     }
 
     /// B9. The first commit into an empty repository goes through the Contents API, which records the
