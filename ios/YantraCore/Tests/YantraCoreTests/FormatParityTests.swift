@@ -64,11 +64,14 @@ final class NewerAndroidToleranceTests: XCTestCase {
         }
     }
 
-    /// One author: a second `by:` further left stops the scan, as the newer build's `author == null`
-    /// guard does. An empty value is not a token either.
-    func testASecondByAndAnEmptyOneAreNotTokens() {
+    /// One author. In front of the id a second `by:` is taken out of the title and dropped, the one
+    /// nearest the id winning (`PageCodec.kt:264-276`); after the id it stops the scan, as the
+    /// `author == null` guard does (`:250`). An empty value is not a token either.
+    func testASecondByAndAnEmptyOne() {
         let t = task("- [ ] x by:a by:b ^t1")
-        XCTAssertEqual(t.extras, ["by:b"]); XCTAssertEqual(t.title, "x by:a")
+        XCTAssertEqual(t.extras, ["by:b"]); XCTAssertEqual(t.title, "x")
+        let after = task("- [ ] x ^t1 by:a by:b")
+        XCTAssertEqual(after.extras, ["by:b"]); XCTAssertEqual(after.title, "x ^t1 by:a"); XCTAssertEqual(after.id, "")
         XCTAssertEqual(task("- [ ] x by: ^t1").title, "x by:")
         XCTAssertEqual(task("- [ ] x on: ^t1").title, "x on:")
     }
@@ -88,6 +91,22 @@ final class NewerAndroidToleranceTests: XCTestCase {
         }
         // A URL is never a token, even where a key:value word would be.
         XCTAssertEqual(task("- [ ] x ^t1 https://example.com").id, "")
+    }
+
+    /// The leniency is for what stands after the id. With no id there is nothing to protect, so the
+    /// line is read exactly as Android reads it: the unknown word stops the scan.
+    func testWithoutAnIdAnUnknownWordStopsTheScanAsItDoesOnAndroid() {
+        let t = task("- [ ] x !Low foo:bar !High")
+        XCTAssertEqual(t.title, "x !Low foo:bar"); XCTAssertEqual(t.priority, "High"); XCTAssertEqual(t.extras, [])
+    }
+
+    /// `^id` ends the title, so a rebuilt line must keep every unknown word to the right of it.
+    func testARebuiltLineKeepsAnUnknownWordAfterTheId() {
+        var t = task("- [ ] Ship it ^t1 foo:bar !High")
+        t.title = "Ship them"
+        XCTAssertEqual(PageCodec.encodeBlock(.task(t)), "- [ ] Ship them ^t1 !High foo:bar")
+        let back = task("- [ ] Ship them ^t1 !High foo:bar")
+        XCTAssertEqual(back.id, "t1"); XCTAssertEqual(back.title, "Ship them"); XCTAssertEqual(back.extras, ["foo:bar"])
     }
 
     /// iOS gives them no meaning: there is nowhere on `TaskRef` for an author or an owner to go, and

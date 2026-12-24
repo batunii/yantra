@@ -48,6 +48,13 @@ new = [
     "- [ ] a ́b ^t1", "- [ ] Buy milk ^t1", "- [ ] x ^t1", "- [ ] x  ^t1",
     "- [ ] Call \U0001F600 #\U0001F600", "- [ ] x ^t1 #a #b #c @me",
     "- [ ] Fix login re:bug", "- [ ] Read https://example.com/a", "- [ ] Meet at 10:30",
+    # --- the id is the edge of the title: nothing left of it is a token ---
+    "- [ ] test #hi ^a1", "- [ ] ping @sam ^a1", "- [ ] do it !now ^a1",
+    "- [ ] test #hi ^a1 !high #shop @me", "- [ ] pay due:2026-08-26 ^a1 !High",
+    "- [x] did done:2026-09-11 ^a1", "- [ ] see ext:abc123 ^a1", "- [ ] two ids ^a1 ^a2",
+    "- [ ] hand written #groceries !High @sam", "- [ ] just a caret #a ^ !b",
+    "@ 2026-09-11 test #hi ^e1", "@ 2026-09-11 ping @sam !now ^e1 #real",
+    "@ 2026-09-11T14:00 it was cancelled ^e1", "@ 2026-09-11 see loc:Home ^e1 col:teal",
     # --- due grammar: java.time's, exactly ---
     "- [ ] x ^i due:2026-08-26T09:00Z", "- [ ] x ^i due:2026-08-26T09:00:00+01:00",
     "- [ ] x ^i due:2026-08-26T09:00:00-05:30:15", "- [ ] x ^i due:2026-08-26T09:00:00+01",

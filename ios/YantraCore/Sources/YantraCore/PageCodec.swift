@@ -607,40 +607,60 @@ public enum PageCodec {
     /// That direction is the whole trick. "Buy milk #groceries" tags the task; "Buy #2 pencils" does
     /// not, because the scan hits `pencils` and stops, leaving `#2` where it belongs — in the title.
     ///
-    /// Two additions over `PageCodec.kt` at 17d0beb, both about text a newer Android build writes
-    /// (PROMPT §1.2), and both inert on every line that does not carry such text:
+    /// **`^id` ends the scan.** The renderer writes the id straight after the title, before every
+    /// other token, so on a line an app wrote everything left of it is title by construction. A
+    /// title *ending* in something token-shaped used to be re-read as metadata: `test #hi ^id` came
+    /// back as `test` wearing a label. A line with no id still scans all the way.
     ///
-    /// - `by:` and `on:` are tokens wherever they sit, kept verbatim in `extras`.
-    /// - Any other unknown `key:value` word is held back while the scan goes on, and becomes a token
-    ///   only if a known token turns up to its left — that is, only when it was standing between the
-    ///   title and tokens the scan would otherwise have lost. `Fix login re:bug` keeps its title
-    ///   whole, exactly as 17d0beb reads it; `X ^t1 foo:bar` keeps its id.
-    static func parseTask(_ body: String, status: TaskStatus, indent: Int, raw: String) -> TaskRef {
+    /// Ownership tokens stranded in front of the id by a build that took them for words (`title
+    /// on:x by:x ^id`) are taken back out, as `PageCodec.kt` does.
+    ///
+    /// One addition over `PageCodec.kt`, about text a newer Android build writes (PROMPT §1.2): an
+    /// unknown `key:value` word **after the id** does not stop the scan, so it cannot take the id,
+    /// the date and the rest for title words. Without an id there is nothing to protect, and the
+    /// line reads exactly as Android reads it.
+    static func parseTask(_ body: String, status: TaskStatus, indent: Int, raw: String, lenient: Bool = true) -> TaskRef {
         var words = KText.split(KText.trim(body), " ")
         var id = "", due: DueSpec? = nil, deadline: LocalDate? = nil, doneAt: LocalDate? = nil
         var priority: String? = nil, assignee: String? = nil, labels: [String] = [], external: ExternalRef? = nil
-        var extras: [String] = [], pending: [String] = [], author = false
+        var extras: [String] = [], pending: [String] = [], author = false, sawUnknown = false
         while let w = words.last {
-            var consumed = false, known = true
+            var consumed = false, boundary = false
+            // Held-back words to the right of a token that is one are tokens too.
+            func keep(_ token: String? = nil) {
+                extras += pending; pending.removeAll()
+                if let token { extras.append(token) }
+                consumed = true
+            }
             if KText.contains(w, Links.close) { consumed = false }
-            else if KText.starts(w, "^"), id.isEmpty { id = KText.drop(w, 1); consumed = true }
-            else if KText.starts(w, "due:") { if let d = parseDue(KText.drop(w, 4)) { due = d; consumed = true } }
-            else if KText.starts(w, "deadline:") { if let d = LocalDate(KText.drop(w, 9)) { deadline = d; consumed = true } }
-            else if KText.starts(w, "done:") { if let d = LocalDate(KText.drop(w, 5)) { doneAt = d; consumed = true } }
-            else if KText.starts(w, "ext:") { if let x = parseExternal(KText.drop(w, 4)) { external = x; consumed = true } }
-            else if KText.starts(w, "!"), KText.length(w) > 1 { priority = KText.drop(w, 1); consumed = true }
-            else if KText.starts(w, "@"), KText.length(w) > 1 { assignee = KText.drop(w, 1); consumed = true }
-            else if KText.starts(w, "#"), KText.length(w) > 1 { labels.append(KText.drop(w, 1)); consumed = true }
+            else if KText.starts(w, "^"), id.isEmpty { id = KText.drop(w, 1); keep(); boundary = true }
+            else if KText.starts(w, "due:") { if let d = parseDue(KText.drop(w, 4)) { due = d; keep() } }
+            else if KText.starts(w, "deadline:") { if let d = LocalDate(KText.drop(w, 9)) { deadline = d; keep() } }
+            else if KText.starts(w, "done:") { if let d = LocalDate(KText.drop(w, 5)) { doneAt = d; keep() } }
+            else if KText.starts(w, "ext:") { if let x = parseExternal(KText.drop(w, 4)) { external = x; keep() } }
+            else if KText.starts(w, "!"), KText.length(w) > 1 { priority = KText.drop(w, 1); keep() }
+            else if KText.starts(w, "@"), KText.length(w) > 1 { assignee = KText.drop(w, 1); keep() }
+            else if KText.starts(w, "#"), KText.length(w) > 1 { labels.append(KText.drop(w, 1)); keep() }
             // Newer Android: `by:` once (the leftmost is not a second author), `on:` any number.
-            else if KText.starts(w, "by:") { if KText.length(w) > 3, !author { author = true; extras.append(w); consumed = true } }
-            else if KText.starts(w, "on:"), KText.length(w) > 3 { extras.append(w); consumed = true }
-            else if isUnknownToken(w) { pending.append(w); known = false; consumed = true }
+            else if KText.starts(w, "by:") { if KText.length(w) > 3, !author { author = true; keep(w) } }
+            else if KText.starts(w, "on:"), KText.length(w) > 3 { keep(w) }
+            else if lenient, isUnknownToken(w) { pending.append(w); sawUnknown = true; consumed = true }
             if !consumed { break }
-            if known { extras += pending; pending.removeAll() }
             words.removeLast()
+            if boundary { break }
         }
-        // Held-back words that never found a known token to their left were title all along.
-        words += pending.reversed()
+        // No id turned up: the leniency had nothing to protect, so read the line as Android does.
+        if sawUnknown, id.isEmpty { return parseTask(body, status: status, indent: indent, raw: raw, lenient: false) }
+        if !id.isEmpty {
+            while words.count > 1, let w = words.last {
+                if KText.starts(w, "by:"), KText.length(w) > 3 {
+                    if !author { author = true; extras.append(w) }
+                } else if KText.starts(w, "on:"), KText.length(w) > 3 {
+                    extras.append(w)
+                } else { break }
+                words.removeLast()
+            }
+        }
         return TaskRef(id: id, title: words.joined(separator: " "), status: status, indent: indent, due: due, deadline: deadline,
                        priority: priority, labels: labels.reversed(), assignee: assignee, doneAt: doneAt,
                        external: external, extras: extras.reversed(), raw: raw)
@@ -728,7 +748,8 @@ public enum PageCodec {
         while let w = words.last {
             var consumed = false
             if KText.contains(w, Links.close) { consumed = false }
-            else if KText.starts(w, "^"), id.isEmpty { id = KText.drop(w, 1); consumed = true }
+            // The id is the boundary here too — see `parseTask`.
+            else if KText.starts(w, "^"), id.isEmpty { id = KText.drop(w, 1); words.removeLast(); break }
             else if KText.starts(w, "rrule:") { rrule = value(w, 6); consumed = rrule != nil }
             else if KText.starts(w, "for:") { forTask = value(w, 4); consumed = forTask != nil }
             else if KText.starts(w, "series:") { if let x = parseSeries(KText.drop(w, 7)) { series = x; consumed = true } }
@@ -929,7 +950,8 @@ public enum PageCodec {
         if !t.title.isEmpty { s += " " + t.title }
         // Tokens a newer build wrote, straight after the title as that build writes them. Only a
         // rebuilt line comes through here; an unedited one keeps its own bytes and positions.
-        for x in t.extras { s += " " + x }
+        let ownership = t.extras.filter { x in ownershipKeys.contains { KText.starts(x, $0) } }
+        for x in ownership { s += " " + x }
         if !t.id.isEmpty { s += " ^" + t.id }
         if let d = t.due { s += " due:" + renderDue(d) }
         if let d = t.deadline { s += " deadline:" + d.description }
@@ -941,6 +963,8 @@ public enum PageCodec {
         if let p = t.priority { s += " !" + p }
         for l in t.labels { s += " #" + l }
         if let a = t.assignee { s += " @" + a }
+        // Unknown words stay after the id: left of it they would be title to every reader.
+        for x in t.extras where !ownership.contains(x) { s += " " + x }
         return s
     }
 

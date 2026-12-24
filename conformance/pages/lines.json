@@ -438,6 +438,90 @@
         "passthrough": "- [ ] Meet at 10:30"
     },
     {
+        "source": "- [ ] test #hi ^a1",
+        "kind": "TaskRef",
+        "rendered": "- [ ] test #hi ^a1",
+        "passthrough": "- [ ] test #hi ^a1"
+    },
+    {
+        "source": "- [ ] ping @sam ^a1",
+        "kind": "TaskRef",
+        "rendered": "- [ ] ping @sam ^a1",
+        "passthrough": "- [ ] ping @sam ^a1"
+    },
+    {
+        "source": "- [ ] do it !now ^a1",
+        "kind": "TaskRef",
+        "rendered": "- [ ] do it !now ^a1",
+        "passthrough": "- [ ] do it !now ^a1"
+    },
+    {
+        "source": "- [ ] test #hi ^a1 !high #shop @me",
+        "kind": "TaskRef",
+        "rendered": "- [ ] test #hi ^a1 !high #shop @me",
+        "passthrough": "- [ ] test #hi ^a1 !high #shop @me"
+    },
+    {
+        "source": "- [ ] pay due:2026-08-26 ^a1 !High",
+        "kind": "TaskRef",
+        "rendered": "- [ ] pay due:2026-08-26 ^a1 !High",
+        "passthrough": "- [ ] pay due:2026-08-26 ^a1 !High"
+    },
+    {
+        "source": "- [x] did done:2026-09-11 ^a1",
+        "kind": "TaskRef",
+        "rendered": "- [x] did done:2026-09-11 ^a1",
+        "passthrough": "- [x] did done:2026-09-11 ^a1"
+    },
+    {
+        "source": "- [ ] see ext:abc123 ^a1",
+        "kind": "TaskRef",
+        "rendered": "- [ ] see ext:abc123 ^a1",
+        "passthrough": "- [ ] see ext:abc123 ^a1"
+    },
+    {
+        "source": "- [ ] two ids ^a1 ^a2",
+        "kind": "TaskRef",
+        "rendered": "- [ ] two ids ^a1 ^a2",
+        "passthrough": "- [ ] two ids ^a1 ^a2"
+    },
+    {
+        "source": "- [ ] hand written #groceries !High @sam",
+        "kind": "TaskRef",
+        "rendered": "- [ ] hand written !High #groceries @sam",
+        "passthrough": "- [ ] hand written #groceries !High @sam"
+    },
+    {
+        "source": "- [ ] just a caret #a ^ !b",
+        "kind": "TaskRef",
+        "rendered": "- [ ] just a caret #a !b",
+        "passthrough": "- [ ] just a caret #a ^ !b"
+    },
+    {
+        "source": "@ 2026-09-11 test #hi ^e1",
+        "kind": "EventRef",
+        "rendered": "@ 2026-09-11 test #hi ^e1",
+        "passthrough": "@ 2026-09-11 test #hi ^e1"
+    },
+    {
+        "source": "@ 2026-09-11 ping @sam !now ^e1 #real",
+        "kind": "EventRef",
+        "rendered": "@ 2026-09-11 ping @sam !now ^e1 #real",
+        "passthrough": "@ 2026-09-11 ping @sam !now ^e1 #real"
+    },
+    {
+        "source": "@ 2026-09-11T14:00 it was cancelled ^e1",
+        "kind": "EventRef",
+        "rendered": "@ 2026-09-11T14:00 it was cancelled ^e1",
+        "passthrough": "@ 2026-09-11T14:00 it was cancelled ^e1"
+    },
+    {
+        "source": "@ 2026-09-11 see loc:Home ^e1 col:teal",
+        "kind": "EventRef",
+        "rendered": "@ 2026-09-11 see loc:Home ^e1 col:teal",
+        "passthrough": "@ 2026-09-11 see loc:Home ^e1 col:teal"
+    },
+    {
         "source": "- [ ] x ^i due:2026-08-26T09:00Z",
         "kind": "TaskRef",
         "rendered": "- [ ] x ^i due:2026-08-26T09:00Z",
