@@ -580,6 +580,9 @@ public struct WorkspaceIndex: Sendable {
     public var nodes: [String: Node] = [:]
     public var smartLists: [String: SmartListDef] = [:]
     public var labels: [LabelDef] = []
+    /// Android's `label` table: `<workspace>:label:<name>` to the name as written, for every tag a
+    /// registry or a line of that workspace holds. A rule names a label by this id.
+    public var labelRows: [String: String] = [:]
     public var properties: [PropertyDef] = []
     public var problems: [String] = []
 
@@ -647,6 +650,19 @@ public struct WorkspaceIndex: Sendable {
         for (id, n) in lineNodes { ix.nodes[id] = n }
         for def in store.readSmartLists() { ix.smartLists[def.nodeId] = def }
         ix.labels = store.readLabels()
+        // The registry's spelling first, then a line's (`WorkspaceReconciler.resolveLabels`).
+        let tagged = pages.flatMap { $0.blocks }.compactMap { block -> [String]? in
+            switch block {
+            case let .task(t): return t.labels
+            case let .event(e): return e.labels
+            default: return nil
+            }
+        }.joined()
+        for name in ix.labels.map(\.name) + tagged {
+            let key = KText.trim(name).lowercased()
+            let id = WorkspaceWriter.labelId(workspace: ws, name: key)
+            if !key.isEmpty, ix.labelRows[id] == nil { ix.labelRows[id] = name }
+        }
         ix.properties = store.readProperties()
         return ix
     }

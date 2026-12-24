@@ -77,15 +77,16 @@ public final class WorkspaceWriter {
 
     /// Adds a block to a page, after `afterIndex` or at the end. Mints an id for tasks and ink.
     public func addBlock(to pageId: String, type: String, text: String, afterIndex: Int? = nil, indent: Int = 0,
-                         due: DueSpec? = nil, priority: String? = nil, labels: [String] = []) throws -> String {
+                         due: DueSpec? = nil, priority: String? = nil, labels: [String] = [],
+                         deadline: LocalDate? = nil, assignee: String? = nil) throws -> String {
         try guardWritable()
         var id = ""
         let block: Block
         switch type {
         case NodeType.task:
             id = newId()
-            block = .task(TaskRef(id: id, title: text, indent: indent, due: due, priority: priority, labels: labels,
-                                  author: signedIn()))
+            block = .task(TaskRef(id: id, title: text, indent: indent, due: due, deadline: deadline, priority: priority,
+                                  labels: labels, assignee: assignee, author: signedIn()))
         case NodeType.ink: id = newId(); block = .ink(id: id, indent: indent)
         // The text carries the file name, which is what the line points at: the bytes are written
         // beside the page, and the block only names them.

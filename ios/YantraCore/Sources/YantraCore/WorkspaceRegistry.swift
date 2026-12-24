@@ -145,6 +145,7 @@ public extension WorkspaceIndex {
             let ix = read(store)
             out.nodes.merge(ix.nodes) { a, _ in a }
             out.labels += ix.labels
+            out.labelRows.merge(ix.labelRows) { a, _ in a }
             out.properties += ix.properties
             out.problems += ix.problems
             if store.id.isEmpty { out.smartLists = ix.smartLists }

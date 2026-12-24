@@ -332,6 +332,16 @@ extension ConformanceTests {
         XCTAssertTrue(wrong.isEmpty, "\(wrong.count) rules differ:\n" + wrong.prefix(8).joined(separator: "\n"))
     }
 
+    /// What a rule stamps on a task made in its view — `deriveApplyOnCreate`, label rules included.
+    func testRulesStampNewTasksAsKotlinDoes() throws {
+        var wrong: [String] = []
+        for c in try filterCases() {
+            let got = FilterJSON.encode(deriveApplyOnCreate(parseFilter(c.input)))
+            if got != c.applyOnCreate { wrong.append("\(c.name): \(c.input)\n    want \(c.applyOnCreate)\n    got  \(got)") }
+        }
+        XCTAssertTrue(wrong.isEmpty, "\(wrong.count) rules differ:\n" + wrong.prefix(8).joined(separator: "\n"))
+    }
+
     /// What was written reads back to itself, so a second save changes nothing.
     func testAWrittenRuleIsStable() throws {
         for c in try filterCases() {

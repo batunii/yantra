@@ -281,6 +281,19 @@ public enum FilterJSON {
 
 // MARK: derive apply-on-create (write side)
 
+public extension ApplyOnCreate {
+    /// The `defId` of an entry that attaches the label whose id is its `text` — `APPLY_LABEL`.
+    static let label = "label"
+}
+
+/// What a task created through a smart list must carry, read from the rule as it stands rather than
+/// from the copy stored beside it, which was written when the rule was saved and may predate what a
+/// rule can write. The copy stands in only for a rule that is not JSON at all — `applyOnCreateFor`.
+public func applyOnCreateFor(filterJson: String, stored: String?) -> [ApplyOnCreate] {
+    if let element = KotlinElement.parse(filterJson) { return deriveApplyOnCreate(Filter(element: element)) }
+    return stored.flatMap { FilterJSON.decode([ApplyOnCreate].self, $0) } ?? []
+}
+
 /// Equality clauses are writable and self-satisfying — `FilterCompiler.deriveApplyOnCreate`.
 public func deriveApplyOnCreate(_ f: Filter) -> [ApplyOnCreate] {
     switch f {
@@ -292,7 +305,47 @@ public func deriveApplyOnCreate(_ f: Filter) -> [ApplyOnCreate] {
             return [ApplyOnCreate(defId: defId, bool: false, dateRel: .todayStart)]
         }
         return []
+    // A label is not a property, but "has #bug" is as writable as "priority is High": without it
+    // the new task would not be in the list it was just added to.
+    case let .hasLabel(id): return [ApplyOnCreate(defId: ApplyOnCreate.label, text: id)]
     default: return []
+    }
+}
+
+/// The values a smart list puts on a task made in it, before what was typed on the line.
+public struct RuleStamp: Equatable, Sendable {
+    public var due: DueSpec?
+    public var deadline: LocalDate?
+    public var priority: String?
+    public var assignee: String?
+    public var labels: [String] = []
+    public init() {}
+
+    /// The rule's tags, then the typed ones it did not already give.
+    public func labels(adding typed: [String]) -> [String] {
+        let given = Set(labels.map { $0.lowercased() })
+        return labels + typed.filter { !given.contains($0.lowercased()) }
+    }
+}
+
+extension WorkspaceIndex {
+    /// `NodeRepository.captureIntoSmartList` and `SmartListRepository.addTask`: the rule's values in
+    /// order (a later one wins), and each label rule's tag, found by its row id.
+    public func ruleStamp(_ def: SmartListDef, today: LocalDate = .today()) -> RuleStamp {
+        var stamp = RuleStamp()
+        for a in applyOnCreateFor(filterJson: def.filterJson, stored: def.applyOnCreateJson) {
+            switch a.defId {
+            case ApplyOnCreate.label:
+                if let id = a.text, let name = labelRows[id], !stamp.labels.contains(name) { stamp.labels.append(name) }
+            case BuiltIns.priority: stamp.priority = a.text
+            // Kotlin writes an empty login as a bare `@`, which the next read takes into the title.
+            case BuiltIns.assignee: stamp.assignee = a.text.flatMap { $0.isEmpty ? nil : $0 }
+            case BuiltIns.due: stamp.due = DueSpec(.allDay(today))
+            case BuiltIns.deadline: stamp.deadline = today
+            default: break
+            }
+        }
+        return stamp
     }
 }
 

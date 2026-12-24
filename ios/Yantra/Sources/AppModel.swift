@@ -343,17 +343,14 @@ final class AppModel: ObservableObject {
         guard !t.isEmpty else { return }
         write {
             var home: String?
-            var due = parsed.due(), priority = parsed.priority
+            var stamp = RuleStamp()
             if let name = parsed.list {
                 if let l = listNames.first(where: { inlinePlain($0.title ?? "").caseInsensitiveCompare(name) == .orderedSame }) { home = l.id }
                 else if parsed.listIsNew { home = try writer.createTopLevel(type: NodeType.list, title: name) }
             }
             if home == nil, let target, target.type == NodeType.smartList, let def = index.smartLists[target.id] {
                 home = def.homeParentId ?? def.scopeRootId ?? index.node(systemKey: SystemKey.inbox)?.id
-                for a in def.applyOnCreate {
-                    if a.defId == BuiltIns.due, a.dateRel == .todayStart, due == nil { due = DueSpec(.allDay(.today())) }
-                    if a.defId == BuiltIns.priority, let p = a.text, priority == nil { priority = p }
-                }
+                stamp = index.ruleStamp(def)
             }
             if home == nil { home = target?.id ?? index.node(systemKey: SystemKey.inbox)?.id }
             guard let home else { return }
@@ -363,8 +360,10 @@ final class AppModel: ObservableObject {
             // of the task. On a list belonging to another repository that meant the name simply
             // vanished. The writer that made the block is the one that owns it.
             let writer = writerFor(home)
-            let id = try writer.addBlock(to: home, type: NodeType.task, text: t, due: due, priority: priority, labels: parsed.labels)
-            if let who = parsed.assignee { try writer.setAssignee(id, who) }
+            // What was typed wins over what the smart list gives.
+            _ = try writer.addBlock(to: home, type: NodeType.task, text: t, due: parsed.due() ?? stamp.due,
+                                    priority: parsed.priority ?? stamp.priority, labels: stamp.labels(adding: parsed.labels),
+                                    deadline: stamp.deadline, assignee: parsed.assignee ?? stamp.assignee)
             // Every `#tag` becomes a label the workspace knows, as `captureTask` does on Android —
             // or it has no colour of its own to change, and the other device draws it neutral.
             for l in parsed.labels { try writer.upsertLabel(l) }
