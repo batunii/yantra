@@ -111,6 +111,8 @@ struct RootView: View {
                     case let .smart(id): ListView(path: $path, nodeId: id, isSmart: true)
                     case let .focus(id): FocusView(path: $path, requestedNodeId: id)
                     case .stats: StatsView(path: $path)
+                    case .search: SearchView(path: $path)
+                    case .week: WeekView(path: $path)
                     case .settings: SettingsView(path: $path)
                     case let .ink(id): InkView(path: $path, inkId: id)
                     case .github: SignInView(path: $path)
@@ -206,6 +208,8 @@ struct RootView: View {
                     return
                 }
                 if r == "stats" { path.append(Route.stats); return }
+                if r == "search" { path.append(Route.search); return }
+                if r == "week" { path.append(Route.week); return }
                 if r.hasPrefix("open:") { openNode(String(r.dropFirst(5))); return }
             }
             // Nothing pushed: the app opens on Home.

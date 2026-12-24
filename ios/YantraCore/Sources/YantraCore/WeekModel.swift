@@ -195,6 +195,24 @@ public enum WeekModel {
         return [.head(nil)] + loose.map { .loose($0) } + written.map { .written($0) } + [.blank(nil)]
     }
 
+    /// The due a line written under `day` is given — `CalendarViewModel.write`. Nil leaves what
+    /// capture made of it: written under Someday, or a date was typed, which wins. A typed time is
+    /// kept on the day, and so is whatever else capture put on the due.
+    public static func dueOnDay(_ read: Captured, current: DueSpec?, day: LocalDate?,
+                                calendar: Calendar = .current) -> DueSpec? {
+        guard let day, !read.spans.contains(where: { $0.kind == .date }) else { return nil }
+        var value = DueValue.allDay(day)
+        if let time = read.time {
+            var parts = DateComponents()
+            parts.year = day.year; parts.month = day.month; parts.day = day.day
+            parts.hour = time.hour; parts.minute = time.minute
+            if let at = calendar.date(from: parts) { value = .at(at) }
+        }
+        guard var due = current else { return DueSpec(value) }
+        due.value = value
+        return due
+    }
+
     /// Where a day's heading is, or -1 when the day is not on the page.
     public static func headIndex(_ lines: [PageLine], _ day: LocalDate) -> Int {
         lines.firstIndex { $0 == .head(day) } ?? -1

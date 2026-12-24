@@ -107,6 +107,13 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     from each edit (`CaptureParse.caretAfter`): moving the caret without typing does not move the strip.
   - **P3, markdown at the start of a line** (`TaskPageView.swift`, `BlockRow.typed`). A line that changes
     kind gets a new field; the keyboard is asked back into it.
+  - **H3 and H4, search** (`SearchView.swift`): reached from a field-shaped entry on Home. Match, order,
+    snippets and the archive are the core's; matches are bold.
+  - **H1 and H2, the week** (`WeekView.swift`): reached from "This week" on Home. **Home is still the arrival
+    screen**, unlike Android: that waits until the week has been seen on a screen. Days, strip, Someday,
+    writing on a day (with the suggestions the capture bar has), tick, open, swipe to start. Not written:
+    dragging a task to another day, and the pager's finger-following swipe on the strip (a swipe steps a
+    week).
 - **Batch 2 screen code, compiled, never run.** Try each by hand:
   - `ios/Yantra/Sources/SmartListBuilder.swift`, `save()` (F5): make a smart list on Android with a title or
     "has subtasks" rule and a chosen sort; open its rules on iOS, save without touching anything, and diff
@@ -164,18 +171,6 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     iOS: the same tasks in the same order, open and done. Check "assigned to me" signed in and signed out.
   - `ios/Yantra/Sources/SettingsView.swift`, `StatsView` (R6): counts your sessions only. On a shared list
     with another person's sessions, their time is not in it.
-  - **H2, the week** (H1 is the screen). `WeekModel.window(today)`; `WeekModel.dayLines(days,
-    CalendarBucketer.bucket(…), pending:, today:, opened:)`; `somedayLines(WeekModel.someday(model.index))`;
-    headings from `todayNote(items, bookedMinutes: HomeDay.bookedMinutes(…))`, `weekName`, `monthTitle`,
-    `Dates.weekSpan`; strip dots from `hasOpen`; scrolling from `weekIndex`, `headIndex`, `placeInView`. Rows
-    use `rowMetaTask(list: ix.owningList(of:))` with `RowMetaContext(today:, now:, listedUnder: the day,
-    showDate: !timing, timeOnLine: true, me:)`. The month's day list uses `withoutSatTasks`. Now, without
-    new code: days in the calendar order equal times by title, as Android's do.
-  - **H4, search** (H3 is the screen). Off the main thread:
-    `SearchCorpus.build(model.index, archived: stores.flatMap(SearchArchive.read))`, then
-    `SearchEngine.search(corpus, query, abandoned: { Task.isCancelled })`. Say where with
-    `hit.place(names)`, passing names only with two or more workspaces open; highlight and snippet marks are
-    UTF-16 ranges. Time the first build on a real workspace.
 - **Linux build support**, `1ee54ce`: checked on GitHub's Mac, it gets in nobody's way there.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
   `ios/Widgets` and `ios/Share`; they compile, and none of it has been run.

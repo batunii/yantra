@@ -86,4 +86,24 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(SearchEngine.search(corpus, "yantra").total, 0, "a picture holds no words")
         XCTAssertEqual(ix.nodes["m"]?.updatedAt, ix.nodes["m"]?.createdAt)
     }
+
+    /// `RecentSearches.remember`: newest first, one entry whatever its capitals, six kept.
+    func testRecentSearchesKeepSixAndOneOfEach() {
+        var recent: [String] = []
+        for q in ["a", "Budget", "c", "d", "e", "f", "budget ", "g", "  "] { recent = RecentSearches.remember(recent, q) }
+        XCTAssertEqual(recent, ["g", "budget", "f", "e", "d", "c"])
+    }
+
+    func testMarksCutTheTextIntoWeights() {
+        func said(_ text: String, _ marks: [Range<Int>]) -> [String] {
+            SearchText.pieces(text, marks).map { $0.marked ? "[\($0.text)]" : $0.text }
+        }
+        XCTAssertEqual(said("Pay the rent", [8..<12, 0..<3]), ["[Pay]", " the ", "[rent]"])
+        XCTAssertEqual(said("rent", []), ["rent"])
+        XCTAssertEqual(said("\u{1F600} ab", [3..<4]), ["\u{1F600} ", "[a]", "b"])
+        // A mark past the end, or over another, draws no character twice.
+        XCTAssertEqual(said("abcd", [1..<3, 2..<9]), ["a", "[bc]", "[d]"])
+        XCTAssertFalse(SearchText.asks(" -- "))
+        XCTAssertTrue(SearchText.asks("rent"))
+    }
 }

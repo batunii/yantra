@@ -6,6 +6,8 @@ enum Route: Hashable {
     case smart(String)
     case focus(String?)
     case stats
+    case search
+    case week
     case settings
     case ink(String)
     case github
@@ -27,6 +29,8 @@ enum Route: Hashable {
         case .smart: return "smartList"
         case .focus: return "focus"
         case .stats: return "stats"
+        case .search: return "search"
+        case .week: return "week"
         case .settings: return "settings"
         case .ink: return "ink"
         case .github: return "signIn"
@@ -164,6 +168,13 @@ struct HomeView: View {
                             .accessibilityIdentifier("home.settings").accessibilityLabel("Settings")
                     }
                     .padding(.top, 10).padding(.bottom, 6)
+
+                    HomeEntry(mark: .search, words: "Search tasks and notes") { path.append(Route.search) }
+                        .accessibilityIdentifier("home.search")
+                    // Android arrives on the week; here it is one tap from Home until it has been
+                    // seen on a screen.
+                    HomeEntry(mark: .calendar, words: "This week") { path.append(Route.week) }
+                        .accessibilityIdentifier("home.week")
 
                     ForEach(views) { n in
                         ViewRow(node: n, open: openIn(n)) {
@@ -598,5 +609,28 @@ enum FoldedGroups {
     }
     static func save(_ ids: Set<String>) {
         AppGroup.defaults.set(Array(ids), forKey: key)
+    }
+}
+
+/// A way in from Home, drawn as the field search opens into: the raised fill, the mark, a few words.
+struct HomeEntry: View {
+    let mark: YantraMark
+    let words: String
+    let action: () -> Void
+    @Environment(\.y) private var y
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                YantraIcon(mark: mark, size: YantraIcons.medium, tint: y.dim)
+                Text(words).font(Face.text(14.5)).foregroundStyle(y.dim).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 46)
+            .background(Capsule().fill(y.surfaceHigh))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4).padding(.bottom, 4)
     }
 }

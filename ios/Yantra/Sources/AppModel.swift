@@ -343,14 +343,16 @@ final class AppModel: ObservableObject {
 
     /// Quick capture: the grammar reads dates, times, #labels, !priority and ~list off the line; a smart
     /// list's apply-on-create values fill in what its rule needs. Capture is never blocked.
-    func capture(_ raw: String, into target: Node?) {
+    /// The new task's id, for a line captured outside a view.
+    @discardableResult
+    func capture(_ raw: String, into target: Node?) -> String? {
         // A view's bar reads the line its own way: no list names, the view's home, its rule.
         if let target, target.type == NodeType.smartList, let def = index.smartLists[target.id], let home = def.captureHome {
             // `@name` is checked against the roster of the workspace the task will land in.
             let people = People.shared.logins(workspaceId: index.nodes[home]?.workspaceId ?? "", index: index)
-            guard let made = index.viewCapture(raw, def: def, people: people) else { return }
+            guard let made = index.viewCapture(raw, def: def, people: people) else { return nil }
             write { try writerFor(home).add(made) }
-            return
+            return nil
         }
         let listNames = index.children(of: nil).filter { $0.type == NodeType.list }
         // `people:` is what makes `@name` an assignment rather than a word. A login outside the set
@@ -366,7 +368,8 @@ final class AppModel: ObservableObject {
         let parsed = CaptureParse.parse(raw, lists: listNames.map { inlinePlain($0.title ?? "") },
                                         people: known)
         let t = parsed.title.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return }
+        guard !t.isEmpty else { return nil }
+        var written: String?
         write {
             var home: String?
             var stamp = RuleStamp()
@@ -391,13 +394,28 @@ final class AppModel: ObservableObject {
             // A typed tag goes on the line in the spelling it already has (`#Bug` as `bug`).
             let typed = index.attaching(parsed.labels, to: [])
             // What was typed wins over what the smart list gives.
-            _ = try writer.addBlock(to: home, type: NodeType.task, text: t, due: parsed.due() ?? stamp.due,
+            written = try writer.addBlock(to: home, type: NodeType.task, text: t, due: parsed.due() ?? stamp.due,
                                     priority: parsed.priority ?? stamp.priority, labels: stamp.labels(adding: typed),
                                     deadline: stamp.deadline, assignee: parsed.assignee ?? stamp.assignee)
             // Every `#tag` becomes a label the workspace knows, as `captureTask` does on Android —
             // or it has no colour of its own to change, and the other device draws it neutral.
             for l in typed { try writer.upsertLabel(l) }
         }
+        return written
+    }
+
+    /// A line written under a day of the week (nil for Someday): captured as any line is, then
+    /// given that day unless it named one of its own.
+    func writeLine(_ line: String, on day: LocalDate?) {
+        let typed = line.trimmingCharacters(in: .whitespaces)
+        guard !typed.isEmpty else { return }
+        let lists = index.children(of: nil).filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
+        let read = CaptureParse.parse(typed, lists: lists, people: People.shared.everyLogin(index: index))
+        guard let id = capture(typed, into: nil),
+              let due = WeekModel.dueOnDay(read, current: read.due(), day: day) else { return }
+        // Read back first, so the writer is the one the task's workspace has.
+        reindex()
+        write { try writerFor(id).setDue(id, due) }
     }
 
     /// The colour a list wears, as a palette name — its own if somebody chose one, else the one its

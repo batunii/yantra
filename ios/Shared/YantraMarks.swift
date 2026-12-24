@@ -28,6 +28,7 @@ import SwiftUI
 /// because it sits on a filled key already carrying the weight.
 enum YantraMark: String, CaseIterable {
     case task, focus, smartList, list, properties, priority, play, pause, add, more
+    case search
     case ink, image, delete, calendar, stats, settings
     /// A task you have taken up.
     case ring
@@ -222,6 +223,8 @@ enum YantraMarkDrawing {
 
         case .check:   poly([(6, 15), (11.5, 20.5), (22, 8)])
         case .close:   line(7, 7, 21, 21); line(21, 7, 7, 21)
+
+        case .search:  ring(12.5, 12.5, 7.5); line(18, 18, 24, 24)
 
         case .stop:    box(9, 9, 10, 10, radius: 1.2, fill: true)
 

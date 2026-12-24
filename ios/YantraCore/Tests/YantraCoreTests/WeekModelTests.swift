@@ -121,4 +121,21 @@ final class WeekDayOrderTests: XCTestCase {
         XCTAssertEqual(WeekModel.todayNote([], bookedMinutes: 45), "45m booked")
         XCTAssertNil(WeekModel.todayNote([], bookedMinutes: 0))
     }
+
+    /// `CalendarViewModel.write`: the day written on is the due, unless the line named one.
+    func testALineWrittenOnADayIsDueThen() {
+        let day = LocalDate(year: 2026, month: 12, day: 29)
+        let today = LocalDate(year: 2026, month: 12, day: 24)
+        func due(_ line: String, _ on: LocalDate?) -> DueSpec? {
+            let read = CaptureParse.parse(line, today: today)
+            return WeekModel.dueOnDay(read, current: read.due(), day: on)
+        }
+        XCTAssertEqual(due("buy milk", day), DueSpec(.allDay(day)))
+        XCTAssertNil(due("buy milk tomorrow", day), "a typed date wins")
+        XCTAssertNil(due("buy milk", nil), "Someday has no date to give")
+        var at = DateComponents(); at.year = 2026; at.month = 12; at.day = 29; at.hour = 18
+        let six = due("call 6pm", day)
+        XCTAssertEqual(six?.value, .at(Calendar.current.date(from: at)!))
+        XCTAssertEqual(six?.reminders, CaptureParse.parse("call 6pm", today: today).due()?.reminders ?? [])
+    }
 }

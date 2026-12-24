@@ -366,6 +366,45 @@ public struct SearchResults: Sendable {
     public var truncated: Bool { total > hits.count }
 }
 
+extension SearchText {
+    /// Whether there is anything here to look for: punctuation alone is not a question, and the
+    /// screen goes on showing what an empty field shows.
+    public static func asks(_ query: String) -> Bool { !terms(query).isEmpty }
+
+    /// `text` cut where its marks begin and end, for drawing the marked parts by weight. Marks are
+    /// UTF-16 ranges; one that runs outside the text is clipped, and one that overlaps the last is
+    /// read from where the last ended.
+    public static func pieces(_ text: String, _ marks: [Range<Int>]) -> [(text: String, marked: Bool)] {
+        let units = Array(text.utf16)
+        var out: [(text: String, marked: Bool)] = []
+        var at = 0
+        func add(_ to: Int, _ marked: Bool) {
+            guard to > at else { return }
+            out.append((String(decoding: units[at..<to], as: UTF16.self), marked))
+            at = to
+        }
+        for mark in marks.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            add(min(max(mark.lowerBound, 0), units.count), false)
+            add(min(mark.upperBound, units.count), true)
+        }
+        add(units.count, false)
+        return out
+    }
+}
+
+/// The last few things searched for — `ui/search/RecentSearches.kt`. Kept on the device, not in a
+/// workspace: what you went looking for is about you, not about the work.
+public enum RecentSearches {
+    public static let kept = 6
+
+    /// `recent` with `query` at the front: one entry a search, whatever its capitals.
+    public static func remember(_ recent: [String], _ query: String) -> [String] {
+        let q = KText.trim(query.replacingOccurrences(of: "\n", with: " "))
+        if q.isEmpty { return recent }
+        return Array(([q] + recent.filter { !KText.sameIgnoringCase($0, q) }).prefix(kept))
+    }
+}
+
 /// Every word typed has to be found, each at the start of some word, anywhere in the thing — its
 /// title, its lines, its tags, or (for the rest) where it lives. Open comes before done before
 /// archived; then how it matched, in six coarse steps; then what changed last.
