@@ -484,6 +484,17 @@ public final class WorkspaceWriter {
         FocusSession(id: id, nodeId: nodeId, startedAt: startedAt, plannedSecs: plannedSecs, by: signedIn(), device: device)
     }
 
+    /// Starts a session: its opening line, and the task marked in progress. You cannot be focusing on
+    /// something you have not started, whichever screen or widget began it (`App.kt` watches the
+    /// clock and calls `setInProgress`). The reverse does not hold.
+    public func startSession(id: String, nodeId: String, startedAt: Int64, plannedSecs: Int, device: String?) throws -> FocusSession {
+        let row = newSession(id: id, nodeId: nodeId, startedAt: startedAt, plannedSecs: plannedSecs, device: device)
+        try appendFocus(row.line, month: row.monthKey)
+        // A task with no line here has nothing to mark, and that must not lose the session.
+        if locate(taskId: nodeId) != nil { try setInProgress(nodeId, true) }
+        return row
+    }
+
     /// The row a closing line is made from — `FocusRepository.endSession` copies the session as the
     /// log has it, so `by` and the device it started on are kept. `clock` is what the caller still
     /// knows, used when the log has no such line.

@@ -202,10 +202,11 @@ public enum SessionCommands {
         let (_, writer) = AppGroup.owning(nodeId)
         if let live = LiveSession.load() { end(live, outcome: FocusOutcome.interrupted, writer: writer) }
         let now = Date()
-        let row = writer.newSession(id: UUID().uuidString.lowercased(), nodeId: nodeId, startedAt: Int64(now.timeIntervalSince1970 * 1000),
-                                    plannedSecs: plannedSecs, device: AppGroup.deviceName)
-        try? writer.appendFocus(row.line, month: row.monthKey)
-        LiveSession(sessionId: row.id, nodeId: nodeId, title: inlinePlain(title), startedAt: now, plannedSecs: plannedSecs).save()
+        // The row, and the task marked in progress.
+        let id = UUID().uuidString.lowercased()
+        _ = try? writer.startSession(id: id, nodeId: nodeId, startedAt: Int64(now.timeIntervalSince1970 * 1000),
+                                     plannedSecs: plannedSecs, device: AppGroup.deviceName)
+        LiveSession(sessionId: id, nodeId: nodeId, title: inlinePlain(title), startedAt: now, plannedSecs: plannedSecs).save()
         AppGroup.defaults.set(nodeId, forKey: "last_focus_node")
         AppGroup.defaults.set(inlinePlain(title), forKey: "last_focus_title")
     }

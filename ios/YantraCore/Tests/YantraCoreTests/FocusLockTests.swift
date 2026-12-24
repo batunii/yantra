@@ -129,6 +129,26 @@ final class FocusLockTests: XCTestCase {
                                        hereId: nil, logins: ["ann"], now: 2_000))
     }
 
+    /// Any session started marks its task: Android watches the clock and calls `setInProgress`
+    /// (App.kt:836-845), whichever screen or widget started it.
+    func testStartingASessionWritesItsRowAndMarksTheTask() throws {
+        let (store, writer) = try workspace()
+        let row = try writer.startSession(id: "s", nodeId: "t1", startedAt: 1_000, plannedSecs: 1500, device: "Pixel 8")
+        XCTAssertEqual(store.readFocusLines(), [row.line])
+        // A row just opened reads `1` and `ran_out`: the entity's default (data/db/Entities.kt), as
+        // Android's `FocusLockTest` shows.
+        XCTAssertEqual(row.line, "s\tt1\t1000\t\t1500\t\t1\tran_out\tsai\tPixel 8")
+        func taskLine() -> String? { store.readPage("l")?.blocks.first.map { PageCodec.encodeBlock($0) } }
+        XCTAssertEqual(taskLine(), "- [~] Write ^t1 on:sai")
+        // A finished task is not picked up again (Repos.kt:642), and a task that is gone still gets
+        // its row.
+        try writer.setDone("t1", true)
+        _ = try writer.startSession(id: "s2", nodeId: "t1", startedAt: 2_000, plannedSecs: 0, device: nil)
+        XCTAssertEqual(taskLine()?.hasPrefix("- [x] Write"), true)
+        _ = try writer.startSession(id: "s3", nodeId: "gone", startedAt: 3_000, plannedSecs: 0, device: nil)
+        XCTAssertEqual(store.readFocusLines().count, 3)
+    }
+
     /// The reconciler drops a session naming a task the workspace does not have
     /// (data/workspace/WorkspaceReconciler.kt:275-279), so it locks nothing.
     func testASessionOfAGoneTaskLocksNothing() throws {
