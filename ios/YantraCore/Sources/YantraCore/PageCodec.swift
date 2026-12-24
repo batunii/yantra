@@ -925,9 +925,16 @@ public enum PageCodec {
         if let d = page.device { s += "device: \(d)\n" }
         for (k, v) in page.unknownKeys { s += "\(k): \(v)\n" }
         s += fence + "\n"
-        for (i, block) in page.blocks.enumerated() {
-            if i > 0, !(page.blocks[i - 1].isListish && block.isListish) { s += "\n" }
-            let ordinal = ordinalOf(page.blocks, i)
+        return s + encodeLines(page.blocks)
+    }
+
+    /// A run of blocks as the body of a page would hold them: the lines, the blank lines prose
+    /// breathes with, and numbered items counted within the run. A copied selection uses it too.
+    public static func encodeLines(_ blocks: [Block]) -> String {
+        var s = ""
+        for (i, block) in blocks.enumerated() {
+            if i > 0, !(blocks[i - 1].isListish && block.isListish) { s += "\n" }
+            let ordinal = ordinalOf(blocks, i)
             let text = rawStillDescribes(block, ordinal: ordinal) ? block.raw! : render(block, ordinal: ordinal)
             s += text.isEmpty ? " " : text
             s += "\n"

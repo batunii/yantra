@@ -111,10 +111,12 @@ ENTITIES="$SRC/db/Entities.kt"
   # The indent rule every structural write ends with.
   cut_out "$SRC/workspace/WorkspaceWriter.kt" '^    private fun withIndent[(]' '^    }' | sed 's/private fun/fun/'
   cut_out "$SRC/workspace/WorkspaceWriter.kt" '^    private fun normalized[(]' '^    }' | sed 's/private fun/fun/'
+  # What a selection's Copy puts on the clipboard.
+  cut_out "$SRC/workspace/WorkspaceWriter.kt" '^    private fun forClipboard[(]' '^    }' | sed 's/private fun/fun/'
 } > "$GEN/Cut.kt"
 
 SOURCES=(
-  "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt"
+  "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Registry.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
@@ -161,6 +163,7 @@ case "${1:-fixtures}" in
     run markers "$F/pages/markers.json" 600
     run runs "$F/pages/runs.json" 600
     run inline "$F/pages/inline.json" 1500
+    run selection "$F/pages/selection.json" 600
     ;;
   roundtrip) run roundtrip "$2" "$3" ;;
   *) run "$@" ;;

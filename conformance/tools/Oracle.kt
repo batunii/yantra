@@ -488,6 +488,66 @@ fun runCases(count: Int): List<RunCase> {
     }
 }
 
+/**
+ * A selection on a page from (block, offset) to (block, offset), either way round: what Copy puts on
+ * the clipboard, what Delete leaves and takes, and the page after each mark. [picked] is a set of
+ * whole lines, for the clipboard of a multi-select. Pages are written as their bodies.
+ */
+@Serializable data class SelectionCase(
+    val page: String, val fromBlock: Int, val fromOffset: Int, val toBlock: Int, val toOffset: Int,
+    val copy: String, val deleted: String, val removed: String, val highlighted: String, val underlined: String,
+    val picked: List<Int>, val pickedCopy: String,
+)
+
+fun selectionCases(count: Int): List<SelectionCase> {
+    val random = java.util.Random(20270101)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    fun words(): String = (0..random.nextInt(5)).joinToString("") {
+        pick("alpha", "be ta", " ", "  ", "==", "<u>", "</u>", "*", "**", "`", "==hi==", "<u>un</u>", "**bo**", "== x", "é", "\uD83D\uDE00", "x.", "[[Mi|^t1]]")
+    }
+    fun line(n: Int): String {
+        val indent = pick("", "", "", "\u00bb ", "\u00bb \u00bb ")
+        return indent + when (random.nextInt(12)) {
+            0 -> "- [ ] ${words()} ^t$n"
+            1 -> "- [x] ${words()} ^t$n done:2026-12-01 by:sai"
+            2 -> "- ${words()}"
+            3 -> "1. ${words()}"
+            4 -> "# ${words()}"
+            5 -> pick("![[ink:i$n]]", "![[image:p$n]]")
+            6 -> pick("@ 2026-12-24 ${words()} ^e$n", "@ 2026-12-24 sitting ^s$n for:t1")
+            else -> words()
+        }
+    }
+    return (0 until count).map {
+        val doc = PageCodec.decode(page("2026-12-24T10:00:00Z", "d", *Array(1 + random.nextInt(6)) { line(it) }))
+        val blocks = doc.blocks
+        fun point(): PageText.Point {
+            val k = random.nextInt(blocks.size)
+            val text = PageText.textOf(blocks[k]).orEmpty()
+            var at = pick(0, text.length, random.nextInt(text.length + 1), random.nextInt(text.length + 1), -1, text.length + 2)
+            // A field never puts its caret inside a surrogate pair.
+            if (at in 1 until text.length && text[at].isLowSurrogate() && text[at - 1].isHighSurrogate()) at--
+            return PageText.Point(k, at)
+        }
+        val from = point()
+        val to = if (random.nextInt(4) == 0) PageText.Point(from.block, point().offset.coerceIn(0, PageText.textOf(blocks[from.block]).orEmpty().length)).let { p ->
+            val text = PageText.textOf(blocks[p.block]).orEmpty()
+            if (p.offset in 1 until text.length && text[p.offset].isLowSurrogate()) PageText.Point(p.block, p.offset - 1) else p
+        } else point()
+        fun body(b: List<Block>) = PageCodec.encodeLines(b)
+        val deleted = PageText.delete(blocks, from, to)
+        val picked = blocks.indices.filter { random.nextBoolean() }
+        SelectionCase(
+            PageCodec.encode(doc), from.block, from.offset, to.block, to.offset,
+            oracle.cut.forClipboard(PageText.copy(blocks, from, to)).trimEnd('\n'),
+            body(oracle.cut.normalized(deleted.blocks)), body(deleted.removed),
+            body(oracle.cut.normalized(PageText.mark(blocks, from, to, Markdown.Kind.HIGHLIGHT))),
+            body(oracle.cut.normalized(PageText.mark(blocks, from, to, Markdown.Kind.UNDERLINE))),
+            picked, oracle.cut.forClipboard(picked.map { blocks[it] }).trimEnd('\n'),
+        )
+    }
+}
+
 /** A selection after a mark was toggled: the text, and where the selection lands (end exclusive). */
 @Serializable data class Toggled(val text: String, val from: Int, val to: Int)
 
@@ -594,6 +654,7 @@ fun main(args: Array<String>) {
         "markers" -> write(args[1], MarkerCase.serializer(), markerCases(args.getOrNull(2)?.toInt() ?: 600))
         "runs" -> write(args[1], RunCase.serializer(), runCases(args.getOrNull(2)?.toInt() ?: 600))
         "inline" -> write(args[1], InlineCase.serializer(), inlineCases(args.getOrNull(2)?.toInt() ?: 1500))
+        "selection" -> write(args[1], SelectionCase.serializer(), selectionCases(args.getOrNull(2)?.toInt() ?: 600))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))

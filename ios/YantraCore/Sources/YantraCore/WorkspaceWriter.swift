@@ -35,7 +35,14 @@ public final class WorkspaceWriter {
         guard let page = store.readPage(pageId) else { return false }
         let next = transform(page)
         if next == page { return false }
-        var stamped = next
+        save(next)
+        onChange(change)
+        return true
+    }
+
+    /// Writes a page that has changed. The caller holds the lock.
+    private func save(_ page: PageDoc) {
+        var stamped = page
         // A picture line iOS wrote with `.jpg` in it is one Android cannot show. Put right while the
         // page is being written anyway, never as a write of its own.
         stamped.blocks = stamped.blocks.map { block in
@@ -45,8 +52,6 @@ public final class WorkspaceWriter {
         stamped.modifiedAt = Date()
         stamped.device = device
         store.writePage(stamped)
-        onChange(change)
-        return true
     }
 
     public func createTopLevel(type: String, title: String?, systemKey: String? = nil) throws -> String {
@@ -566,6 +571,295 @@ public final class WorkspaceWriter {
         guard let moved = line else { return }
         try editPage(listId, change: .structural) { var p = $0; p.blocks.append(moved.strippingRaw); return p }
         if store.readPage(taskId) != nil { try editPage(taskId) { var p = $0; p.parent = listId; return p } }
+    }
+
+    // MARK: several lines at once
+
+    /// What `editTextRange` does to the words a page selection covers.
+    public enum RangeEdit { case delete, highlight, underline }
+
+    /// Which page each line is on, by the id the index knows it by.
+    private func homes(_ pages: [PageDoc]) -> [String: String] {
+        var home: [String: String] = [:]
+        for page in pages { for (i, b) in page.blocks.enumerated() { home[Self.lineId(b, page.id, i)] = page.id } }
+        return home
+    }
+
+    private static func lineId(_ b: Block, _ pageId: String, _ index: Int) -> String {
+        switch b {
+        case let .task(t) where !t.id.isEmpty: return t.id
+        case let .event(e) where !e.id.isEmpty: return e.id
+        case let .ink(id, _, _): return id
+        default: return WorkspaceIndex.blockId(pageId: pageId, index: index)
+        }
+    }
+
+    private static func position(of id: String, on page: PageDoc) -> Int? {
+        page.blocks.indices.first { KText.same(lineId(page.blocks[$0], page.id, $0), id) }
+    }
+
+    /// `nodeIds` grouped by the page whose lines they are, in the order the pages are first named.
+    private func byHomePage(_ nodeIds: [String], _ home: [String: String]) -> [(page: String, ids: [String])] {
+        var order: [String] = [], ids: [String: [String]] = [:], seen = Set<String>()
+        for id in nodeIds where seen.insert(id).inserted {
+            guard let page = home[id] else { continue }
+            if ids[page] == nil { order.append(page) }
+            ids[page, default: []].append(id)
+        }
+        return order.map { ($0, ids[$0]!) }
+    }
+
+    /// The lines leaving one page: where they are on it, and what they look like set flush left.
+    private struct Leaving { let page: String; let at: Set<Int>; let lines: [Block]; let heads: Int }
+
+    /// What a move of `nodeIds` to `targetId` would take: each line with what is indented under it,
+    /// in page order. A page cannot go inside itself, so the destination and everything it sits
+    /// within stay, and so does a line that would carry one of those along under it (Android moves
+    /// that one, into its own contents).
+    private func pick(_ nodeIds: [String], _ targetId: String?) -> [Leaving] {
+        let pages = store.readPages()
+        let home = homes(pages)
+        var pinned = Set<String>(), up = targetId
+        while let id = up, pinned.insert(id).inserted { up = home[id] ?? store.readPage(id)?.parent }
+        return byHomePage(nodeIds.filter { !pinned.contains($0) }, home).compactMap { group in
+            guard group.page != targetId, let page = store.readPage(group.page) else { return nil }
+            var at = Set<Int>(), lines: [Block] = [], heads = 0
+            // In the page's order, so a line already inside a run that is going is seen as such.
+            for from in group.ids.compactMap({ Self.position(of: $0, on: page) }).sorted() {
+                if at.contains(from) { heads += 1; continue }
+                let run = from..<BlockRuns.end(page.blocks, from)
+                if run.contains(where: { pinned.contains(Self.lineId(page.blocks[$0], page.id, $0)) }) { continue }
+                heads += 1
+                let base = page.blocks[from].indent
+                for i in run { at.insert(i); lines.append(page.blocks[i].shifted(by: -base)) }
+            }
+            return at.isEmpty ? nil : Leaving(page: group.page, at: at, lines: lines, heads: heads)
+        }
+    }
+
+    /// Makes sure `parentId` can be written to: a list, a page, or a task or event that has never
+    /// held anything and so has no file yet.
+    private func openPage(_ parentId: String) -> Bool {
+        if store.readPage(parentId) != nil { return true }
+        guard let (home, type) = locateLine(parentId) else { return false }
+        ensurePage(parentId, parent: home, type: type)
+        return store.readPage(parentId) != nil
+    }
+
+    /// The destination, then the pages the lines own (their `parent`). The caller holds the lock.
+    private func append(_ blocks: [Block], to parentId: String) {
+        guard var page = store.readPage(parentId) else { return }
+        page.blocks += blocks
+        save(page)
+        for block in blocks {
+            let id: String
+            switch block {
+            case let .task(t): id = t.id
+            case let .event(e): id = e.id
+            default: continue
+            }
+            guard !id.isEmpty, var owned = store.readPage(id) else { continue }
+            owned.parent = parentId
+            save(owned)
+        }
+    }
+
+    private func strike(_ leaving: Leaving) {
+        // Read again: the pages the moved lines own have been written since.
+        guard var page = store.readPage(leaving.page) else { return }
+        page.blocks = page.blocks.enumerated().filter { !leaving.at.contains($0.offset) }.map(\.element)
+        save(page)
+    }
+
+    /// The files of lines that have left the workspace: a task's or an event's page, a drawing's
+    /// strokes, and a picture once no line names it.
+    private func dropFiles(of blocks: [Block]) {
+        for block in blocks {
+            switch block {
+            case let .task(t) where !t.id.isEmpty: store.deletePage(t.id)
+            case let .event(e) where !e.id.isEmpty: store.deletePage(e.id)
+            case let .ink(id, _, _): store.deletePage(id)
+            default: break
+            }
+        }
+        store.deleteUnnamedPictures(blocks.compactMap(\.picture))
+    }
+
+    /// The time set aside for tasks that have just been deleted goes with them, as `removeBlock` has
+    /// it (`dropSittings`, which is this build's own). The caller holds the lock.
+    private func dropSittings(of blocks: [Block]) {
+        let gone = Set(blocks.compactMap { b -> String? in
+            if case let .task(t) = b, !t.id.isEmpty { return t.id }
+            return nil
+        })
+        if gone.isEmpty { return }
+        for var page in store.readPages() {
+            let kept = page.blocks.filter { b in
+                if case let .event(e) = b, let task = e.forTaskId { return !gone.contains(task) }
+                return true
+            }
+            if kept.count == page.blocks.count { continue }
+            page.blocks = kept
+            save(page)
+        }
+    }
+
+    /// Moves several lines to the end of another page of this workspace, as one thing, and says how
+    /// many of those asked for went. Each takes what is indented under it, they arrive in the order
+    /// they were in, and every file is written once: the destination first, so that being stopped
+    /// part-way leaves a line in two places rather than in none.
+    ///
+    /// Nothing is struck when the destination has no page and can have none; Android strikes then.
+    @discardableResult
+    public func moveLines(_ nodeIds: [String], to targetId: String) throws -> Int {
+        try guardWritable()
+        lock.lock(); defer { lock.unlock() }
+        let picked = pick(nodeIds, targetId)
+        if picked.isEmpty || !openPage(targetId) { return 0 }
+        append(picked.flatMap(\.lines), to: targetId)
+        picked.forEach(strike)
+        onChange(.structural)
+        return picked.reduce(0) { $0 + $1.heads }
+    }
+
+    /// What `moveLines` would carry, without carrying it: the first half of a move to another
+    /// workspace, which copies files across between reading the lines and removing them.
+    public func peekLines(_ nodeIds: [String], to targetId: String? = nil) -> [Block] {
+        lock.lock(); defer { lock.unlock() }
+        return pick(nodeIds, targetId).flatMap(\.lines)
+    }
+
+    /// Puts `blocks` at the end of `parentId` in one write: the receiving half of a move across.
+    /// False when there is no page to put them on, and then nothing may be dropped at the other end.
+    @discardableResult
+    public func putLines(_ blocks: [Block], on parentId: String) throws -> Bool {
+        try guardWritable()
+        lock.lock(); defer { lock.unlock() }
+        guard !blocks.isEmpty, openPage(parentId) else { return false }
+        append(blocks, to: parentId)
+        onChange(.structural)
+        return true
+    }
+
+    /// Takes the lines `peekLines` reported off their pages, and removes the files they own, after
+    /// the other workspace has its copies.
+    @discardableResult
+    public func dropLines(_ nodeIds: [String]) throws -> Int {
+        try guardWritable()
+        lock.lock(); defer { lock.unlock() }
+        let picked = pick(nodeIds, nil)
+        if picked.isEmpty { return 0 }
+        picked.forEach(strike)
+        dropFiles(of: picked.flatMap(\.lines))
+        onChange(.structural)
+        return picked.reduce(0) { $0 + $1.heads }
+    }
+
+    /// Deletes several lines and the files each one owns: a selection's Delete. Only the lines asked
+    /// for; what sat indented under one stays, brought back to a legal depth in the same write. Every
+    /// id is found on its page before anything changes, since a line without a name is known by its
+    /// number. Returns how many lines went.
+    @discardableResult
+    public func removeLines(_ nodeIds: [String]) throws -> Int {
+        try guardWritable()
+        lock.lock(); defer { lock.unlock() }
+        var removed: [Block] = []
+        for group in byHomePage(nodeIds, homes(store.readPages())) {
+            guard var page = store.readPage(group.page) else { continue }
+            let at = Set(group.ids.compactMap { Self.position(of: $0, on: page) })
+            if at.isEmpty { continue }
+            let gone = at.sorted().map { page.blocks[$0] }
+            page.blocks = BlockRuns.normalized(page.blocks.enumerated().filter { !at.contains($0.offset) }.map(\.element))
+            save(page)
+            // The files second: a stop between leaves an orphaned page, never a line naming nothing.
+            dropFiles(of: gone)
+            removed += gone
+        }
+        if removed.isEmpty { return 0 }
+        dropSittings(of: removed)
+        onChange(.structural)
+        return removed.count
+    }
+
+    /// Ticks every open task among `nodeIds`, one write per page: a selection's Done. What is not a
+    /// task, or is done already, is passed over rather than restamped. Returns how many were ticked.
+    @discardableResult
+    public func completeTasks(_ nodeIds: [String], today: LocalDate = .today()) throws -> Int {
+        try guardWritable()
+        lock.lock(); defer { lock.unlock() }
+        var ticked = 0
+        for group in byHomePage(nodeIds, homes(store.readPages())) {
+            guard var page = store.readPage(group.page) else { continue }
+            var here = 0
+            for i in Set(group.ids.compactMap { Self.position(of: $0, on: page) }) {
+                guard case var .task(t) = page.blocks[i], t.status != .done else { continue }
+                t.status = .done; t.doneAt = today; t.startedBy = []
+                page.blocks[i] = .task(t)
+                here += 1
+            }
+            if here == 0 { continue }
+            save(page)
+            ticked += here
+        }
+        if ticked > 0 { onChange(.structural) }
+        return ticked
+    }
+
+    /// Several lines as markdown, for the clipboard: a selection's Copy, in page order. Writes
+    /// nothing.
+    public func copyLines(_ nodeIds: [String]) -> String {
+        lock.lock(); defer { lock.unlock() }
+        var out = ""
+        for group in byHomePage(nodeIds, homes(store.readPages())) {
+            guard let page = store.readPage(group.page) else { continue }
+            let at = Set(group.ids.compactMap { Self.position(of: $0, on: page) }).sorted()
+            let text = PageText.clipboard(at.map { page.blocks[$0] })
+            if !text.isEmpty { out += text + "\n" }
+        }
+        return PageText.trimNewlines(out)
+    }
+
+    /// Both ends of a range on the one page they must share, or nil.
+    private func resolveRange(_ startId: String, _ startOffset: Int, _ endId: String, _ endOffset: Int)
+        -> (page: PageDoc, from: PageText.Point, to: PageText.Point)? {
+        let home = homes(store.readPages())
+        guard let id = home[startId], home[endId] == id, let page = store.readPage(id),
+              let i = Self.position(of: startId, on: page), let j = Self.position(of: endId, on: page) else { return nil }
+        return (page, PageText.Point(block: i, offset: startOffset), PageText.Point(block: j, offset: endOffset))
+    }
+
+    /// Words selected across blocks of one page, as markdown: the text selection's Copy. Offsets are
+    /// UTF-16 offsets into the stored text.
+    public func copyTextRange(startId: String, startOffset: Int, endId: String, endOffset: Int) -> String {
+        lock.lock(); defer { lock.unlock() }
+        guard let r = resolveRange(startId, startOffset, endId, endOffset) else { return "" }
+        return PageText.clipboard(PageText.copy(r.page.blocks, r.from, r.to))
+    }
+
+    /// Deletes, highlights or underlines words selected across blocks of one page, in one write. A
+    /// delete takes the files of whatever it removes whole. True when the page changed.
+    @discardableResult
+    public func editTextRange(startId: String, startOffset: Int, endId: String, endOffset: Int, edit: RangeEdit) throws -> Bool {
+        try guardWritable()
+        lock.lock(); defer { lock.unlock() }
+        guard let r = resolveRange(startId, startOffset, endId, endOffset) else { return false }
+        var page = r.page, removed: [Block] = []
+        let next: [Block]
+        switch edit {
+        case .delete:
+            let deleted = PageText.delete(page.blocks, r.from, r.to)
+            next = deleted.blocks; removed = deleted.removed
+        case .highlight: next = PageText.mark(page.blocks, r.from, r.to, .highlight)
+        case .underline: next = PageText.mark(page.blocks, r.from, r.to, .underline)
+        }
+        let kept = BlockRuns.normalized(next)
+        if kept == page.blocks { return false }
+        page.blocks = kept
+        save(page)
+        dropFiles(of: removed)
+        dropSittings(of: removed)
+        onChange(.structural)
+        return true
     }
 
     // MARK: smart lists and labels

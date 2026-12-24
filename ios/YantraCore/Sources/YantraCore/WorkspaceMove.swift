@@ -63,26 +63,50 @@ public enum WorkspaceMove {
         source.store.deletePage(nodeId)
     }
 
+    /// Several lines, each with what is indented under it, to the end of a page of another
+    /// workspace: `Workspaces.moveNodes` for the lines of one source. Files are copied first, then
+    /// the lines are put down, and only then is anything removed, so a failure in the middle leaves
+    /// two copies rather than none. Lines from the destination's own workspace are one `moveLines`.
+    @discardableResult
+    public static func moveLines(_ nodeIds: [String], to targetId: String,
+                                 from source: WorkspaceWriter, to destination: WorkspaceWriter) throws -> Int {
+        guard source.store.id != destination.store.id else { return try destination.moveLines(nodeIds, to: targetId) }
+        let lines = source.peekLines(nodeIds)
+        if lines.isEmpty { return 0 }
+        for line in lines {
+            switch line {
+            case let .task(t) where !t.id.isEmpty: try copyTree(t.id, from: source.store, to: destination.store)
+            case let .event(e) where !e.id.isEmpty: try copyTree(e.id, from: source.store, to: destination.store)
+            default: copyFiles(of: line, from: source.store, to: destination.store)
+            }
+        }
+        guard try destination.putLines(lines, on: targetId) else {
+            throw Refused(reason: "that list is not in the workspace being moved to")
+        }
+        return try source.dropLines(nodeIds)
+    }
+
+    /// The picture and the strokes one line owns.
+    private static func copyFiles(of block: Block, from source: WorkspaceStore, to destination: WorkspaceStore) {
+        if let uri = block.picture {
+            let id = source.pictureId(uri)
+            if !id.contains("/"), let bytes = try? Data(contentsOf: source.imageFile(id)) {
+                destination.writeImage(id, bytes)
+            }
+        }
+        if case let .ink(inkId, _, _) = block {
+            let strokes = source.readInk(inkId)
+            if !strokes.isEmpty { destination.writeInk(inkId, strokes) }
+        }
+    }
+
     /// A page, everything filed under it, and the sidecars its blocks own.
     private static func copyTree(_ pageId: String, from source: WorkspaceStore, to destination: WorkspaceStore) throws {
         guard let page = source.readPage(pageId) else { return }     // a line with no page of its own
         destination.writePage(page)
         for block in page.blocks {
-            if let uri = block.picture {
-                let id = source.pictureId(uri)
-                if !id.contains("/"), let bytes = try? Data(contentsOf: source.imageFile(id)) {
-                    destination.writeImage(id, bytes)
-                }
-            }
-            switch block {
-            case let .task(t) where !t.id.isEmpty:
-                try copyTree(t.id, from: source, to: destination)
-            case let .ink(inkId, _, _):
-                let strokes = source.readInk(inkId)
-                if !strokes.isEmpty { destination.writeInk(inkId, strokes) }
-            default:
-                break
-            }
+            copyFiles(of: block, from: source, to: destination)
+            if case let .task(t) = block, !t.id.isEmpty { try copyTree(t.id, from: source, to: destination) }
         }
     }
 }
