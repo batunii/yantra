@@ -1,10 +1,9 @@
 # First hour on a Mac
 
-Branch `ios/parity-2026-12`. Batches 1 to 5 were written and tested on Linux (Swift 6.4.4). On 24 December 2026
-GitHub's Mac (Xcode 16.4) built the branch: the core tests pass and the app compiles for the simulator
-([run 51599295545](https://github.com/batunii/yantra/actions/runs/51599295545)). **It has never been run or
-looked at.** The item codes (S1, L1 ...) are those of `docs/IOS_PARITY.md`, whose "Waiting for a Mac" section
-has the code to paste and what to try.
+Branch `ios/parity-2026-12`. Written and tested on Linux (Swift 6.4.4). GitHub's Mac (Xcode 16.4) builds the
+branch: the core tests pass and the app compiles for the simulator. **It has never been run or looked at**,
+and that includes every screen listed in section 4. The item codes (S1, L1 ...) are those of
+`docs/IOS_PARITY.md`, whose "Waiting for a Mac" section says more about each.
 
 ## 1. Get the branch
 
@@ -25,7 +24,7 @@ choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
 cd ios/YantraCore && swift test
 ```
 
-Linux and GitHub's Mac both give 620 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on
+Linux and GitHub's Mac both give 629 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on
 the zone: if your Mac is ahead of Dublin, use `TZ=Europe/Dublin swift test`.
 
 The first commit, `1ee54ce`, is Linux build support: on a Mac `Package.swift` resolves with no dependencies and
@@ -45,47 +44,63 @@ xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>'
 
 The simulator needs no signing team. `project.yml` is the truth; never edit the generated project.
 
-## 4. Run the app and try what changed
+## 4. Run the app and try the screens, in this order
 
-CI compiles these nine app files and nothing has run them (`git diff --stat e2ef250..HEAD -- ios/Yantra
-ios/Shared ios/Widgets ios/Share`). "Waiting for a Mac" says what to try for each.
-
-| # | File | What changed | Batch and items |
-|---|---|---|---|
-| 1 | `ios/Shared/Keychain.swift` | the login goes to the transport | 3: F13 |
-| 2 | `ios/Shared/AppGroup.swift` | new `import UIKit` and `deviceName`; session start and end; `readIndex(_:)` | 3, 4, 5: F7, R3, S1 |
-| 3 | `ios/Shared/UITestFixture.swift` | the picture line | 2: F10 |
-| 4 | `ios/Yantra/Sources/AppModel.swift` | capture, the running session, `reindex`, `completedRows` | 2 to 5: F6, F12, R1, S3, S1 |
-| 5 | `ios/Yantra/Sources/Running.swift` | the player | 4: R1 |
-| 6 | `ios/Yantra/Sources/SmartListBuilder.swift` | `save()`, creating a label | 2, 3: F5, F12 |
-| 7 | `ios/Yantra/Sources/Sheets.swift` | `LabelPicker` | 3: F12 |
-| 8 | `ios/Yantra/Sources/TaskPageView.swift` | bullet and numbered pictures | 3: F11 |
-| 9 | `ios/Yantra/Sources/SettingsView.swift` | stats count your sessions | 5: R6 |
-
-First make the `TaskPageView.convert` change under "Waiting for a Mac" (a live bug: it orphans a task's page),
-build again, then try the screens by hand and run the UI tests, one destination at a time:
+Run the UI tests first, one destination at a time. CI never compiles or runs them, and the ones touching row
+and stats wording were edited blind.
 
 ```bash
 xcodebuild ... build-for-testing
 xcodebuild ... test-without-building -skip-testing:YantraUITests/SyncLiveTests
 ```
 
-## 5. Wire what the core already does, most useful first
+Then launch with seeded data and try each by hand. `-route` also takes `search`, `week`, `stats`, `settings`
+and `open:<id>`.
 
-Until these are wired, using both apps side by side shows real differences.
+```bash
+xcrun simctl launch <UDID> ie.shoonya.yantra -uitest-reset -uitest -route home
+```
 
-1. **R2, R3 — one clock across devices.** iOS still starts a second clock while one runs elsewhere.
-2. **R4, R5 — notifications.** Today only task reminders are scheduled; no event, sitting, deadline or
-   morning note. `NotificationPlanner.upcoming` writes them all.
-3. **L1, L2 — rows.** `rowMetaParts`, in `ListView.swift`, then widgets and notifications.
-4. **R6, R7 — the stats screen.** `FocusStats`.
-5. **S5, S6 — `#` in a row and its strip.** `CaptureParse.labelDraft` and friends.
-6. **P3, P7 — markdown as you type, highlight and underline chips.** `BlockMarkdown.typed`, `Markdown.toggleMark`.
-7. **H3, H4 — search.** A new screen over `SearchEngine`.
-8. **H1, H2 — the week.** The largest screen; `WeekModel`.
-9. **P8, P9 and P4, P5 — selection, multi-select, drag to reorder.** `WorkspaceWriter`.
+Use a throwaway or copied workspace until 1 and 2 pass: they write to files.
 
-Smart-list rules (S1) need no wiring: after the build, make views on Android and compare them on iOS.
+1. **A task's page** (`TaskPageView.swift`).
+   - Make a task with a note and a sub-task on its page. From its parent's page, change its line to another kind
+     and back to a task. Its page must still be there (the `convert` fix).
+   - On a line type `- `, `* `, `1. `, `## `, `[] `. It changes kind, the marker goes, the keyboard stays.
+   - Edit one line, then tap another of a different kind, several times. **No line may change kind or text by
+     itself** (one draft serves all lines).
+   - In a task's line type `call #wo`: a strip offers tags. Space or Enter after `#word` turns it into a tag.
+2. **Capture bar** (`ListView.swift`, `LinkSuggestions.swift`).
+   - `#` offers tags; picking one completes it.
+   - `after [[name of exactly one task]]` saves a link. A name two tasks share stays as typed.
+   - A view with no list to file into shows no bar. A view with one still files there with the rule's labels.
+3. **Rows** (`MetaLine.swift`). The line under each title: overdue, today and "You" as chips, the list's name in
+   its colour, tags, then "+N" when it does not fit. Long titles take two lines. Try large text and VoiceOver,
+   and check that tick, tap to open and swipe to start still work.
+4. **One clock** (`FocusTimer`, `YantraApp.swift`). Needs two devices on one repository. Start on Android, sync,
+   start on iOS: "Running on ..." with "Stop it here" and "Leave it running". Stop on the other device: within
+   15 s of a sync iOS puts its clock away and says "Stopped on another device". Start from a widget while
+   another runs, then open the app: it asks.
+5. **Notifications** (`Notifications.swift`, Settings). Allow them. A timed task a few minutes ahead: it arrives;
+   try Start focus, Open, Snooze 10 min and Done, with the app closed too. Move the morning note's time to a
+   minute ahead. Set a deadline for tomorrow. Turn each switch off and check nothing more of that kind comes.
+6. **Focus page** (`-route stats`). This week and All time; Tasks, Lists, Workspaces, People (only when somebody
+   else has sessions); drill into a row and back; play and stop from a row; the live line while a clock runs.
+7. **Search** (Home, "Search tasks and notes"). Words from a title, a note line and a finished task; bold
+   matches; "Done" and "Archived" sections; tap a hit; recents after leaving (six, newest first).
+8. **The week** (Home, "This week"). Day headings, today's note, the seven-day strip (tap, swipe), "Today" and
+   "Someday", scrolling a long way without jumps, "Write a task" on a day and on Someday (does the task land
+   there?), tick, open, swipe right to start, a meeting from the device calendar.
+
+Also compiled and never run, from the earlier batches: the login on commits and focus log lines, pictures in
+lists, labels, smart-list rules and the builder's save. "Waiting for a Mac" says what to try for each. Smart
+lists (S1): make views on Android and compare them on iOS.
+
+## 5. What is still to write
+
+Most of it needs a screen to get right: caret and selection in the block rows (P1, P2, P6, P7's chips, P8),
+drag to reorder (P4) and between days (H1), the week as the arrival screen, widgets drawn like rows (L2),
+the rules page (S2). The full list is under "Missing, by area".
 
 Before changing any behaviour around deleting or moving, read "Decisions for the owners" in
 `docs/IOS_PARITY.md`: three places differ from Android on purpose and wait for an answer.
