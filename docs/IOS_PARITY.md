@@ -1,209 +1,176 @@
-# iOS parity — what is done, what is left
+# iOS parity: what is left
 
-Android is the specification and is frozen. This tracks the iOS port against it at **behaviour**
-level, not file level. Last updated 2026-09-22, branch `feature/ios-parity-format`.
+**Updated 2026-12-24**, branch `ios/parity-2026-12`. Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
+was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
+touching `app/`; some are dated late September and merged in December) and re-checks the September list.
+Written by reading code on Linux: **nothing was built or run.**
 
-Parity here means what the user has asked for twice: **the same wording, metrics, ordering rules and
-odd-case behaviour** — not "a screen that does roughly the same job".
+Android is the specification. Parity means the same wording, metrics, ordering rules and odd-case
+behaviour. `CLAUDE.md` still says Android is frozen at `17d0beb`; it is not.
 
----
+**Verify:** `core` = logic in `ios/YantraCore`, unit or conformance test, no simulator. `compile` =
+SwiftUI or app code that CI can only compile. `eyes` = simulator plus a person or screenshots.
+**Size:** S under half a day, M about a day, L more.
 
-## 1. Done this session
+**Paths.** `a:` = `app/src/main/java/ie/shoonya/yantra/`, `C/` = `ios/YantraCore/Sources/YantraCore/`,
+`S/` = `ios/Yantra/Sources/`.
 
-### Sync — three bugs no offline test could see (`43f482c`)
+**CI:** `.github/workflows/ios.yml` runs `swift test` and a simulator build, no UI tests. Its push filter
+does not list `ios/**` branches: this branch gets CI only through a pull request or a manual run.
 
-The two platforms do **not** share a transport: Android uses JGit, iOS uses GitHub's Git Data REST
-API. Android's sync being proven said nothing about iOS. `SyncEngineTests`' fake remote answers in
-the shape the caller expects, so wrong assumptions stayed self-consistent and invisible.
+## Done already (details in `git log -- ios`)
 
-| Bug | Effect | Fix |
-|---|---|---|
-| Empty repository → 409 on **every** Git Data call, blob writes included | The first sync into a fresh repo — the one everybody does — failed | 409 reads as "no branch"; a first push bootstraps through the Contents API using a file being pushed anyway, not an invented `.gitkeep` |
-| URLSession served cached reads (GitHub ETags everything) | A ref read after a push reported the *previous* tip — indistinguishable from another device moving the branch, so the engine rebased onto the past and retried until it gave up | `.reloadIgnoringLocalAndRemoteCacheData` |
-| A refused token refresh was indistinguishable from being offline (both `nil`) | A dead credential was returned and presented forever while the screen still claimed to be signed in | Ported Android's three outcomes: `renewed` / `needsSignIn` / `couldNotAsk`. Offline changes nothing — a tunnel must not sign anybody out |
+Sync safety and Android-matching conflict rules (as of `17d0beb`), byte-exact page codec and workspace
+files (same pin), ink in Android's format, multiple workspaces, grouped and pinned Home, assignees,
+meeting headers, row salience, calendar paging and tap-to-place.
 
-**Second-device duplication** also fixed. A joining device merged its own freshly-seeded starter set
-instead of adopting what was there: two Inboxes, two Todays, **both carrying `system_key: inbox`**,
-so `node(systemKey:)` picked one arbitrarily. `WorkspaceLink` now decides before the first merge —
-adopt / push / ask. "Pristine" is the `device:` stamp, which is exact rather than a heuristic: the
-seeder writes none, the writer stamps one on every write.
+## Format and conformance: must be done first
 
-Verified live against a real repo, and on two simulators (iPhone wrote, iPad pulled).
+Until these are in, using both apps on one repository can lose or change data. All are `core` unless marked.
 
-### Features built (`43f482c`)
+| # | What Android does now | Android | What iOS does | iOS files | Size | Verify |
+|---|---|---|---|---|---|---|
+| F1 | The fixtures have not followed: only `focus/lock.json` and `pair/vector.json` are new. Regenerate `pages/` and `meta/json.json` from current Kotlin, with cases for F2-F9 and F12. `oracle.sh` compiles four files; `Filter.kt` now imports `data.time` and uses `db.NodeType`, so by reading it no longer compiles as listed | `conformance/tools/oracle.sh`, `Oracle.kt` | Tests pass against stale fixtures; nothing reads `focus/lock.json` | `conformance/**`, `ConformanceTests.swift` | M | core |
+| F2 | **`^id` ends the token scan** on task and event lines, so `test #hi ^id` keeps `#hi` in the title | `a:data/format/PageCodec.kt:240,338` | Scans on past the id: a title ending `#x`, `!x`, `@x` becomes metadata | `C/PageCodec.swift` `parseTask`, `parseEvent` (keep the unknown-token leniency after the id) | S | core |
+| F3 | `by:` and `on:` are fields, written **after** all other tokens; `on:` only while in progress. Ones stranded before `^id` are recovered | `PageCodec.kt:264,671-673` | Keeps them verbatim in `extras` and writes them **before** `^id`; a done line keeps `on:` | `C/PageCodec.swift`, `C/Workspace.swift` | M | core |
+| F4 | Starting adds your `on:`; stopping removes only yours and the task stays `[~]` while others are on it; Done clears all. Not in Personal | `a:data/repo/Repos.kt:621,636`; `WorkspaceWriter.kt:622` | Flips the box only; never writes `on:` | `C/WorkspaceWriter.swift` `setInProgress`, `setDone` | S | core |
+| F5 | **Smart-list rule JSON** has new kinds (`in_list`, `title`, `has_subtasks`, `is_subtask`, `time_spent`), new fields (`prop.day`, `prop.me`, `in_workspace.slug`), a `newer` wrapper, and keeps what it cannot read | `a:data/filter/Filter.kt:93,171,342-441` | An unknown kind makes the view empty, and **saving it in the builder overwrites the rule** with defaults. Wrapped kinds match everything; new fields are dropped on save | `C/Filter.swift`, `C/SmartListRule.swift`, `S/SmartListBuilder.swift` `load` | M | core |
+| F6 | A rule with a label stores `applyOnCreate` `defId:"label"`, derived from the rule at add time | `Filter.kt:638-673` | Never writes it, ignores it on capture | `C/Filter.swift`, `S/AppModel.swift` `capture` | S | core |
+| F7 | Focus log gains field 9 `by` and field 10 device; trailing tabs trimmed. **The earliest end per id wins**, in reads and merges | `a:data/workspace/WorkspaceReconciler.kt:291-316`, `FocusLog.kt`; `ConflictResolver.kt:265` | Writes 8 fields, so on a shared list its sessions count as everyone's; **last** line wins | `C/Focus.swift`, `C/ConflictResolver.swift` `mergeLog`, `Shared/AppGroup.swift` | M | core |
+| F8 | Page merge: the side that **reordered** leads; events keyed `event:<id>` | `a:data/sync/ConflictResolver.kt:139-217` | Newer side leads; events keyed by position: the two apps resolve one conflict differently | `C/ConflictResolver.swift` | S | core |
+| F9 | A typed time adds reminder offset 0 (`+r0`) | `Repos.kt:514` | No offset, so **no notification** for a task captured with a time | `C/CaptureParse.swift` `due()` | S | core |
+| F10 | A picture line is `![[image:<uuid>]]`, file `pages/<uuid>.jpg` (not new; found now) | `a:data/workspace/WorkspaceStore.kt:591` | **Bug:** writes `![[image:<uuid>.jpg]]`; Android looks for `<uuid>.jpg.jpg` | `S/TaskPageView.swift` `addImage`, `C/Workspace.swift` (also read old lines) | S | core |
+| F11 | A bullet or numbered line that is exactly one embed is a picture item. Bytes unchanged | `a:data/format/ImageEmbed.kt` | Shows the embed as text; delete and cross-workspace move miss the file | `C/PageCodec.swift`, `C/WorkspaceMove.swift`, `C/Workspace.swift` | S | core |
+| F12 | Labels: spaces become `-`, `[]` dropped, `#Bug` attaches as `bug`; recolour keeps position and spelling; duplicates merged on open | `WorkspaceWriter.kt:1007-1043`, `a:data/label/`, `Workspaces.kt:65` | Writes names as typed, moves a recoloured label to the end, no merge | `C/WorkspaceWriter.swift`, `C/CaptureParse.swift` | S | core |
+| F13 | Commits are authored `<login> <login@users.noreply.github.com>` | `a:data/sync/SyncEngine.kt:183-186` | Always `Yantra`, so Android's "added by" history fallback names nobody | `C/GitHub.swift` `signature` | S | core |
+| F14 | Ranks are positional (`Rank.at`), and `between` has no 128-character limit | `a:data/rank/Rank.kt:33,83` | **Likely crash:** `WorkspaceIndex.read` chains `Rank.after`; around 700 blocks on one page hits `preconditionFailure` | `C/Rank.swift`, `C/Workspace.swift` | S | core |
 
-- **Ink kit** — pen slots owning their own colour and width, eraser, lasso, shape key, snap toggle,
-  undo/redo. `ShapeRecognizer` snaps a freehand stroke to line/box/oval/triangle (iterative RDP, so
-  a long scribble cannot blow the stack).
-- **Smart list builder** — was a stub with three hardcoded conditions that *silently rewrote*
-  anything it did not understand. Now every property with its kind's operators, label conditions
-  with any/all, inline label creation, templates. `extras` carries branches the form has no control
-  for (Today is "due OR deadline") through untouched.
-- **The player** — one card per started task, at most one counting. Ordering is pure and tested:
-  timed first, then scheduled, then newest-first, **stably**. The showing card is held by id, not
-  position, or pressing play would act on whatever slid underneath it.
+Also seen, not from these commits: `TaskPageView.convert` mints a new id even when the line is already a task,
+which orphans its page (S, `core` once moved into the writer). Fix with F4.
 
-### Controls and feel (`f05b04f`)
+## Missing, by area
 
-| Reported | Cause | Fix |
-|---|---|---|
-| "so many buttons do not work" | **Two `.sheet` modifiers on one view** (task page, Home). SwiftUI honours one and drops the rest silently | One `.sheet(item:)` over an enum, so a third kind cannot reintroduce it |
-| "a lot of delay in each click" | Every write rescheduled all notifications and pinged the widget host *between the tap and the redraw*; `listColor` read a page off disk **per task** during calendar rebuild | Both coalesced to after the last write (flushed on backgrounding); colour read from the index |
-| "the sliding on tasks does nothing" | The gesture existed and tracked a distance **nothing drew** | The ring inside the glyph traces under the finger, haptic at the commit point, springs back if released early, yields to vertical drags |
-| "numbers don't change live, only when I finish" | `FocusTimer` is a **nested `ObservableObject`** — it published on itself, not on the model every screen observes | Its changes are forwarded to the model |
-| Sittings read "Event" | Nothing resolved a sitting's title; its words *are* the task's | Rule lives on `DayItem.title` so no screen can reach past it. Follows main, where Android fixed the same thing |
-| The day always opened at 07:00 | — | Today opens an hour before now; any other day still opens at seven. *Any* of the three visible days being today counts |
-| Could not place a task on the calendar | `forTaskId:` appeared in **no** app source — iOS could not create a sitting at all | Hold a rail task, carry it over the day, drop: an hour at the quarter hour, with a preview. A **sitting**, not a due date — the rail's tap still sets that |
+Ordered by what it costs a person using both apps side by side.
 
-Also: the bottom dock reached neither the screen edge nor a sane inset (a fixed 22pt stacked on the
-home-indicator inset — the dead gap), and the seam ran into the rounded corner. All three fixed.
+### 1. Home and search
 
-### Two things tried that were wrong, reverted with the reason left in the code
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| H1 | Home is two sides, **Week** and **Lists**, swiped or tabbed. Week is the arrival screen: days, write line, someday, today's events, swipe to start | `a:ui/home/HomeScreen.kt:352-399,1399`; `WeekHome.kt:217-1340`; `ui/calendar/WeekModel.kt` | `S/HomeView.swift`, new week view | L | eyes |
+| H2 | Week model: what falls on which day, ordering, someday, booked time | `a:ui/calendar/WeekModel.kt` | new `C/WeekModel.swift` | M | core |
+| H3 | Search over tasks, notes and archive, from a field under "Lists", with recents | `a:data/search/`, `ui/search/SearchScreen.kt:102` | new `S/SearchView.swift` | M | eyes |
+| H4 | Search matching and ranking | `a:data/search/SearchEngine.kt`, `SearchText.kt` | new `C/Search.swift` | M | core |
+| H5 | List long-press: Rename, Move to group, Delete (iOS has Pin and Icon & colour). Group long-press: Rename, Delete group | `HomeScreen.kt:658-670,1081-1232` | `S/HomeView.swift`, `C/WorkspaceWriter.swift` | M | compile |
 
-- `.contentShape` on a Home row. The 36pt figure was the **accessibility** frame, not the hit area;
-  a `Button` is already fully tappable, and the shape swallowed the long press.
-- One of the app's drawn marks in a `.contextMenu` label. A menu item takes an `Image`; a drawn view
-  makes the whole menu fail to build, so the row long-pressed to nothing.
+### 2. Task page
 
-`ListLookUITests` caught both — it had been passing and started failing.
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| P1 | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
+| P2 | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
+| P3 | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
+| P4 | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `S/TaskPageView.swift` | L | eyes |
+| P5 | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
+| P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
+| P7 | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
+| P8 | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
+| P9 | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
+| P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
+| P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
+| P12 | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
 
-### Tests
+### 3. Reminders, players and focus
 
-| Suite | Count |
-|---|---|
-| Core (`swift test`) | **182**, 0 failures |
-| UI, iPhone | 42 |
-| UI, iPad | 42 |
-| Live GitHub (auth + sync, opt-in) | 12 |
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| R1 | **The player carries only your tasks** (`on:` empty or you); a sitting alone does not mark a task started; a committed session's card counts **down** | `a:domain/RunningTask.kt` `isMineToPlay`, `readingSecs` | `C/Running.swift`, `S/Running.swift` | S | core |
+| R2 | One clock across devices: refuse a start while yours runs elsewhere, "Stop it here", "Stopped on another device"; stale at planned end, stopwatch after 90 min | `a:domain/FocusLock.kt`, `FocusTimer.kt` | new `C/FocusLock.swift` (test on `focus/lock.json`) | M | core |
+| R3 | The prompt and notice for R2 | `FocusTimer.kt` `Elsewhere` | `S/AppModel.swift`, `S/FocusView.swift` | S | compile |
+| R4 | Notifications for starting now, planned for today, deadlines, a morning note; actions on tasks and events; snooze | `a:reminders/NotificationPlanner.kt:77-225` | new `C/NotificationPlanner.swift` | M | core |
+| R5 | Scheduling those (64 pending cap), actions, settings page | `a:reminders/`, `ui/settings/NotificationSettings.kt` | `S/Notifications.swift`, `S/SettingsView.swift` | M | eyes |
+| R6 | Stats: yours only; This week / All time; cuts Tasks, Lists, Workspaces, People with drill-in; week review | `a:ui/focus/StatsScreen.kt:182-267,469` | move maths to `C/` | M | core |
+| R7 | The stats screen for R6 (iOS: seven days by task) | `StatsScreen.kt:444-540` | `StatsView` in `S/SettingsView.swift` | M | eyes |
 
----
+### 4. Smart lists and capture
 
-## 2. Publish readiness
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| S1 | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
+| S2 | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `C/SmartListRule.swift` | L | eyes |
+| S3 | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
+| S4 | Screen: rule said in words (iOS: "N rules"), "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
+| S5 | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
+| S6 | Its strip above the keyboard | `a:ui/components/LabelSuggestions.kt` | `S/LinkSuggestions.swift`, `S/TaskPageView.swift` | S | compile |
+| S7 | A line typed on a list page is read for date and time when you leave it | `Repos.kt:571` | `S/TaskPageView.swift`, `S/AppModel.swift` | S | compile |
 
-`app-store-compliance` scanner: **critical = 0**, high 6, medium 5.
+### 5. Calendar
 
-**Guideline 5.1.1(v), account deletion** — the one critical, now resolved. Yantra creates no
-account: no sign-up, no server, no record of anyone. It signs in *with* GitHub and keeps one token.
-So the screen offers both halves: **Sign out** deletes the token from this device, and **Revoke
-access on GitHub** withdraws the authorisation itself for every device. Documented in
-`APP_STORE_SUBMISSION.md`.
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| C1 | Long-press drag to move, edge handles to resize, 15-minute snap, write on release; device events refuse | `a:ui/calendar/TimelineView.kt:685,798-1044` | `S/DayTimeline.swift` | L | eyes |
+| C2 | Month, days and day are pagers; tray chips follow the day, "Still today" under them; strip above the hours holds all-day events only | `a:ui/calendar/CalendarScreen.kt:922`, `DayWithRail.kt:250`, `RailBuckets.kt` | `S/CalendarView.swift`, `S/DayTimeline.swift` | L | eyes |
+| C3 | After marking a range, ask what goes in it (PickForRange) | `CalendarScreen.kt:575-640` | `S/CalendarView.swift` | S | compile |
 
-The remaining HIGH findings were each checked against the source and match **zero times** in iOS
-code: `lorem ipsum`, `example.com`, donation links, `localStorage`, `NSBundleResourceRequest`. They
-come from elsewhere in the repo or the scanner's own reference material.
+### 6. Rows and look
 
-Two genuinely open, both deliberate:
-- **`yantra://` deep links without Universal Links.** Every reachable target is navigation into the
-  person's own data — nothing that writes, deletes or signs out — which is why it was built this way.
-- **Free personal team cannot grant App Groups.** On a device build signed with one, widgets and the
-  share extension read a different container from the app and show nothing. The Live Activity's
-  Pause/Done buttons cannot work for the same reason — they coordinate through the App Group. Both
-  work on the simulator and on device with a paid account.
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| L1 | One meta line everywhere: chip only for overdue, today, and "You" in a shared workspace; coloured list name, workspace dot only with two or more open | `a:ui/format/RowMeta.kt:116-196` | new `C/RowMeta.swift` | M | core |
+| L2 | Rows, rail and widgets drawn from L1 | `a:ui/components/TaskRow.kt:61` | `S/ListView.swift`, `ios/Widgets/` | M | eyes |
+| L3 | Accents are Neel (default), Rani, Panna, Firozi, with retired names mapped; iOS has Coral (default), Jade, Azure, Indigo, Orchid. Icons too | `a:ui/theme/AccentColor.kt` | `S/Theme.swift`, asset catalog | M | eyes |
+| L4 | Design system: one ground, no hairlines, round pressables, one container corner, large titles that fold | `a:ui/components/Page.kt`, `Chrome.kt:279-440`, `ui/theme/Space.kt`; `docs/design-system.md` | most of `S/` | L | eyes |
 
----
+### 7. Widgets, settings and the rest
 
-## 3. Still missing, by area
+| # | Item | Android | iOS files | Size | Verify |
+|---|---|---|---|---|---|
+| W1 | Today widget draws today's meetings and events in clock order | `a:widget/TodayEvents.kt` | `ios/Widgets/ListWidgets.swift` | M | eyes |
+| W2 | "Added by" from git history for unstamped tasks | `a:data/sync/TaskOrigins.kt` | `C/GitHub.swift` (REST needs its own design) | L | core |
+| W3 | "Use an access token instead" | `a:ui/sync/SignInScreen.kt:752` | `S/SignInView.swift` | S | compile |
+| W4 | Always-on view of a running session | `a:ui/focus/AmbientFocusActivity.kt`; `domain/AmbientFrame.kt` | new `S/` view | M | eyes |
+| W5 | Pair a laptop by QR (vector in `conformance/pair/`) | `a:ui/pair/` | new crypto in `C/`, scanner in `S/` | L | eyes |
 
-From a behaviour-level audit of every Android UI package. Ordered by how much it costs a person
-using the two side by side.
+## The September list, re-checked
 
-### Serious — fixed
+- **Done:** one rank order for lists and groups; workspace sections; "Next"; the "N open · booked" tally;
+  capture highlighting with `~ @ [[` suggestions; AssigneeSheet; "Move to…" (Android says "Move to list…");
+  event rows and MeetingHeader; row salience; tap-to-place from the rail; calendar swipe; pull to refresh
+  (Home and lists); NetworkPulse; multiple workspaces; Add a workspace; "already has tasks / Keep both";
+  started tasks first in smart lists; link tap.
+- **Still missing:** group long-press (H5); list long-press, partly done (H5); reorder (P4); split and merge
+  (P1); markdown as you type (P3); caret hand-off (P2); inline markdown (P6); `[[` on pages and "Links to"
+  (P10); deadline and property pills, PropertySheet (P11); access token (W3); not-on-device banner, rule
+  description, DONE open (S4); PickForRange (C3); block drag and resize (C1); header fold (L4); stats (R6, R7).
+- **Changed on Android since:** reorder now moves children (P4); inline markdown adds marks (P6); the rules
+  builder (S2); row grammar (L1); stats cuts and People (R6); the page bar now shows only the parent, as a
+  key (`NodePageScreen.kt:1826`; iOS shows the whole trail; add to L4). The September "Props chip, Focus chip,
+  indent gating" item: iOS shows Indent and Outdent whenever a line is being edited; Android's current gating
+  was not re-read.
 
-- ~~**Groups are never rendered on Home.**~~ **Fixed.** It was worse than the audit found: a grouped
-  list is a *child* of its group, so filing three lists into "Work" made all four disappear. Groups
-  now draw as a band with a child count, fold (device-local — the format has no `collapsed` and
-  inventing one is a change both apps must agree on), and their lists are indented underneath.
-  Three UI tests. The fold needed a `contentShape` — the band is a glyph, a word and a count with a
-  Spacer between, so a tap in the middle hit nothing. Safe there, unlike on a list row, because
-  nothing on the band wants a long press.
-- ~~**Delete has no confirmation.**~~ **Fixed.** Names the page in the question, as Android does —
-  reading the title back is the one thing that stops the wrong page going.
+## Order of work
 
-### Serious — still open
+About a day each, core first. Each batch ends with `swift test` green in CI.
 
-- **Lists and groups are drawn in one rank order** on Android, not lists-then-groups —
-  `HomeScreen.kt:329-332`.
-- Long-press a group for **Rename / Delete group** — `HomeScreen.kt:926-973`.
+1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug.
+2. **Data loss and crash:** F5, F6, F10, F14.
+3. **Sync and log:** F7, F8, F9, F11, F12, F13.
+4. **Focus and player:** R1, R2, R3, S3.
+5. **Core for the page:** P3, P5, P7, P9.
+6. **Core for rows, rules and capture:** L1, S1, S5.
+7. **Core for week, search, stats, notifications:** H2, H4, R6, R4.
+8. **Compile-only wiring:** H5, P10, S4, S6, S7, C3, W3.
+9. **From here a simulator is needed:** H1, then P1-P2, L2-L4, P4, P6, S2, C1-C2, the rest.
 
-### Task page — the largest area (Android 2,903 lines vs iOS 513)
+## Could not be determined by reading
 
-- Long-press to **lift and reorder blocks**, live re-ordering under the finger, drag auto-scroll
-  that ramps within a 72dp edge band — `NodePageScreen.kt:726-832, 638-665`.
-- **Enter splits a block at the caret**; Enter on an empty bullet leaves the list. **Backspace at the
-  start merges back**, refused when the block has children — `1826-1869`.
-- **Markdown as you type** ("- ", "## " swallow the marker) — `1820-1825`.
-- **Caret hand-off between blocks**, and the caret kept in view with 28dp of air so typing at the
-  page bottom is not hidden by the keyboard — `1981-2014`.
-- **Inline markdown and links rendered in the field** — bold/italic/code markers dimmed in place,
-  `[[name|^id]]` collapsed, broken links muted, tap-a-link-to-open. iOS has only `inlinePlain`
-  flattening — `InlineText.kt:119,313`.
-- **`[[` link completion strip**, and **"LINKS TO"** chips listing what a page points at —
-  `1056-1082, 2800-2834`.
-- **Props chip, Focus chip, indent gating** on the type bar — `1097-1104, 2714-2726`.
-- **Deadline pill**, and generic select/number/text/checkbox property pills — `PropertyPills.kt:306`.
-- **PropertySheet** and **AssigneeSheet** entire (roster, closed-list rule, "can't see this repo",
-  Collaborators refresh) — `PropertySheet.kt:50`, `AssigneeSheet.kt:89-266`. No assignee UI at all.
-- **"Move to list…"** with a cross-workspace picker — `507-509, 1219-1256`.
-- **Event blocks** as `EventBlockRow`, and an event page's **MeetingHeader** (Join, Where, Organiser,
-  Guests, Open in the calendar app) — `EventBlockRow.kt:54-145`, `MeetingDetails.kt:66-355`.
-- **Row salience** (`planRow`): which of tags / unassigned / props / list / due a row may print,
-  decided per view — `2092-2128, 2469-2526`.
-
-### Home
-
-- Long-press a list for **Rename / Icon & colour / Move to group / Delete** — iOS has only
-  "How it looks" — `HomeScreen.kt:830, 889-902`.
-- **Workspace sections**, one per open repository in its own hue — `182-189, 321-342`.
-- **"Next" section** — the next event today, "in 12m"/"now" inside a 30-minute window — `267-280`.
-- Greeting tally is **"N open · 2h 20m booked"**; iOS says "N open across M lists" — `760-777`.
-- **Capture highlighting** of `#tag ~list @person [[link]]` as you type, plus the suggestions strip —
-  `1024-1047`; `ListSuggestions.kt:46-138`.
-
-### Calendar
-
-- **Drag a block to move it, or grab an edge to resize**, after a long press; 15-minute snapping,
-  write only on release — `TimelineView.kt:697-760`.
-- **Tap-hold selects a block** and shows resize handles — `653-668`.
-- **"Armed" rail mode** — arm a task, then tap the timeline to place it — `CalendarScreen.kt:171`.
-- After marking a range, a **PickForRange sheet** asks what goes in it; iOS goes straight to the
-  event sheet — `441-466`.
-- **Swipe to page** the view, claimed past 56dp and one finger only so pinch survives — `264-299`.
-- Device events **refuse writing gestures structurally**, drawn at 0.10 alpha — `607, 680-687`.
-
-### App-wide components
-
-- **PullToSync** — pull-to-refresh anywhere, spinner tracking the real pass — `PullToSync.kt:40-110`.
-- **Header fold** — every secondary screen's header collapses on scroll — `Chrome.kt:237, 358`.
-- **NetworkPulse** — `HomeScreen.kt:785-787`.
-
-### Settings / sign-in
-
-- **Multiple workspaces at all** — the list, per-workspace colour, "Forget <name>?", "Add a
-  workspace" — `SettingsScreen.kt:169-282`. iOS shows one hard-coded row.
-- **AddWorkspaceScreen** entire — `AddWorkspaceScreen.kt:78-265`.
-- **"Use an access token instead"** (paste a fine-grained PAT) — `SignInScreen.kt:710-745`.
-- **RepoHasTasksDialog** — "already has tasks", USE THE REPOSITORY / Keep both. This is the `.ask`
-  case `WorkspaceLink` returns and nothing presents — `SignInScreen.kt:1120-1157`.
-
-### Smart list screen
-
-- Started tasks pulled to the top — `SmartListScreen.kt:218-221`.
-- "X isn't on this device" banner for a workspace the rule names — `292-294`.
-- Rule pill shows the rule's **description**, not "N rules" — `175-196`.
-- Done section always expanded with "DONE · n"; iOS hides it behind a toggle — `313-321`.
-
-### Focus / stats
-
-- Span toggle (Week / All), three cuts (Tasks / Lists / Workspaces) with drill-in, play from a
-  breakdown row, `WeekReviewPanel` — `StatsScreen.kt:393-610`.
-
----
-
-## 4. Unverified
-
-- The GitHub **device flow's final approved exchange**. Everything up to it is tested live; the
-  approval step needs a human at github.com/login/device.
-- Whether a real token refresh succeeds with `client_id` alone. GitHub answers
-  `incorrect_client_credentials` to a *bogus* refresh token, which both apps map to "this build's
-  GitHub app is misconfigured". If a genuine refresh also needs a client secret — which a mobile app
-  cannot hold — sync needs re-signing-in every few hours on **both** platforms.
+- Whether anything here compiles or passes; whether F14 crashes at the stated size (inferred from the code and
+  Android's account of the same limit). F10 is read from both sides but not reproduced with a real repository.
+- Whether the fixtures can be regenerated: this machine has Java but no Kotlin jars in the Gradle cache.
+- Not read in detail, so their rows rest on commit messages, signatures and greps: `WeekHome.kt`,
+  `SearchEngine.kt`, `RuleForm.kt`, `FilterCompiler.kt`, `NotificationPlanner.kt`, `StatsScreen.kt`, the new
+  widgets, DueSheet, InkScreen/PenKit, SettingsScreen, SignInScreen, the splash, page transitions and motion.
+  **Ink, settings, the date sheet and animation may have gaps not listed here.**
+- Whether iOS's UI tests still pass, and how anything looks or feels on a device.
+- Sync: the device flow's final approval step, and whether a real token refresh works with `client_id` alone.
+- Release: free personal signing cannot grant App Groups, so widgets and the share extension read another
+  container on such a build; `yantra://` links have no Universal Links (deliberate).
