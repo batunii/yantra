@@ -30,7 +30,12 @@ final class ShapeTests: XCTestCase {
     }
 
     func testAStraightDragIsALine() {
-        let pts = (0...40).map { CGPoint(x: Double($0) * 8, y: 100 + Double($0) * 0.4) }
+        let pts: [CGPoint] = (0...40).map { (i: Int) -> CGPoint in
+            let step = Double(i)
+            let x: Double = step * 8
+            let y: Double = 100 + step * 0.4
+            return CGPoint(x: x, y: y)
+        }
         XCTAssertEqual(ShapeRecognizer.recognize(pts)?.kind, .line)
     }
 
@@ -116,7 +121,11 @@ final class ShapeTests: XCTestCase {
 
     /// A long scribble must not blow the stack — the simplifier is iterative for this reason.
     func testASeriousScribbleDoesNotRecurseItselfToDeath() {
-        let pts = (0..<20_000).map { CGPoint(x: Double($0 % 500), y: Double(($0 * 7) % 500)) }
+        let pts: [CGPoint] = (0..<20_000).map { (i: Int) -> CGPoint in
+            let x: Int = i % 500
+            let y: Int = (i * 7) % 500
+            return CGPoint(x: Double(x), y: Double(y))
+        }
         _ = ShapeRecognizer.recognize(pts)
     }
 }

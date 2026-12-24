@@ -80,9 +80,14 @@ public struct FocusSession: Identifiable, Equatable, Sendable {
     public var line: String {
         var tidy = String.UnicodeScalarView()
         for u in (device ?? "").unicodeScalars { tidy.append(u == "\t" || u == "\r" || u == "\n" ? " " : u) }
-        var out = ([id, nodeId, String(startedAt), endedAt.map(String.init) ?? "", String(plannedSecs), actualSecs.map(String.init) ?? "",
-                    outcome == FocusOutcome.ranOut ? "1" : "0", outcome, by ?? "", KText.trim(String(tidy))] + extraFields)
-            .joined(separator: "\t")
+        let ended: String = endedAt.map { String($0) } ?? ""
+        let actual: String = actualSecs.map { String($0) } ?? ""
+        let ranOutFlag: String = outcome == FocusOutcome.ranOut ? "1" : "0"
+        let owner: String = by ?? ""
+        let deviceName: String = KText.trim(String(tidy))
+        let fields: [String] = [id, nodeId, String(startedAt), ended, String(plannedSecs), actual,
+                                ranOutFlag, outcome, owner, deviceName]
+        var out: String = (fields + extraFields).joined(separator: "\t")
         while out.unicodeScalars.last == "\t" { out.unicodeScalars.removeLast() }
         return out
     }
