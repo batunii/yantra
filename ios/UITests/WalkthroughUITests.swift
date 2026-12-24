@@ -59,7 +59,7 @@ final class WalkthroughUITests: YantraUITestCase {
 
         launch(route: "home")
         tap("tab.stats", "the stats key did nothing")
-        assertExists(app.staticTexts["Focus stats"], "the stats key went nowhere")
+        assertExists(app.staticTexts["stats.title"], "the stats key went nowhere")
     }
 }
 

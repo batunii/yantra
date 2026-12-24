@@ -68,7 +68,7 @@ final class CaptureGrammarUITests: YantraUITestCase {
                       "the line was not parsed — the whole sentence is probably still the title")
 
         // And each piece landed where it belongs, which is what the row draws.
-        XCTAssertTrue(el("#release").waitForExistence(timeout: 4), "the label did not land")
+        XCTAssertTrue(row.label.contains("release"), "the label did not land: \(row.label)")
         row.tap()
         XCTAssertTrue(el("task.due").waitForExistence(timeout: 8), "no due date on the task")
         // `el`, not `staticTexts`: a pill is a Button with its words folded into its label.

@@ -11,6 +11,8 @@ struct TaskPageView: View {
     let nodeId: String
     @State private var editing: Int? = nil
     @State private var draft = ""
+    /// Where the typing is in `draft`, in UTF-16 units — read from each edit, for `#`.
+    @State private var caret = 0
     @State private var titleDraft = ""
     /// Deleting takes the page and everything inside it, and none of it comes back. The title is
     /// read back in the question because that is the one thing that stops the wrong page going.
@@ -62,7 +64,7 @@ struct TaskPageView: View {
                         }.buttonStyle(.plain)
                     }
                     ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, draft: $draft,
+                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, draft: $draft, caret: $caret,
                                  focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onOpen: { id in path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
@@ -70,8 +72,40 @@ struct TaskPageView: View {
                 }
                 .padding(.leading, Layout.pageMargin).padding(.trailing, 20).padding(.top, 8)
             }
+            labelStrip
             typeBar
         }
+    }
+
+    /// `#` in a task's row: the tags it could mean, and the typed word as a new one —
+    /// `LabelSuggestions.kt`. Tasks only; a heading or a bullet has nowhere to put a label.
+    @ViewBuilder
+    private var labelStrip: some View {
+        if let i = editing, case let .task(t) = page?.blocks[safe: i], !t.id.isEmpty,
+           let (span, typed) = CaptureParse.labelDraft(draft, caret: caret) {
+            let strip = CaptureParse.rowLabelStrip(typed, model.index.labelNames)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if strip.offered.isEmpty, typed.isEmpty {
+                        Text("Type a label, then space to add it").font(Face.text(12)).foregroundStyle(y.dim)
+                    }
+                    ForEach(strip.offered, id: \.self) { name in
+                        SelectChip(label: name, selected: false, mark: .label) { settleLabel(t.id, span, name) }
+                    }
+                    if let new = strip.new {
+                        SelectChip(label: "New label \u{201C}\(new)\u{201D}", selected: false, mark: .label) { settleLabel(t.id, span, new) }
+                    }
+                }
+                .padding(.horizontal, Layout.pageMargin).padding(.vertical, 6)
+            }
+        }
+    }
+
+    /// The word leaves the title as the label lands on the task.
+    private func settleLabel(_ taskId: String, _ span: NSRange, _ name: String) {
+        let (next, at) = CaptureParse.withoutToken(draft, span)
+        draft = next; caret = at
+        model.write { try model.writerFor(taskId).attachLabel(taskId, name, known: model.index) }
     }
 
     private var band: some View {
@@ -197,6 +231,7 @@ struct TaskPageView: View {
     private func begin(_ i: Int, _ b: Block) {
         if let e = editing, e != i { commit(e) }
         editing = i; draft = b.text ?? ""; focus = i
+        caret = draft.utf16.count
     }
 
     private func commit(_ i: Int) {
@@ -256,7 +291,7 @@ struct TaskPageView: View {
         if type == NodeType.ink {
             if let inkId = model.storeFor(nodeId).readPage(nodeId)?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
         } else {
-            editing = newIndex; draft = ""; focus = newIndex
+            editing = newIndex; draft = ""; caret = 0; focus = newIndex
         }
     }
 
@@ -288,6 +323,7 @@ struct BlockRow: View {
     let ordinal: Int
     let isEditing: Bool
     @Binding var draft: String
+    @Binding var caret: Int
     var focus: FocusState<Int?>.Binding
     let onBegin: () -> Void
     let onCommit: () -> Void
@@ -355,6 +391,33 @@ struct BlockRow: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(isEditing ? y.accent.opacity(0.05) : .clear))
     }
 
+    /// What a keystroke meant besides its letter: a marker that changes the line's kind
+    /// (`BlockMarkdown`), a space or Enter that finishes a `#label` on a task, or Enter alone.
+    private func typed(_ old: String, _ new: String) {
+        let at = CaptureParse.caretAfter(before: old, after: new)
+        caret = at
+        if let become = BlockMarkdown.typed(old: old, new: new, currentType: block.nodeType) {
+            draft = become.rest
+            caret = become.rest.utf16.count
+            model.write { _ = try model.writerFor(pageId).convertBlock(pageId: pageId, index: index, to: become.type, text: become.rest) }
+            // A new kind of line is a new field, so the keyboard is asked back into it.
+            DispatchQueue.main.async { focus.wrappedValue = index }
+            return
+        }
+        var next = new
+        if case let .task(t) = block, !t.id.isEmpty,
+           let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
+            // On Enter the newline goes first; the word is just before it.
+            let kept = new.hasSuffix("\n") ? String(new.dropLast()) : new
+            let settled = CaptureParse.withoutToken(kept, span)
+            next = new.hasSuffix("\n") ? settled.0 + "\n" : settled.0
+            draft = next
+            caret = settled.1
+            model.write { try model.writerFor(t.id).attachLabel(t.id, name, known: model.index) }
+        }
+        if next.hasSuffix("\n") { draft = String(next.dropLast()); onCommit() }
+    }
+
     /// The text of a bullet or numbered line: a line that is exactly one picture embed shows the
     /// picture until it is tapped to edit.
     @ViewBuilder
@@ -372,7 +435,7 @@ struct BlockRow: View {
             TextField(placeholder, text: $draft, axis: .vertical)
                 .font(font).foregroundStyle(color).focused(focus, equals: index)
                 .onSubmit(onCommit).submitLabel(.done)
-                .onChange(of: draft) { _, v in if v.hasSuffix("\n") { draft = String(v.dropLast()); onCommit() } }
+                .onChange(of: draft) { old, new in typed(old, new) }
                 .padding(.vertical, padding)
         } else {
             let text = block.text ?? ""

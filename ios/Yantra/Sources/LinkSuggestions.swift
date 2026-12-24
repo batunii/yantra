@@ -205,6 +205,10 @@ struct CaptureSuggestions: View {
             let who = People.shared.candidates(workspaceId: workspaceId, index: model.index)
                 .filter { draft.isEmpty || $0.login.localizedCaseInsensitiveContains(draft) }
             people(who, range)
+        } else if let (range, draft) = CaptureParse.labelDraft(text, caret: caret) {
+            // `#` offers the tags there already are; a new one is made by the line being sent.
+            let matches = CaptureParse.captureLabelMatches(draft, model.index.labelNames)
+            if !matches.isEmpty { labels(matches, range) }
         } else if let (range, draft) = CaptureParse.listDraft(text), caret >= range.location {
             let matches = CaptureParse.listSuggestions(draft, lists)
             // Nothing to offer is not the same as nothing typed: `~` with no match yet still makes a
@@ -274,6 +278,31 @@ struct CaptureSuggestions: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("list.suggestion.\(name)")
+                }
+            }.padding(.horizontal, Layout.pageMargin)
+        }
+        .frame(height: 38)
+    }
+
+    private func labels(_ names: [String], _ range: NSRange) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(names, id: \.self) { name in
+                    Button {
+                        let settled = CaptureParse.settle(text, range, "#" + name)
+                        text = settled.0
+                        onCaret(settled.1)
+                    } label: {
+                        HStack(spacing: 5) {
+                            YantraIcon(mark: .label, size: YantraIcons.small, tint: y.secondary)
+                            Text(name).font(Face.text(12.5, .medium)).foregroundStyle(y.ink).lineLimit(1)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(Capsule().fill(y.surfaceHigh))
+                        .overlay(Capsule().stroke(y.tileBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("label.suggestion.\(name)")
                 }
             }.padding(.horizontal, Layout.pageMargin)
         }

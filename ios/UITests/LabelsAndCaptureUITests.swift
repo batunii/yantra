@@ -15,7 +15,8 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
 
         let row = el("task.row.Pick up parcel")
         XCTAssertTrue(row.waitForExistence(timeout: 8), "the words were not stripped to a title")
-        XCTAssertTrue(el("#errands").waitForExistence(timeout: 4), "the label did not land on the row")
+        // A row says a tag by its name alone, inside the one element the row is.
+        XCTAssertTrue(row.label.contains("errands"), "the label did not land on the row: \(row.label)")
         app.staticTexts["Pick up parcel"].tap()
 
         XCTAssertTrue(el("task.due").waitForExistence(timeout: 8), "tomorrow 3pm did not become a due date")
@@ -39,7 +40,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
 
         XCTAssertTrue(el("task.row.Water the plants").waitForExistence(timeout: 8),
                       "the task did not land on the Inbox with its title stripped")
-        XCTAssertTrue(el("#home").exists, "the label did not land")
+        XCTAssertTrue(el("task.row.Water the plants").label.contains("home"), "the label did not land")
     }
 
     /// A long press recolours a label; a tap still takes it off. And the choice outlives the app.

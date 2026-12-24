@@ -66,12 +66,13 @@ struct ListView: View {
                     } else if openRows.isEmpty {
                         ComposedEmpty(line: "All done here")
                     }
+                    // Once for the screen: a workspace's name is read from its manifest.
+                    let colours = model.workspaceColours
                     ForEach(openRows) { row in
                         if row.type == NodeType.event {
                             EventBlockRow(node: row) { path.append(Route.node(row.id)) }
                         } else {
-                            TaskRow(node: row, showOrigin: isSmart, grammar: grammar,
-                                    onOpen: { path.append(Route.node(row.id)) })
+                            taskRow(row, colours)
                         }
                     }
                     if !doneRows.isEmpty {
@@ -80,7 +81,7 @@ struct ListView: View {
                             Spacer()
                             Button(showDone ? "Hide" : "Show") { withAnimation { showDone.toggle() } }.font(Face.text(12, .bold)).foregroundStyle(y.accentText)
                         }.padding(.top, 18).padding(.bottom, 4)
-                        if showDone { ForEach(doneRows) { row in TaskRow(node: row, showOrigin: isSmart, grammar: grammar, onOpen: { path.append(Route.node(row.id)) }) } }
+                        if showDone { ForEach(doneRows) { row in taskRow(row, colours) } }
                     }
                     Spacer().frame(height: 20)
                 }
@@ -116,6 +117,11 @@ struct ListView: View {
             if LaunchRoute.rulesFor == nodeId { editingRules = true }
         }
         .sheet(isPresented: $editingRules) { if let n = node { SmartListBuilder(editing: n, path: $path) } }
+    }
+
+    private func taskRow(_ row: Node, _ colours: [String: Int64]) -> some View {
+        TaskRow(node: row, showOrigin: isSmart, grammar: grammar, workspaceColour: colours[row.workspaceId],
+                onOpen: { path.append(Route.node(row.id)) })
     }
 
     private var header: some View {
@@ -174,8 +180,7 @@ struct ListView: View {
     }
 }
 
-/// A task row on a list is exactly two lines: the title with due at its end, and one line of meta
-/// in the instrument voice beneath it.
+/// A task row: the title, and one line about it underneath — `TaskRow.kt`.
 struct TaskRow: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
@@ -184,14 +189,12 @@ struct TaskRow: View {
     /// What this view has already said, so the row does not say it again — `ROW_SALIENCE.md`.
     /// Nil on a surface that has not been taught its own grammar yet, which reads as a list page.
     var grammar: RowGrammar?
+    /// The dot before the list's name; nil while only one workspace is open.
+    var workspaceColour: Int64?
     let onOpen: () -> Void
     @State private var swipe: CGFloat = 0
 
     private var state: TaskGlyphState { node.done ? .done : node.inProgress ? .inProgress : .open }
-    private var originName: String? {
-        guard showOrigin else { return nil }
-        return model.index.ancestors(of: node.id).last { $0.type == NodeType.list }?.title
-    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -207,20 +210,15 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(inlinePlain(node.title ?? "").isEmpty ? "Untitled" : inlinePlain(node.title ?? ""))
-                            .font(Face.text(15, .medium)).foregroundStyle(node.done ? y.dim : y.ink).lineLimit(1)
+                            .font(Face.text(15, .medium)).foregroundStyle(node.done ? y.dim : y.ink)
+                            .lineLimit(node.done ? 1 : 2).multilineTextAlignment(.leading)
                             .overlay(alignment: .leading) { if node.done { InkStrike(seed: node.id.hashValue).allowsHitTesting(false) } }
                         Spacer(minLength: 4)
-                        // The title slot carries the date the view has not already fixed. On Today
-                        // an on-time due date says nothing; overdue always speaks, in the alert
-                        // voice, because that is the exception the rules are allowed to have.
-                        if let due = node.due, !node.done, !silent(.prop(BuiltIns.due)) {
-                            Text(dueLabel(due)).font(Face.mono(11, bold: true)).foregroundStyle(isOverdue(node) ? y.overdue : isDueToday(node) ? y.due : y.secondary)
-                        }
                         let kids = model.index.openChildCount(node.id)
                         if kids > 0 { Text("\(kids)").font(Face.mono(11)).foregroundStyle(y.dim) }
                         YantraIcon(mark: .forward, size: YantraIcons.small, tint: y.dim)
                     }
-                meta
+                MetaLine(parts: parts)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Combined into one element, and only *this* half of the row.
@@ -250,65 +248,16 @@ struct TaskRow: View {
         grammar ?? Salience.grammar(ViewContext(filter: nil, singleWorkspace: model.allStores.count <= 1))
     }
 
-    /// Whether this view has already said a field, so the row can stay quiet about it.
-    private func silent(_ field: Field) -> Bool {
-        // An overdue date is an exception and beats every rule: `ROW_SALIENCE.md` §3 allows exactly
-        // two overrides and this is the first. Keep that list boring.
-        if field == .prop(BuiltIns.due), isOverdue(node) { return false }
-        if field == .prop(BuiltIns.deadline), let d = node.deadline, d < .today() { return false }
-        return says.pinned.contains(field)
+    /// What the second line says: chips for what needs you, then words — `rowMetaParts`.
+    private var parts: [MetaPart] {
+        let task = model.index.rowMetaTask(node, list: showOrigin ? model.index.parentList(of: node) : nil,
+                                           workspaceColour: workspaceColour)
+        let expected = Expected(logins: SyncSettings.login.map { [Expected.account: $0] } ?? [:])
+        let timing = model.timer.state.map { $0.nodeId == node.id && !$0.isFinished } ?? false
+        let context = RowContext(grammar: says, expected: expected)
+            .metaContext(labelIds: task.tags.map(\.id), workspaceId: node.workspaceId, timing: timing)
+        return rowMetaParts(task, context)
     }
-
-    private func isMe(_ login: String) -> Bool {
-        login.caseInsensitiveCompare(SyncSettings.login ?? "\u{0}") == .orderedSame
-    }
-
-    private var meta: some View {
-        // Tags lead the line — `DESIGN.md` §6 took the assignee out of the title to give them the
-        // room, and the line ellipsises from the tail, so the tags cannot be what pays. The matched
-        // tag leads the run: it is the reason this row is on this screen.
-        let branchedFirst = node.labels.sorted { a, b in
-            let ba = says.branched.contains(.label(a)), bb = says.branched.contains(.label(b))
-            return ba != bb ? ba : a < b
-        }
-        let tags = branchedFirst.filter { !silent(.label($0)) }.prefix(3)
-        // Who it is for, whenever it is for anybody — you included. It was skipped on your own
-        // tasks, on the reasoning that you know your own name; asked for back, because on a
-        // shared list "this one is mine" is exactly what a glance down the page is for.
-        let showWho = !silent(.prop(BuiltIns.assignee)) && node.assignee != nil
-        let showDeadline = !silent(.prop(BuiltIns.deadline))
-        let showOriginNow = !silent(.originList)
-
-        // Built with plain appends, in this order. One long `+` chain of differently-shaped arrays
-        // is more than older compilers (Xcode 16.x on CI) can type-check in reasonable time.
-        var parts: [(String, Color)] = []
-        if showWho, let who = node.assignee { parts.append(("@\(who)", y.secondary)) }
-        for tag in tags { parts.append(("#\(tag)", labelColor(tag))) }
-        if showDeadline, let deadline = node.deadline {
-            let late: Bool = deadline < .today()
-            parts.append((deadlineLabel(deadline), late ? y.overdue : y.secondary))
-        }
-        if showOriginNow, let origin = originName { parts.append((origin, y.muted)) }
-        // Who added it and who is on it, when the line says so (newer Android writes `by:` and
-        // `on:`). Only about **somebody else**, as Android's rows are: your own name beside
-        // your own work is the one thing a glance does not need.
-        if let by = node.addedBy, !isMe(by) { parts.append(("by @\(by)", y.dim)) }
-        let others: [String] = node.onIt.filter { !isMe($0) }
-        if !others.isEmpty {
-            let names: String = others.map { "@\($0)" }.joined(separator: ", ")
-            parts.append(("on " + names, y.dim))
-        }
-        return HStack(spacing: 6) {
-            if parts.isEmpty { Text("\u{2009}").font(Face.mono(10.5)) }
-            ForEach(Array(parts.enumerated()), id: \.offset) { i, p in
-                if i > 0 { Text("·").font(Face.mono(10.5)).foregroundStyle(y.dim) }
-                Text(p.0).font(Face.mono(10.5)).foregroundStyle(p.1)
-            }
-            Spacer(minLength: 0)
-        }.lineLimit(1)
-    }
-
-    private func labelColor(_ name: String) -> Color { LabelPalette.color(name, registry: model.index.labels, dark: y.dark, neutral: y.secondary) }
 }
 
 /// An event, on the page it is written on — `EventBlockRow.kt`.

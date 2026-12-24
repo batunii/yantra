@@ -14,7 +14,7 @@ final class CaptureHighlightUITests: YantraUITestCase {
 
         XCTAssertTrue(el("task.row.Buy milk").waitForExistence(timeout: 8),
                       "the line did not become a task")
-        XCTAssertTrue(el("#groceries").waitForExistence(timeout: 4), "the label did not land")
+        XCTAssertTrue(el("task.row.Buy milk").label.contains("groceries"), "the label did not land")
     }
 
     /// `~` offers the lists it could mean, and picking one writes it into the line.

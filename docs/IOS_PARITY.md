@@ -97,6 +97,16 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     a Notifications section in Android's words. The morning note's time is an inline picker, not Android's
     sheet; its expanded list of three lines is not shown (iOS shows the one-line body). A task ticked from a
     widget is not replanned until the app next runs.
+  - **L1, rows** (`ListView.swift`, `MetaLine.swift`): the line under a title is `rowMetaParts`; the date left
+    the title; titles take two lines; trailing tags give way to "+N" (`ViewThatFits`, not `tagsToDrop`).
+    Widgets and notifications still say what they said.
+  - **R6 and R7, the Focus page** (`StatsView.swift`): built from `FocusStats`, titled "Focus" as on Android.
+    Its arc and the swap animation are not drawn; the running line is under the headline.
+  - **S5 and S6, `#`** (`TaskPageView.swift`, `LinkSuggestions.swift`): tags typed in a task's row, and the
+    strip over the capture bar. SwiftUI's field cannot say where its caret is before iOS 18, so it is read
+    from each edit (`CaptureParse.caretAfter`): moving the caret without typing does not move the strip.
+  - **P3, markdown at the start of a line** (`TaskPageView.swift`, `BlockRow.typed`). A line that changes
+    kind gets a new field; the keyboard is asked back into it.
 - **Batch 2 screen code, compiled, never run.** Try each by hand:
   - `ios/Yantra/Sources/SmartListBuilder.swift`, `save()` (F5): make a smart list on Android with a title or
     "has subtasks" rule and a chosen sort; open its rules on iOS, save without touching anything, and diff
@@ -137,10 +147,6 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     no bar (Android shows none, `SmartListScreen.kt:370`; iOS still draws one and files to Inbox). `[[name]]`
     is not resolved on capture.
 - **Batch 4, the core of the task page.** No app file changed.
-  - P3, `ios/Yantra/Sources/TaskPageView.swift`, the block row's `.onChange(of: draft)`, on paragraph,
-    heading, bullet, numbered and task rows: if `BlockMarkdown.typed(old:new:currentType:)` returns something,
-    set `draft` to its `rest` and call `convertBlock(pageId:index:to:text:)` with its `type`. Type `- `, `# `,
-    `1. ` and `[ ] ` at the start of a line; the caret must stay in the line.
   - P5: nothing to wire until lines can be dragged (P4). A list page calls `moveRow(pageId:from:to:)` with
     indices counted in the rows it shows; `moveBlock` takes indices into the whole page.
   - P7: the Highlight and Underline chips call `Markdown.isMarked` (lit or not) and `Markdown.toggleMark`
@@ -158,29 +164,6 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     iOS: the same tasks in the same order, open and done. Check "assigned to me" signed in and signed out.
   - `ios/Yantra/Sources/SettingsView.swift`, `StatsView` (R6): counts your sessions only. On a shared list
     with another person's sessions, their time is not in it.
-  - **L1, rows.** In `ios/Yantra/Sources/ListView.swift` draw a task row's second line from the core:
-
-    ```swift
-    let open = model.allStores.map { (id: $0.id, name: model.workspaceName($0.id),
-                                      color: Optional(model.workspaceColorName($0.id))) }
-    let timing = model.timer.state?.nodeId == node.id
-    let task = model.index.rowMetaTask(node, list: isSmart ? model.index.parentList(of: node) : nil,
-                                       workspaceColour: WorkspaceIndex.workspaceColours(open)[node.workspaceId])
-    let context = RowContext(grammar: grammar,   // the one ListView already builds
-                             expected: Expected(logins: SyncSettings.login.map { [Expected.account: $0] } ?? [:]))
-        .metaContext(labelIds: task.tags.map(\.id), workspaceId: node.workspaceId, timing: timing)
-    let parts = rowMetaParts(task, context)
-    ```
-
-    `parts` say which are chips and which coloured words; drop tags with `tagsToDrop` and say "+N". The line no
-    longer says "by @x" (Android's row does not; the task page does). Put the same tasks side by side with an
-    Android phone: chips only for overdue, today and "You"; the workspace dot only with two workspaces open.
-    Widgets and notifications use `rowMetaText(parts)`.
-  - **S5, `#` in a row title** (and S6, its strip). On each edit call `CaptureParse.labelDraft(text, caret:)`
-    (UTF-16 offsets); on a space call `labelClosedBy`, on Enter use the draft; then `withoutToken` and
-    `writerFor(taskId).attachLabel(taskId, name, known: model.index)`. The strip is
-    `rowLabelStrip(draft, model.index.labelNames)`: chips, and "New label “x”" when `new` is not nil. The
-    capture bar uses `captureLabelMatches` and `settle`. Tasks only. Try `#Ba`, `a#b`, an emoji before the `#`.
   - **H2, the week** (H1 is the screen). `WeekModel.window(today)`; `WeekModel.dayLines(days,
     CalendarBucketer.bucket(…), pending:, today:, opened:)`; `somedayLines(WeekModel.someday(model.index))`;
     headings from `todayNote(items, bookedMinutes: HomeDay.bookedMinutes(…))`, `weekName`, `monthTitle`,
@@ -193,13 +176,6 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
     `SearchEngine.search(corpus, query, abandoned: { Task.isCancelled })`. Say where with
     `hit.place(names)`, passing names only with two or more workspaces open; highlight and snippet marks are
     UTF-16 ranges. Time the first build on a real workspace.
-  - **R6, the stats screen** (R7). `FocusStats.build(sessions: FocusStats.log(stores, index: model.index),
-    index: model.index,
-    open: open.map { ($0.id, $0.name) }, logins:)` (`open` as above); then `openingSpan`, `cutsOffered`, `words(span)`,
-    `FocusStats.figure(breakdown(span).secs)`, `breakdown(span).of(cut)` and `.inside(cut, key)` for a tapped
-    row, `row.note(isTask:)`, `Durations.ofSeconds(row.totalSecs)`, the bar `totalSecs / the largest shown`,
-    and `review.strataDayCounts` for `FocusGlyph`. A task row's line is
-    `rowMetaParts(…, RowMetaContext(today:, history: true))`.
 - **Linux build support**, `1ee54ce`: checked on GitHub's Mac, it gets in nobody's way there.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
   `ios/Widgets` and `ios/Share`; they compile, and none of it has been run.

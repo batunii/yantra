@@ -69,4 +69,24 @@ final class LabelDraftTests: XCTestCase {
         team.writeLabels([LabelDef(id: "w1:label:beta", name: "Beta", color: nil), LabelDef(id: "w1:label:alpha", name: "Alpha")])
         XCTAssertEqual(WorkspaceIndex.read([local, team]).labelNames, ["Alpha", "Beta", "zeta"])
     }
+
+    /// A field that cannot say where its caret is: the edit says it.
+    func testTheCaretIsReadFromTheEdit() {
+        func caret(_ before: String, _ after: String) -> Int { CaptureParse.caretAfter(before: before, after: after) }
+        XCTAssertEqual(caret("", "#"), 1)
+        XCTAssertEqual(caret("x #a", "x #aa"), 5, "a letter typed twice is read at the end")
+        XCTAssertEqual(caret("x #tag", "x #tag "), 7)
+        XCTAssertEqual(caret("x #tag y", "x #tag  y"), 7, "a space before a space closes the word")
+        XCTAssertEqual(caret("a b", "ab"), 1, "deleting")
+        XCTAssertEqual(caret("same", "same"), 4)
+        // An emoji is two units, as the fields count them.
+        XCTAssertEqual(caret("\u{1F600} #", "\u{1F600} #b"), 5)
+        // And what it is for: a space that finishes a label, wherever it was typed.
+        for (before, after) in [("x #tag", "x #tag "), ("#tag y", "#tag  y"), ("#tag", "#tag\n")] {
+            let at = caret(before, after)
+            XCTAssertEqual(CaptureParse.labelClosedBy(before: before, beforeCaret: at - 1, after: after, afterCaret: at)?.1, "tag", after)
+        }
+        XCTAssertNil(CaptureParse.labelClosedBy(before: "#tag", beforeCaret: caret("#tag", "#tags") - 1, after: "#tags",
+                                                afterCaret: caret("#tag", "#tags")))
+    }
 }

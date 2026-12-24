@@ -528,13 +528,13 @@ final class FocusUITests: YantraUITestCase {
 
     func testStatsCountsTheSessionsInTheLedger() {
         let app = launch(route: "stats")
-        assertExists(app.staticTexts["Focus stats"], "the stats screen never appeared")
-        // The fixture writes two finished sessions, yesterday and today.
-        assertExists(app.staticTexts["Focused on 2 of the last 7 days"],
+        assertExists(app.staticTexts["stats.title"], "the stats screen never appeared")
+        // The fixture writes two finished sessions, yesterday and today: one a day worked.
+        assertExists(app.staticTexts["Focused 2 of the last 7 days · 1 a day"],
                      "the rhythm line does not match the ledger")
         // And the breakdown names the task they were on.
         assertExists(shelf(Fixture.focusedTask), "the breakdown does not name the focused task")
-        XCTAssertFalse(app.staticTexts["No focus in the last 7 days."].exists,
+        XCTAssertFalse(app.staticTexts["No focus yet"].exists,
                        "the breakdown claims there is nothing to show")
     }
 }

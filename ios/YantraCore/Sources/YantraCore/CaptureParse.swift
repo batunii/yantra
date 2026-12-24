@@ -345,6 +345,25 @@ extension CaptureParse {
         return (span, name)
     }
 
+    /// Where the caret is after an edit, for a field that cannot say (SwiftUI's `TextField` before
+    /// iOS 18): just past what changed, in UTF-16 units. Where a repeated character leaves a
+    /// choice, one typed space is read as early as it can be, since it closes the word before it,
+    /// and anything else as late.
+    public static func caretAfter(before: String, after: String) -> Int {
+        let a = Array(before.utf16), b = Array(after.utf16)
+        let shorter = min(a.count, b.count)
+        var head = 0
+        while head < shorter, a[head] == b[head] { head += 1 }
+        func tail(_ limit: Int) -> Int {
+            var n = 0
+            while n < limit, a[a.count - 1 - n] == b[b.count - 1 - n] { n += 1 }
+            return n
+        }
+        let late = b.count - tail(shorter - head)
+        if b.count == a.count + 1, late > 0, isSpace(b[late - 1]) { return b.count - tail(shorter) }
+        return late
+    }
+
     /// `text` without the token at `span` and the one space it was riding on, and where the caret goes.
     public static func withoutToken(_ text: String, _ span: NSRange) -> (String, Int) {
         var units = Array(text.utf16)

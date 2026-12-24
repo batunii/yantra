@@ -148,6 +148,14 @@ final class AppModel: ObservableObject {
         return registry.entry(workspaceId)?.name ?? stores[workspaceId]?.readManifest()?.name ?? "Workspace"
     }
 
+    /// Each workspace's dot colour, by id; empty while only one is open.
+    var workspaceColours: [String: Int64] {
+        guard allStores.count >= 2 else { return [:] }
+        return WorkspaceIndex.workspaceColours(allStores.map {
+            (id: $0.id, name: workspaceName($0.id), color: Optional(workspaceColorName($0.id)))
+        })
+    }
+
     /// The store a node's files are in. Same rule as `writerFor`.
     func storeFor(_ nodeId: String?) -> WorkspaceStore {
         nodeId.flatMap { index.nodes[$0]?.workspaceId }.flatMap { stores[$0] } ?? store

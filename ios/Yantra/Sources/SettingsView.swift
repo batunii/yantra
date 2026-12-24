@@ -173,65 +173,6 @@ struct GlyphSample: View {
     }
 }
 
-/// The seven-day review and the breakdown by task — `StatsScreen`, first cut.
-struct StatsView: View {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.y) private var y
-    @Binding var path: NavigationPath
-
-    var body: some View {
-        // Stats is about your time: somebody else's session on a shared task is not in it.
-        let counted = model.sessions.filter { $0.counts && FocusLock.isMine($0, logins: [SyncSettings.login].compactMap { $0 }) }
-        let today = LocalDate.today()
-        let week = counted.filter { LocalDate.of(Date(timeIntervalSince1970: TimeInterval($0.startedAt) / 1000)) >= today.adding(days: -6) }
-        let days = Set(week.map { LocalDate.of(Date(timeIntervalSince1970: TimeInterval($0.startedAt) / 1000)) }).count
-        let todayCount = counted.filter { LocalDate.of(Date(timeIntervalSince1970: TimeInterval($0.startedAt) / 1000)) == today }.count
-        let weekSecs = week.reduce(0) { $0 + ($1.actualSecs ?? 0) }
-        let byTask = Dictionary(grouping: week, by: \.nodeId).map { (id: $0.key, secs: $0.value.reduce(0) { $0 + ($1.actualSecs ?? 0) }, n: $0.value.count) }.sorted { $0.secs > $1.secs }.prefix(8)
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
-                Text("Focus stats").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink).padding(.top, 18)
-                FocusGlyph(dayCounts: days == 0 ? [] : Array(repeating: 0, count: days - 1) + [todayCount], progress: model.timer.state.map(\.progress))
-                    .frame(width: 208, height: 208).frame(maxWidth: .infinity).padding(.top, 18)
-                Text(days == 0 ? "No focus in the last 7 days" : "Focused on \(days) of the last 7 days").font(Face.text(13)).foregroundStyle(y.muted).frame(maxWidth: .infinity).padding(.top, 8)
-                HStack(spacing: 6) {
-                    cell("Today", "\(todayCount)", "sessions", accent: true)
-                    cell("Rhythm", "\(days)/7", "days")
-                    cell("Week", "\(week.count)", durationLabel(weekSecs))
-                    cell("Per day", days == 0 ? "—" : String(format: "%.1f", Double(week.count) / Double(days)), "a day on")
-                }.padding(.top, 24)
-                SectionLabel(text: "Breakdown").padding(.top, 28).padding(.bottom, 8)
-                if byTask.isEmpty { Text("No focus in the last 7 days.").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 18) }
-                ForEach(Array(byTask), id: \.id) { row in
-                    Button { path.append(Route.focus(row.id)) } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(inlinePlain(model.index.nodes[row.id]?.title ?? "").isEmpty ? "Untitled task" : inlinePlain(model.index.nodes[row.id]?.title ?? "")).font(Face.text(14, .semibold)).foregroundStyle(y.ink).lineLimit(1)
-                                Text("\(durationLabel(row.secs)) · \(row.n) session\(row.n == 1 ? "" : "s")").font(Face.text(11.5)).foregroundStyle(y.dim)
-                            }
-                            Spacer()
-                            YantraIcon(mark: .play, size: YantraIcons.small, tint: y.accent).frame(width: 40, height: 40)
-                        }.padding(.vertical, 6)
-                    }.buttonStyle(.plain)
-                }
-                Spacer().frame(height: 40)
-            }.padding(.horizontal, Layout.pageMargin).padding(.top, 8).readableColumn()
-        }
-        .background(y.page.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private func cell(_ label: String, _ value: String, _ sub: String, accent: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            SectionLabel(text: label, color: accent ? y.accentText : nil)
-            Text(value).font(Face.display(25)).tracking(-0.5).foregroundStyle(accent ? y.accent : y.ink)
-            Text(sub).font(Face.text(10.5)).foregroundStyle(y.dim)
-        }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// Whether to draw the phone's own calendars, and which of them.
 ///
 /// Off until somebody turns it on. Reading a person's meetings is not something to start doing
