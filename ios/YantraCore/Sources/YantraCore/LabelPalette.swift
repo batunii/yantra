@@ -141,6 +141,19 @@ public enum LabelCanon {
             .map { String(String.UnicodeScalarView($0)) }.joined(separator: "-")
     }
 
+    /// Whether two label ids name the same tag: a rule remembers the row that was picked, which may
+    /// be another workspace's for the same name.
+    public static func sameTag(_ a: String, _ b: String) -> Bool {
+        if KText.same(a, b) { return true }
+        guard let ka = nameKey(of: a), let kb = nameKey(of: b) else { return false }
+        return KText.same(ka, kb)
+    }
+
+    /// The tag a label id spells — `WorkspaceReconciler.nameKeyOf` — or nil if the id is not one.
+    static func nameKey(of labelId: String) -> String? {
+        labelId.range(of: ":label:", options: .literal).map { String(labelId[$0.upperBound...]) }
+    }
+
     /// The name, ignoring case and stray whitespace.
     public static func key(_ name: String) -> String { KText.lowercase(KText.trim(name)) }
 }

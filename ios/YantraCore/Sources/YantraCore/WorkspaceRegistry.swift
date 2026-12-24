@@ -150,6 +150,7 @@ public extension WorkspaceIndex {
             out.nodes.merge(ix.nodes) { a, _ in a }
             out.labels += ix.labels
             out.labelRows.merge(ix.labelRows) { a, _ in a }
+            out.labelHues.merge(ix.labelHues) { a, _ in a }
             out.properties += ix.properties
             out.problems += ix.problems
             out.spentSecs.merge(ix.spentSecs) { $0 + $1 }

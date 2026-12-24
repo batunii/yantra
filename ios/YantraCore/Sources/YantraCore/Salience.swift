@@ -59,6 +59,8 @@ public struct RowGrammar: Sendable {
     public var spine: Field?
     public var pinned: Set<Field>
     public var branched: Set<Field>
+    /// Every field the rule mentions at all, whatever its weight — what the view speaks to.
+    public var named: Set<Field> = []
 }
 
 public enum Salience {
@@ -72,27 +74,34 @@ public enum Salience {
 
     /// The weight of every field the rule mentions; anything absent is `free`.
     public static func weigh(_ context: ViewContext) -> [Field: Weight] {
-        var out: [Field: Weight] = [:]
-        if let filter = context.filter { walk(filter, inAny: false, negated: false, &out) }
+        weighed(context).weights
+    }
+
+    /// The weights, and the fields in the order the rule first names them.
+    static func weighed(_ context: ViewContext) -> (weights: [Field: Weight], order: [Field]) {
+        var found = Found()
+        if let filter = context.filter { walk(filter, inAny: false, negated: false, &found) }
+        var out = found.weights
+        var order = found.order
         // A list page pins its own list; a rule does not name the list it reads from.
-        if context.filter == nil { out[.originList] = .pinned }
+        if context.filter == nil { if out[.originList] == nil { order.append(.originList) }; out[.originList] = .pinned }
         // A device fact outranks what the rule hoped for: with one repository open, `ws A OR ws B`
         // can only ever match one of them, so the workspace distinguishes nothing and the spine is
         // absent. This overwrites a branched weight deliberately.
-        if context.singleWorkspace { out[.workspace] = .pinned }
-        return out
+        if context.singleWorkspace { if out[.workspace] == nil { order.append(.workspace) }; out[.workspace] = .pinned }
+        return (out, order)
     }
 
     /// Turns weights into a row. Labels are not in `defaultOrder` — they are many and the rule may
     /// pin some of them — so the row appends the unpinned ones itself; this decides only what the
     /// rule has an opinion on.
     public static func grammar(_ context: ViewContext) -> RowGrammar {
-        let weights = weigh(context)
+        let (weights, order) = weighed(context)
         func w(_ f: Field) -> Weight { weights[f] ?? .free }
 
         let pinned = Set(weights.filter { $0.value == .pinned }.keys)
         var candidates = defaultOrder
-        for f in weights.keys where !candidates.contains(f) {
+        for f in order where !candidates.contains(f) {
             if case .prop = f { candidates.append(f) }
         }
         candidates = candidates.filter { w($0) != .pinned }
@@ -113,7 +122,7 @@ public enum Salience {
         let spine: Field? = w(.workspace) != .pinned ? .workspace : nil
         let subLine = ranked.filter { $0 != titleSlot && $0 != spine }
         return RowGrammar(titleSlot: titleSlot, subLine: subLine, spine: spine, pinned: pinned,
-                          branched: Set(weights.filter { $0.value == .branched }.keys))
+                          branched: Set(weights.filter { $0.value == .branched }.keys), named: Set(weights.keys))
     }
 
     static func rank(_ w: Weight) -> Int {
@@ -122,7 +131,9 @@ public enum Salience {
 
     static func isDate(_ f: Field) -> Bool { f == .prop(BuiltIns.due) || f == .prop(BuiltIns.deadline) }
 
-    static func walk(_ f: Filter, inAny: Bool, negated: Bool, _ out: inout [Field: Weight]) {
+    struct Found { var weights: [Field: Weight] = [:]; var order: [Field] = [] }
+
+    static func walk(_ f: Filter, inAny: Bool, negated: Bool, _ out: inout Found) {
         switch f {
         // De Morgan, pushed down as we walk: under a negation an `all` is an `anyOf` and an `anyOf`
         // is an `all`. Without it `not(anyOf(due ≤ today, deadline ≤ today))` promotes both dates to
@@ -157,8 +168,15 @@ public enum Salience {
         // Done, in-progress and type are the glyph's business, not the meta line's.
         case .done, .inProgress, .type:
             break
-        // Nothing a row draws, or (`inList`) nothing the list is narrowed by yet.
-        case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent, .unknown:
+        // The list the task is in, said by the rule: one list on every row is already said, an OR
+        // of lists is the reader's reason for being here, and excluding one leaves it varying.
+        case .inList:
+            put(&out, .originList, inAny && negated ? .bounded
+                                : inAny ? .branched
+                                : negated ? .bounded
+                                : .pinned)
+        // Nothing a row draws.
+        case .title, .hasSubtasks, .isSubtask, .timeSpent, .unknown:
             break
         }
     }
@@ -176,8 +194,12 @@ public enum Salience {
     }
 
     /// A field mentioned twice keeps its *more* informative weight: one OR arm outranks a pin.
-    static func put(_ out: inout [Field: Weight], _ f: Field, _ w: Weight) {
-        if let prev = out[f], rank(w) >= rank(prev) { return }
-        out[f] = w
+    static func put(_ out: inout Found, _ f: Field, _ w: Weight) {
+        if let prev = out.weights[f] {
+            if rank(w) >= rank(prev) { return }
+        } else {
+            out.order.append(f)
+        }
+        out.weights[f] = w
     }
 }

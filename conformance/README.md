@@ -31,6 +31,7 @@ not change for iOS; nothing here is written by a modified Android.
 | `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | iOS |
 | `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
 | `meta/views-random.json` | 900 random saved views over random workspaces: the tasks each shows, in order, and its done half (`tools/Views.kt`; `tools/run-views.py` runs `FilterCompiler`'s SQL on the tables in `app/schemas`) | `tools/oracle.sh` | iOS |
+| `meta/rowmeta.json` | 1500 random tasks, each read in a random view: the line under its title, part for part (`tools/Rows.kt`; `oracle.sh rowmeta OUT N` for a bigger run) | `tools/oracle.sh` | iOS |
 | `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | iOS |
 | `focus/merge-random.json` | 200 random pairs of focus logs, hand-broken lines among them: the merged bytes, and the sessions read | `tools/oracle.sh` | iOS |
 | `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | iOS |

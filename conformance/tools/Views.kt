@@ -49,7 +49,7 @@ import java.util.Random
     val views: List<ViewAsk>,
 )
 
-private class Dice(seed: Long) {
+internal class Dice(seed: Long) {
     private val r = Random(seed)
     fun int(bound: Int) = r.nextInt(bound)
     fun chance(percent: Int) = r.nextInt(100) < percent
@@ -66,11 +66,11 @@ private val WORDS = arrayOf(
     "invoice", "INV", "Café", "CAFÉ", "café", "%", "50%", "_", "x_y", "\\", "a b", "é", "É", "σίγμα", "Σ", "ss", "i",
     "", " ", "  invoice  ", "zzz", "[[", "e", "a",
 )
-private val LABELS = arrayOf("bug", "Bug", "BUG", "work-trips", "Épée", "épée", "ÉPÉE", "someday", "x", "Σας")
+internal val LABELS = arrayOf("bug", "Bug", "BUG", "work-trips", "Épée", "épée", "ÉPÉE", "someday", "x", "Σας")
 private val PRIORITIES = arrayOf("High", "high", "HIGH", "Medium", "Low", "Higher", "Ünï", "ünï")
-private val PEOPLE = arrayOf("sai", "Sai", "SAI", "batunii", "Batunii", "other", "Émile", "émile")
+internal val PEOPLE = arrayOf("sai", "Sai", "SAI", "batunii", "Batunii", "other", "Émile", "émile")
 
-private class World(val d: Dice, val zone: ZoneId, val today: LocalDate, val index: Int) {
+internal class World(val d: Dice, val zone: ZoneId, val today: LocalDate, val index: Int) {
     var seq = 0
     fun id(prefix: String) = "$prefix$index-${seq++}"
     val listIds = ArrayList<String>()
@@ -200,7 +200,7 @@ private fun propClause(d: Dice, w: World): Filter.Prop {
     return p
 }
 
-private fun clause(d: Dice, w: World, depth: Int, ws: List<String>): Filter {
+internal fun clause(d: Dice, w: World, depth: Int, ws: List<String>): Filter {
     val kind = d.int(if (depth < 3) 19 else 15)
     return when (kind) {
         0 -> Filter.Done(d.chance(30))

@@ -552,6 +552,12 @@ public enum WorkspaceSeeder {
     }
 }
 
+/// One workspace's row for a tag, as far as its colour goes.
+public struct LabelHue: Equatable, Sendable {
+    public var color: Int64?
+    public var stamp: Int64
+}
+
 // MARK: - the index (in memory for now; Android keeps it in Room)
 
 /// What a page's lines become: one node per block, plus the page nodes themselves.
@@ -631,6 +637,9 @@ public struct WorkspaceIndex: Sendable {
     /// Android's `label` table: `<workspace>:label:<name>` to the name as written, for every tag a
     /// registry or a line of that workspace holds. A rule names a label by this id.
     public var labelRows: [String: String] = [:]
+    /// The colour of each of those rows, and its workspace's creation stamp: what decides which of
+    /// one tag's rows speaks for it (`LabelCanon.byId`).
+    public var labelHues: [String: LabelHue] = [:]
     public var properties: [PropertyDef] = []
     public var problems: [String] = []
     /// Seconds given to each task: its sessions that count (`time_spent`).
@@ -714,10 +723,15 @@ public struct WorkspaceIndex: Sendable {
             if case let .task(t) = block { return t.labels }
             return nil
         }.joined()
-        for name in ix.labels.map(\.name) + tagged {
+        let stamp = store.readManifest()?.createdAt ?? 0
+        let spelled = ix.labels.map { ($0.name, $0.color) } + tagged.map { ($0, Int64?(LabelPalette.defaultFor($0))) }
+        for (name, color) in spelled {
             let key = LabelCanon.key(name)
             let id = WorkspaceWriter.labelId(workspace: ws, name: key)
-            if !key.isEmpty, ix.labelRows[id] == nil { ix.labelRows[id] = name }
+            if !key.isEmpty, ix.labelRows[id] == nil {
+                ix.labelRows[id] = name
+                ix.labelHues[id] = LabelHue(color: color, stamp: stamp)
+            }
         }
         ix.properties = store.readProperties()
         // `WorkspaceReconciler.readSessions`: a session naming a task that is not here is left out,

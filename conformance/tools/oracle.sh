@@ -59,9 +59,13 @@ printf 'package ie.shoonya.yantra\nobject Trace { fun error(tag: String, message
 printf 'package android.util\nobject Log { fun w(tag: String, message: String) {} }\n' > "$GEN/Log.kt"
 
 { echo "package ie.shoonya.yantra.data.label"
+  echo "import ie.shoonya.yantra.data.filter.Field"
+  echo "import ie.shoonya.yantra.data.workspace.WorkspaceReconciler"
   echo "object LabelCanon {"
   cut_out "$SRC/label/LabelCanon.kt" '^    fun wordFor[(]' 'joinToString[(]"-"[)]'
   grep -E '^    fun key[(]name: String[)]' "$SRC/label/LabelCanon.kt"
+  cut_out "$SRC/label/LabelCanon.kt" '^    fun sameTag[(]' '^    }'
+  grep -A1 -E '^    fun namesTag[(]' "$SRC/label/LabelCanon.kt"
   echo "}"
 } > "$GEN/Canon.kt"
 
@@ -104,12 +108,27 @@ printf 'package android.util\nobject Log { fun w(tag: String, message: String) {
   cut_out "$SRC/workspace/WorkspaceWriter.kt" '^    private fun forClipboard[(]' '^    }' | sed 's/private fun/fun/'
 } > "$GEN/Cut.kt"
 
+# What a row's context is made of: the reader, and `metaContext`, out of a Compose file. The chip it
+# reads is cut down to the two fields it asks of one.
+ROW="$SRC/../ui/components/RowContext.kt"
+{ echo "package oracle.row"
+  echo "import ie.shoonya.yantra.data.db.BuiltIns"
+  echo "import ie.shoonya.yantra.data.filter.*"
+  echo "import ie.shoonya.yantra.data.label.LabelCanon"
+  echo "import ie.shoonya.yantra.ui.format.RowMetaContext"
+  echo "data class ChipData(val defId: String, val isLabel: Boolean)"
+  echo "object Credentials { const val ACCOUNT = \"account\" }"
+  cut_out "$ROW" '^data class Expected[(]' '^}'
+  grep -E '^data class RowContext[(]' "$ROW"
+  cut_out "$ROW" '^fun RowContext[.]metaContext[(]' '^[)]$'
+} > "$GEN/Row.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
-  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
 )
 
@@ -155,6 +174,7 @@ case "${1:-fixtures}" in
     run runs "$F/pages/runs.json" 600
     run inline "$F/pages/inline.json" 1500
     run selection "$F/pages/selection.json" 600
+    run rowmeta "$F/meta/rowmeta.json" 1500
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
     ;;

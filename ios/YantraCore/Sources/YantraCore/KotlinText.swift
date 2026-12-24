@@ -124,6 +124,22 @@ enum KText {
     /// comparison must not quietly treat as the same bytes.
     static func same(_ a: String, _ b: String) -> Bool { a.utf16.elementsEqual(b.utf16) }
 
+    /// `equals(other, ignoreCase = true)`: unit by unit, the same, or the same in capitals, or the
+    /// same when those capitals are lowered again.
+    static func sameIgnoringCase(_ a: String, _ b: String) -> Bool {
+        if a.utf16.count != b.utf16.count { return false }
+        // Java's one-unit mappings: a letter whose full mapping is longer keeps itself, except the
+        // dotted capital I, which lowers to a plain i.
+        func one(_ mapped: String, or u: UInt16) -> UInt16 { mapped.utf16.count == 1 ? mapped.utf16.first! : u }
+        func upper(_ u: UInt16) -> UInt16 { Unicode.Scalar(u).map { one($0.properties.uppercaseMapping, or: u) } ?? u }
+        func lower(_ u: UInt16) -> UInt16 {
+            u == 0x130 ? 0x69 : Unicode.Scalar(u).map { one($0.properties.lowercaseMapping, or: u) } ?? u
+        }
+        return zip(a.utf16, b.utf16).allSatisfy { x, y in
+            x == y || upper(x) == upper(y) || lower(upper(x)) == lower(upper(y))
+        }
+    }
+
     /// The decimal value of a character as `Character.digit(c, 10)` reads it: any BMP decimal digit.
     static func digit(_ u: Unicode.Scalar) -> Int? {
         if isAsciiDigit(u) { return Int(u.value - 0x30) }

@@ -654,6 +654,7 @@ fun main(args: Array<String>) {
         "markers" -> write(args[1], MarkerCase.serializer(), markerCases(args.getOrNull(2)?.toInt() ?: 600))
         "runs" -> write(args[1], RunCase.serializer(), runCases(args.getOrNull(2)?.toInt() ?: 600))
         "inline" -> write(args[1], InlineCase.serializer(), inlineCases(args.getOrNull(2)?.toInt() ?: 1500))
+        "rowmeta" -> write(args[1], RowCase.serializer(), rowCases(args.getOrNull(2)?.toInt() ?: 1500))
         "views" -> writeViews(args[1], args[2].toInt(), args[3].toInt())
         "selection" -> write(args[1], SelectionCase.serializer(), selectionCases(args.getOrNull(2)?.toInt() ?: 600))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
