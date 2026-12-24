@@ -100,6 +100,7 @@ case "${1:-fixtures}" in
   fixtures)
     python3 -I "$HERE/make-sources.py"
     python3 -I "$HERE/make-pages.py"
+    python3 -I "$HERE/make-filters.py"
     F="$REPO/conformance"
     mkdir -p "$F/meta" "$F/pages" "$F/focus" "$F/labels"
     run lines "$HERE/lines-sources.json" "$F/pages/lines.json"
@@ -109,6 +110,7 @@ case "${1:-fixtures}" in
     run embeds "$F/pages/embeds.json"
     run merge "$F/pages/merge.json"
     run filters "$F/meta/filters.json"
+    run filterfile "$HERE/filter-sources.json" "$F/meta/filters-random.json"
     run log "$F/focus/log.json"
     run words "$F/labels/words.json"
     ;;

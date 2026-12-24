@@ -222,10 +222,9 @@ struct SmartListBuilder: View {
 
     private func save() {
         let title = name.trimmingCharacters(in: .whitespaces)
-        let filter = SmartListRule.encode(show: show, conds: conds, extras: extras, workspaces: reach)
-        let sort = SmartListRule.sort(conds)
+        let old = editing.flatMap { model.index.smartLists[$0.id] }
+        let filter = SmartListRule.save(original: old?.filter, show: show, conds: conds, extras: extras, workspaces: reach)
         let home = homeId ?? model.index.node(systemKey: SystemKey.inbox)?.id
-        let apply = deriveApplyOnCreate(filter)
         model.write {
             let id: String
             if let e = editing {
@@ -234,10 +233,8 @@ struct SmartListBuilder: View {
             } else {
                 id = try model.writer.createTopLevel(type: NodeType.smartList, title: title)
             }
-            try model.writer.writeSmartList(SmartListDef(
-                nodeId: id, filterJson: FilterJSON.encode(filter),
-                sortJson: FilterJSON.encode(sort), homeParentId: home,
-                applyOnCreateJson: apply.isEmpty ? nil : FilterJSON.encode(apply)))
+            try model.writer.writeSmartList(SmartListRule.definition(replacing: old, nodeId: id, filter: filter,
+                                                                     conds: conds, homeParentId: home))
             if editing == nil { path.append(Route.smart(id)) }
         }
         dismiss()

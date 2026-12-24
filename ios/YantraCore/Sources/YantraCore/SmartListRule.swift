@@ -73,6 +73,9 @@ public struct DecodedRule: Sendable {
     public var extras: [Filter]
     /// Workspaces the rule names. Empty is "everywhere", not "nowhere".
     public var workspaces: [String]
+    /// The everywhere-name the stored rule gave each of them, by id (`RuleForm.slugs`), so a
+    /// workspace this device does not have is written back still findable.
+    public var slugs: [String: String] = [:]
 }
 
 /// The smart list rule, decoded for editing and encoded back — `ui/smart/SmartListBuilder.kt`.
@@ -117,26 +120,32 @@ public enum SmartListRule {
         if case let .all(fs) = filter { parts = fs } else { parts = [filter] }
 
         var show = ShowMode.all
-        var started = false
+        var doneSaid = false
         var conds: [Cond] = [], extras: [Filter] = [], workspaces: [String] = []
+        var slugs: [String: String] = [:]
+        func named(_ f: Filter) {
+            guard case let .inWorkspace(w, slug) = f else { return }
+            workspaces.append(w)
+            if let slug { slugs[w] = slug }
+        }
 
         for f in parts {
             switch f {
             // Every smart list is tasks-only; the builder never offers to change that.
-            case .type:
+            case .type(NodeType.task):
                 continue
-            case let .inWorkspace(w):
-                workspaces.append(w)
-            case let .inProgress(v) where v:
-                started = true
-            case let .done(v):
+            case .inWorkspace:
+                named(f)
+            case let .done(v) where !doneSaid:
                 show = v ? .done : .open
-            case let .prop(defId, op, text, number, _, bool, dateRel):
+                doneSaid = true
+            case let .prop(defId, op, text, number, date, bool, dateRel, day, me)
+                where date == nil && day == nil && !me && hasControl(op, dateRel, bool):
                 conds.append(Cond(defId: defId, op: op, text: text, number: number,
                                   dateRel: dateRel, bool: bool))
             case let .anyOf(fs) where !fs.isEmpty && fs.allSatisfy(isWorkspace):
                 // Several workspaces are an OR, which is what `encode` writes for more than one.
-                workspaces += fs.compactMap(workspaceId)
+                fs.forEach(named)
             case let .anyOf(fs) where !fs.isEmpty && fs.allSatisfy(isLabel):
                 conds.append(Cond(labelIds: fs.compactMap(labelId), labelMatch: .any))
             case let .all(fs) where !fs.isEmpty && fs.allSatisfy(isLabel):
@@ -145,13 +154,29 @@ public enum SmartListRule {
                 extras.append(f)
             }
         }
-        // Started is the narrower claim, so it wins over an accompanying "open".
-        return DecodedRule(show: started ? .started : show, conds: conds, extras: extras,
-                           workspaces: workspaces)
+        // "Started" with nothing said about done is the Show of that name. Beside an explicit
+        // open-or-done it is a clause of its own and stays one (`RuleForm.from`).
+        if !doneSaid, let at = extras.firstIndex(of: .inProgress(true)) {
+            extras.remove(at: at)
+            show = .started
+        }
+        return DecodedRule(show: show, conds: conds, extras: extras, workspaces: workspaces, slugs: slugs)
+    }
+
+    /// Whether the form has an operator that says exactly this. Android writes more than the form
+    /// can ("overdue" is `lt today_start`), and shown as the nearest one it would say something else.
+    private static func hasControl(_ op: Op, _ dateRel: DateRel?, _ bool: Bool?) -> Bool {
+        switch (dateRel, bool) {
+        case (nil, nil): return [.eq, .neq, .lt, .gt, .isSet, .notSet].contains(op)
+        case (.todayEnd?, nil): return op == .lte
+        case (.todayStart?, nil): return op == .gte
+        case (nil, .some): return op == .eq
+        default: return false
+        }
     }
 
     public static func encode(show: ShowMode, conds: [Cond], extras: [Filter] = [],
-                              workspaces: Set<String> = []) -> Filter {
+                              workspaces: Set<String> = [], slugs: [String: String] = [:]) -> Filter {
         var base: [Filter] = [.type(NodeType.task)]
         switch show {
         case .open: base.append(.done(false))
@@ -174,13 +199,34 @@ public enum SmartListRule {
         }
         // No clause at all for "everywhere": the absence is what makes the rule portable, and one
         // clause per repository would silently stop covering a workspace added afterwards.
+        func place(_ id: String) -> Filter { .inWorkspace(id, slug: slugs[id].flatMap { $0.isEmpty ? nil : $0 }) }
         switch workspaces.count {
         case 0: break
-        case 1: base.append(.inWorkspace(workspaces.first!))
-        default: base.append(.anyOf(workspaces.sorted().map { Filter.inWorkspace($0) }))
+        case 1: base.append(place(workspaces.first!))
+        default: base.append(.anyOf(workspaces.sorted().map(place)))
         }
         base += extras
         return .all(base)
+    }
+
+    /// The rule to write. A form nobody changed writes the stored rule back as it is — no clause
+    /// moved, no slug lost; a changed one is rebuilt, keeping the slugs the stored rule had.
+    public static func save(original: Filter?, show: ShowMode, conds: [Cond], extras: [Filter],
+                            workspaces: Set<String>) -> Filter {
+        guard let original else { return encode(show: show, conds: conds, extras: extras, workspaces: workspaces) }
+        let was = decode(original)
+        if was.show == show, was.conds == conds, was.extras == extras, Set(was.workspaces) == workspaces { return original }
+        return encode(show: show, conds: conds, extras: extras, workspaces: workspaces, slugs: was.slugs)
+    }
+
+    /// The smart list's file. Its order and the list it is fenced to (`scopeRootId`) have no control
+    /// here, so an edit keeps them — `SmartListBuilder.kt` `save`, `SmartListRepository.defFor`.
+    public static func definition(replacing old: SmartListDef?, nodeId: String, filter: Filter, conds: [Cond],
+                                  homeParentId: String?) -> SmartListDef {
+        let apply = deriveApplyOnCreate(filter)
+        return SmartListDef(nodeId: nodeId, scopeRootId: old?.scopeRootId, filterJson: FilterJSON.encode(filter),
+                            sortJson: old?.sortJson ?? FilterJSON.encode(sort(conds)), homeParentId: homeParentId,
+                            applyOnCreateJson: apply.isEmpty ? nil : FilterJSON.encode(apply))
     }
 
     /// Sorted by the date the rule asks about, when it asks about one — otherwise newest first.
@@ -196,7 +242,6 @@ public enum SmartListRule {
     static func isLabel(_ f: Filter) -> Bool { if case .hasLabel = f { return true }; return false }
     static func labelId(_ f: Filter) -> String? { if case let .hasLabel(id) = f { return id }; return nil }
     static func isWorkspace(_ f: Filter) -> Bool { if case .inWorkspace = f { return true }; return false }
-    static func workspaceId(_ f: Filter) -> String? { if case let .inWorkspace(w) = f { return w }; return nil }
 }
 
 /// Quick-fill starting points shown at the top of the builder.

@@ -101,7 +101,8 @@ public struct SmartListDef: Codable, Equatable, Sendable {
         self.nodeId = nodeId; self.scopeRootId = scopeRootId; self.filterJson = filterJson; self.sortJson = sortJson
         self.homeParentId = homeParentId; self.applyOnCreateJson = applyOnCreateJson
     }
-    public var filter: Filter? { FilterJSON.decode(Filter.self, filterJson) }
+    /// Never nil — a rule that cannot be read is "every task", as on Android (`parseFilter`).
+    public var filter: Filter? { parseFilter(filterJson) }
     public var sort: [SortSpec] { sortJson.flatMap { FilterJSON.decode([SortSpec].self, $0) } ?? [] }
     public var applyOnCreate: [ApplyOnCreate] { applyOnCreateJson.flatMap { FilterJSON.decode([ApplyOnCreate].self, $0) } ?? [] }
 }
@@ -714,15 +715,19 @@ public enum SmartListQuery {
         switch f {
         case let .all(fs): return fs.allSatisfy { matches($0, n, ix, todayStart: todayStart, todayEnd: todayEnd) }
         case let .anyOf(fs): return fs.isEmpty || fs.contains { matches($0, n, ix, todayStart: todayStart, todayEnd: todayEnd) }
-        case let .not(x): return !matches(x, n, ix, todayStart: todayStart, todayEnd: todayEnd)
+        // A clause not asked yet is "no condition" either way round: turned over by `not` it would
+        // hide every task, and a view missing tasks looks complete.
+        case let .not(x): return notAskedYet(x) || !matches(x, n, ix, todayStart: todayStart, todayEnd: todayEnd)
         case let .done(v): return n.done == v
         case let .inProgress(v): return n.inProgress == v
         case let .type(t): return n.type == t
         case let .hasLabel(id):
             let name = id.components(separatedBy: ":label:").last?.lowercased() ?? id.lowercased()
             return n.labels.contains { $0.lowercased() == name }
-        case let .inWorkspace(w): return n.workspaceId == w
-        case let .prop(defId, op, text, number, date, bool, dateRel):
+        case let .inWorkspace(w, _): return n.workspaceId == w
+        // Kept and written back, but not asked yet (docs/IOS_PARITY.md, S1); `.unknown` never is.
+        case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent, .unknown: return true
+        case let .prop(defId, op, text, number, date, bool, dateRel, _, _):
             let value: Any?
             switch defId {
             case BuiltIns.due: value = n.dueDate
@@ -746,6 +751,15 @@ public enum SmartListQuery {
             if let x = number { guard let v = value as? Double else { return false }; return compare(op, v, x) }
             if let b = bool { guard let v = value as? Bool else { return false }; return op == .neq ? v != b : v == b }
             return false
+        }
+    }
+
+    private static func notAskedYet(_ f: Filter) -> Bool {
+        switch f {
+        case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent: return true
+        case let .all(fs), let .anyOf(fs): return fs.contains(where: notAskedYet)
+        case let .not(x): return notAskedYet(x)
+        default: return false
         }
     }
 

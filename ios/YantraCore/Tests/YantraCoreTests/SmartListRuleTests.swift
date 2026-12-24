@@ -23,10 +23,13 @@ final class SmartListRuleTests: XCTestCase {
         }
     }
 
-    func testStartedBeatsOpenWhenBothAreWritten() {
-        // A rule from elsewhere may carry both; started is the narrower claim.
+    func testStartedBesideOpenStaysAClauseOfItsOwn() {
+        // A rule from elsewhere may carry both. Reading it as Show = Started would drop the other
+        // half on the next save (`RuleForm.from`, data/filter/RuleForm.kt:158-164).
         let f = Filter.all([.type(NodeType.task), .done(false), .inProgress(true)])
-        XCTAssertEqual(SmartListRule.decode(f).show, .started)
+        let d = SmartListRule.decode(f)
+        XCTAssertEqual(d.show, .open)
+        XCTAssertEqual(d.extras, [.inProgress(true)])
     }
 
     func testAPropertyConditionRoundTrips() {

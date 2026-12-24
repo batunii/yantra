@@ -310,3 +310,33 @@ extension ConformanceTests {
         }
     }
 }
+
+// MARK: - smart-list rules
+
+extension ConformanceTests {
+    struct FilterCase: Decodable { let name: String; let input: String; let written: String; let applyOnCreate: String }
+
+    func filterCases() throws -> [FilterCase] {
+        try ["meta/filters.json", "meta/filters-random.json"].flatMap {
+            try JSONDecoder().decode([FilterCase].self, from: fixture($0))
+        }
+    }
+
+    /// Reading a rule and writing it back says what Kotlin says, unknown parts included.
+    func testRulesAreReadAndWrittenAsKotlinDoes() throws {
+        var wrong: [String] = []
+        for c in try filterCases() {
+            let written = FilterJSON.decode(Filter.self, c.input).map { FilterJSON.encode($0) }
+            if written != c.written { wrong.append("\(c.name): \(c.input)\n    want \(c.written)\n    got  \(written ?? "nil")") }
+        }
+        XCTAssertTrue(wrong.isEmpty, "\(wrong.count) rules differ:\n" + wrong.prefix(8).joined(separator: "\n"))
+    }
+
+    /// What was written reads back to itself, so a second save changes nothing.
+    func testAWrittenRuleIsStable() throws {
+        for c in try filterCases() {
+            guard let once = FilterJSON.decode(Filter.self, c.written) else { XCTFail("\(c.name) unread"); continue }
+            XCTAssertEqual(FilterJSON.decode(Filter.self, FilterJSON.encode(once)), once, c.name)
+        }
+    }
+}

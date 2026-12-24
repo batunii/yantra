@@ -1,0 +1,2402 @@
+[
+    {
+        "name": "0",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true}]},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"eq\",\"number\":5.0,\"date\":7,\"dateRel\":\"today_start\",\"day\":{\"rel\":\"weekday\"},\"me\":false},{\"listId\":\"l2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true}]},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"eq\",\"number\":5.0,\"date\":7,\"dateRel\":\"today_start\",\"day\":{\"rel\":\"weekday\"}},{\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "1",
+        "input": "{\"value\":true,\"kind\":\"done\"}",
+        "written": "{\"kind\":\"done\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "2",
+        "input": "{\"kind\":\"Title\",\"phase\":\" \",\"a\":bare,\"n\":-e3}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"Title\",\"phase\":\" \",\"a\":\"bare\",\"n\":\"-e3\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "3",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"title\",\"contains\":é,\"not\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"title\",\"contains\":\"é\",\"not\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "4",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"}]},\"kind\":0.0009999}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"}]},\"kind\":9.999E-4}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "5",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{ \"kind\": \"has_label\",\"labelId\": \"bare\" }],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "6",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "7",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "8",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false},\"newer\":\" \"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":\" \"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "9",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "10",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":0}},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_progress\",\"value\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":0}},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_progress\",\"value\":false}}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "11",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "12",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":30}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":30}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "13",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "14",
+        "input": "{\"kind\":\"has_subtasks\",\"value\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "15",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "16",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{  }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "17",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\",\"not\":true}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\",\"not\":true}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "18",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"bool\":\"Café\",\"dateRel\":\"today_start\",\"me\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"bool\":\"Café\",\"dateRel\":\"today_start\",\"me\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "19",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":{\"a\":{\"filters\":\" 5 \"},\"b\":1},\"defId\":\"builtin-due\",\"op\":\"lt\",\"date\":7,\"day\":{\"n\":-3}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":90}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":{\"a\":{\"filters\":\" 5 \"},\"b\":1},\"defId\":\"builtin-due\",\"op\":\"lt\",\"date\":7,\"day\":{\"n\":-3}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":90}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "20",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{ \"kind\": \"all\",\"filters\": [],\"newer\": {\"kind\":\"time_spent\",\"op\":\"eq\",\"newer\":False} },{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"gte\",\"bool\":false,\"day\":{\"rel\":\"week_end\",\"n\":-3,\"date\":\"2027-01-31\"}}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"newer\":\"False\"}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"gte\",\"bool\":false,\"day\":{\"rel\":\"week_end\",\"n\":-3,\"date\":\"2027-01-31\"}}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "21",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[]}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[]}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "22",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":\"a b\",\"kind\":null}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":null,\"filters\":\"a b\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "23",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "24",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "25",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"tab\\there\",\"value\":true}},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"tab\\there\",\"value\":true}},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "26",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"z\":[-0,[\"100e-2\"]],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "27",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"prop\",\"defId\":\"d\",\"extra\":\"quo\\\"te\",\"op\":\"neq\",\"text\":-1}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"prop\",\"defId\":\"d\",\"extra\":\"quo\\\"te\",\"op\":\"neq\",\"text\":-1}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "28",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "29",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gt\",\"text\":\"50%\",\"number\":-3.0,\"bool\":true}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gt\",\"text\":\"50%\",\"number\":-3.0,\"bool\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "30",
+        "input": "{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":30}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":30}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "31",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "32",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "33",
+        "input": "{\"kind\":\"is_subtask\",\"value\":false}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "34",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"neq\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"neq\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "35",
+        "input": "{\"kind\":\"in_progress\",\"value\":true}",
+        "written": "{\"kind\":\"in_progress\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "36",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\"}},{\"kind\":\"title\",\"contains\":\"😀\"}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"}}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "37",
+        "input": "{\"kind\":\"\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "38",
+        "input": "{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":0}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":0}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "39",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false},\"sort\":\" \"},{\"kind\":\"moon_phase\",\"n\":1,\"phase\":[\"back\\\\slash\",2.5e-10],\"n\":{}}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false},\"sort\":\" \"},{\"kind\":\"moon_phase\",\"n\":{},\"phase\":[\"back\\\\slash\",2.5E-10]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "40",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false,\"kind\":-0}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":0,\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "41",
+        "input": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "written": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "42",
+        "input": "{ \"filters\": [],\"kind\": \"all\",\"newer\": {\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":\"0e99\",\"op\":TRUE} }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"filters\":[],\"kind\":\"all\",\"newer\":{\"kind\":\"time_spent\",\"op\":\"TRUE\",\"minutes\":\"0e99\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "43",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"text\":\"sai\",\"day\":{\"rel\":\"day\",\"rel\":\"-9223372036854775808\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"text\":\"sai\",\"day\":{\"rel\":\"-9223372036854775808\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "44",
+        "input": "{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":null}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":null}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "45",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"gte\",\"day\":{}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"gte\",\"day\":{}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "46",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":[-1,\"1e+\"],\"newer\":{ \"kind\": \"title\",\"contains\": \"quo\\\"te\" }},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"quo\\\"te\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "47",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"neq\",\"text\":\"50%\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"neq\",\"text\":\"50%\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "48",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":90}},{ \"filters\": [{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"title\",\"contains\":\"Café\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"in_progress\",\"value\":true}}]}] },{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"is_set\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":90}},{\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"title\",\"contains\":\"Café\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"in_progress\",\"value\":true}}]}]},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"is_set\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "49",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\",\"text\":\"tab\\there\",\"day\":{\"rel\":\"month_start\"},\"me\":false},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{ \"kind\": \"any\",\"filters\": [{\"kind\":\"\",\"value\":false,\"newer\":-1},{\"kind\":\"all\",\"filters\":[],\"newer\":\".5e1f\"},{\"kind\":\"Title\"}] }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\",\"text\":\"tab\\there\",\"day\":{\"rel\":\"month_start\"}},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"\",\"value\":false,\"newer\":-1},{\"kind\":\"all\",\"filters\":[],\"newer\":\".5e1f\"},{\"kind\":\"Title\"}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "50",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":90}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":90}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "51",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"in_workspace\",\"workspaceId\": \"w2\",\"slug\": \"owner/name\" }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"owner/name\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "52",
+        "input": "{\"kind\":\"in_progress\",\"value\":true}",
+        "written": "{\"kind\":\"in_progress\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "53",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "54",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": [\" 5 \"],\"value\": \"5x\" },{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"not\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":[\" 5 \"],\"value\":\"5x\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"not\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "55",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "56",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"me\":false}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "57",
+        "input": "{\"kind\":\"all\",\"newer\":false,\"filters\":[{\"kind\":\"\"}],\"newer\":1.50}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"newer\":1.5,\"filters\":[{\"kind\":\"\"}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "58",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":\"\",\"newer\":NULL}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":\"\",\"newer\":\"NULL\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "59",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":{  },\"newer\":0x10},{\"z\":123456789.125,\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\",\"dateRel\":\"today_start\",\"day\":{\"rel\":\"month_start\",\"n\":3}}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"},{\"kind\":\"type\",\"value\":\"note\"}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":{},\"newer\":\"0x10\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\",\"dateRel\":\"today_start\",\"day\":{\"rel\":\"month_start\",\"n\":3}}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"},{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "60",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\"},{\"z\":\"101e-2\",\"kind\":\"in_progress\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "61",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":90}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":90}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "62",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lte\",\"text\":\"invoice\",\"number\":5,\"date\":7}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lte\",\"text\":\"invoice\",\"number\":5.0,\"date\":7}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "63",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "64",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"day\":{\"rel\":\"month_start\",\"n\":6,\"date\":\"soon\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"day\":{\"rel\":\"month_start\",\"n\":6,\"date\":\"soon\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "65",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "66",
+        "input": "{\"defId\":\"builtin-assignee\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"defId\":\"builtin-assignee\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "67",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "68",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"extra\":\"101e-2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "69",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lt\",\"number\":5.0},{\"kind\":\"prop\",\"sort\":\" 5 \",\"defId\":\"builtin-due\",\"op\":\"neq\",\"bool\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lt\",\"number\":5.0},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"neq\",\"bool\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "70",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{ \"kind\": \"in_workspace\",\"workspaceId\": \"w2\" }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "71",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "72",
+        "input": "{\"kind\":\"in_progress\",\"value\":true}",
+        "written": "{\"kind\":\"in_progress\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "73",
+        "input": "{\"kind\":\"done\",\"value\":false,\"kind\":false}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":false,\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "74",
+        "input": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "written": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "75",
+        "input": "{\"kind\":\"all\",\"filters\":null}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":null}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "76",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "77",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"neq\"},{ \"kind\": \"tagged\" },{\"extra\":10000000.0,\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"neq\"},{\"kind\":\"tagged\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "78",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"has_label\",\"labelId\": \":label:bug\" },{\"kind\":\"moon_phase\"},{\"z\":{\"b\":2147483648,\"filters\":{}},\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true},\"filter\":{\"b\":[\"TrUe\"],\"filters\":\"0e99\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"moon_phase\"},{\"kind\":\"not\",\"filter\":{\"b\":[\"TrUe\"],\"filters\":\"0e99\"}}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "79",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":0}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":0}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "80",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{ \"kind\": TRUE,\"contains\": \"tab\\there\",\"not\": true }}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"TRUE\",\"contains\":\"tab\\there\",\"not\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "81",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\" \",\"not\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\" \"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "82",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":{},\"extra\":TRUE,\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"extra\":{},\"value\":false}}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":{},\"extra\":\"TRUE\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"extra\":{},\"value\":false}}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "83",
+        "input": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\",\"day\":{\"rel\":\"week_start\",\"date\":\"soon\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\",\"day\":{\"rel\":\"week_start\",\"date\":\"soon\"}}",
+        "applyOnCreate": "[{\"defId\":\"d\"}]"
+    },
+    {
+        "name": "84",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "85",
+        "input": "{ \"kind\": \"in_list\",\"listId\": true }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "86",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "87",
+        "input": "{\"kind\":\"done\",\"value\":false}",
+        "written": "{\"kind\":\"done\",\"value\":false}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "88",
+        "input": "{\"kind\":\"is_subtask\",\"value\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "89",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"is_subtask\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "90",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":30}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":30}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "91",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"newer\":{\"value\":[\"quo\\\"te\"],\"kind\":\"is_subtask\"},\"newer\":\"quo\\\"te\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":null,\"kind\":1_000}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"newer\":\"quo\\\"te\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"1_000\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "92",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "93",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "94",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"101e-2\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"101e-2\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "95",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"not\",\"filter\": 1_000 }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":\"1_000\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "96",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"text\":\"tab\\there\",\"dateRel\":\"today_start\",\"newer\":{}}],\"newer\":{\"kind\":\"done\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"text\":\"tab\\there\",\"dateRel\":\"today_start\"},{\"kind\":\"done\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "97",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_subtasks\",\"value\":false},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "98",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"day\":{ \"rel\": \"month_start\",\"n\": 2 }}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"day\":{\"rel\":\"month_start\",\"n\":2}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "99",
+        "input": "{\"kind\":\"has_label\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "100",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{ \"kind\": \"has_subtasks\",\"value\": false }},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"bool\":true},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"extra\":10000000.0,\"kind\":\"is_subtask\",\"value\":true,\"extra\":\"😀\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"bool\":true},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "101",
+        "input": "{\"kind\":\"has_label\",\"labelId\":NULL}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"NULL\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "102",
+        "input": "{\"kind\":\"\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "103",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"eq\",\"dateRel\":\"today_end\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"eq\",\"dateRel\":\"today_end\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "104",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lte\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lte\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "105",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "106",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":90}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":90}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "107",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"not\",\"filter\":{\"kind\":\"in_progress\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_progress\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "108",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "109",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_progress\",\"value\":false},{\"day\":{\"rel\":\"week_start\",\"n\":6},\"defId\":\"builtin-deadline\",\"kind\":\"prop\"/*c*/",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"type\\\",\\\"value\\\":\\\"task\\\"},{\\\"kind\\\":\\\"time_spent\\\",\\\"op\\\":\\\"gte\\\",\\\"minutes\\\":30},{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"in_progress\\\",\\\"value\\\":false},{\\\"day\\\":{\\\"rel\\\":\\\"week_start\\\",\\\"n\\\":6},\\\"defId\\\":\\\"builtin-deadline\\\",\\\"kind\\\":\\\"prop\\\"/*c*/\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "110",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "111",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "112",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"sort\":null,\"kind\":\"has_subtasks\",\"value\":false,\"newer\":2147483648}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "113",
+        "input": "{\"kind\":\"/*c*/",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"/*c*/\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "114",
+        "input": "{\"kind\":\"a]",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"a]\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "115",
+        "input": "{\"kind\":\"all\",\"filters\":{},\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "116",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"phase\":TRUE}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"phase\":\"TRUE\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "117",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"},{\"kind\":\"all\",\"filters\":[{\"kind\":TRUE,\"defId\":\"d\",\"op\":\"gte\",\"date\":1798070400000}],\"newer\":{\"kind\":\"title\",\"contains\":\"tab\\there\",\"not\":true}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"is_subtask\",\"value\":true},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"is_set\",\"number\":5},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"back\\\\slash\",\"not\":false}}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"TRUE\",\"defId\":\"d\",\"op\":\"gte\",\"date\":1798070400000},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"tab\\there\",\"not\":true}}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"is_set\",\"number\":5.0},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"back\\\\slash\"}}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "118",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "119",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "120",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"Org/Repo\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"Org/Repo\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "121",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"z\":\"5x\",\"kind\":\"done\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":90}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"x_y\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":90}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"x_y\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "122",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "123",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"n\":{\"filters\":-e3,\"kind\":5.}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"n\":{\"filters\":\"-e3\",\"kind\":5.0}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "124",
+        "input": "{\"kind\":\"type\",\"value\":\"task\"}",
+        "written": "{\"kind\":\"type\",\"value\":\"task\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "125",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"quo\\\"te\",\"not\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"quo\\\"te\",\"not\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "126",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"x_y\",\"not\":false}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"x_y\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "127",
+        "input": "{\"kind\":null,\"newer\":{\"kind\":\"\",\"phase\":\"1d\",\"phase\":\"x_y\",\"n\":\"tab\\there\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":null,\"newer\":{\"kind\":\"\",\"phase\":\"x_y\",\"n\":\"tab\\there\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "128",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "129",
+        "input": "{\"kind\":\"tagged\",\"n\":\"0e99\",\"a\":{\"b\":\"back\\\\slash\",\"b\":[-2147483649]},\"a\":[-0.0,\"quo\\\"te\"]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"tagged\",\"n\":\"0e99\",\"a\":[-0.0,\"quo\\\"te\"]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "130",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"100e-2\",\"value\":true},{\"kind\":\"Title\"}]}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"100e-2\",\"value\":true},{\"kind\":\"Title\"}]}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "131",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"newer\":{\"kind\":\"is_subtask\",\"value\":true},\"sort\":10e-1,\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "132",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\",\"day\":{\"rel\":\"week_end\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\",\"day\":{\"rel\":\"week_end\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "133",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "134",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{ \"kind\": \"title\",\"contains\": \"Café\",\"not\": true }},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"text\":\"50%\",\"bool\":false,\"dateRel\":\"today_end\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Café\",\"not\":true}},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"text\":\"50%\",\"bool\":false,\"dateRel\":\"today_end\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "135",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"type\",\"value\":\"task\"}},{\"kind\":\"prop\",\"defId\":{\"filters\":[-2147483649],\"b\":\"100e-2\"},\"day\":{\"rel\":\"week_end\",\"z\":\"\",\"date\":\"soon\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"type\",\"value\":\"task\"}},{\"kind\":\"prop\",\"defId\":{\"filters\":[-2147483649],\"b\":\"100e-2\"},\"day\":{\"rel\":\"week_end\",\"z\":\"\",\"date\":\"soon\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "136",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"is_set\",\"text\":\" \",\"me\":true},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"text\":\"sai\"}]}]},{\"kind\":\"all\",\"filters\":5.0,\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"is_set\",\"text\":\" \",\"me\":true},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"text\":\"sai\"}]}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "137",
+        "input": "{\"filters\":[{\"kind\":\"has_subtasks\",\"value\":true},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"Title\",\"phase\":[\"invoice\",10e-1],\"value\":{\"kind\":0,\"kind\":null}}}],\"kind\":\"all\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"Title\",\"phase\":[\"invoice\",1.0],\"value\":{\"kind\":null}}}]}",
+        "applyOnCreate": "[{\"defId\":\"d\"}]"
+    },
+    {
+        "name": "138",
+        "input": "{\"kind\":\"title\",\"contains\":\"tab\\there\",\"not\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"tab\\there\",\"not\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "139",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "140",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":\"back\\\\slash\"},{\"value\":\"\",\"kind\":\"done\"},{\"newer\":\"invoice\",\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":\"back\\\\slash\"},{\"value\":\"\",\"kind\":\"done\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "141",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lte\",\"dateRel\":\"today_start\",\"day\":{}}},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Café\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lte\",\"dateRel\":\"today_start\",\"day\":{}}},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Café\"}}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "142",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"Org/Repo\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"Org/Repo\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "143",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"time_spent\",\"op\":-e3,\"minutes\":9223372036854775807}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"time_spent\",\"op\":\"-e3\",\"minutes\":9223372036854775807}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "144",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "145",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-due\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"done\",\"value\":false}}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-due\"}},{\"kind\":\"done\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "146",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "147",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "148",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "149",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"z\":\"a b\",\"labelId\":{}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"\"}}]},{\"z\":[null,5.5],\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"z\":\"a b\",\"labelId\":{}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"\"}}]},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "150",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"date\":7}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"date\":7}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "151",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "152",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":0}]}}}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":0}}]}}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "153",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "154",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "155",
+        "input": "{\"kind\":\"in_progress\",\"value\":false,\"kind\":5}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":5,\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "156",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"1.\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lte\",\"text\":\"x_y\",\"dateRel\":\"today_end\"},\"extra\":\"1.\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"1.\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lte\",\"text\":\"x_y\",\"dateRel\":\"today_end\"},\"extra\":\"1.\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "157",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "158",
+        "input": "{\"kind\":[{\"newer\":1e},null]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":[{\"newer\":\"1e\"},null]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "159",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"back\\\\slash\",\"not\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"back\\\\slash\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "160",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"in_list\",\"listId\": \"l1\",\"extra\": 2147483648 }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "161",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Org/Repo\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Org/Repo\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "162",
+        "input": "{\"kind\":\"done\",\"z\":[-e3,é],\"value\":true}",
+        "written": "{\"kind\":\"done\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "163",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"op\":\"is_set\",\"day\":{\"rel\":\"weekday\",\"n\":3,\"date\":\"2027-01-31\"}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"neq\",\"number\":-0.0,\"day\":{}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"dateRel\":\"today_end\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"op\":\"is_set\",\"day\":{\"rel\":\"weekday\",\"n\":3,\"date\":\"2027-01-31\"}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"neq\",\"number\":-0.0,\"day\":{}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"dateRel\":\"today_end\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "164",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "165",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\",\"text\":\"High\",\"number\":-0.0},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"type\",\"value\":\"note\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\",\"text\":\"High\",\"number\":-0.0},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"owner/name\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "166",
+        "input": "{\"kind\":\"in_progress\",\"value\":true}",
+        "written": "{\"kind\":\"in_progress\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "167",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[],\"extra\":\"1 2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "168",
+        "input": "{\"kind\":\"in_progress\",\"value\":false}",
+        "written": "{\"kind\":\"in_progress\",\"value\":false}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "169",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"text\":\"Dublin\",\"number\":5}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"neq\",\"text\":\"Dublin\",\"number\":5.0}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "170",
+        "input": "{\"kind\":\"moon_phase\",\"phase\":\"-9223372036854775808\",\"a\":\"a b\",\"phase\":{}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"moon_phase\",\"phase\":{},\"a\":\"a b\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "171",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lte\",\"number\":1.0E7,\"sort\":\"\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lte\",\"number\":1.0E7}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "172",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "173",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "174",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{ \"kind\": \"has_label\",\"labelId\": \":label:bug\" }},{\"kind\":\"done\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}},{\"kind\":\"done\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "175",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "176",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"text\":\"\",\"day\":{\"extra\":\"tab\\there\",\"rel\":\"weekday\",\"n\":-1,\"date\":\"soon\"}},{\"extra\":\"5\",\"kind\":\"has_subtasks\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"text\":\"\",\"day\":{\"rel\":\"weekday\",\"n\":-1,\"date\":\"soon\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "177",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "178",
+        "input": "{\"kind\":\"done\",\"value\":false}",
+        "written": "{\"kind\":\"done\",\"value\":false}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "179",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "180",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{ \"kind\": \"time_spent\",\"op\": \"eq\",\"minutes\": 90 }}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":90}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "181",
+        "input": "{\"kind\":\"\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "182",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":null,\"newer\":1d}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":null,\"newer\":1.0}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "183",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"text\":\"\",\"number\":-0.0,\"day\":{\"rel\":\"month_start\",\"n\":-1}},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"text\":\"\",\"number\":-0.0,\"day\":{\"rel\":\"month_start\",\"n\":-1}},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "184",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":30}}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"\\ud83d\\ude00\",\"not\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":30}}}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "185",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"text\":\"50%\",\"date\":0,\"me\":true}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"text\":\"50%\",\"date\":0,\"me\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "186",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\",\"date\":0}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\",\"date\":0}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "187",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"gte\",\"day\":{\"rel\":\"week_end\",\"n\":-1}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"gte\",\"day\":{\"rel\":\"week_end\",\"n\":-1}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "188",
+        "input": "{\"kind\":\"done\",\"value\":2147483647}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":2147483647}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "189",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "190",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "191",
+        "input": "{\"kind\":\"done\",\"value\":false}",
+        "written": "{\"kind\":\"done\",\"value\":false}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "192",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "193",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "194",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"title\",\"contains\":\"invoice\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "195",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\",\"dateRel\":\"today_start\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\",\"dateRel\":\"today_start\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "196",
+        "input": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "written": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "197",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "198",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "199",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "200",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":[null]},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":\"back\\\\slash\"}}]}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":[null]},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":\"back\\\\slash\"}}]}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "201",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"filter\":{\"kind\":\"in_list\",\"listId\":\"l2\"},\"kind\":null},{\"value\":true,\"kind\":\"in_progress\",\"z\":[\"\",\"1d\"]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_list\",\"listId\":\"l2\"},\"filter\":{\"a\":{\"b\":.5},\"newer\":{}}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"filter\":{\"kind\":\"in_list\",\"listId\":\"l2\"},\"kind\":null},{\"kind\":\"in_progress\",\"value\":true},{\"kind\":\"not\",\"filter\":{\"a\":{\"b\":0.5},\"newer\":{}}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "202",
+        "input": "{\"kind\":\"title\",\"contains\":\"back\\\\slash\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"back\\\\slash\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "203",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}},{ \"kind\": \"type\",\"value\": \"task\" }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "204",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lte\"}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lte\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "205",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"\",\"kind\":\"Café\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"dateRel\":\"today_start\"}},{\"kind\":\"done\",\"value\":true}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"Café\"}},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"dateRel\":\"today_start\"},{\"kind\":\"done\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "206",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"text\":\"Café\",\"date\":0,\"day\":{\"rel\":\"week_start\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"text\":\"Café\",\"date\":0,\"day\":{\"rel\":\"week_start\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "207",
+        "input": "{\"kind\":null,\"filters\":[{\"kind\":\"tagged\",\"a\":\"-e3\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":null,\"filters\":[{\"kind\":\"tagged\",\"a\":\"-e3\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"}]}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "208",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"]minutes\":30}},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gte\",\"text\":\"😀\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"]minutes\":30}},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gte\",\"text\":\"😀\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "209",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"newer\":\"x_y\",\"op\":-,\"minutes\":0}},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gte\",\"date\":0,\"me\":true},{\"k\"",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"type\\\",\\\"value\\\":\\\"task\\\"},{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[],\\\"newer\\\":{\\\"kind\\\":\\\"time_spent\\\",\\\"newer\\\":\\\"x_y\\\",\\\"op\\\":-,\\\"minutes\\\":0}},{\\\"kind\\\":\\\"prop\\\",\\\"defId\\\":\\\"builtin-assignee\\\",\\\"op\\\":\\\"gte\\\",\\\"date\\\":0,\\\"me\\\":true},{\\\"k\\\"\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "210",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":90}}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":90}}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "211",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"1d\"},{\"kind\":\"title\",\"contains\":\"Café\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"\"}}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"1d\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Café\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"\"}}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"1d\"}]"
+    },
+    {
+        "name": "212",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"\",\"phase\":{\"b\":{\"newer\":1e3,\"a\":-e3},\"a\":0.0009999},\"value\":1d,\"n\":5.0},{\"kind\":\"type\",\"value\":\"note\"}]},{\"kind\":\"not\",\"newer\":{},\"filter\":{\"newer\":9223372036854775807,\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true},\"newer\":-0}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"\",\"phase\":{\"b\":{\"newer\":1000.0,\"a\":\"-e3\"},\"a\":9.999E-4},\"value\":1.0,\"n\":5.0},{\"kind\":\"type\",\"value\":\"note\"}]},{\"kind\":\"not\",\"filter\":{\"newer\":0,\"kind\":\"all\",\"filters\":[]}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "213",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lte\",\"day\":{\"rel\":\"weekday\",\"n\":3,\"date\":\"2027-01-31\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lte\",\"day\":{\"rel\":\"weekday\",\"n\":3,\"date\":\"2027-01-31\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "214",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"invoice\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "215",
+        "input": "{\"kind\":\"done\",\"value\":null}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":null}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "216",
+        "input": "{\"kind\":\"moon_phase\",\"phase\":NULL,\"phase\":\" 5 \"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"moon_phase\",\"phase\":\" 5 \"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "217",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"in_list\",\"listId\": \"l1\" }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "218",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{ \"kind\": \"has_label\",\"labelId\": \"w:label:work-trips\" },{ \"kind\": \"is_subtask\",\"value\": true }]},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "219",
+        "input": "{\"kind\":\"done\",\"value\":1e3}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":1000.0}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "220",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"note\",\"kind\":5.},{\"kind\":\"has_subtasks\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":5.0,\"value\":\"note\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "221",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"sort\":\"1d\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{ \"kind\": \"type\",\"value\": \"note\" },{\"kind\":\"in_list\",\"listId\":\"l2\"}]},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"done\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"done\",\"value\":true}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "222",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "223",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"not\"}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"not\"}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"in_progress\",\"value\":false}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "224",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gte\",\"text\":\"sai\",\"dateRel\":\"today_start\"}},{\"filters\":[{\"kind\":\"Title\"}],\"kind\":\"0e99\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gte\",\"text\":\"sai\",\"dateRel\":\"today_start\"},{\"filters\":[{\"kind\":\"Title\"}],\"kind\":\"0e99\"}]}",
+        "applyOnCreate": "[{\"defId\":\"builtin-priority\",\"bool\":false,\"dateRel\":\"today_start\"}]"
+    },
+    {
+        "name": "225",
+        "input": "{\"kind\":\"is_subtask\",\"value\":false}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "226",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gte\",\"day\":{\"rel\":\"weekday\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gte\",\"day\":{\"rel\":\"weekday\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "227",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"newer\":true,\"number\":-3.0},{ \"kind\": \"any\",\"filters\": [{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"},{\"kind\":\"tagged\",\"phase\":\"a b\",\"a\":false,\"n\":-e3},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}] }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"newer\":true,\"number\":-3.0},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"},{\"kind\":\"tagged\",\"phase\":\"a b\",\"a\":false,\"n\":\"-e3\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "228",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "229",
+        "input": "{\"kind\":-0.0,\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":-0.0,\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"not_set\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "230",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":False,\"z\":false,\"workspaceId\":\"w1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"Org/Repo\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"False\",\"z\":false,\"workspaceId\":\"w1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"Org/Repo\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "231",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"Dublin\",\"op\":true,\"minutes\":0}},{\"kind\":\"all\",\"filters\":[],\"kind\":{ \"kind\": \"1d\" }},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"Dublin\",\"op\":true,\"minutes\":0}},{\"kind\":{\"kind\":\"1d\"},\"filters\":[]},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "232",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "233",
+        "input": "{\"kind\":\"title\",\"contains\":\"\\ud83d\\ude00\",\"not\":false}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "234",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"moon_phase\",\"a\":1E+2},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"neq\",\"text\":\"x_y\",\"number\":0.5}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lte\"}}},{\"kind\":\"all\",\"filters\":[]}]}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"type\\\",\\\"value\\\":\\\"task\\\"},{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"moon_phase\\\",\\\"a\\\":1E+2},{\\\"kind\\\":\\\"prop\\\",\\\"defId\\\":\\\"builtin-due\\\",\\\"op\\\":\\\"neq\\\",\\\"text\\\":\\\"x_y\\\",\\\"number\\\":0.5}]},{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[],\\\"newer\\\":{\\\"kind\\\":\\\"not\\\",\\\"filter\\\":{\\\"kind\\\":\\\"prop\\\",\\\"defId\\\":\\\"builtin-priority\\\",\\\"op\\\":\\\"lte\\\"}}},{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[]}]}}\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "235",
+        "input": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lte\",\"number\":-0.0,\"dateRel\":\"today_start\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lte\",\"number\":-0.0,\"dateRel\":\"today_start\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "236",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"sort\":30,\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gte\",\"number\":1.0E7}]},{\"kind\":\"is_subtask\",\"value\":{\"b\":\"-9223372036854775808\"}},{\"kind\":\"has_la]",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{ \\\"kind\\\": \\\"all\\\",\\\"filters\\\": [{\\\"kind\\\":\\\"type\\\",\\\"value\\\":\\\"task\\\"},{\\\"kind\\\":\\\"all\\\",\\\"sort\\\":30,\\\"filters\\\":[{\\\"kind\\\":\\\"prop\\\",\\\"defId\\\":\\\"builtin-assignee\\\",\\\"op\\\":\\\"gte\\\",\\\"number\\\":1.0E7}]},{\\\"kind\\\":\\\"is_subtask\\\",\\\"value\\\":{\\\"b\\\":\\\"-9223372036854775808\\\"}},{\\\"kind\\\":\\\"has_la]\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "237",
+        "input": "{\"op\":\"neq\",\"defId\":\"builtin-deadline\",\"kind\":null}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"op\":\"neq\",\"defId\":\"builtin-deadline\",\"kind\":null}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "238",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"number\":-0.0,\"dateRel\":\"today_end\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":1e3,\"z\":1.50},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"op\":\"eq\",\"defId\":\"builtin-priority\"}]},{\"kind\":\"has_label\",\"labelId\":\"bare\"}]},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"eq\",\"bool\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"number\":-0.0,\"dateRel\":\"today_end\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":1000.0,\"z\":1.5},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"eq\"}]},{\"kind\":\"has_label\",\"labelId\":\"bare\"}]},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"eq\",\"bool\":false}]}",
+        "applyOnCreate": "[{\"defId\":\"builtin-priority\"},{\"defId\":\"label\",\"text\":\"bare\"},{\"defId\":\"builtin-due\",\"bool\":false}]"
+    },
+    {
+        "name": "239",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lt\",\"text\":\" \",\"day\":{\"rel\":\"day\",\"n\":1}},{\"kind\":\"prop\",\"extra\":{ \"b\": [null,null] },\"defId\":\"builtin-due\",\"op\":{\"kind\":é,\"b\":\"\"},\"number\":-0.0,\"date\":1798070400000},{\"kind\":\"moon_phase\",\"phase\":{\"filters\":2147483648,\"b\":9223372036854775808}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"lt\",\"text\":\" \",\"day\":{\"rel\":\"day\",\"n\":1}},{\"kind\":\"prop\",\"extra\":{\"b\":[null,null]},\"defId\":\"builtin-due\",\"op\":{\"kind\":\"é\",\"b\":\"\"},\"number\":-0.0,\"date\":1798070400000},{\"kind\":\"moon_phase\",\"phase\":{\"filters\":2147483648,\"b\":9223372036854775808}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "240",
+        "input": "{\"kind\":\"prop\",\"op\":\"not_set\",\"text\":\"invoice\",\"dateRel\":\"today_start\",\"day\":{\"rel\":\"day\",\"n\":-1,\"date\":\"2027-01-31\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"op\":\"not_set\",\"text\":\"invoice\",\"dateRel\":\"today_start\",\"day\":{\"rel\":\"day\",\"n\":-1,\"date\":\"2027-01-31\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "241",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"in_workspace\",\"workspaceId\":null}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\",\"not\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"in_workspace\",\"workspaceId\":null}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "242",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"date\":0,\"me\":true}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"date\":0,\"me\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "243",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"is_set\"},\"extra\":{\"filters\":\"x_y\",\"b\":null}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"is_set\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "244",
+        "input": "{\"op\":\"gte\",\"number\":1.25E-4}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"op\":\"gte\",\"number\":1.25E-4}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "245",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"newer\":5.5,\"kind\":\"not\",\"filter\":é}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":\"é\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "246",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{ \"kind\": \"has_subtasks\",\"value\": true }}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "247",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"a\":123456789.125,\"n\":-e3}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"a\":1.23456789125E8,\"n\":\"-e3\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "248",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"t",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"t\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "249",
+        "input": "{\"kind\":\"not\",\"filter\":{ \"kind\": \"has_label\",\"labelId\": \"w:label:work-trips\" }}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "250",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"contains\":\"invoice\",\"z\":0.1000000000000000055,\"not\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"contains\":\"invoice\",\"z\":0.1,\"not\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "251",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"has_label\",\"labelId\": \":label:bug\" },{\"kind\":\"has_subtasks\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "252",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"done\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"done\",\"value\":false}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "253",
+        "input": "{ \"kind\": \"all\",\"filters\": [],\"newer\": {\"kind\":\"title\",\"contains\":\"back\\\\slash\"} }",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"back\\\\slash\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "254",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"a b\"}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"dateRel\":\"today_end\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"text\":\"Dublin\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"a b\"}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"dateRel\":\"today_end\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\",\"text\":\"Dublin\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "255",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "256",
+        "input": "{\"kind\":\"title\",\"contains\":\"quo\\\"te\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"quo\\\"te\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "257",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"filters\": [],\"newer\": { \"kind\": \"title\",\"contains\": \"tab\\there\",\"not\": false },\"kind\": \"all\" },{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"tab\\there\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "258",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":-1},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"all\",\"filters\":[]}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":-1},{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "259",
+        "input": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}",
+        "written": "{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "260",
+        "input": "{}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "261",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"z\":0.0009999,\"op\":\"not_set\",\"text\":\"50%\",\"dateRel\":\"today_start\",\"me\":false}],\"filters\":\"\\ud83d\\ude00\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":\"😀\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "262",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"tagged\",\"n\":\"invoice\",\"a\":\"\\ud83d\\ude00\",\"n\":null},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gt\",\"text\":\"High\",\"bool\":true,\"day\":{\"n\":7}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"tagged\",\"n\":null,\"a\":\"😀\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gt\",\"text\":\"High\",\"bool\":true,\"day\":{\"n\":7}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "263",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":10e-1}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":1.0}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "264",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":90}},{\"kind\":\"type\",\"z\":+5,\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"x_y\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":90}},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"x_y\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "265",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"dateRel\":\"today_end\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lte\",\"day\":{\"z\":\"TrUe\",\"extra\":\"😀\"},\"me\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"dateRel\":\"today_end\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lte\",\"day\":{},\"me\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "266",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\",\"number\":1.25E-4,\"dateRel\":\"today_start\",\"day\":{\"rel\":\"month_end\"},\"me\":false},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gt\",\"date\":0},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\"},{ \"kind\": \"all\",\"filters\": [{\"kind\":\"done\",\"value\":true},{ \"labelId\": \"bare\" }] },{\"kind\":\"any\",\"filters\":1e3}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"is_set\",\"number\":1.25E-4,\"dateRel\":\"today_start\",\"day\":{\"rel\":\"month_end\"}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gt\",\"date\":0},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"labelId\":\"bare\"}]},{\"kind\":\"any\",\"filters\":1000.0}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "267",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"newer\":\".5e1f\",\"value\":[5.,False]}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"newer\":\".5e1f\",\"value\":[5.0,\"False\"]}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "268",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "269",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "270",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "271",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\",\"text\":\"tab\\there\",\"date\":1798070400000,\"me\":true}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\",\"text\":\"tab\\there\",\"date\":1798070400000,\"me\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "272",
+        "input": "{\"kind\":\"in_list\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "273",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "274",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":18446744073709551616,\"number\":-3.0}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":1.8446744073709552E19,\"number\":-3.0}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "275",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lte\",\"dateRel\":\"today_end\",\"day\":{}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lte\",\"dateRel\":\"today_end\",\"day\":{}}",
+        "applyOnCreate": "[{\"defId\":\"builtin-assignee\",\"bool\":false,\"dateRel\":\"today_start\"}]"
+    },
+    {
+        "name": "276",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"eq\"}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"eq\"}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "277",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"has_subtasks\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "278",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"in_workspace\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"in_workspace\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "279",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "280",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\" \",\"not\":true}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\" \",\"not\":true}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "281",
+        "input": "{\"z\":{\"filters\":\"back\\\\slash\"},\"minutes\":30,\"kind\":\"time_spent\",\"op\":\"gt\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "282",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "283",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "284",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"text\":\"sai\",\"day\":{\"rel\":\"week_start\"}}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"text\":\"sai\",\"day\":{\"rel\":\"week_start\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "285",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"labelId\":\"bare\",\"kind\":\"back\\\\slash\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"},{\"newer\":\" \",\"kind\":\"in_list\",\"listId\":\"l2\"}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"labelId\":\"bare\",\"kind\":\"back\\\\slash\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "286",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "287",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "288",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"minutes\":90}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"minutes\":90}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "289",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"tagged\",\"n\":5.,\"phase\":null}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"tagged\",\"n\":5.0,\"phase\":null}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "290",
+        "input": "{\"kind\":\"in_list\",\"listId\":NULL}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"NULL\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "291",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"},{\"kind\":\"all\",\"filters\":[]}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"},{\"kind\":\"all\",\"filters\":[]}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"},{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "292",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}},{\"kind\":[.5,\"-e3\"],\"filter\":{}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}},{\"kind\":[0.5,\"-e3\"],\"filter\":{}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "293",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"prop\",\"defId\": \"d\",\"number\": -3.0,\"date\": 7,\"dateRel\": \"today_end\" },{ \"kind\": \"all\",\"filters\": [],\"newer\": {\"kind\":\"moon_phase\",\"a\":30,\"value\":\" 5 \"} },{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"number\":-3.0,\"date\":7,\"dateRel\":\"today_end\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"moon_phase\",\"a\":30,\"value\":\" 5 \"}},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "294",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lt\",\"text\":\"invoice\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lt\",\"text\":\"invoice\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "295",
+        "input": "{\"kind\":\"in_progress\",\"value\":true}",
+        "written": "{\"kind\":\"in_progress\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "296",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"filters\":[],\"kind\":\"all\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false,\"kind\":null}}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":null,\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "297",
+        "input": "{\"op\":{\"kind\":5.5,\"a\":-1},\"minutes\":90,\"kind\":\"time_spent\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"op\":{\"kind\":5.5,\"a\":-1},\"minutes\":90,\"kind\":\"time_spent\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "298",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"in_progress\",\"value\": true },{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"\\value\":true}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"not_set\",\"date\":7,\"bool\":false,\"dateRel\":\"today_start\",\"extra\":\"Café\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"type\\\",\\\"value\\\":\\\"task\\\"},{ \\\"kind\\\": \\\"in_progress\\\",\\\"value\\\": true },{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[],\\\"newer\\\":{\\\"kind\\\":\\\"has_subtasks\\\",\\\"\\\\value\\\":true}},{\\\"kind\\\":\\\"prop\\\",\\\"defId\\\":\\\"builtin-due\\\",\\\"op\\\":\\\"not_set\\\",\\\"date\\\":7,\\\"bool\\\":false,\\\"dateRel\\\":\\\"today_start\\\",\\\"extra\\\":\\\"Café\\\"}]}\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "299",
+        "input": "{ \"kind\": \"has_label\",\"labelId\": \"w:label:work-trips\" }",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "300",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{ \"filters\": false,\"filters\": [],\"kind\": \"all\" }],\"newer\":{\"kind\":\"in_list\",\"listId\":\"l1\"}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"in_list\",\"listId\":\"l1\"}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "301",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"gt\",\"text\":\"tab\\there\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"gt\",\"text\":\"tab\\there\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "302",
+        "input": "{\"kind\":\"\",\"a\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"a\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "303",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"all\",\"filters\":[]",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[{\\\"kind\\\":\\\"type\\\",\\\"value\\\":\\\"task\\\"},{\\\"kind\\\":\\\"in_progress\\\",\\\"value\\\":false},{\\\"kind\\\":\\\"all\\\",\\\"filters\\\":[]\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "304",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"\\t5\",\"op\":\"eq\",\"number\":0.5},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"Title\",\"a\":\"50%\",\"phase\":bare,\"value\":null}},{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"number\":1.0E7,\"me\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"\\t5\",\"op\":\"eq\",\"number\":0.5},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"Title\",\"a\":\"50%\",\"phase\":\"bare\",\"value\":null}},{\"kind\":\"not\",\"filter\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\",\"number\":1.0E7,\"me\":true}}]}",
+        "applyOnCreate": "[{\"defId\":\"\\t5\",\"number\":0.5}]"
+    },
+    {
+        "name": "305",
+        "input": "{\"kind\":\"done]\",\"value\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done]\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "306",
+        "input": "{\"kind\":\"type\",\"value\":{\"a\":123456789.125,\"filt}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},\"{\\\"kind\\\":\\\"type\\\",\\\"value\\\":{\\\"a\\\":123456789.125,\\\"filt}\"]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "307",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false}],\"newer\":{\"kind\":\"has_subtasks\",\"value\":1e-1}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false}],\"newer\":{\"kind\":\"has_subtasks\",\"value\":0.1}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "308",
+        "input": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\",\"text\":\"tab\\there\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\",\"text\":\"tab\\there\"}",
+        "applyOnCreate": "[{\"defId\":\"d\",\"text\":\"tab\\there\"}]"
+    },
+    {
+        "name": "309",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"\"},{\"kind\":-0},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"eq\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\"},{\"kind\":0},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"eq\"}]}",
+        "applyOnCreate": "[{\"defId\":\"builtin-assignee\"}]"
+    },
+    {
+        "name": "310",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"not_set\",\"date\":1798070400000}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"not_set\",\"date\":1798070400000}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "311",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l2\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "312",
+        "input": "{\"kind\":\"all\",\"newer\":9223372036854775808,\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false},\"newer\":1798070400000}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"newer\":1798070400000,\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "313",
+        "input": "{\"kind\":\"prop\",\"date\":0,\"defId\":false,\"op\":\"lte\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"date\":0,\"defId\":false,\"op\":\"lte\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "314",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"all\",\"filters\":[],\"newer\":{ \"kind\": \"time_spent\",\"op\": \"gte\",\"minutes\": 30 }},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":90}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gte\",\"minutes\":30}},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":90}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "315",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "316",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "317",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "318",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"newer\":5.5,\"kind\":\"in_progress\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "319",
+        "input": "{\"kind\":\"😀\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"😀\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "320",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gte\",\"dateRel\":\"today_start\"}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gte\",\"dateRel\":\"today_start\"}]}]}",
+        "applyOnCreate": "[{\"defId\":\"builtin-due\",\"bool\":false,\"dateRel\":\"today_start\"}]"
+    },
+    {
+        "name": "321",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false,\"extra\":\"back\\\\slash\"},{\"sort\":null,\"kind\":\"type\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"sort\":null,\"kind\":\"type\"},{\"kind\":\"in_list\",\"listId\":\"l1\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "322",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "323",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\"}}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "324",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":[-1]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":[-1]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "325",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"date\":1798070400000}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"date\":1798070400000}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "326",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":false},{\"kind\":\"done\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":false},{\"kind\":\"done\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "327",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\",\"dateRel\":\"today_end\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\",\"dateRel\":\"today_end\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "328",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "329",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":{},\"op\":\"lt\",\"minutes\":0}},{ \"filters\": {} }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":{},\"op\":\"lt\",\"minutes\":0}},{\"filters\":{}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "330",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"\\\"5\\\"\",\"op\":\"gt\",\"minutes\":0}},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"done\",\"value\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"\\\"5\\\"\",\"op\":\"gt\",\"minutes\":0}},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"done\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "331",
+        "input": "{ \"kind\": \"all\",\"filters\": [],\"newer\": {\"kind\":\"title\",\"contains\":\"tab\\there\",\"not\":true} }",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"tab\\there\",\"not\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "332",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}},{\"kind\":\"in_progress\",\"value\":true}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "333",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":[NULL]},{\"kind\":\"all\",\"filters\":[{ \"kind\": \"type\",\"value\": \"note\" },{\"defId\":\"builtin-priority\",\"dateRel\":\"today_start\",\"op\":\"not_set\"}],\"kind\":[\"0e99\",{}]}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":[\"NULL\"]},{\"kind\":[\"0e99\",{}],\"filters\":[{\"kind\":\"type\",\"value\":\"note\"},{\"defId\":\"builtin-priority\",\"dateRel\":\"today_start\",\"op\":\"not_set\"}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "334",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lt\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"lt\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "335",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[]},{\"sort\":{},\"kind\":\"any\",\"filters\":[{ \"newer\": -0.0,\"labelId\": \":label:bug\",\"kind\": \"has_label\" },{\"kind\":\"in_progress\",\"value\":false}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"has_label\",\"labelId\":\":label:bug\"},{\"kind\":\"in_progress\",\"value\":false}]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "336",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "337",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gte\",\"dateRel\":\"today_start\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gte\",\"dateRel\":\"today_start\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}]}",
+        "applyOnCreate": "[{\"defId\":\"builtin-due\",\"bool\":false,\"dateRel\":\"today_start\"}]"
+    },
+    {
+        "name": "338",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "339",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"in_list\",\"listId\":\"l1\"},{ \"kind\": \"in_list\",\"listId\": \"l2\" }]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "340",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"a\":1e30,\"value\":\"😀\",\"a\":\"back\\\\slash\"},{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\",\"a\":\"back\\\\slash\",\"value\":\"😀\"},{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "341",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":1,\"op\":\"lt\",\"number\":1.25E-4,\"day\":{\"n\":-2}},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":null,\"op\":\"gte\"}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":1,\"op\":\"lt\",\"number\":1.25E-4,\"day\":{\"n\":-2}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":null,\"op\":\"gte\"}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "342",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"not\",\"filter\":{\"listId\":\"l1\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"},{\"kind\":\"not\",\"filter\":{\"listId\":\"l1\"}}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "343",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"has_label\",\"labelId\":TRUE},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"has_label\",\"labelId\":\"TRUE\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "344",
+        "input": "{\"kind\":\"done\",\"value\":false}",
+        "written": "{\"kind\":\"done\",\"value\":false}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "345",
+        "input": "{\"kind\":\"all\",\"filters\":[]}",
+        "written": "{\"kind\":\"all\",\"filters\":[]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "346",
+        "input": "{\"kind\":\"done\",\"value\":true}",
+        "written": "{\"kind\":\"done\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "347",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"lt\",\"me\":[[\"Dublin\"]],\"defId\":2.5e-10}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":2.5E-10,\"op\":\"lt\",\"me\":[[\"Dublin\"]]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "348",
+        "input": "{\"kind\":\"moon_phase\",\"n\":10e-1,\"value\":\"tab\\there\",\"n\":5.}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"moon_phase\",\"n\":5.0,\"value\":\"tab\\there\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "349",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gt\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"gt\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "350",
+        "input": "{ \"kind\": \"all\",\"filters\": [{\"kind\":\"type\",\"value\":\"task\"},{\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"},\"kind\":\"all\"}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"😀\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "351",
+        "input": "{\"kind\":\"done\",\"value\":false}",
+        "written": "{\"kind\":\"done\",\"value\":false}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "352",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":{\"kind\":true,\"filters\":1e-1},\"value\":true},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":{\"kind\":true,\"filters\":0.1},\"value\":true},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "353",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "354",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"value\":true,\"kind\":\"done\",\"newer\":[\"\",\"Café\"]},{\"kind\":\"tagged\",\"value\":\"back\\\\slash\",\"phase\":False,\"n\":\"tab\\there\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"tagged\",\"value\":\"back\\\\slash\",\"phase\":\"False\",\"n\":\"tab\\there\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "355",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"is_subtask\"}],\"newer\":{\"kind\":\"is_subtask\",\"sort\":é,\"value\":false,\"z\":\"\\\"5\\\"\"}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"is_subtask\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "356",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"not_set\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "357",
+        "input": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "written": "{\"kind\":\"in_list\",\"listId\":\"l1\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "358",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "359",
+        "input": "{\"kind\":\"in_progress\",\"value\":true}",
+        "written": "{\"kind\":\"in_progress\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "360",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Café\"}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"text\":\"x_y\",\"dateRel\":\"today_start\"},{\"kind\":\"type\",\"value\":\"note\",\"kind\":0.1000000000000000055}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Café\"}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"text\":\"x_y\",\"dateRel\":\"today_start\"},{\"kind\":0.1,\"value\":\"note\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "361",
+        "input": "{\"kind\":\"has_subtasks\",\"value\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "362",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":false}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "363",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"extra\":0x10,\"op\":\"lte\"},{\"kind\":\"all\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\"},{\"kind\":\"all\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "364",
+        "input": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gte\",\"day\":{\"rel\":\"month_end\"}},{\"kind\":\"in_progress\"}]},{\"kind\":[5.5,\"50%\"],\"sort\":1e,\"value\":false}]}",
+        "written": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"note\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gte\",\"day\":{\"rel\":\"month_end\"}},{\"kind\":\"in_progress\"}]},{\"kind\":[5.5,\"50%\"],\"sort\":\"1e\",\"value\":false}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "365",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "366",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "367",
+        "input": "{ \"kind\": \"all\",\"filters\": [{ \"kind\": \"type\",\"value\": \"task\" },{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}] }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "368",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"z\":\"quo\\\"te\",\"value\":false,\"z\":\"\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}}]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"has_subtasks\",\"value\":true}}}]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "369",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\",\"text\":\"High\"},{\"kind\":\"Title\",\"n\":[1e30],\"value\":\"a b\"}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-deadline\",\"op\":\"not_set\",\"text\":\"High\"},{\"kind\":\"Title\",\"n\":[1.0E30],\"value\":\"a b\"}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\",\"slug\":\"\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "370",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "371",
+        "input": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"bool\":true,\"dateRel\":\"today_end\"}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"lte\",\"bool\":true,\"dateRel\":\"today_end\"}",
+        "applyOnCreate": "[{\"defId\":\"builtin-due\",\"bool\":false,\"dateRel\":\"today_start\"}]"
+    },
+    {
+        "name": "372",
+        "input": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"neq\",\"text\":\"High\",\"number\":0.5}",
+        "written": "{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"neq\",\"text\":\"High\",\"number\":0.5}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "373",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"number\":5,\"day\":{}}],\"newer\":{\"kind\":\"all\",\"filters\":[{\"filter\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\",\"dateRel\":\"today_end\",\"day\":{\"n\":3}},\"kind\":\"not\",\"kind\":\" \"},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"neq\",\"number\":5.0,\"day\":{}},{\"kind\":\"all\",\"filters\":[{\"filter\":{\"kind\":\"prop\",\"defId\":\"d\",\"op\":\"eq\",\"dateRel\":\"today_end\",\"day\":{\"n\":3}},\"kind\":\" \"},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\":label:bug\"}]"
+    },
+    {
+        "name": "374",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"bare\"}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "375",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "376",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"},{\"kind\":\"all\",\"filters\":[],\"newer\":false}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"},{\"kind\":\"all\",\"filters\":[],\"newer\":false}]}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "377",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":{},\"value\":\".5e1f\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":{},\"value\":\".5e1f\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "378",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"value\":false,\"extra\":\" \",\"kind\":\"done\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"is_set\",\"number\":1.0E7}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_progress\",\"value\":false},{\"kind\":\"done\",\"value\":false},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"is_set\",\"number\":1.0E7}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "379",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"in_list\",\"listId\": \"l2\" }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_list\",\"listId\":\"l2\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "380",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"w:label:work-trips\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"w:label:work-trips\"}]"
+    },
+    {
+        "name": "381",
+        "input": "{\"kind\":\"has_label\",\"labelId\":\"bare\"}",
+        "written": "{\"kind\":\"has_label\",\"labelId\":\"bare\"}",
+        "applyOnCreate": "[{\"defId\":\"label\",\"text\":\"bare\"}]"
+    },
+    {
+        "name": "382",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"owner/name\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gte\",\"text\":\"back\\\\slash\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"50%\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w2\",\"slug\":\"owner/name\"},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"gte\",\"text\":\"back\\\\slash\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"50%\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "383",
+        "input": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "written": "{\"kind\":\"type\",\"value\":\"note\"}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "384",
+        "input": "{ \"kind\": \"all\",\"filters\": [],\"newer\": 0.0009999,\"extra\": null }",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":9.999E-4,\"extra\":null}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "385",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"time_spent\",\"extra\":\"\",\"op\":\"eq\",\"minutes\":30},{\"kind\":1_000,\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\"}}]},{\"kind\":\"Title\",\"a\":\"a b\",\"n\":9223372036854775807,\"phase\":-0.0},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\",\"number\":5.0}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":30}},{\"kind\":\"1_000\",\"filters\":[],\"newer\":{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"op\":\"gt\"}}]},{\"kind\":\"Title\",\"a\":\"a b\",\"n\":9223372036854775807,\"phase\":-0.0},{\"kind\":\"prop\",\"defId\":\"builtin-priority\",\"op\":\"lt\",\"number\":5.0}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "386",
+        "input": "{\"kind\":\"done\",\"value\":true}",
+        "written": "{\"kind\":\"done\",\"value\":true}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "387",
+        "input": "{\"kind\":\"is_subtask\",\"value\":true}",
+        "written": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "388",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":{ \"a\": 9223372036854775807,\"filters\": {} }}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":{\"a\":9223372036854775807,\"filters\":{}}}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "389",
+        "input": "{\"kind\":\"all\",\"filters\":[{ \"kind\": \"all\",\"filters\": [],\"newer\": {\"kind\":\"is_subtask\",\"value\":true} },{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"date\":1798070400000,\"day\":{\"n\":7}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}},{\"kind\":\"prop\",\"defId\":\"builtin-due\",\"op\":\"is_set\",\"date\":1798070400000,\"day\":{\"n\":7}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "390",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":90},{\"z\":-2147483649,\"kind\":\"done\",\"value\":\"quo\\\"te\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"eq\",\"minutes\":90}},{\"z\":-2147483649,\"kind\":\"done\",\"value\":\"quo\\\"te\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"gt\",\"minutes\":30}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "391",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"newer\":\" \",\"dateRel\":\"today_end\",\"day\":{\"date\":\"2027-01-31\"}},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"prop\",\"defId\":\"builtin-assignee\",\"newer\":\" \",\"dateRel\":\"today_end\",\"day\":{\"date\":\"2027-01-31\"}},{\"kind\":\"in_list\",\"listId\":\"l1\"},{\"kind\":\"type\",\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "392",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"x_y\"}}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"x_y\"}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "393",
+        "input": "{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"time_spent\",\"op\":\"lt\",\"minutes\":0},\"newer\":\"Dublin\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":\"Dublin\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "394",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"w1\"},{\"kind\":\"type\",\"value\":\"note\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "395",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\"}},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"title\",\"contains\":\"Dublin\"}},{\"kind\":\"has_label\",\"labelId\":\":label:bug\"}]}}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "396",
+        "input": "{\"kind\":\"\\t5\",\"sort\":[1,[30]],\"value\":\"task\"}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"\\t5\",\"sort\":[1,[30]],\"value\":\"task\"}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "397",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{ \"kind\": \"all\",\"filters\": [],\"newer\": {\"kind\":\"is_subtask\",\"value\":true} }]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"all\",\"filters\":[],\"newer\":{\"kind\":\"is_subtask\",\"value\":true}}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "398",
+        "input": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"},{\"kind\":\"not\",\"filter\":[5,é]}]}",
+        "written": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"type\",\"value\":\"task\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"},{\"kind\":\"not\",\"filter\":[5,\"é\"]}]}",
+        "applyOnCreate": "[]"
+    },
+    {
+        "name": "399",
+        "input": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":NULL}]}}",
+        "written": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"NULL\"}]}}",
+        "applyOnCreate": "[]"
+    }
+]

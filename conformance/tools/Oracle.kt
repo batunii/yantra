@@ -252,6 +252,10 @@ fun main(args: Array<String>) {
                     FilterJson.encodeToString(SmartListDef.serializer(), FilterJson.decodeFromString(SmartListDef.serializer(), it.readText())))
             }
         }
+        // filterfile <in.json: array of strings> <out.json>: what parseFilter and applyOnCreateFor make of each.
+        "filterfile" -> write(args[2], FilterCase.serializer(),
+            FilterJson.decodeFromString(ListSerializer(String.serializer()), File(args[1]).readText())
+                .mapIndexed { i, src -> filterCase("$i", src) })
         "status" -> write(args[1], StatusCase.serializer(), statusCases())
         "embeds" -> write(args[1], EmbedCase.serializer(), embedCases())
         "merge" -> write(args[1], MergeCase.serializer(), mergeCases())

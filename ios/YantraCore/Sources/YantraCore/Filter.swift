@@ -3,6 +3,9 @@ import Foundation
 /// The smart-list filter tree — `data/filter/Filter.kt`. JSON uses `kind` as the discriminator and
 /// omits defaults, exactly as kotlinx.serialization writes it, so a rule made on either phone is
 /// the other's to read.
+///
+/// Read with `parseFilter`, never with `JSONDecoder`: a part this build cannot read has to be kept
+/// as `.unknown` and written back as it was, or opening a view here would delete half of it there.
 public indirect enum Filter: Equatable, Sendable {
     case all([Filter])
     case anyOf([Filter])
@@ -10,13 +13,24 @@ public indirect enum Filter: Equatable, Sendable {
     case done(Bool)
     case inProgress(Bool)
     case type(String)
-    case prop(defId: String, op: Op, text: String? = nil, number: Double? = nil, date: Int64? = nil, bool: Bool? = nil, dateRel: DateRel? = nil)
+    /// `day` and `me` are worked out when the rule is asked, and ride beside an ordinary value that
+    /// a build which cannot work them out reads instead.
+    case prop(defId: String, op: Op, text: String? = nil, number: Double? = nil, date: Int64? = nil, bool: Bool? = nil,
+              dateRel: DateRel? = nil, day: DayRef? = nil, me: Bool = false)
     case hasLabel(String)
-    case inWorkspace(String)
+    /// The id is this device's name for the repository; `slug`, `owner/name`, is everyone's.
+    case inWorkspace(String, slug: String? = nil)
+    case inList(String)
+    case title(String, not: Bool = false)
+    case hasSubtasks(Bool)
+    case isSubtask(Bool)
+    case timeSpent(Op, minutes: Int)
+    /// A clause nothing here can read, kept exactly. It matches everything.
+    case unknown(KotlinElement)
 
     public var workspacesNamed: Set<String> {
         switch self {
-        case let .inWorkspace(w): return [w]
+        case let .inWorkspace(w, _): return [w]
         case let .all(fs), let .anyOf(fs): return fs.reduce(into: []) { $0.formUnion($1.workspacesNamed) }
         case let .not(f): return f.workspacesNamed
         default: return []
@@ -24,7 +38,19 @@ public indirect enum Filter: Equatable, Sendable {
     }
 }
 
-public enum Op: String, Codable, Sendable { case eq, neq, lt, lte, gt, gte, isSet = "is_set", notSet = "not_set" }
+/// A day, said absolutely (`date`, an ISO day) or from today (`rel` and `n`).
+public struct DayRef: Equatable, Sendable {
+    public var rel: DayRel?
+    public var n: Int
+    public var date: String?
+    public init(rel: DayRel? = nil, n: Int = 0, date: String? = nil) { self.rel = rel; self.n = n; self.date = date }
+}
+
+public enum DayRel: String, Sendable {
+    case day, weekday, weekStart = "week_start", weekEnd = "week_end", monthStart = "month_start", monthEnd = "month_end"
+}
+
+public enum Op: String, Codable, CaseIterable, Sendable { case eq, neq, lt, lte, gt, gte, isSet = "is_set", notSet = "not_set" }
 public enum DateRel: String, Codable, Sendable { case todayStart = "today_start", todayEnd = "today_end" }
 public enum SortBy: String, Codable, Sendable { case propDate = "prop_date", propNumber = "prop_number", propText = "prop_text", title, created }
 
@@ -69,46 +95,176 @@ public enum BuiltIns {
     public static let priority = "builtin-priority", due = "builtin-due", deadline = "builtin-deadline", assignee = "builtin-assignee"
 }
 
-// MARK: Codable with the `kind` discriminator
+// MARK: the `kind` discriminator — `FilterSerializer`
 
-extension Filter: Codable {
-    enum K: String, CodingKey { case kind, filters, filter, value, defId, op, text, number, date, bool, dateRel, labelId, workspaceId }
+/// A stored rule, read without ever failing — `parseFilter`. Text that is not JSON, or a top-level
+/// clause nothing can read, comes back as "every task" with the text kept inside it.
+public func parseFilter(_ json: String) -> Filter {
+    let f = KotlinElement.parse(json).map(Filter.init(element:)) ?? .unknown(.string(json))
+    if case .unknown = f { return .all([.type(NodeType.task), f]) }
+    return f
+}
 
-    public init(from d: Decoder) throws {
-        let c = try d.container(keyedBy: K.self)
-        switch try c.decode(String.self, forKey: .kind) {
-        case "all": self = .all(try c.decode([Filter].self, forKey: .filters))
-        case "any": self = .anyOf(try c.decode([Filter].self, forKey: .filters))
-        case "not": self = .not(try c.decode(Filter.self, forKey: .filter))
-        case "done": self = .done(try c.decode(Bool.self, forKey: .value))
-        case "in_progress": self = .inProgress(try c.decode(Bool.self, forKey: .value))
-        case "type": self = .type(try c.decode(String.self, forKey: .value))
-        case "prop": self = .prop(defId: try c.decode(String.self, forKey: .defId), op: try c.decode(Op.self, forKey: .op),
-                                 text: try c.decodeIfPresent(String.self, forKey: .text), number: try c.decodeIfPresent(Double.self, forKey: .number),
-                                 date: try c.decodeIfPresent(Int64.self, forKey: .date), bool: try c.decodeIfPresent(Bool.self, forKey: .bool),
-                                 dateRel: try c.decodeIfPresent(DateRel.self, forKey: .dateRel))
-        case "has_label": self = .hasLabel(try c.decode(String.self, forKey: .labelId))
-        case "in_workspace": self = .inWorkspace(try c.decode(String.self, forKey: .workspaceId))
-        case let k: throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown filter kind \(k)")
+extension Filter {
+    init(element: KotlinElement) {
+        guard case .object = element else { self = .unknown(element); return }
+        var name: String?
+        if case let .string(k)? = element["kind"] { name = k }
+        // The newer kinds are written inside an empty all-of, which older builds read as no
+        // condition. One not understood here either keeps its wrapping.
+        if name == "all", let newer = element["newer"] {
+            let inner = Filter(element: newer)
+            if case .unknown = inner { self = .unknown(element); return }
+            var beside: [KotlinElement] = []
+            if case let .array(a)? = element["filters"] { beside = a }
+            self = beside.isEmpty ? inner : .all(beside.map(Filter.init(element:)) + [inner])
+            return
+        }
+        self = name.flatMap { Filter.known($0, element) } ?? .unknown(element)
+    }
+
+    /// Nil when the kind is new to this build, or one of its fields holds something it cannot.
+    private static func known(_ kind: String, _ o: KotlinElement) -> Filter? {
+        let r = FieldReader(object: o)
+        let out: Filter
+        switch kind {
+        case "all", "any":
+            guard case let .array(items)? = o["filters"] else { return nil }
+            let fs = items.map(Filter.init(element:))
+            out = kind == "all" ? .all(fs) : .anyOf(fs)
+        case "not":
+            guard let inner = o["filter"] else { return nil }
+            out = .not(Filter(element: inner))
+        case "done": out = .done(r.bool("value"))
+        case "in_progress": out = .inProgress(r.bool("value"))
+        case "type": out = .type(r.string("value"))
+        case "prop":
+            out = .prop(defId: r.string("defId"), op: r.value(Op.self, "op"), text: r.optionalString("text"),
+                        number: r.optional("number", JavaNumber.finite), date: r.optional("date", JavaNumber.long),
+                        bool: r.optional("bool", FieldReader.boolean), dateRel: r.optional("dateRel", DateRel.init(rawValue:)),
+                        day: r.day("day"), me: r.bool("me", default: false))
+        case "has_label": out = .hasLabel(r.string("labelId"))
+        case "in_workspace": out = .inWorkspace(r.string("workspaceId"), slug: r.optionalString("slug"))
+        case "in_list": out = .inList(r.string("listId"))
+        case "title": out = .title(r.string("contains"), not: r.bool("not", default: false))
+        case "has_subtasks": out = .hasSubtasks(r.bool("value"))
+        case "is_subtask": out = .isSubtask(r.bool("value"))
+        case "time_spent": out = .timeSpent(r.value(Op.self, "op"), minutes: r.int("minutes"))
+        default: return nil
+        }
+        return r.failed ? nil : out
+    }
+
+    var element: KotlinElement {
+        var members: [KotlinMember] = []
+        func put(_ key: String, _ value: KotlinElement) { members.append(KotlinMember(key, value)) }
+        func put(_ key: String, _ s: String) { put(key, .string(s)) }
+        func put(_ key: String, _ b: Bool) { put(key, .bare(b ? "true" : "false")) }
+        var wrapped = false
+        switch self {
+        case let .unknown(raw): return raw
+        case let .all(fs): put("kind", "all"); put("filters", .array(fs.map(\.element)))
+        case let .anyOf(fs): put("kind", "any"); put("filters", .array(fs.map(\.element)))
+        case let .not(f): put("kind", "not"); put("filter", f.element)
+        case let .done(v): put("kind", "done"); put("value", v)
+        case let .inProgress(v): put("kind", "in_progress"); put("value", v)
+        case let .type(v): put("kind", "type"); put("value", v)
+        case let .prop(defId, op, text, number, date, bool, dateRel, day, me):
+            put("kind", "prop"); put("defId", defId); put("op", op.rawValue)
+            if let text { put("text", text) }
+            if let number { put("number", .bare(KotlinJSON.javaDouble(number))) }
+            if let date { put("date", .bare(String(date))) }
+            if let bool { put("bool", bool) }
+            if let dateRel { put("dateRel", dateRel.rawValue) }
+            if let day {
+                var d: [KotlinMember] = []
+                if let rel = day.rel { d.append(KotlinMember("rel", .string(rel.rawValue))) }
+                if day.n != 0 { d.append(KotlinMember("n", .bare(String(day.n)))) }
+                if let date = day.date { d.append(KotlinMember("date", .string(date))) }
+                put("day", .object(d))
+            }
+            if me { put("me", me) }
+        case let .hasLabel(id): put("kind", "has_label"); put("labelId", id)
+        case let .inWorkspace(w, slug): put("kind", "in_workspace"); put("workspaceId", w); if let slug { put("slug", slug) }
+        case let .inList(id): put("kind", "in_list"); put("listId", id)
+        case let .title(words, not): wrapped = true; put("kind", "title"); put("contains", words); if not { put("not", not) }
+        case let .hasSubtasks(v): wrapped = true; put("kind", "has_subtasks"); put("value", v)
+        case let .isSubtask(v): wrapped = true; put("kind", "is_subtask"); put("value", v)
+        case let .timeSpent(op, minutes):
+            wrapped = true; put("kind", "time_spent"); put("op", op.rawValue); put("minutes", .bare(String(minutes)))
+        }
+        if !wrapped { return .object(members) }
+        return .object([KotlinMember("kind", .string("all")), KotlinMember("filters", .array([])),
+                        KotlinMember("newer", .object(members))])
+    }
+}
+
+extension Filter: Encodable {
+    public func encode(to e: Encoder) throws {
+        var c = e.singleValueContainer()
+        try c.encode(KotlinJSON.Raw(element.text()))
+    }
+}
+
+/// The typed fields of one clause, read as kotlinx's tree decoder reads them: a number or a boolean
+/// may be quoted, a string may not be bare, a key nobody asked for is ignored.
+private final class FieldReader {
+    let object: KotlinElement
+    var failed = false
+    init(object: KotlinElement) { self.object = object }
+
+    private func fail<T>(_ stand: T) -> T { failed = true; return stand }
+
+    func string(_ key: String) -> String {
+        if case let .string(s)? = object[key] { return s }
+        return fail("")
+    }
+
+    /// A nullable field with a null default: absent and `null` are both nothing.
+    func optionalString(_ key: String) -> String? {
+        switch object[key] {
+        case nil, .null?: return nil
+        case let .string(s)?: return s
+        default: return fail(nil)
         }
     }
 
-    public func encode(to e: Encoder) throws {
-        var c = e.container(keyedBy: K.self)
-        switch self {
-        case let .all(fs): try c.encode("all", forKey: .kind); try c.encode(fs, forKey: .filters)
-        case let .anyOf(fs): try c.encode("any", forKey: .kind); try c.encode(fs, forKey: .filters)
-        case let .not(f): try c.encode("not", forKey: .kind); try c.encode(f, forKey: .filter)
-        case let .done(v): try c.encode("done", forKey: .kind); try c.encode(v, forKey: .value)
-        case let .inProgress(v): try c.encode("in_progress", forKey: .kind); try c.encode(v, forKey: .value)
-        case let .type(v): try c.encode("type", forKey: .kind); try c.encode(v, forKey: .value)
-        case let .prop(defId, op, text, number, date, bool, dateRel):
-            try c.encode("prop", forKey: .kind); try c.encode(defId, forKey: .defId); try c.encode(op, forKey: .op)
-            try c.encodeIfPresent(text, forKey: .text); try c.encodeIfPresent(number, forKey: .number); try c.encodeIfPresent(date, forKey: .date)
-            try c.encodeIfPresent(bool, forKey: .bool); try c.encodeIfPresent(dateRel, forKey: .dateRel)
-        case let .hasLabel(id): try c.encode("has_label", forKey: .kind); try c.encode(id, forKey: .labelId)
-        case let .inWorkspace(w): try c.encode("in_workspace", forKey: .kind); try c.encode(w, forKey: .workspaceId)
+    func optional<T>(_ key: String, _ read: (String) -> T?) -> T? {
+        guard let v = object[key], v != .null else { return nil }
+        guard let out = v.content.flatMap(read) else { return fail(nil) }
+        return out
+    }
+
+    static func boolean(_ s: String) -> Bool? {
+        switch s.utf8.count == s.unicodeScalars.count ? s.lowercased() : "" {
+        case "true": return true
+        case "false": return false
+        default: return nil
         }
+    }
+
+    /// A non-null field: `default` stands only when the key is absent, never for `null`.
+    func bool(_ key: String, default d: Bool? = nil) -> Bool {
+        guard let v = object[key] else { return d ?? fail(false) }
+        return v.content.flatMap(Self.boolean) ?? fail(false)
+    }
+
+    func value<T: RawRepresentable>(_ type: T.Type, _ key: String) -> T where T.RawValue == String, T: CaseIterable {
+        object[key]?.content.flatMap(T.init(rawValue:)) ?? fail(T.allCases.first!)
+    }
+
+    func int(_ key: String, default d: Int? = nil) -> Int {
+        guard let v = object[key] else { return d ?? fail(0) }
+        guard let n = v.content.flatMap(JavaNumber.long), n >= Int64(Int32.min), n <= Int64(Int32.max) else { return fail(0) }
+        return Int(n)
+    }
+
+    func day(_ key: String) -> DayRef? {
+        guard let v = object[key], v != .null else { return nil }
+        guard case .object = v else { return fail(nil) }
+        let r = FieldReader(object: v)
+        let out = DayRef(rel: r.optional("rel", DayRel.init(rawValue:)), n: r.int("n", default: 0), date: r.optionalString("date"))
+        return r.failed ? fail(nil) : out
     }
 }
 
@@ -119,6 +275,8 @@ public enum FilterJSON {
     public static func decode<T: Decodable>(_ t: T.Type, _ s: String) -> T? {
         try? JSONDecoder().decode(t, from: Data(s.utf8))
     }
+    /// A rule is never refused — see `parseFilter`. Optional only so it reads like the others.
+    public static func decode(_ t: Filter.Type, _ s: String) -> Filter? { parseFilter(s) }
 }
 
 // MARK: derive apply-on-create (write side)
@@ -128,7 +286,7 @@ public func deriveApplyOnCreate(_ f: Filter) -> [ApplyOnCreate] {
     switch f {
     case let .all(fs): return fs.flatMap(deriveApplyOnCreate)
     case let .anyOf(fs): return fs.lazy.map(deriveApplyOnCreate).first { !$0.isEmpty } ?? []
-    case let .prop(defId, op, text, number, date, bool, dateRel):
+    case let .prop(defId, op, text, number, date, bool, dateRel, _, _):
         if op == .eq, dateRel == nil { return [ApplyOnCreate(defId: defId, text: text, number: number, date: date, bool: bool)] }
         if (op == .lte && dateRel == .todayEnd) || (op == .gte && dateRel == .todayStart) {
             return [ApplyOnCreate(defId: defId, bool: false, dateRel: .todayStart)]
@@ -141,16 +299,22 @@ public func deriveApplyOnCreate(_ f: Filter) -> [ApplyOnCreate] {
 /// The flipped rule for the "done" half of a view, or nil when the rule has no `done(false)` or asks
 /// for in-progress tasks (finishing clears that flag, so the half cannot exist).
 public func completedVariant(_ f: Filter) -> Filter? {
-    func has(_ f: Filter, _ p: (Filter) -> Bool) -> Bool {
-        if p(f) { return true }
+    func asksForStarted(_ f: Filter) -> Bool {
         switch f {
-        case let .all(fs), let .anyOf(fs): return fs.contains { has($0, p) }
-        case let .not(x): return has(x, p)
+        case let .inProgress(v): return v
+        case let .all(fs), let .anyOf(fs): return fs.contains(where: asksForStarted)
         default: return false
         }
     }
-    guard has(f, { if case .done(false) = $0 { return true }; return false }),
-          !has(f, { if case .inProgress(true) = $0 { return true }; return false }) else { return nil }
+    func hasOpenClause(_ f: Filter) -> Bool {
+        switch f {
+        case let .done(v): return !v
+        case let .all(fs), let .anyOf(fs): return fs.contains(where: hasOpenClause)
+        case let .not(x): return hasOpenClause(x)
+        default: return false
+        }
+    }
+    guard hasOpenClause(f), !asksForStarted(f) else { return nil }
     func flip(_ f: Filter) -> Filter {
         switch f {
         case let .done(v): return .done(!v)

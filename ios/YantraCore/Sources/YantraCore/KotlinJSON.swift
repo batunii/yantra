@@ -21,6 +21,13 @@ public enum KotlinJSON {
         return e.box.node.text
     }
 
+    /// Text that is already JSON, put into the tree as it stands.
+    struct Raw: Encodable {
+        let text: String
+        init(_ text: String) { self.text = text }
+        func encode(to e: Encoder) throws { var c = e.singleValueContainer(); try c.encode(text) }
+    }
+
     // MARK: the tree
 
     final class Box { var node: Node = .null }
@@ -105,6 +112,7 @@ public enum KotlinJSON {
 
     static func encodeValue<T: Encodable>(_ v: T, into box: Box, path: [CodingKey]) throws {
         switch v {
+        case let x as Raw: box.node = .literal(x.text)
         case let x as String: box.node = .literal(literal(x))
         case let x as Bool: box.node = .literal(literal(x))
         case let x as Double: box.node = .literal(literal(x))

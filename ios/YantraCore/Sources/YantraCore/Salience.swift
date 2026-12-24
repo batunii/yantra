@@ -139,7 +139,7 @@ public enum Salience {
         // glyph, never as a word on the meta line, so the meta line has no opinion to form about it.
         // Without this the row would be told to stay quiet about a priority the checkbox is
         // shouting — the duplication this engine exists to delete.
-        case let .prop(defId, op, _, _, _, _, _):
+        case let .prop(defId, op, _, _, _, _, _, _, _):
             if defId != BuiltIns.priority {
                 put(&out, .prop(defId), weightOf(op, inAny: inAny, negated: negated))
             }
@@ -147,8 +147,7 @@ public enum Salience {
             put(&out, .label(id), inAny && negated ? .bounded     // a tag no matching row need carry
                                 : inAny ? .branched
                                 : .pinned)                        // on every row, or on none
-        case let .inWorkspace(id):
-            _ = id
+        case .inWorkspace:
             put(&out, .workspace, inAny && negated ? .bounded
                                 : inAny ? .branched
                                 // Excluding one repository leaves the others, so the workspace
@@ -157,6 +156,9 @@ public enum Salience {
                                 : .pinned)
         // Done, in-progress and type are the glyph's business, not the meta line's.
         case .done, .inProgress, .type:
+            break
+        // Nothing a row draws, or (`inList`) nothing the list is narrowed by yet.
+        case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent, .unknown:
             break
         }
     }
