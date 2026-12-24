@@ -75,9 +75,9 @@ public enum WorkspaceMove {
                 let strokes = source.readInk(inkId)
                 if !strokes.isEmpty { destination.writeInk(inkId, strokes) }
             case let .image(uri, _, _):
-                let stem = uri.hasSuffix(".jpg") ? String(uri.dropLast(4)) : uri
-                if let bytes = try? Data(contentsOf: source.imageFile(stem)) {
-                    destination.writeImage(stem, bytes)
+                let id = source.pictureId(uri)
+                if let bytes = try? Data(contentsOf: source.imageFile(id)) {
+                    destination.writeImage(id, bytes)
                 }
             default:
                 break

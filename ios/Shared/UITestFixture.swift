@@ -129,7 +129,7 @@ enum UITestFixture {
             .task(TaskRef(id: id(), title: Names.subtask)),
             .ink(id: Ids.ink),
             .ink(id: Ids.drawnInk),
-            .image(uri: "\(Ids.image).jpg"),
+            .image(uri: Ids.image),
         ]))
         // A diagonal line, as Android's codec would store it.
         if let stroke = try? InkBlob.encode(.init(

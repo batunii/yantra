@@ -36,6 +36,12 @@ public final class WorkspaceWriter {
         let next = transform(page)
         if next == page { return false }
         var stamped = next
+        // A picture line iOS wrote with `.jpg` in it is one Android cannot show. Put right while the
+        // page is being written anyway, never as a write of its own.
+        stamped.blocks = stamped.blocks.map { block in
+            guard case let .image(uri, indent, _) = block, store.pictureId(uri) != uri else { return block }
+            return .image(uri: store.pictureId(uri), indent: indent)
+        }
         stamped.modifiedAt = Date()
         stamped.device = device
         store.writePage(stamped)
@@ -90,7 +96,8 @@ public final class WorkspaceWriter {
         case NodeType.ink: id = newId(); block = .ink(id: id, indent: indent)
         // The text carries the file name, which is what the line points at: the bytes are written
         // beside the page, and the block only names them.
-        case NodeType.image: block = .image(uri: text, indent: indent)
+        // The line holds the picture's id alone, as Android's does; a file name is cut back to it.
+        case NodeType.image: block = .image(uri: text.hasSuffix(".jpg") ? String(text.dropLast(4)) : text, indent: indent)
         case NodeType.heading: block = .heading(text, indent: indent)
         case NodeType.bullet: block = .bullet(text, indent: indent)
         case NodeType.numbered: block = .numbered(text, indent: indent)

@@ -286,7 +286,7 @@ public final class WorkspaceStore: @unchecked Sendable {
             for b in p.blocks {
                 switch b {
                 case let .ink(inkId, _, _): try? fm.removeItem(at: inkFile(inkId))
-                case let .image(uri, _, _): try? fm.removeItem(at: imageFile(uri))
+                case let .image(uri, _, _): try? fm.removeItem(at: pictureFile(uri))
                 case let .task(t): if fm.fileExists(atPath: pageFile(t.id).path) { deletePage(t.id, seen: &seen) }
                 default: break
                 }
@@ -309,6 +309,19 @@ public final class WorkspaceStore: @unchecked Sendable {
     }
     public func imageFile(_ id: String) -> URL { pagesDir.appendingPathComponent("\(id).jpg") }
     public func writeImage(_ id: String, _ bytes: Data) { write(imageFile(id), bytes) }
+
+    /// The picture id a line means. `![[image:<id>]]` names `pages/<id>.jpg`, the whole of what is
+    /// after the colon being the id (`ImageRef`, `WorkspaceStore.imageFile`). iOS once wrote
+    /// `<id>.jpg` there; that is read as `<id>` only where Android's reading finds no file and the
+    /// old one does.
+    public func pictureId(_ uri: String) -> String {
+        guard uri.hasSuffix(".jpg"), !fm.fileExists(atPath: imageFile(uri).path) else { return uri }
+        let stem = String(uri.dropLast(4))
+        return fm.fileExists(atPath: imageFile(stem).path) ? stem : uri
+    }
+
+    /// Where the bytes of the picture a line names are.
+    public func pictureFile(_ uri: String) -> URL { imageFile(pictureId(uri)) }
 
     // meta
     public func readLabels() -> [LabelDef] { readList(labelsFile) }
