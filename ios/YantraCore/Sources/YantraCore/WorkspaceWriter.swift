@@ -306,6 +306,65 @@ public final class WorkspaceWriter {
         try editTask(taskId) { t in var x = t; x.priority = priority; return x }
     }
 
+    /// Changes the kind of the line at `index`, keeping its text and depth —
+    /// `WorkspaceWriter.convertBlock`, with the two cases `NodePageScreen`'s chips settle first.
+    /// `text` is what is in the field and not yet saved, if anything. Returns the id the line ends
+    /// up with, or nil when there is no such line.
+    ///
+    /// - The same kind: only the text is saved. A task keeps its `^id`, which is what its page is
+    ///   found by, and everything else on its line.
+    /// - An event: it has a time no line of text can hold, so the new kind goes in below it.
+    /// - A task with something on its page stays a task, or the page would be left with no line
+    ///   naming it. An empty page is deleted.
+    /// - A drawing or a picture is not a line of text and is left alone.
+    ///
+    /// A line that becomes a task is given an id here, and `by:` in a shared workspace.
+    @discardableResult
+    public func convertBlock(pageId: String, index: Int, to type: String, text: String? = nil) throws -> String? {
+        try guardWritable()
+        guard let page = store.readPage(pageId), page.blocks.indices.contains(index), NodeType.textual.contains(type) else { return nil }
+        let block = page.blocks[index]
+        let here = WorkspaceIndex.blockId(pageId: pageId, index: index)
+        let ownId: String
+        switch block {
+        case let .task(t) where !t.id.isEmpty: ownId = t.id
+        case let .event(e) where !e.id.isEmpty: ownId = e.id
+        default: ownId = here
+        }
+        if block.nodeType == NodeType.event {
+            if let text, text != block.text { try editBlockText(pageId: pageId, index: index, text: text) }
+            return try addBlock(to: pageId, type: type, text: "", afterIndex: index, indent: block.indent)
+        }
+        guard NodeType.textual.contains(block.nodeType) else { return ownId }
+        if block.nodeType == type {
+            if let text, text != block.text { try editBlockText(pageId: pageId, index: index, text: text) }
+            return ownId
+        }
+        if case let .task(t) = block, !t.id.isEmpty, store.readPage(t.id) != nil {
+            if store.readPage(t.id)?.blocks.isEmpty == false {
+                if let text, text != t.title { try editBlockText(pageId: pageId, index: index, text: text) }
+                return t.id
+            }
+            store.deletePage(t.id)
+        }
+        let words = text ?? block.text ?? ""
+        let id = type == NodeType.task ? newId() : here
+        try editPage(pageId, change: .structural) { page in
+            var p = page
+            guard p.blocks.indices.contains(index) else { return p }
+            let indent = p.blocks[index].indent
+            switch type {
+            case NodeType.task: p.blocks[index] = .task(TaskRef(id: id, title: words, indent: indent, author: signedIn()))
+            case NodeType.heading: p.blocks[index] = .heading(words, indent: indent)
+            case NodeType.bullet: p.blocks[index] = .bullet(words, indent: indent)
+            case NodeType.numbered: p.blocks[index] = .numbered(words, indent: indent)
+            default: p.blocks[index] = .prose(words, indent: indent)
+            }
+            return p
+        }
+        return id
+    }
+
     /// Edits a non-task block's text by its line on a page.
     public func editBlockText(pageId: String, index: Int, text: String) throws {
         try editPage(pageId) { page in
