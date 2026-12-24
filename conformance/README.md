@@ -10,6 +10,7 @@ not change for iOS; nothing here is written by a modified Android.
 | Folder | What it pins | Written by | Checked by |
 | --- | --- | --- | --- |
 | `rank/` | `Rank.between` vectors, and a built chain | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
+| `rank/positions.json` | ranks by position (`Rank.at`), long chains of appends, and pairs of long ranks | `tools/oracle.sh` | iOS |
 | `focus/` | the session clock table | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `focus/lock.json` | the log's one-line-per-id rule (earliest end wins) and the cross-device timer lock | by hand | Android (`FocusLockTest`), web (`focus/log.test.ts`) |
 | `capture/` | the quick-capture grammar | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |

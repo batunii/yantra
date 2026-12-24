@@ -34,6 +34,26 @@ final class ConformanceTests: XCTestCase {
         }
     }
 
+    struct Position: Decodable { let index: Int; let rank: String }
+    struct Ranks: Decodable { let positions: [Position]; let appended: [Position]; let between: [RankCase] }
+
+    /// Written by Kotlin's own `Rank` (`conformance/tools/oracle.sh`): positions, long chains of
+    /// appends, and 300 random pairs of ranks up to a few hundred characters.
+    func testRanksAreKotlins() throws {
+        let f = try JSONDecoder().decode(Ranks.self, from: fixture("rank/positions.json"))
+        for p in f.positions { XCTAssertEqual(Rank.at(p.index), p.rank, "at(\(p.index))") }
+        var last: String?
+        var appended: [Int: String] = [:]
+        for i in 1...2000 {
+            last = Rank.after(last)
+            appended[i] = last
+        }
+        for p in f.appended { XCTAssertEqual(appended[p.index], p.rank, "after \(p.index) appends") }
+        for c in f.between {
+            XCTAssertEqual(Rank.between(c.a, c.b), c.result, "between(\(c.a ?? "nil"), \(c.b ?? "nil"))")
+        }
+    }
+
     // Ink lives in InkBlobTests, against blobs the real androidx.ink library wrote.
 
     // MARK: session clock

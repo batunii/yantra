@@ -22,7 +22,12 @@ public enum Rank {
         var hi: [Character]? = b.map(Array.init)
         var out: [Character] = []
         var i = 0
-        while out.count < 128 {
+        // As far as the walk can need to go: the end of the longer bound, and one digit past it to
+        // place the midpoint. A flat 128 characters stood here, and a chain of `after` reaches that
+        // at the 769th append. What the limit is for is an upper bound ending in `0`, which has
+        // nothing below it.
+        let limit = max(lo.count, hi?.count ?? 0) + 1
+        while i <= limit {
             let dLo = i < lo.count ? digit(lo[i]) : 0
             let dHi: Int
             if let h = hi { dHi = i < h.count ? digit(h[i]) : 0 } else { dHi = base }
@@ -48,6 +53,23 @@ public enum Rank {
 
     /// Rank before all existing siblings (`first` = current min rank, or nil if none).
     public static func before(_ first: String?) -> String { between(nil, first) }
+
+    /// The rank of the `index`th of a run of siblings numbered from the top in one go, which is
+    /// what reading a file is (`Rank.at`). Five base-36 digits of the position, so the width does
+    /// not grow with the count, then `i` so that no rank ends in `0`.
+    public static func at(_ index: Int) -> String {
+        precondition(index >= 0 && index < maxRun, "no rank for position \(index)")
+        var digits = [Character](repeating: "0", count: runDigits)
+        var n = index
+        for d in stride(from: runDigits - 1, through: 0, by: -1) {
+            digits[d] = alphabet[n % base]
+            n /= base
+        }
+        return String(digits) + "i"
+    }
+
+    private static let runDigits = 5
+    private static let maxRun = 36 * 36 * 36 * 36 * 36
 
     private static func digit(_ c: Character) -> Int {
         guard let d = alphabet.firstIndex(of: c) else { preconditionFailure("invalid rank char: \(c)") }

@@ -611,9 +611,8 @@ public struct WorkspaceIndex: Sendable {
         for p in pages { pageDocs[p.id] = p }
 
         for p in pages {
-            var rank = Rank.after(nil)
             for (i, b) in p.blocks.enumerated() {
-                if i > 0 { rank = Rank.after(rank) }
+                let rank = Rank.at(i)
                 var n = Node(id: "", workspaceId: ws, parentId: p.id, type: b.nodeType, title: b.text, rank: rank, done: false, inProgress: false,
                              indent: b.indent, systemKey: nil, createdAt: stamp, due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
                              doneAt: nil, homePageId: p.id, lineIndex: i, payload: nil)

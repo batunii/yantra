@@ -3,6 +3,7 @@ package oracle
 import ie.shoonya.yantra.data.db.FocusSessionEntity
 import ie.shoonya.yantra.data.filter.*
 import ie.shoonya.yantra.data.format.*
+import ie.shoonya.yantra.data.rank.Rank
 import ie.shoonya.yantra.data.sync.ConflictResolver
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -208,6 +209,48 @@ fun wordCases() = listOf(
     "bug", "#Bug", "work trips", "  ##a  b ", "[[x]]", "#[", "#", "", "a\tb\nc", "Café au lait", "# lead", "a # b",
 ).map { WordCase(it, oracle.cut.wordFor(it), oracle.cut.key(it)) }
 
+@Serializable data class Position(val index: Int, val rank: String)
+@Serializable data class Between(val a: String?, val b: String?, val result: String)
+/** [appended] holds the rank after 1, 100, 200 ... appends to an empty list, chained with `after`. */
+@Serializable data class Ranks(val positions: List<Position>, val appended: List<Position>, val between: List<Between>)
+
+fun ranks(pairs: Int): Ranks {
+    val positions = (listOf(0, 1, 9, 10, 35, 36, 37, 699, 700, 1295, 1296, 1999, 46655, 46656, 1679615, 1679616, 60466175))
+        .map { Position(it, Rank.at(it)) }
+    var last: String? = null
+    val appended = ArrayList<Position>()
+    for (i in 1..2000) {
+        last = Rank.after(last)
+        if (i == 1 || i % 100 == 0) appended += Position(i, last!!)
+    }
+    // Long ranks with shared starts, which is where the old 128-character limit was.
+    val digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    val random = java.util.Random(20261224)
+    fun tail(n: Int): String {
+        val pool = if (random.nextBoolean()) digits else "01yz"
+        return (0 until n).map { pool[random.nextInt(pool.length)] }.joinToString("").trimEnd('0') + "i"
+    }
+    val between = ArrayList<Between>()
+    while (between.size < pairs) {
+        val start = tail(random.nextInt(if (random.nextBoolean()) 6 else 200))
+        var a: String? = if (random.nextBoolean()) start else start + tail(random.nextInt(40))
+        var b: String? = if (random.nextBoolean()) start + tail(random.nextInt(40)) else tail(random.nextInt(200))
+        when (random.nextInt(6)) {
+            0 -> a = null
+            1 -> b = null
+        }
+        if (a != null && b != null) {
+            if (a == b) continue
+            if (a > b) a = b.also { b = a }
+        }
+        // Nothing fits between some pairs ("x" and "x0i" do, "x" and "x0" never): Kotlin's own
+        // answer is the only thing asked for, so a pair it refuses is left out.
+        val result = runCatching { Rank.between(a, b) }.getOrNull() ?: continue
+        between += Between(a, b, result)
+    }
+    return Ranks(positions, appended, between)
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -262,6 +305,9 @@ fun main(args: Array<String>) {
         "filters" -> write(args[1], FilterCase.serializer(), filterCases())
         "log" -> write(args[1], SessionCase.serializer(), sessionCases())
         "words" -> write(args[1], WordCase.serializer(), wordCases())
+        // ranks <out.json> [random pairs]
+        "ranks" -> File(args[1]).writeText(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(
+            Ranks.serializer(), ranks(args.getOrNull(2)?.toInt() ?: 300)))
         // one page from a file, re-encoded, to stdout
         "page" -> print(PageCodec.encode(PageCodec.decode(File(args[1]).readText())))
         "json" -> {

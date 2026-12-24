@@ -78,7 +78,7 @@ ENTITIES="$SRC/db/Entities.kt"
 
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt"
-  "$SRC/filter/Filter.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
+  "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
 )
 
@@ -102,7 +102,7 @@ case "${1:-fixtures}" in
     python3 -I "$HERE/make-pages.py"
     python3 -I "$HERE/make-filters.py"
     F="$REPO/conformance"
-    mkdir -p "$F/meta" "$F/pages" "$F/focus" "$F/labels"
+    mkdir -p "$F/meta" "$F/pages" "$F/focus" "$F/labels" "$F/rank"
     run lines "$HERE/lines-sources.json" "$F/pages/lines.json"
     run json "$F/meta/json.json"
     run roundtrip "$F/pages/roundtrip/in" "$F/pages/roundtrip/out"
@@ -113,6 +113,7 @@ case "${1:-fixtures}" in
     run filterfile "$HERE/filter-sources.json" "$F/meta/filters-random.json"
     run log "$F/focus/log.json"
     run words "$F/labels/words.json"
+    run ranks "$F/rank/positions.json"
     ;;
   roundtrip) run roundtrip "$2" "$3" ;;
   *) run "$@" ;;
