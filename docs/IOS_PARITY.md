@@ -220,6 +220,13 @@ Android is the specification, so "match Android" is the default if the answer is
      loses the same lines. A fix on Android would settle it without that. Read from the code, not reproduced
      on a phone.
 
+Two more, raised by a review. Both apps behave the same today, so neither was changed:
+
+4. **"Done" on a notification for a task since moved to another time** finishes it (`ReminderReceiver.kt`,
+   `ACTION_MARK_DONE`, checks nothing; iOS now only declines a task already finished).
+5. **A markdown marker typed on a task that has notes** is eaten and the line stays a task
+   (`NodePageViewModel.becomeBlock`: rename, then `convertBlock` declines). Keep, or leave the characters in.
+
 ## Found while doing batch 1
 
 - Two tests in `ios/YantraCore/Tests/YantraCoreTests/CalendarTests.swift`
@@ -269,8 +276,8 @@ was not changed.
 - Swift's `==` takes composed and decomposed accents as equal. The page merge now compares the bytes too;
   other comparisons on iOS were not looked at.
 - A cross-workspace move on iOS does not copy event pages; Android's `subtreeFiles` does.
-- The focus log's month comes from `Calendar.current`, so a phone set to a non-Gregorian calendar would name
-  the file differently.
+- The focus log's month came from `Calendar.current`, so a phone set to a non-Gregorian calendar would name
+  the file differently. Fixed, with every `LocalDate` (see "Faults a review of this code found").
 - The device field is `UIDevice.current.name`, which is just "iPhone" without the entitlement for the owner's
   name, so two iPhones are not told apart.
 - iOS Stats still counted everyone's sessions (R6). Fixed in batch 5, `c274eb8`.
@@ -355,6 +362,28 @@ Found by reading; nothing was seen on a screen.
   seen the week screen.
 - A task ticked from a widget does not replan notifications until the app next runs.
 - A start refused from a widget can only be asked about when the app is opened.
+
+### Faults a review of this code found, fixed since (compiles, not run)
+
+A second model reviewed the screen code by reading it. Fixed:
+
+- A task page wrote to lines by position, so a sync that moved them while one was open could put the words, a
+  conversion or a delete on another line, taking its page. The writer is now given the line (`LineRef`) and
+  finds it again inside the edit (core, tested). Words whose line has gone are kept as a note; Android has no
+  such message.
+- Leaving a task page, or writing on the week and then moving to another day, lost what was typed.
+- A `#tag` could leave the title without landing on the task.
+- A `LocalDate` was counted in the phone's calendar: on a Buddhist one, files would get the year 2569. Now ISO's
+  always (core, tested), the focus log's month with it.
+- A notification answered off the main thread; Back on an empty path; search stale while open; "Done" on an old
+  notification rewriting the day a task was done.
+
+Looked at and left: a marker typed on a task with notes never removed the notes (the writer declines, as
+Android's does); `labelClosedBy` already refused a caret outside the text (now tested); tasks have no repeats,
+so "Done" cannot finish a next occurrence; the login is already in the App Group the widgets read.
+
+Still open: a start, the 15-second check for a clock stopped elsewhere and the Focus page all read files on
+the main thread. Not measured.
 
 ## Missing, by area
 

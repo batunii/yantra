@@ -24,7 +24,7 @@ choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
 cd ios/YantraCore && swift test
 ```
 
-Linux and GitHub's Mac both give 629 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on
+Linux and GitHub's Mac both give 641 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on
 the zone: if your Mac is ahead of Dublin, use `TZ=Europe/Dublin swift test`.
 
 The first commit, `1ee54ce`, is Linux build support: on a Mac `Package.swift` resolves with no dependencies and
@@ -44,7 +44,38 @@ xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>'
 
 The simulator needs no signing team. `project.yml` is the truth; never edit the generated project.
 
-## 4. Run the app and try the screens, in this order
+## 4. Run the app and try the screens
+
+### First, on a copy of the workspace
+
+Connect the copy to a throwaway repository (or leave sync off except for 1) and keep an untouched second copy
+to compare the files against. These five come from a review of the screen code by reading; where it found a
+fault it has been fixed, and **none of the fixes has been run**.
+
+1. **A sync while a line is open.** On a page with several sub-tasks that have notes, start editing a middle
+   line. Add a line above it on Android and sync both. The field should move with its line. Type `- ` at the
+   start, or change a few words and press Done: only that line changes, and every sub-task's page is still
+   there. Then edit the same line on both sides: the iPhone should say the line changed elsewhere and keep what
+   you typed as a note.
+2. **Typing in a task's line.** Clear all the text; paste a sentence; type only `#home `; accept an
+   autocorrection; press Enter after `#label`. Press Back with a line still open: it must be saved. Then `- `
+   at the start of a sub-task that has notes: the marker goes and it stays a task, notes intact (as Android).
+3. **Writing on the week.** Type under one day and tap another day's plus; repeat with "Someday", Back and a
+   swipe of the dates. Each line should be in the file on its own day. A line that is only `#home` or
+   `tomorrow` makes no task and should stay in the field. Save "Call 3pm" under Thursday and check the date and
+   time in the file, once more with the phone set to the Buddhist calendar (the year must be 2026 or 2027).
+4. **Notifications.** A reminder a few minutes ahead: tap it, Snooze and Done, with the app open, in the
+   background and force-quit. Watch for a crash on completion. Done on a task already finished on Android
+   should only clear the notification and leave its `done:` date.
+5. **Two clocks.** Start on Android and sync. Start on the iPhone from a task, then from the widget. "Stop it
+   here": one closing line for the old session and one new session in the log. Watch for freezes: a start
+   rereads every page once or twice on the main thread, a running clock reads the focus logs there every 15 s,
+   and the Focus page builds there.
+
+Also try Back twice quickly on search, the week and the Focus page, and leave search open during a sync: what
+arrives should be found, what was deleted should drop out.
+
+### Then each screen
 
 Run the UI tests first, one destination at a time. CI never compiles or runs them, and the ones touching row
 and stats wording were edited blind.
