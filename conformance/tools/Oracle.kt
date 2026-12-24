@@ -454,6 +454,40 @@ fun markerCases(count: Int): List<MarkerCase> {
     }
 }
 
+/**
+ * A line dragged from [from] to [to]: where its run ends, the slot a drop means when only the lines a
+ * list shows were counted, and the page after `moveBlock` and the normaliser.
+ */
+@Serializable data class RunCase(
+    val page: String, val from: Int, val to: Int, val listPage: Boolean, val end: Int? = null, val slot: Int, val moved: String,
+)
+
+/** Lines of every kind at every depth, legal or not, for moving and selecting. */
+fun randomLines(random: java.util.Random, count: Int): List<String> = (0 until count).map { n ->
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    val indent = pick("", "", "", "\u00bb ", "\u00bb \u00bb ", "\u00bb \u00bb \u00bb ")
+    indent + pick("- [ ] task $n ^t$n", "- [x] done $n ^t$n done:2026-12-01 by:sai", "- [~] going $n ^t$n on:sai", "- [ ] no id $n",
+        "- bullet $n", "1. number $n", "# head $n", "note $n", "", "![[ink:i$n]]", "![[image:p$n]]",
+        "@ 2026-12-24 meeting $n ^e$n", "@ 2026-12-24 sitting $n ^s$n for:t1")
+}
+
+fun runCases(count: Int): List<RunCase> {
+    val random = java.util.Random(20261230)
+    return (0 until count).map {
+        val doc = PageCodec.decode(page("2026-12-24T10:00:00Z", "d", *randomLines(random, random.nextInt(9)).toTypedArray()))
+        val blocks = doc.blocks
+        val from = random.nextInt(blocks.size + 2) - 1
+        val to = random.nextInt(blocks.size + 4) - 2
+        val listPage = random.nextBoolean()
+        val slot = if (!listPage) to else BlockRuns.slotAmong(blocks, from, to) { b -> b is TaskRef || (b is EventRef && b.forTaskId == null) }
+        val moved = oracle.cut.normalized(BlockRuns.move(blocks, from, slot))
+        RunCase(
+            PageCodec.encode(doc), from, to, listPage, if (from in blocks.indices) BlockRuns.end(blocks, from) else null, slot,
+            PageCodec.encode(doc.copy(blocks = moved)),
+        )
+    }
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -511,6 +545,7 @@ fun main(args: Array<String>) {
         "lock" -> write(args[1], LockCase.serializer(), lockCases(args.getOrNull(2)?.toInt() ?: 300))
         "typed" -> write(args[1], TypedCase.serializer(), typedCases(args.getOrNull(2)?.toInt() ?: 500))
         "markers" -> write(args[1], MarkerCase.serializer(), markerCases(args.getOrNull(2)?.toInt() ?: 600))
+        "runs" -> write(args[1], RunCase.serializer(), runCases(args.getOrNull(2)?.toInt() ?: 600))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))

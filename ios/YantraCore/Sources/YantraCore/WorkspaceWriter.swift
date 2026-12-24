@@ -456,14 +456,27 @@ public final class WorkspaceWriter {
         onChange(.structural)
     }
 
-    public func moveBlock(pageId: String, from: Int, to: Int) throws {
+    /// Moves the line at `from`, and everything indented under it, to where a single line moved to
+    /// `to` would land (`BlockRuns.move`), then brings the indents back to a legal depth.
+    ///
+    /// `shown`, when `to` was counted among only some of the page's lines. Answered here, against
+    /// the file, and not by the caller against what its screen was drawn from.
+    public func moveBlock(pageId: String, from: Int, to: Int, shown: ((Block) -> Bool)? = nil) throws {
         try editPage(pageId, change: .structural) { page in
             var p = page
-            guard from < p.blocks.count, to < p.blocks.count, from != to else { return p }
-            let b = p.blocks.remove(at: from)
-            p.blocks.insert(b, at: to)
+            guard p.blocks.indices.contains(from) else { return p }
+            let slot = shown.map { BlockRuns.slotAmong(p.blocks, from: from, to: to, shown: $0) } ?? to
+            p.blocks = BlockRuns.normalized(BlockRuns.move(p.blocks, from: from, to: slot))
             return p
         }
+    }
+
+    /// The commit half of a drag: `to` is counted in the rows the page shows, which on a list page
+    /// is its tasks and events only (`NodeRepository.moveToIndex`).
+    public func moveRow(pageId: String, from: Int, to: Int) throws {
+        guard let type = store.readPage(pageId)?.type else { return }
+        let document = type == NodeType.task || type == NodeType.event
+        try moveBlock(pageId: pageId, from: from, to: to, shown: document ? nil : BlockRuns.shownOnListPage)
     }
 
     public func writeInk(_ nodeId: String, _ strokes: [Data]) throws {

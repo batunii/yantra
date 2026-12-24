@@ -22,6 +22,7 @@ not change for iOS; nothing here is written by a modified Android.
 | `meta/json.json` | manifest, labels, properties, seeded smart lists, the older filter shapes, JVM doubles | `tools/oracle.sh` | iOS |
 | `pages/status.json` | what starting, stopping, finishing and reopening do to a task line, `on:` included | `tools/oracle.sh` | iOS |
 | `pages/markers.json` | what a marker typed at the start of a line makes of it (`BlockMarkdown`) | `tools/oracle.sh` | iOS |
+| `pages/runs.json` | 600 random drags: a line and what is under it, the drop among shown lines, the indents after | `tools/oracle.sh` | iOS |
 | `pages/embeds.json` | which texts are exactly one picture embed (`ImageEmbed`) | `tools/oracle.sh` | iOS |
 | `pages/merge.json` | three-way page merges, and focus-log unions | `tools/oracle.sh` | iOS |
 | `pages/merge-random.json` | 200 random three-way page merges: moves, edits, drops and additions on both sides | `tools/oracle.sh` | iOS |
