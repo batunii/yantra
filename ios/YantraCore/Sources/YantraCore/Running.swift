@@ -46,9 +46,14 @@ public enum RunningStack {
         /// and the one that keeps a card from inventing a number. It is null on every card of a
         /// device that merely received the flags through sync: the claims travel, the stopwatch
         /// does not.
-        public var elapsedSecs: Int?
+        ///
+        /// **What the clock reads, not how long it has run**: see `readingSecs(plannedSecs:elapsedSecs:)`.
+        public var readingSecs: Int?
         /// Its sitting is happening right now. Ready, whether or not anybody has picked it up.
         public var scheduled: Bool
+        /// Whether somebody has actually put it in progress. A card that is only here because its
+        /// planned time has begun is not started, and must not wear the started mark.
+        public var started: Bool
         /// The list this task lives on — its name and its colour.
         ///
         /// **A word, not a spine.** The bar shows a title, and a title alone does not say whether
@@ -63,14 +68,42 @@ public enum RunningStack {
         public var workspaceColour: String?
 
         public var id: String { nodeId }
-        public var hasSession: Bool { elapsedSecs != nil }
+        public var hasSession: Bool { readingSecs != nil }
 
-        public init(nodeId: String, title: String, elapsedSecs: Int? = nil, scheduled: Bool = false,
+        public init(nodeId: String, title: String, readingSecs: Int? = nil, scheduled: Bool = false, started: Bool = true,
                     listName: String? = nil, listColour: String? = nil, workspaceColour: String? = nil) {
-            self.nodeId = nodeId; self.title = title; self.elapsedSecs = elapsedSecs
-            self.scheduled = scheduled; self.listName = listName; self.listColour = listColour
+            self.nodeId = nodeId; self.title = title; self.readingSecs = readingSecs
+            self.scheduled = scheduled; self.started = started; self.listName = listName; self.listColour = listColour
             self.workspaceColour = workspaceColour
         }
+    }
+
+    /// Whether a started task belongs in *your* player — `isMineToPlay`.
+    ///
+    /// Nobody named is everybody's: every `[~]` written before names were, and all of Personal. A
+    /// task somebody else is on stays out of your player unless you are on it too. Signed in as
+    /// nobody, only an unclaimed task is yours.
+    public static func isMine(startedBy: [String], me: String?) -> Bool {
+        if startedBy.isEmpty { return true }
+        guard let me else { return false }
+        return startedBy.contains { $0.caseInsensitiveCompare(me) == .orderedSame }
+    }
+
+    /// What `stack` is given as `started`: your in-progress tasks, newest first (the newest page
+    /// first, as `inProgress()` orders them), each with its title in plain words.
+    public static func started(in index: WorkspaceIndex, me: String?) -> [(String, String)] {
+        index.nodes.values
+            .filter { $0.type == NodeType.task && $0.inProgress && !$0.done && isMine(startedBy: $0.onIt, me: me) }
+            .sorted { a, b in
+                (b.updatedAt, a.homePageId ?? "", a.lineIndex ?? 0, a.id) < (a.updatedAt, b.homePageId ?? "", b.lineIndex ?? 0, b.id)
+            }
+            .map { ($0.id, Links.plain($0.title ?? "")) }
+    }
+
+    /// What a clock for a session reads — `FocusTimer.State.readingSecs`: a countdown reports what
+    /// is left and a stopwatch what has been given.
+    public static func readingSecs(plannedSecs: Int, elapsedSecs: Int) -> Int {
+        plannedSecs <= 0 ? elapsedSecs : max(plannedSecs - elapsedSecs, 0)
     }
 
     /// The bar, in order — pure, because the ordering is the part that is easy to get wrong and hard
@@ -104,7 +137,7 @@ public enum RunningStack {
 
         var cards = started.map { id, title in
             Now(nodeId: id, title: title,
-                elapsedSecs: timing.flatMap { $0.0 == id ? $0.1 : nil },
+                readingSecs: timing.flatMap { $0.0 == id ? $0.1 : nil },
                 scheduled: scheduledIds.contains(id),
                 listName: lists[id]?.0, listColour: lists[id]?.1,
                 workspaceColour: workspaces[id] ?? nil)
@@ -114,7 +147,7 @@ public enum RunningStack {
         var seen = Set<String>()
         for s in nowOn where !startedIds.contains(s.taskId) && seen.insert(s.taskId).inserted {
             cards.append(Now(nodeId: s.taskId, title: Links.plain(s.title ?? ""),
-                             elapsedSecs: nil, scheduled: true,
+                             readingSecs: nil, scheduled: true, started: false,
                              listName: lists[s.taskId]?.0, listColour: lists[s.taskId]?.1,
                              workspaceColour: workspaces[s.taskId] ?? nil))
         }

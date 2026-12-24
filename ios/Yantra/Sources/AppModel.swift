@@ -411,20 +411,19 @@ final class AppModel: ObservableObject {
 
     func rebuildRunning() {
         let live = timer.state.flatMap { $0.isFinished ? nil : $0 }
-        let started = index.nodes.values
-            .filter { $0.type == NodeType.task && $0.inProgress && !$0.done }
-            // Newest first, which is the order the bar's third rank keeps.
-            .sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
+        // Yours, or nobody's in particular, newest first: a task somebody else is on stays in the
+        // lists and out of your player.
+        let started = RunningStack.started(in: index, me: SyncSettings.login)
 
         var lists: [String: (String?, String?)] = [:]
-        for n in started {
-            guard let page = n.homePageId, let doc = storeFor(n.id).readPage(page) else { continue }
-            lists[n.id] = (doc.title.map { inlinePlain($0) }, listColor(page))
+        for (id, _) in started {
+            guard let page = index.nodes[id]?.homePageId, let doc = storeFor(id).readPage(page) else { continue }
+            lists[id] = (doc.title.map { inlinePlain($0) }, listColor(page))
         }
 
         running = RunningStack.stack(
-            started: started.map { ($0.id, inlinePlain($0.title ?? "")) },
-            timing: live.map { ($0.nodeId, $0.elapsedSecs) },
+            started: started,
+            timing: live.map { ($0.nodeId, $0.readingSecs) },
             sittings: sittingsNow(),
             at: Int64(Date().timeIntervalSince1970 * 1000),
             lists: lists)
@@ -764,6 +763,8 @@ final class FocusTimer: ObservableObject {
         var isRunning: Bool, isFinished: Bool = false
         var isOpen: Bool { plannedSecs <= 0 }
         var isSpent: Bool { !isOpen && remainingSecs <= 0 }
+        /// What every clock for this session shows: what is left of a promise, or what was given.
+        var readingSecs: Int { RunningStack.readingSecs(plannedSecs: plannedSecs, elapsedSecs: elapsedSecs) }
         var progress: Double { isOpen ? min(Double(elapsedSecs) / 3600, 1) : plannedSecs == 0 ? 0 : Double(plannedSecs - remainingSecs) / Double(plannedSecs) }
     }
     @Published private(set) var state: State?

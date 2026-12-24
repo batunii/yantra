@@ -68,7 +68,7 @@ final class RunningTests: XCTestCase {
         let cards = RunningStack.stack(started: [("a", "A"), ("b", "B"), ("c", "C")],
                                        timing: ("c", 90), at: noon)
         XCTAssertEqual(cards.first?.nodeId, "c")
-        XCTAssertEqual(cards.first?.elapsedSecs, 90)
+        XCTAssertEqual(cards.first?.readingSecs, 90)
         XCTAssertEqual(cards.dropFirst().map(\.nodeId), ["a", "b"], "the rest lost their given order")
     }
 
@@ -92,8 +92,8 @@ final class RunningTests: XCTestCase {
 
     func testOnlyTheTimedCardCarriesAClock() {
         let cards = RunningStack.stack(started: [("a", "A"), ("b", "B")], timing: ("b", 42), at: noon)
-        XCTAssertEqual(cards.first { $0.nodeId == "b" }?.elapsedSecs, 42)
-        XCTAssertNil(cards.first { $0.nodeId == "a" }?.elapsedSecs,
+        XCTAssertEqual(cards.first { $0.nodeId == "b" }?.readingSecs, 42)
+        XCTAssertNil(cards.first { $0.nodeId == "a" }?.readingSecs,
                      "a card invented a number it has no session for")
     }
 
@@ -102,7 +102,7 @@ final class RunningTests: XCTestCase {
     func testASyncedDeviceShowsTheCardsWithNoClock() {
         let cards = RunningStack.stack(started: [("a", "A"), ("b", "B")], timing: nil, at: noon)
         XCTAssertEqual(cards.count, 2)
-        XCTAssertTrue(cards.allSatisfy { $0.elapsedSecs == nil })
+        XCTAssertTrue(cards.allSatisfy { $0.readingSecs == nil })
     }
 
     func testTimingATaskThatIsNotStartedDoesNotConjureACard() {
@@ -110,7 +110,7 @@ final class RunningTests: XCTestCase {
         // reports what is actually started rather than papering over the disagreement.
         let cards = RunningStack.stack(started: [("a", "A")], timing: ("zzz", 5), at: noon)
         XCTAssertEqual(cards.map(\.nodeId), ["a"])
-        XCTAssertNil(cards[0].elapsedSecs)
+        XCTAssertNil(cards[0].readingSecs)
     }
 
     // MARK: the colours a card wears

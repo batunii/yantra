@@ -50,10 +50,10 @@ struct RunningGlyph: View {
 /// counting has nothing left to distinguish it.
 struct NowPlayer: View {
     let stack: [RunningStack.Now]
-    /// The live clock, read where it is drawn rather than carried in the stack: the set changes
+    /// What the live clock reads (a countdown's remainder, a stopwatch's total), read where it is drawn rather than carried in the stack: the set changes
     /// rarely and the number changes every second, so binding them together would put every card on
     /// a one-second loop to re-render "still not me".
-    let elapsed: Int?
+    let reading: Int?
     var onOpen: (RunningStack.Now) -> Void
     var onToggleClock: (RunningStack.Now) -> Void
     @Environment(\.y) private var y
@@ -85,7 +85,9 @@ struct NowPlayer: View {
                 // indicating has stopped indicating anything — no pager moves its own dots. Only
                 // the words travel, which is what makes the movement legible: one object crossing a
                 // fixed frame, rather than the whole bar sliding sideways inside itself.
-                RunningGlyph(frameTint: y.secondary, ringTint: y.accent, size: 20)
+                // The ring says "started". A card that is here only because its planned time has
+                // come wears the frame alone.
+                RunningGlyph(frameTint: y.secondary, ringTint: current.started ? y.accent : .clear, size: 20)
                 Spacer().frame(width: 11)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(inlinePlain(current.title).isEmpty ? "Untitled" : inlinePlain(current.title))
@@ -176,7 +178,7 @@ struct NowPlayer: View {
     /// is the one state with no numeral to carry it — the hour has come and nothing is counting.
     private func eyebrow(_ c: RunningStack.Now) -> some View {
         let state: String? = {
-            if c.hasSession { return elapsedLabel(elapsed ?? c.elapsedSecs ?? 0) }
+            if c.hasSession { return elapsedLabel(reading ?? c.readingSecs ?? 0) }
             if c.scheduled { return "IT IS TIME" }
             // Only when the name is missing — a task whose list could not be resolved would
             // otherwise have a blank eyebrow and look broken.
@@ -409,7 +411,7 @@ struct BottomBar<Capture: View>: View {
         NowDock {
             if !shown.isEmpty {
                 NowPlayer(stack: shown,
-                          elapsed: timer.state.flatMap { $0.isFinished ? nil : $0.elapsedSecs },
+                          reading: timer.state.flatMap { $0.isFinished ? nil : $0.readingSecs },
                           onOpen: onOpenNow, onToggleClock: toggleClock)
                 NowDockSeam()
             }

@@ -567,6 +567,8 @@ public struct Node: Identifiable, Equatable, Sendable {
     public var indent: Int
     public var systemKey: String?
     public var createdAt: Int64
+    /// For a line, its page's `modified_at` — `NodeEntity.updatedAt` as `PageMapper` sets it.
+    public var updatedAt: Int64 = 0
     // The task-line values, denormalised (Android keeps them in property_value).
     public var due: DueSpec?
     public var deadline: LocalDate?
@@ -649,6 +651,7 @@ public struct WorkspaceIndex: Sendable {
                 var n = Node(id: "", workspaceId: ws, parentId: p.id, type: b.nodeType, title: b.text, rank: rank, done: false, inProgress: false,
                              indent: b.indent, systemKey: nil, createdAt: stamp, due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
                              doneAt: nil, homePageId: p.id, lineIndex: i, payload: nil)
+                n.updatedAt = Int64(p.modifiedAt.timeIntervalSince1970 * 1000)
                 switch b {
                 case let .task(t):
                     n.id = t.id.isEmpty ? blockId(pageId: p.id, index: i) : t.id
