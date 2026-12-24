@@ -276,3 +276,37 @@ extension ConformanceTests {
         XCTAssertNil(Reminders.store([]), "empty is not a value")
     }
 }
+
+// MARK: - in progress and done
+
+extension ConformanceTests {
+    struct StatusCase: Decodable { let source: String; let action: String; let me: String?; let line: String }
+
+    /// Starting, stopping, finishing and reopening through the writer, against what Android's own
+    /// `setInProgress` and `setDone` make of the same line (`Repos.kt:610-662`).
+    func testStartingAndFinishingATask() throws {
+        let cases = try JSONDecoder().decode([StatusCase].self, from: fixture("pages/status.json"))
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("yantra-status-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = WorkspaceStore(root: root, id: "shared"); store.scaffold(name: "T", now: 0)
+        let writer = WorkspaceWriter(store: store, device: "test")
+        let list = try writer.createTopLevel(type: NodeType.list, title: "L")
+        for c in cases {
+            guard case let .task(t) = PageCodec.decodeBlock(c.source) else { XCTFail("not a task: \(c.source)"); continue }
+            try writer.editPage(list) { var p = $0; p.blocks = [.task(t)]; return p }
+            writer.author = { c.me }
+            switch c.action {
+            case "start": try writer.setInProgress(t.id, true)
+            case "stop": try writer.setInProgress(t.id, false)
+            case "done": try writer.setDone(t.id, true)
+            case "reopen": try writer.setDone(t.id, false)
+            default: XCTFail("unknown action \(c.action)")
+            }
+            let written = String(decoding: try Data(contentsOf: store.pageFile(list)), as: UTF8.self)
+                .split(separator: "\n").last.map(String.init) ?? ""
+            // The oracle ticks on a fixed day; the writer ticks today.
+            let expected = c.line.replacingOccurrences(of: "done:2026-12-24", with: "done:\(LocalDate.today())")
+            assertBytes(written, expected, "\(c.action) by \(c.me ?? "nobody") of \(c.source)")
+        }
+    }
+}

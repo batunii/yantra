@@ -263,13 +263,35 @@ public final class WorkspaceWriter {
             var x = t
             x.status = done ? .done : .open
             x.doneAt = done ? .today() : nil
+            // Finished is finished for everybody on it.
+            x.startedBy = []
             return x
         }
         onChange(.structural)
     }
 
+    /// The middle state: picked up, not finished — `NodeRepository.setInProgress`.
+    ///
+    /// Starting adds you to the line's `on:`; putting it down takes only you off, and the task stays
+    /// in progress while somebody else is still on it. With nobody signed in, and in Personal, it is
+    /// one flag for whoever is looking.
     public func setInProgress(_ taskId: String, _ on: Bool) throws {
-        try editTask(taskId) { t in var x = t; if x.status != .done { x.status = on ? .inProgress : .open }; return x }
+        let me = signedIn()
+        func isMe(_ who: String) -> Bool { who.caseInsensitiveCompare(me ?? "") == .orderedSame }
+        try editTask(taskId) { t in
+            if t.status == .done { return t }
+            var x = t
+            let already = t.status == .inProgress ? t.startedBy : []
+            if on {
+                x.status = .inProgress
+                x.startedBy = already
+                if let me, !already.contains(where: isMe) { x.startedBy.append(me) }
+            } else {
+                x.startedBy = me == nil ? [] : already.filter { !isMe($0) }
+                x.status = x.startedBy.isEmpty ? .open : .inProgress
+            }
+            return x
+        }
     }
 
     public func setTitle(_ taskId: String, _ title: String) throws {
