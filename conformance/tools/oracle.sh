@@ -136,12 +136,17 @@ CAL="$SRC/../ui/calendar"
   cut_out "$SRC/db/Daos.kt" '^data class RailTask[(]' '^[)]$'
 } > "$GEN/Rail.kt"
 
+# Search: compiled whole, and the two rows it reads with Room's column names taken off.
+{ echo "package ie.shoonya.yantra.data.db"
+  for name in SearchNode SearchTag; do cut_out "$SRC/db/SearchDao.kt" "^data class $name[(]" '^[)]$'; done
+} | sed -E 's/@ColumnInfo[(]name = "[a-z_]+"[)] //' > "$GEN/SearchRows.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
-  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
 )
 
@@ -190,6 +195,8 @@ case "${1:-fixtures}" in
     run rowmeta "$F/meta/rowmeta.json" 1500
     mkdir -p "$F/calendar"
     run week "$F/calendar/week-random.json" 300
+    mkdir -p "$F/search"
+    run search "$F/search/random.json" 150
     run labeldraft "$F/capture/label-draft.json" 1500
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"

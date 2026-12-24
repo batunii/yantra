@@ -699,6 +699,7 @@ public struct WorkspaceIndex: Sendable {
                                       doneAt: nil, homePageId: nil, lineIndex: nil, payload: nil,
                                       icon: p.icon, color: p.color)
                 ix.nodes[p.id]?.pinned = p.pinned ?? (p.type == NodeType.smartList)
+                ix.nodes[p.id]?.updatedAt = millis(p)
             } else if let line = lineNodes[p.id] {
                 // The page file supplies identity and body; the parent's line supplies title, status, indent, rank.
                 var n = line; n.systemKey = p.systemKey
@@ -712,6 +713,7 @@ public struct WorkspaceIndex: Sendable {
                 ix.nodes[p.id] = Node(id: p.id, workspaceId: ws, parentId: p.parent, type: p.type, title: p.title, rank: Rank.first, done: false, inProgress: false,
                                       indent: 0, systemKey: p.systemKey, createdAt: millis(p), due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
                                       doneAt: nil, homePageId: nil, lineIndex: nil, payload: nil)
+                ix.nodes[p.id]?.updatedAt = millis(p)
             }
         }
         for (id, n) in lineNodes { ix.nodes[id] = n }
