@@ -399,17 +399,17 @@ final class WorkspaceFilesTests: XCTestCase {
 
     // labels
 
-    func testUpsertingALabelMovesItToTheEndAsAndroidDoes() throws {
+    func testUpsertingALabelKeepsItsPlaceAndSpellingAsAndroidDoes() throws {
         try writer.upsertLabel("alpha"); try writer.upsertLabel("beta")
         try writer.setLabelColor("ALPHA", 0xFF00948E)
-        XCTAssertEqual(store.readLabels().map(\.name), ["beta", "alpha"])
-        XCTAssertEqual(store.readLabels().map(\.id), ["ws:label:beta", "ws:label:alpha"])
+        XCTAssertEqual(store.readLabels().map(\.name), ["alpha", "beta"])
+        XCTAssertEqual(store.readLabels().map(\.id), ["ws:label:alpha", "ws:label:beta"])
         XCTAssertEqual(bytes(".yantra/meta/labels.json"),
-                       #"[{"id":"ws:label:beta","name":"beta","color":"# + String(LabelPalette.defaultFor("beta"))
-                        + #"},{"id":"ws:label:alpha","name":"alpha","color":4278228110}]"#)
+                       #"[{"id":"ws:label:alpha","name":"alpha","color":4278228110},{"id":"ws:label:beta","name":"beta","color":"#
+                        + String(LabelPalette.defaultFor("beta")) + "}]")
         // getOrCreate: a name it knows, in any case or padding, writes nothing.
         try writer.upsertLabel("  Beta ")
-        XCTAssertEqual(store.readLabels().map(\.name), ["beta", "alpha"])
+        XCTAssertEqual(store.readLabels().map(\.name), ["alpha", "beta"])
     }
 
     func testDeletingALabelStripsItFromEveryTaskLine() throws {

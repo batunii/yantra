@@ -3,6 +3,10 @@ package oracle
 import ie.shoonya.yantra.data.db.FocusSessionEntity
 import ie.shoonya.yantra.data.filter.*
 import ie.shoonya.yantra.data.format.*
+import ie.shoonya.yantra.data.label.LabelCanon
+import ie.shoonya.yantra.data.label.LabelPalette
+import ie.shoonya.yantra.data.label.LabelRegistry
+import ie.shoonya.yantra.data.workspace.LabelDef as RegistryDef
 import ie.shoonya.yantra.data.rank.Rank
 import ie.shoonya.yantra.data.sync.ConflictResolver
 import kotlinx.serialization.SerialName
@@ -210,8 +214,38 @@ fun sessionCases() = listOf(
 )
 
 fun wordCases() = listOf(
-    "bug", "#Bug", "work trips", "  ##a  b ", "[[x]]", "#[", "#", "", "a\tb\nc", "Café au lait", "# lead", "a # b",
-).map { WordCase(it, oracle.cut.wordFor(it), oracle.cut.key(it)) }
+    "bug", "#Bug", "\u039f\u0394\u039f\u03a3 \u03a3\u0391\u03a3", "work trips", "  ##a  b ", "[[x]]", "#[", "#", "", "a\tb\nc", "Café au lait", "# lead", "a # b",
+).map { WordCase(it, LabelCanon.wordFor(it), LabelCanon.key(it)) }
+
+/** One `labels.json` of a workspace, and what Android makes of it on open. */
+@Serializable data class RegistryCase(val workspace: String, val file: String, val merged: String, val unchanged: Boolean)
+/** Typed names and registries, made at random: spaces of every kind, cases that fold oddly. */
+@Serializable data class Labels(val words: List<WordCase>, val registries: List<RegistryCase>)
+
+fun labels(count: Int): Labels {
+    val random = java.util.Random(20261226)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    val words = (0 until count).map {
+        val typed = (0 until random.nextInt(10)).joinToString("") {
+            pick("#", "[", "]", " ", " ", "\t", "\n", "\u00a0", "\u2003", "\u001c", "\u000b", "\u0085", "a", "B", "\u0130", "\u03a3", "\u00e9", "E\u0301", "\u00df", "-", "1")
+        }
+        WordCase(typed, LabelCanon.wordFor(typed), LabelCanon.key(typed))
+    }
+    val json = ListSerializer(RegistryDef.serializer())
+    val registries = (0 until count).map {
+        val workspace = pick("", "w1", "3f2a9c1e-0000-4000-8000-000000000001")
+        val defs = (0 until random.nextInt(7)).map {
+            val name = pick("bug", "bug", "Bug", "BUG", " bug ", "work-trips", "Work-Trips", "caf\u00e9", "CAF\u00c9", "cafe\u0301",
+                "\u0130stanbul", "i\u0307stanbul", "\u039f\u0394\u039f\u03a3", "\u03bf\u03b4\u03bf\u03c2", "\u03bf\u03b4\u03bf\u03c3", "", "  ", "x")
+            val color = pick<Long?>(null, LabelPalette.defaultFor(name), LabelPalette.defaultFor(name), 1L, 4294967295L)
+            val id = pick("$workspace:label:${name.lowercase()}", ":label:$name", "other:label:bug", "nonsense")
+            RegistryDef(id, name, color)
+        }
+        val merged = LabelRegistry.merged(workspace, defs)
+        RegistryCase(workspace, FilterJson.encodeToString(json, defs), FilterJson.encodeToString(json, merged), merged === defs)
+    }
+    return Labels(words, registries)
+}
 
 /** Random focus logs: two sides of one file, hand-broken lines among them. */
 fun logCases(count: Int): List<LogCase> {
@@ -390,6 +424,8 @@ fun main(args: Array<String>) {
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))
+        // registry <out.json> [cases]
+        "registry" -> File(args[1]).writeText(pretty.encodeToString(Labels.serializer(), labels(args.getOrNull(2)?.toInt() ?: 300)) + "\n")
         "words" -> write(args[1], WordCase.serializer(), wordCases())
         // ranks <out.json> [random pairs]
         "ranks" -> File(args[1]).writeText(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(

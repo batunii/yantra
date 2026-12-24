@@ -164,12 +164,22 @@ public final class WorkspaceStore: @unchecked Sendable {
         return false
     }
 
-    /// The three catch-ups Android runs every time it opens an existing workspace. Each writes only
+    /// The four catch-ups Android runs every time it opens an existing workspace. Each writes only
     /// when something is missing, so an up-to-date workspace is not touched.
     public func upkeep() {
         ensureBuiltInProperties()
         upgradeFormat()
         ensureGitignore()
+        mergeDuplicateLabels()
+    }
+
+    /// A registry that says one name twice is put right (`LabelRegistry`). Once: a clean one is not
+    /// written.
+    @discardableResult
+    public func mergeDuplicateLabels() -> Bool {
+        guard !isReadOnly, let merged = LabelRegistry.merged(workspaceId: id, readLabels()) else { return false }
+        writeLabels(merged)
+        return true
     }
 
     /// Appends whichever `gitignore` lines are missing (compared trimmed), and says whether it wrote.
@@ -684,7 +694,8 @@ public struct WorkspaceIndex: Sendable {
         }
         for (id, n) in lineNodes { ix.nodes[id] = n }
         for def in store.readSmartLists() { ix.smartLists[def.nodeId] = def }
-        ix.labels = store.readLabels()
+        let registry = store.readLabels()
+        ix.labels = LabelRegistry.merged(workspaceId: ws, registry) ?? registry
         // The registry's spelling first, then a line's (`WorkspaceReconciler.resolveLabels`).
         let tagged = pages.flatMap { $0.blocks }.compactMap { block -> [String]? in
             switch block {
@@ -694,7 +705,7 @@ public struct WorkspaceIndex: Sendable {
             }
         }.joined()
         for name in ix.labels.map(\.name) + tagged {
-            let key = KText.trim(name).lowercased()
+            let key = LabelCanon.key(name)
             let id = WorkspaceWriter.labelId(workspace: ws, name: key)
             if !key.isEmpty, ix.labelRows[id] == nil { ix.labelRows[id] = name }
         }
@@ -773,8 +784,8 @@ public enum SmartListQuery {
         case let .inProgress(v): return n.inProgress == v
         case let .type(t): return n.type == t
         case let .hasLabel(id):
-            let name = id.components(separatedBy: ":label:").last?.lowercased() ?? id.lowercased()
-            return n.labels.contains { $0.lowercased() == name }
+            let name = KText.lowercase(id.components(separatedBy: ":label:").last ?? id)
+            return n.labels.contains { KText.lowercase($0) == name }
         case let .inWorkspace(w, _): return n.workspaceId == w
         // Kept and written back, but not asked yet (docs/IOS_PARITY.md, S1); `.unknown` never is.
         case .inList, .title, .hasSubtasks, .isSubtask, .timeSpent, .unknown: return true

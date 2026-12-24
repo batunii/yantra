@@ -323,8 +323,8 @@ public struct RuleStamp: Equatable, Sendable {
 
     /// The rule's tags, then the typed ones it did not already give.
     public func labels(adding typed: [String]) -> [String] {
-        let given = Set(labels.map { $0.lowercased() })
-        return labels + typed.filter { !given.contains($0.lowercased()) }
+        let given = Set(labels.map(KText.lowercase))
+        return labels + typed.filter { !given.contains(KText.lowercase($0)) }
     }
 }
 

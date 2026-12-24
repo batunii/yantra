@@ -149,8 +149,7 @@ struct LabelPicker: View {
 
     private func attach(_ name: String) {
         model.write {
-            try model.writerFor(node.id).editTask(node.id) { t in var x = t; if !x.labels.contains(name) { x.labels.append(name) }; return x }
-            try model.writerFor(node.id).upsertLabel(name)
+            try model.writerFor(node.id).attachLabel(node.id, name, known: model.index)
         }
         dismiss()
     }

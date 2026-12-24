@@ -26,7 +26,8 @@ not change for iOS; nothing here is written by a modified Android.
 | `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
 | `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | iOS |
 | `focus/merge-random.json` | 200 random pairs of focus logs, hand-broken lines among them: the merged bytes, and the sessions read | `tools/oracle.sh` | iOS |
-| `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | not yet |
+| `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | iOS |
+| `labels/registry.json` | 200 random typed names and 200 random `labels.json` files with duplicates, and what opening makes of them | `tools/oracle.sh` | iOS |
 | `ink/android/` | strokes the real androidx.ink wrote, beside the points it reads back | `scripts/ink-interop.sh` | iOS |
 | `ink/ios/` | strokes the iOS encoder wrote, what Android read from them, and its re-encoding | `scripts/ink-interop.sh` | both |
 

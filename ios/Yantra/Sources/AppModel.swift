@@ -360,13 +360,15 @@ final class AppModel: ObservableObject {
             // of the task. On a list belonging to another repository that meant the name simply
             // vanished. The writer that made the block is the one that owns it.
             let writer = writerFor(home)
+            // A typed tag goes on the line in the spelling it already has (`#Bug` as `bug`).
+            let typed = index.attaching(parsed.labels, to: [])
             // What was typed wins over what the smart list gives.
             _ = try writer.addBlock(to: home, type: NodeType.task, text: t, due: parsed.due() ?? stamp.due,
-                                    priority: parsed.priority ?? stamp.priority, labels: stamp.labels(adding: parsed.labels),
+                                    priority: parsed.priority ?? stamp.priority, labels: stamp.labels(adding: typed),
                                     deadline: stamp.deadline, assignee: parsed.assignee ?? stamp.assignee)
             // Every `#tag` becomes a label the workspace knows, as `captureTask` does on Android —
             // or it has no colour of its own to change, and the other device draws it neutral.
-            for l in parsed.labels { try writer.upsertLabel(l) }
+            for l in typed { try writer.upsertLabel(l) }
         }
     }
 

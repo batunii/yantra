@@ -543,42 +543,65 @@ public final class WorkspaceWriter {
 
     /// `WorkspaceReconciler.idFor`: a label's id is its workspace and its lowercased name, minted
     /// here and nowhere else, and recomputed on read — the id in the file is a cache of this.
-    public static func labelId(workspace: String, name: String) -> String { "\(workspace):label:\(name.lowercased())" }
+    public static func labelId(workspace: String, name: String) -> String { "\(workspace):label:\(KText.lowercase(name))" }
 
-    /// `LabelCanon.key`: one tag whatever its case or padding.
-    static func labelKey(_ name: String) -> String { KText.trim(name).lowercased() }
-
-    /// `WorkspaceWriter.upsertLabel`: whatever entry has this id **or this name** goes, and the new
-    /// one is appended at the end. By name as well as id because one workspace cannot hold two
-    /// definitions of one tag, and a registry that carries both cannot say which colour it means.
-    /// Moving to the end on every write is Android's, and so are the bytes it produces.
-    public func upsertLabel(_ label: LabelDef) throws {
-        try guardWritable()
-        let kept = store.readLabels().filter { $0.id != label.id && $0.name.lowercased() != label.name.lowercased() }
-        store.writeLabels(kept + [label]); onChange(.edit)
+    /// `labels.json` with every name said once, as this write is about to build on it.
+    private func registry() -> [LabelDef] {
+        let had = store.readLabels()
+        return LabelRegistry.merged(workspaceId: store.id, had) ?? had
     }
 
-    /// Registers a name if the registry does not know it yet — `LabelRepository.getOrCreate`. A
-    /// name it already knows (in any case, with any padding) is left exactly as it is: the
-    /// registry's spelling and colour win, so this writes nothing.
+    /// `WorkspaceWriter.upsertLabel`: the entry for this name is replaced **where it is**, under this
+    /// workspace's id for the name whatever id the caller brought, and keeps the spelling the tag was
+    /// first written with; only the colour is news. A name the file does not have goes at the end.
+    public func upsertLabel(_ label: LabelDef) throws {
+        try guardWritable()
+        var mine = label
+        mine.id = Self.labelId(workspace: store.id, name: LabelCanon.key(label.name))
+        var had = registry()
+        let key = LabelCanon.key(label.name)
+        if let i = had.firstIndex(where: { KText.same(LabelCanon.key($0.name), key) }) {
+            mine.name = had[i].name; had[i] = mine
+        } else {
+            had.append(mine)
+        }
+        store.writeLabels(had); onChange(.edit)
+    }
+
+    /// The one door a tag is made through — `LabelRepository.getOrCreate`. The name is made one word
+    /// (`LabelCanon.wordFor`); a tag the registry already knows, in any case, is left exactly as it
+    /// is, so this writes nothing. Returns the spelling the tag has, or nil for a name with nothing
+    /// usable in it.
     ///
     /// A new label is written **with** the colour its name seeds to, not with none. On Android a
     /// stored nil is a choice — the neutral chip somebody picked — so a label this device made
     /// without a colour came out grey on every other device while it was coloured here.
-    public func upsertLabel(_ name: String, color: Int64? = nil) throws {
-        let trimmed = KText.trim(name)
-        if store.readLabels().contains(where: { Self.labelKey($0.name) == Self.labelKey(trimmed) }) { return }
-        try upsertLabel(LabelDef(id: Self.labelId(workspace: store.id, name: trimmed), name: trimmed,
-                                 color: color ?? LabelPalette.defaultFor(trimmed)))
+    @discardableResult
+    public func upsertLabel(_ name: String, color: Int64? = nil) throws -> String? {
+        let word = LabelCanon.wordFor(name)
+        if word.isEmpty { return nil }
+        let had = registry()
+        if let known = LabelRegistry.find(had, word) { return known.name }
+        try guardWritable()
+        store.writeLabels(had + [LabelDef(id: Self.labelId(workspace: store.id, name: LabelCanon.key(word)), name: word,
+                                          color: color ?? LabelPalette.defaultFor(word))])
+        onChange(.edit)
+        return word
+    }
+
+    /// Puts a tag somebody typed on a task, in the spelling `known` has for it, and registers it —
+    /// `LabelRepository.getOrCreate` then `attach`.
+    public func attachLabel(_ taskId: String, _ typed: String, known: WorkspaceIndex) throws {
+        guard let name = known.attaching([typed], to: []).first else { return }
+        try editTask(taskId) { var x = $0; if !x.labels.contains(where: { KText.same($0, name) }) { x.labels.append(name) }; return x }
+        try upsertLabel(name)
     }
 
     /// Recolours a label — `LabelRepository.setColor`, which writes `upsertLabel` with the label's
     /// own id and the registry's spelling of its name. Nil is the neutral chip, never "pick one for
     /// me". A tag the registry has not heard of yet (it is only on lines) is added with the colour.
     public func setLabelColor(_ name: String, _ color: Int64?) throws {
-        let existing = store.readLabels().first { Self.labelKey($0.name) == Self.labelKey(name) }
-        let spelled = existing?.name ?? name
-        try upsertLabel(LabelDef(id: Self.labelId(workspace: store.id, name: spelled), name: spelled, color: color))
+        try upsertLabel(LabelDef(id: Self.labelId(workspace: store.id, name: name), name: name, color: color))
     }
 
     /// Removes a label from the workspace **and** the tag from every task line carrying it —
@@ -588,7 +611,7 @@ public final class WorkspaceWriter {
     @discardableResult
     public func deleteLabel(_ name: String) throws -> Int {
         try guardWritable()
-        func matches(_ s: String) -> Bool { s.lowercased() == name.lowercased() }
+        func matches(_ s: String) -> Bool { KText.same(LabelCanon.key(s), LabelCanon.key(name)) }
         store.writeLabels(store.readLabels().filter { !matches($0.name) })
         var stripped = 0
         for page in store.readPages() {

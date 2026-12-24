@@ -66,7 +66,7 @@ public enum LabelPalette {
 
     static func swatchIndex(for name: String) -> Int {
         // `name.trim().lowercase()` — Kotlin's trim, which also takes line separators and NBSP.
-        let h = Int(javaHash(KText.trim(name).lowercased()))
+        let h = Int(javaHash(LabelCanon.key(name)))
         let n = swatches.count
         return ((h % n) + n) % n
     }
@@ -89,7 +89,7 @@ public enum LabelPalette {
     /// somebody chose, and Android draws it grey. Only a label the registry has never heard of —
     /// typed on a line by hand, say — falls back to the colour its name seeds to.
     public static func stored(_ name: String, registry: [LabelDef]) -> Int64? {
-        if let def = registry.first(where: { $0.name.lowercased() == name.lowercased() }) { return def.color }
+        if let def = LabelRegistry.find(registry, name) { return def.color }
         return defaultFor(name)
     }
 
@@ -127,5 +127,83 @@ public enum LabelPalette {
             if d < bestDistance { bestDistance = d; best = i }
         }
         return dark ? swatches[best].dark : swatches[best].light
+    }
+}
+
+/// What a typed name becomes as a tag, and when two names are the same one — `LabelCanon.kt`.
+public enum LabelCanon {
+    /// One word, the only thing a tag can be in a file: a leading `#` and any brackets dropped,
+    /// spaces made hyphens. Empty when nothing usable is left, which callers treat as "no label".
+    public static func wordFor(_ typed: String) -> String {
+        var v = String.UnicodeScalarView(KText.trim(typed).unicodeScalars.drop { $0 == "#" })
+        v.removeAll { $0 == "[" || $0 == "]" }
+        return KText.trim(String(v)).unicodeScalars.split(whereSeparator: KText.isRegexSpace)
+            .map { String(String.UnicodeScalarView($0)) }.joined(separator: "-")
+    }
+
+    /// The name, ignoring case and stray whitespace.
+    public static func key(_ name: String) -> String { KText.lowercase(KText.trim(name)) }
+}
+
+/// One workspace's `labels.json`, held to the rule that a name is one label — `LabelRegistry.kt`.
+public enum LabelRegistry {
+    /// `defs` with every name said once, each under the id this workspace gives it: the place and
+    /// the spelling of the first entry, and a colour somebody chose over the name's default or
+    /// none, the later of two chosen ones. Nil when there is nothing to change.
+    public static func merged(workspaceId: String, _ defs: [LabelDef]) -> [LabelDef]? {
+        var byKey: [[UInt16]: LabelDef] = [:]
+        var order: [[UInt16]] = []
+        for def in defs {
+            let key = LabelCanon.key(def.name)
+            if key.isEmpty { continue }   // not a tag anything could carry
+            let id = WorkspaceWriter.labelId(workspace: workspaceId, name: key)
+            let k = Array(key.utf16)
+            guard var first = byKey[k] else {
+                var mine = def; mine.id = id
+                byKey[k] = mine; order.append(k)
+                continue
+            }
+            if chosen(def) || !chosen(first) { first.color = def.color ?? first.color }
+            byKey[k] = first
+        }
+        let out = order.compactMap { byKey[$0] }
+        let same = out.count == defs.count && zip(out, defs).allSatisfy {
+            KText.same($0.id, $1.id) && KText.same($0.name, $1.name) && $0.color == $1.color
+        }
+        return same ? nil : out
+    }
+
+    /// The entry for `name`, by the same rule that makes two entries one.
+    public static func find(_ defs: [LabelDef], _ name: String) -> LabelDef? {
+        let key = LabelCanon.key(name)
+        return defs.first { KText.same(LabelCanon.key($0.name), key) }
+    }
+
+    /// A colour that was picked, as against one the palette seeded from the name, or none.
+    private static func chosen(_ def: LabelDef) -> Bool { def.color != nil && def.color != LabelPalette.defaultFor(def.name) }
+}
+
+extension WorkspaceIndex {
+    /// `given` with the tags `typed` names added, each in the spelling the tag already has in any
+    /// open workspace and only once — `NodeRepository.applyCaptured` and `LabelRepository.attach`.
+    public func attaching(_ typed: [String], to given: [String]) -> [String] {
+        var out = given
+        for t in typed {
+            let word = LabelCanon.wordFor(t)
+            if word.isEmpty { continue }
+            let key = LabelCanon.key(word)
+            let name = spelling(key) ?? out.first { KText.same(LabelCanon.key($0), key) } ?? word
+            if !out.contains(where: { KText.same($0, name) }) { out.append(name) }
+        }
+        return out
+    }
+
+    /// The name one tag goes by (`LabelCanon.speakerFor`): a registry entry whose colour is not the
+    /// default one first, then the first registry, then what a line says.
+    private func spelling(_ key: String) -> String? {
+        let rows = labels.filter { KText.same(LabelCanon.key($0.name), key) }
+        if let row = rows.first(where: { $0.color != LabelPalette.defaultFor($0.name) }) ?? rows.first { return row.name }
+        let onLines = labelRows.filter { KText.same(LabelCanon.key($0.value), key) }
+        return onLines.min { $0.key < $1.key }?.value
     }
 }

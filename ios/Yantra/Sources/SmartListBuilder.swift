@@ -66,7 +66,7 @@ struct SmartListBuilder: View {
                 checked: Set(conds[safe: pick.index]?.labelIds ?? []),
                 onCreate: { nm in
                     model.write { try model.writer.upsertLabel(nm) }
-                    return model.index.labels.first { $0.name.caseInsensitiveCompare(nm) == .orderedSame }
+                    return model.index.labels.first { LabelCanon.key($0.name) == LabelCanon.key(LabelCanon.wordFor(nm)) }
                 },
                 onCancel: {
                     // A freshly-added card cancelled before picking anything is just noise.

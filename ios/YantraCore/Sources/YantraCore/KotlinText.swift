@@ -65,6 +65,27 @@ enum KText {
     /// `CharSequence.isBlank()`.
     static func isBlank(_ s: String) -> Bool { s.unicodeScalars.allSatisfy(isWhitespace) }
 
+    /// `String.lowercase()` as Android does it: `lowercased()`, and a capital sigma that ends a word
+    /// becomes `ς` (Unicode's Final_Sigma: a cased letter before it, none after it, looking past
+    /// case-ignorable marks). Swift makes every one `σ`, which gives a label another id and colour.
+    ///
+    /// The desktop JVM the fixtures come from answers one corner differently: it also looks for a
+    /// word boundary, so a digit after the sigma keeps it `σ`. Android's library has no such rule, as
+    /// far as can be told without a device.
+    static func lowercase(_ s: String) -> String {
+        let v = Array(s.unicodeScalars)
+        if !v.contains("\u{3A3}") { return s.lowercased() }
+        func cased<S: Sequence>(_ from: S) -> Bool where S.Element == Unicode.Scalar {
+            from.first { !$0.properties.isCaseIgnorable }?.properties.isCased ?? false
+        }
+        var out = String.UnicodeScalarView()
+        for (i, u) in v.enumerated() {
+            if u == "\u{3A3}" { out.append(cased(v[..<i].reversed()) && !cased(v[(i + 1)...]) ? "\u{3C2}" : "\u{3C3}") }
+            else { out.append(contentsOf: u.properties.lowercaseMapping.unicodeScalars) }
+        }
+        return String(out)
+    }
+
     /// `split(c)` — every piece kept, empty ones included.
     static func split(_ s: String, _ sep: Unicode.Scalar) -> [String] {
         s.unicodeScalars.split(separator: sep, omittingEmptySubsequences: false).map { String(String.UnicodeScalarView($0)) }

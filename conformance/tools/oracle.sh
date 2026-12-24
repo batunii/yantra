@@ -59,6 +59,31 @@ ENTITIES="$SRC/db/Entities.kt"
   echo "}"
 } > "$GEN/Store.kt"
 
+# LabelRegistry is compiled whole; these are the three things it takes from files that need Room.
+{ echo "package ie.shoonya.yantra.data.workspace"
+  echo "@kotlinx.serialization.Serializable"
+  grep -E '^data class LabelDef[(]' "$SRC/workspace/WorkspaceStore.kt"
+  echo "object WorkspaceReconciler {"
+  grep -E '^    fun idFor[(]' "$SRC/workspace/WorkspaceReconciler.kt"
+  grep -E 'const val LABEL_MARK *=' "$SRC/workspace/WorkspaceReconciler.kt"
+  echo "}"
+} > "$GEN/Registry.kt"
+
+{ echo "package ie.shoonya.yantra.data.label"
+  echo "object LabelCanon {"
+  cut_out "$SRC/label/LabelCanon.kt" '^    fun wordFor[(]' 'joinToString[(]"-"[)]'
+  grep -E '^    fun key[(]name: String[)]' "$SRC/label/LabelCanon.kt"
+  echo "}"
+} > "$GEN/Canon.kt"
+
+# The palette's seed colour; the rest of that file needs android.graphics.
+{ echo "package ie.shoonya.yantra.data.label"
+  echo "object LabelPalette {"
+  cut_out "$SRC/label/LabelPalette.kt" '^    data class Swatch[(]' '^    [)]'
+  cut_out "$SRC/label/LabelPalette.kt" '^    fun defaultFor[(]' '^    }'
+  echo "}"
+} > "$GEN/Palette.kt"
+
 { echo "package oracle.cut"
   echo "import ie.shoonya.yantra.data.db.*"
   echo "import ie.shoonya.yantra.data.format.*"
@@ -76,15 +101,13 @@ ENTITIES="$SRC/db/Entities.kt"
   echo "class LogFiles(private val lines: List<String>) { fun migrateLegacyFocusDir() {}; fun readFocus() = lines }"
   cut_out "$SRC/workspace/WorkspaceReconciler.kt" '^    private fun readSessions[(]' '^        [.]let [{] FocusLog[.]collapse' \
     | sed -e 's/private fun/fun/' -e 's/store: WorkspaceStore,/store: LogFiles,/'
-  # LabelCanon.wordFor and key
-  cut_out "$SRC/label/LabelCanon.kt" '^    fun wordFor[(]' 'joinToString[(]"-"[)]'
-  grep -E '^    fun key[(]name: String[)]' "$SRC/label/LabelCanon.kt"
 } > "$GEN/Cut.kt"
 
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
-  "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
+  "$SRC/label/LabelRegistry.kt" "$GEN/Palette.kt"
+  "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Registry.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
 )
 
 if [ -x "$KOTLINC_HOME/bin/kotlinc" ]; then
@@ -120,6 +143,7 @@ case "${1:-fixtures}" in
     run logmerge "$F/focus/merge-random.json" 200
     run pagemerge "$F/pages/merge-random.json" 200
     run words "$F/labels/words.json"
+    run registry "$F/labels/registry.json" 200
     run ranks "$F/rank/positions.json"
     ;;
   roundtrip) run roundtrip "$2" "$3" ;;
