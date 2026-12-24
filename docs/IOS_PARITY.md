@@ -3,7 +3,7 @@
 **Updated 2026-12-24**, branch `ios/parity-2026-12`. Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
 was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
 touching `app/`; some are dated late September and merged in December) and re-checks the September list.
-The list was written by reading code; batches 1 and 2 have since been built and tested on Linux
+The list was written by reading code; batches 1 to 3 have since been built and tested on Linux
 (`ios/YantraCore` only: **the app has not been built**). What to run first on a Mac: `docs/MAC_FIRST_HOUR.md`.
 
 Android is the specification. Parity means the same wording, metrics, ordering rules and odd-case
@@ -38,23 +38,23 @@ Until these are in, using both apps on one repository can lose or change data. A
 | F4 done `2b697ba` | Starting adds your `on:`; stopping removes only yours and the task stays `[~]` while others are on it; Done clears all. Not in Personal | `a:data/repo/Repos.kt:621,636`; `WorkspaceWriter.kt:622` | Flips the box only; never writes `on:` | `C/WorkspaceWriter.swift` `setInProgress`, `setDone` | S | core |
 | F5 done `1a04b4f` (kept; not yet asked, see S1) | **Smart-list rule JSON** has new kinds (`in_list`, `title`, `has_subtasks`, `is_subtask`, `time_spent`), new fields (`prop.day`, `prop.me`, `in_workspace.slug`), a `newer` wrapper, and keeps what it cannot read | `a:data/filter/Filter.kt:93,171,342-441` | An unknown kind makes the view empty, and **saving it in the builder overwrites the rule** with defaults. Wrapped kinds match everything; new fields are dropped on save | `C/Filter.swift`, `C/SmartListRule.swift`, `S/SmartListBuilder.swift` `load` | M | core |
 | F6 done `e52bf6d` | A rule with a label stores `applyOnCreate` `defId:"label"`, derived from the rule at add time | `Filter.kt:638-673` | Never writes it, ignores it on capture | `C/Filter.swift`, `S/AppModel.swift` `capture` | S | core |
-| F7 | Focus log gains field 9 `by` and field 10 device; trailing tabs trimmed. **The earliest end per id wins**, in reads and merges | `a:data/workspace/WorkspaceReconciler.kt:291-316`, `FocusLog.kt`; `ConflictResolver.kt:265` | Writes 8 fields, so on a shared list its sessions count as everyone's; **last** line wins | `C/Focus.swift`, `C/ConflictResolver.swift` `mergeLog`, `Shared/AppGroup.swift` | M | core |
-| F8 | Page merge: the side that **reordered** leads; events keyed `event:<id>` | `a:data/sync/ConflictResolver.kt:139-217` | Newer side leads; events keyed by position: the two apps resolve one conflict differently | `C/ConflictResolver.swift` | S | core |
-| F9 | A typed time adds reminder offset 0 (`+r0`) | `Repos.kt:514` | No offset, so **no notification** for a task captured with a time | `C/CaptureParse.swift` `due()` | S | core |
+| F7 done `366b359` | Focus log gains field 9 `by` and field 10 device; trailing tabs trimmed. **The earliest end per id wins**, in reads and merges | `a:data/workspace/WorkspaceReconciler.kt:291-316`, `FocusLog.kt`; `ConflictResolver.kt:265` | Writes 8 fields, so on a shared list its sessions count as everyone's; **last** line wins | `C/Focus.swift`, `C/ConflictResolver.swift` `mergeLog`, `Shared/AppGroup.swift` | M | core |
+| F8 done `478d93b` | Page merge: the side that **reordered** leads; events keyed `event:<id>` | `a:data/sync/ConflictResolver.kt:139-217` | Newer side leads; events keyed by position: the two apps resolve one conflict differently | `C/ConflictResolver.swift` | S | core |
+| F9 done `f78107e` | A typed time adds reminder offset 0 (`+r0`) | `Repos.kt:514` | No offset, so **no notification** for a task captured with a time | `C/CaptureParse.swift` `due()` | S | core |
 | F10 done `e876906` | A picture line is `![[image:<uuid>]]`, file `pages/<uuid>.jpg` (not new; found now) | `a:data/workspace/WorkspaceStore.kt:591` | **Bug:** writes `![[image:<uuid>.jpg]]`; Android looks for `<uuid>.jpg.jpg` | `S/TaskPageView.swift` `addImage`, `C/Workspace.swift` (also read old lines) | S | core |
-| F11 | A bullet or numbered line that is exactly one embed is a picture item. Bytes unchanged | `a:data/format/ImageEmbed.kt` | Shows the embed as text; delete and cross-workspace move miss the file | `C/PageCodec.swift`, `C/WorkspaceMove.swift`, `C/Workspace.swift` | S | core |
-| F12 | Labels: spaces become `-`, `[]` dropped, `#Bug` attaches as `bug`; recolour keeps position and spelling; duplicates merged on open | `WorkspaceWriter.kt:1007-1043`, `a:data/label/`, `Workspaces.kt:65` | Writes names as typed, moves a recoloured label to the end, no merge | `C/WorkspaceWriter.swift`, `C/CaptureParse.swift` | S | core |
-| F13 | Commits are authored `<login> <login@users.noreply.github.com>` | `a:data/sync/SyncEngine.kt:183-186` | Always `Yantra`, so Android's "added by" history fallback names nobody | `C/GitHub.swift` `signature` | S | core |
+| F11 done `333be09` | A bullet or numbered line that is exactly one embed is a picture item. Bytes unchanged | `a:data/format/ImageEmbed.kt` | Shows the embed as text; delete and cross-workspace move miss the file | `C/PageCodec.swift`, `C/WorkspaceMove.swift`, `C/Workspace.swift` | S | core |
+| F12 done `1721c17` | Labels: spaces become `-`, `[]` dropped, `#Bug` attaches as `bug`; recolour keeps position and spelling; duplicates merged on open | `WorkspaceWriter.kt:1007-1043`, `a:data/label/`, `Workspaces.kt:65` | Writes names as typed, moves a recoloured label to the end, no merge | `C/WorkspaceWriter.swift`, `C/CaptureParse.swift` | S | core |
+| F13 done `984e60b` | Commits are authored `<login> <login@users.noreply.github.com>` | `a:data/sync/SyncEngine.kt:183-186` | Always `Yantra`, so Android's "added by" history fallback names nobody | `C/GitHub.swift` `signature` | S | core |
 | F14 done `52b8753` | Ranks are positional (`Rank.at`), and `between` has no 128-character limit | `a:data/rank/Rank.kt:33,83` | **Likely crash:** `WorkspaceIndex.read` chains `Rank.after`; around 700 blocks on one page hits `preconditionFailure` | `C/Rank.swift`, `C/Workspace.swift` | S | core |
 
 Also seen, not from these commits: `TaskPageView.convert` mints a new id even when the line is already a task,
 which orphans its page (S, `core` once moved into the writer). Core done `5aeaa3d`; **the app still has the
 bug** until the change under "Waiting for a Mac".
 
-Fixtures already written by Kotlin for later rows, and read by no Swift test yet: `focus/log.json` and the log
-cases in `pages/merge.json` (F7), the page cases in `pages/merge.json` (F8), `pages/embeds.json` (F11),
-`labels/words.json` (F12). F9 and F13 have none. F10's tests are written from reading the Kotlin, not from
-running it. `meta/filters.json` is read for F5 and F6; what a rule matches (S1) has no fixture.
+Fixtures written by Kotlin and read by no Swift test yet: `focus/lock.json` (R2) and `pair/vector.json` (W5).
+F9's and F13's tests are written from reading the Kotlin (`Repos.kt:505-515`, `SyncEngine.kt:180-186`), and so
+are F10's, not from running it. `meta/filters.json` is read for F5 and F6; what a rule matches (S1) has no
+fixture.
 
 **How F10 reads lines iOS already wrote** (`![[image:<id>.jpg]]`): the id is first read as Android reads it
 (`pages/<uri>.jpg`), and only if there is no such file is a trailing `.jpg` dropped, so the picture is still
@@ -84,6 +84,25 @@ nobody touched.
 - F10 needs no change in `S/TaskPageView.swift`: `addImage` still passes `<uuid>.jpg` and the writer drops the
   `.jpg`; showing a picture already drops it before looking for the file. Check that a new picture and one
   added before this branch both show.
+- **Batch 3 screen code, changed and never compiled.** Build first, then try each by hand:
+  - `ios/Shared/AppGroup.swift` (F7): new `import UIKit` and `deviceName`; `openWorkspaces()` now gives shared
+    writers their `author`; `SessionCommands.start` and `end` go through `newSession` and `closingRow`. If the
+    compiler objects to `UIDevice` off the main actor, that is this. On a shared list, start and stop a session
+    from the app, a widget and the Live Activity: each `.yantra/focus/<month>.log` line carries your login and
+    the device name, and Android counts it as yours. In Personal there is no login.
+  - `ios/Shared/Keychain.swift`, `engine()` (F13): passes the login to `GitHubTransport`. Sign in, add a task,
+    sync, and look at the commit on GitHub: it is yours, and Android shows "added by" for it.
+  - `ios/Yantra/Sources/TaskPageView.swift`, the `.bullet` and `.numbered` cases and the new `item` (F11): a
+    bullet holding only a picture shows the picture; a tap shows the line to edit; deleting the line removes
+    the file.
+  - `ios/Yantra/Sources/AppModel.swift`, `capture` (F12): with a label `bug`, capture `x #Bug`. The line says
+    `#bug` and no second label appears.
+  - `ios/Yantra/Sources/Sheets.swift`, `LabelPicker` (F12): attach a new label typed with a space and `[]`, and
+    one that exists in another capital. One label each, in the existing spelling.
+  - `ios/Yantra/Sources/SmartListBuilder.swift`, creating a label (F12): create one with a space in its name;
+    the rule picks it up.
+  - F9 needs no app change (`Notifications.swift` already schedules offset 0, by reading): capture "x at 6pm"
+    and check the notification arrives.
 - **Linux build support**, `1ee54ce`: check on a Mac before it is kept.
 - F2, F3, F4 and F14 need no app change. That is from reading `ios/Yantra/Sources`, `ios/Shared`,
   `ios/Widgets` and `ios/Share`, not from a build.
@@ -114,10 +133,37 @@ Seen while porting; none of these is fixed unless it says so.
 - `~list` typed in a smart list's capture bar: iOS files the task there and skips the rule; Android's
   `captureIntoSmartList` (`data/repo/Repos.kt`) applies the rule and has no move. By reading.
 - iOS reads smart list definitions from the local workspace only (`WorkspaceRegistry.swift`).
-- `WorkspaceWriter.removeBlock` leaves a removed picture's file in `pages/`; Android deletes it. A leak, not
-  a loss.
+- `WorkspaceWriter.removeBlock` left a removed picture's file in `pages/`; Android deletes it. Fixed in batch
+  3, `333be09`.
 - Kotlin itself (both kept as they are on iOS): saving a rule that holds `NaN` or `Infinity` throws, and a
   whole number too large for 64 bits wraps silently instead of being refused.
+
+## Found while doing batch 3
+
+Seen while porting; none of these is fixed unless it says so. Those about Android are by reading, and Android
+was not changed.
+
+- **Android keeps the file of a picture that is a list item** when the line is deleted or the list moves to
+  another workspace: only a picture line of its own is handled (`WorkspaceWriter.kt:389`,
+  `WorkspaceStore.kt:403,437`, `Workspaces.kt:246`). iOS takes it in both cases. iOS also keeps a file that
+  another line still names, where Android deletes it.
+- A new label is registered in the task's workspace on iOS; Android registers it in Personal (`Repos.kt`
+  `getOrCreate`). Android recolours a label in every workspace that has it; iOS only in the task's.
+- With several workspaces, iOS's index keeps one label per exact name, the local one first; Android's prefers
+  one with a chosen colour.
+- The final-sigma rule when lowercasing a Greek label: iOS follows Unicode. A desktop JVM differs when a digit
+  follows the sigma (115 of 20,000 random names). What an Android phone does was not checked.
+- Swift's `==` takes composed and decomposed accents as equal. The page merge now compares the bytes too;
+  other comparisons on iOS were not looked at.
+- A cross-workspace move on iOS does not copy event pages; Android's `subtreeFiles` does.
+- The focus log's month comes from `Calendar.current`, so a phone set to a non-Gregorian calendar would name
+  the file differently.
+- The device field is `UIDevice.current.name`, which is just "iPhone" without the entitlement for the owner's
+  name, so two iPhones are not told apart.
+- iOS Stats still count everyone's sessions (R6).
+
+Checked against Kotlin with random input, same seed both sides, with no difference left: 50,000 focus log
+merges, 30,000 page merges, 20,000 label registry merges (the fixtures keep 200 of each).
 
 ## Missing, by area
 
@@ -224,7 +270,7 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 
 1. **Fixtures and line format:** F1, F2, F3, F4, the `convert` bug. *Done on Linux, not yet through CI or a Mac.*
 2. **Data loss and crash:** F5, F6, F10, F14. *Done on Linux, not yet through CI or a Mac.*
-3. **Sync and log:** F7, F8, F9, F11, F12, F13.
+3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, not yet through CI or a Mac.*
 4. **Focus and player:** R1, R2, R3, S3.
 5. **Core for the page:** P3, P5, P7, P9.
 6. **Core for rows, rules and capture:** L1, S1, S5.

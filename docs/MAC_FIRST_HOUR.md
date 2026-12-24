@@ -1,6 +1,6 @@
 # First hour on a Mac
 
-Branch `ios/parity-2026-12`. Batches 1 and 2 were written and tested on Linux (Swift 6.4.4): core only,
+Branch `ios/parity-2026-12`. Batches 1 to 3 were written and tested on Linux (Swift 6.4.4): core only,
 never on Apple's Foundation, and the app was never built.
 
 ## 1. Core tests (10 min)
@@ -9,7 +9,7 @@ never on Apple's Foundation, and the app was never built.
 cd ios/YantraCore && swift test
 ```
 
-Linux gave 537 tests, 18 opt-in skipped, 0 failures, in GMT and UTC. If your Mac's zone is ahead of Dublin,
+Linux gave 560 tests, 18 opt-in skipped, 0 failures, in UTC and Europe/Dublin. If your Mac's zone is ahead of Dublin,
 use `TZ=Europe/Dublin swift test`: two calendar tests depend on the zone (see `docs/IOS_PARITY.md`).
 
 The first commit, `1ee54ce`, is Linux build support. On a Mac, `Package.swift` should resolve with **no
@@ -23,8 +23,10 @@ cd ios && xcodegen generate
 xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>' -derivedDataPath build build
 ```
 
-Batch 2 changed three files that no compiler has seen: `Yantra/Sources/SmartListBuilder.swift`,
-`Yantra/Sources/AppModel.swift` and `Shared/UITestFixture.swift`. Errors are most likely there. What to try
+Batches 2 and 3 changed files that no compiler has seen: `Yantra/Sources/SmartListBuilder.swift`,
+`Yantra/Sources/AppModel.swift`, `Yantra/Sources/TaskPageView.swift`, `Yantra/Sources/Sheets.swift`,
+`Shared/AppGroup.swift`, `Shared/Keychain.swift` and `Shared/UITestFixture.swift`. Errors are most likely
+there; `AppGroup.swift` now imports UIKit and is built into the widgets and share extension too. What to try
 in each is in `docs/IOS_PARITY.md`, "Waiting for a Mac".
 
 Then make the `TaskPageView.convert` change in `docs/IOS_PARITY.md`, "Waiting for a Mac", and build again.
@@ -57,4 +59,5 @@ The fixtures here were written with a JDK and `kotlinc` under `~/.local` (versio
 `conformance/README.md`). The script's other path, the Gradle cache, was rewritten and **has not been run**.
 
 On a shared list with an Android phone: start a task on each, stop one, and check the other is still started
-and the line ends `on:<login> by:<login>`.
+and the line ends `on:<login> by:<login>`. Then run a focus session on each and check both show in the
+`.yantra/focus/` log with a login and a device, and that the iPhone's commits are under your login.
