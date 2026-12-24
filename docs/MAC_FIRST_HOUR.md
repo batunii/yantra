@@ -6,16 +6,16 @@ of `docs/IOS_PARITY.md`, whose "Waiting for a Mac" section has the code to paste
 
 ## 1. Get the branch
 
-When this was written the branch was only on the Linux machine: nothing had been pushed. Either push it from
-there, or carry it over as a file:
+The branch is on GitHub since 24 December 2026:
 
 ```bash
-# on the Linux machine, in the clone
-git bundle create yantra-ios.bundle ios/parity-2026-12
-# on the Mac, in a clone of the repository
-git fetch <path>/yantra-ios.bundle ios/parity-2026-12:ios/parity-2026-12
+git fetch origin
 git checkout ios/parity-2026-12
 ```
+
+Pushes to this branch do not start CI on their own (the workflow runs for `main`, `feature/**`, `fix/**`,
+`release/**`, pull requests and manual runs). To have GitHub's Mac build it: Actions, "iOS", "Run workflow",
+choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
 
 ## 2. Core tests
 
