@@ -93,4 +93,68 @@ final class SmartListCaptureTests: XCTestCase {
         XCTAssertEqual(page.blocks.map { PageCodec.encodeBlock($0) },
                        ["- [ ] fix ^\(id) deadline:2026-12-24 #bug #ui @ann"])
     }
+
+    // MARK: the whole line, as the view's bar reads it
+
+    /// `captureIntoSmartList` parses with no list names (data/repo/Repos.kt:545-549), so `~Work` is
+    /// taken off the title and spent on nothing: the task goes to the view's home, with the rule.
+    func testAListNamedInAViewIsIgnoredAndTheRuleStillApplies() throws {
+        let (store, writer) = workspace()
+        let home = try writer.createTopLevel(type: NodeType.list, title: "Home")
+        let work = try writer.createTopLevel(type: NodeType.list, title: "Work")
+        try writer.upsertLabel("bug")
+        let d = SmartListDef(nodeId: "s", filterJson: #"{"kind":"all","filters":[{"kind":"has_label","labelId":":label:bug"},{"kind":"prop","defId":"builtin-priority","op":"eq","text":"High"}]}"#,
+                             homeParentId: home)
+        let made = try XCTUnwrap(WorkspaceIndex.read(store).viewCapture("fix it ~Work #ui !low 2027-01-05 6pm", def: d, people: [], today: day))
+        XCTAssertEqual(made.home, home)
+        let id = try writer.add(made)
+        // Six in the evening here, written as an instant (PageCodec.kt:741) with its reminder.
+        let six = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: 18)))
+        XCTAssertEqual(store.readPage(home)?.blocks.map { PageCodec.encodeBlock($0) },
+                       ["- [ ] fix it ^\(id) due:\(ISO8601DateFormatter().string(from: six))+r0 !Low #bug #ui"])
+        XCTAssertEqual(store.readPage(work)?.blocks, [])
+        XCTAssertEqual(store.readLabels().map(\.name).sorted(), ["bug", "ui"])
+    }
+
+    /// `SmartListRepository.addTask`: the home list, else the view's scope, else nothing
+    /// (data/repo/Repos.kt:1060-1061). Android shows no capture bar for such a view
+    /// (ui/smart/SmartListScreen.kt:370).
+    func testAViewWithNowhereToPutATaskMakesNone() {
+        let ix = WorkspaceIndex()
+        let none = def(#"{"kind":"done","value":false}"#)
+        XCTAssertNil(ix.viewCapture("x", def: none, people: [], today: day))
+        XCTAssertNil(SmartListDef(nodeId: "s", filterJson: "{}").captureHome)
+        XCTAssertEqual(SmartListDef(nodeId: "s", scopeRootId: "r", filterJson: "{}").captureHome, "r")
+        XCTAssertEqual(SmartListDef(nodeId: "s", scopeRootId: "r", filterJson: "{}", homeParentId: "h").captureHome, "h")
+        XCTAssertNil(ix.viewCapture("   ", def: SmartListDef(nodeId: "s", filterJson: "{}", homeParentId: "h"), people: [], today: day))
+    }
+
+    struct TypedCase: Decodable { let typed, title: String; let date, time, priority, assignee: String?; let labels: [String] }
+
+    /// 500 random lines through Android's own `CaptureParse` (`conformance/tools/oracle.sh`).
+    func testRandomLinesAreReadAsAndroidReadsThem() throws {
+        let cases = try JSONDecoder().decode([TypedCase].self, from: Data(contentsOf: ConformanceTests.root.appendingPathComponent("capture/typed-random.json")))
+        XCTAssertEqual(cases.count, 500)
+        let d = SmartListDef(nodeId: "s", filterJson: #"{"kind":"all","filters":[]}"#, homeParentId: "h")
+        var wrong: [String] = []
+        for c in cases {
+            let made = WorkspaceIndex().viewCapture(c.typed, def: d, people: ["sai", "Batunii"], links: ["call bob": "9f1e"], today: day)
+            // A blank title makes no task.
+            if KText.isBlank(c.title) { if made != nil { wrong.append("\(c.typed.debugDescription): made a task") }; continue }
+            var date: String?, time: String?
+            switch made?.due?.value {
+            case let .allDay(x)?: date = x.description
+            case let .at(t)?:
+                date = LocalDate.of(t).description
+                let k = Calendar.current.dateComponents([.hour, .minute], from: t)
+                time = String(format: "%02d:%02d", k.hour!, k.minute!)
+            case nil: break
+            }
+            let mine: [String?] = [made?.title, date, time, made?.priority, made?.assignee, made.map { $0.labels.joined(separator: ",") }]
+            let theirs: [String?] = [c.title, c.date, c.time, c.priority, c.assignee, c.labels.joined(separator: ",")]
+            let got = mine.map { $0 ?? "-" }, want = theirs.map { $0 ?? "-" }
+            if got != want { wrong.append("\(c.typed.debugDescription): \(got) vs \(want)") }
+        }
+        XCTAssertTrue(wrong.isEmpty, "\(wrong.count): \(wrong.prefix(4))")
+    }
 }

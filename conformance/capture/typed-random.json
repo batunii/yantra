@@ -1,0 +1,4720 @@
+[
+    {
+        "typed": "a~b ~ Work trips may",
+        "title": "a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips #[",
+        "title": "~ Work trips #[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05  today",
+        "title": "today",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may  @SAI  @  @sai  @nobody",
+        "title": "may @ @sai @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "!high  #ui",
+        "title": "!high  #ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@ # !x friday @sai",
+        "title": "@ # !x",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "may [[Call Bob]] 26/8",
+        "title": "may [[Call Bob|^9f1e]]",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy  2027-01-05  @  2027-01-05  may  #bug  !x",
+        "title": "buy @ 2027-01-05 may !x",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "5milk",
+        "title": "5milk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAI @sai tomorrow !x ~Errands~",
+        "title": "@sai !x",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "aug 3 18:30 today @nobody friday ~Work",
+        "title": "today @nobody friday",
+        "date": "2027-08-03",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai #[ milk",
+        "title": "#[ milk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "aug 3 friday",
+        "title": "friday",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "6pm ~ buy tomorrow 26/8 ~ buy",
+        "title": "~ buy",
+        "date": "2027-08-26",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#  aug 3  next mon  #ui  friday  ~Work  aug 3",
+        "title": "# next mon friday",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "may milk aug 3 ~Errands~",
+        "title": "may milk",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug",
+        "title": "#bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h ~Work milk @ ~",
+        "title": "!h ~Work milk @ ~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips @sai ~5 next mon ~Errands~ ~ 5",
+        "title": "~5 ~Errands~ ~ 5",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "a~b~ Work trips",
+        "title": "a~b~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8 [[nobody]] tomorrow #bug 5 @nobody",
+        "title": "[[nobody]] tomorrow 5 @nobody",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "tomorrow  @nobody",
+        "title": "@nobody",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii  [[nobody]]  #bug",
+        "title": "[[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "#bug ~5 #ui 5 @nobody",
+        "title": "~5 5 @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug",
+            "ui"
+        ]
+    },
+    {
+        "typed": "~ Work trips @ #",
+        "title": "~ Work trips @ #",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug ~ Work trips",
+        "title": "#bug ~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "18:30 #bug friday milk 5 #",
+        "title": "milk 5 #",
+        "date": "2026-12-25",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "#[",
+        "title": "#[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next mon [[Call Bob]] ~ next mon 18:30",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": "2027-01-04",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai ~5 @sai @batunii ~5",
+        "title": "~5 @sai @batunii ~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "may @sai !h 26/8",
+        "title": "may",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "may",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[nobody]] may buy next mon",
+        "title": "[[nobody]] may buy",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8 !h 5 ~Work",
+        "title": "5",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ aug 3 @batunii ~ @nobody",
+        "title": "~ @nobody",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "tomorrow milk @SAI 18:30 ~Errands~ !x",
+        "title": "milk !x",
+        "date": "2026-12-25",
+        "time": "18:30",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 ~Work 26/8 ~ friday milk",
+        "title": "friday milk",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii @SAI !h ~5 ~Work",
+        "title": "@SAI ~5",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "buytomorrow~!xmilk~5",
+        "title": "buytomorrow~!xmilk~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]] @SAI",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "!high",
+        "title": "!high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3tomorrowaug 3[[Call Bob]]today#ui#Bug",
+        "title": "aug 3tomorrowaug 3[[Call Bob|^9f1e]]today#ui#Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ buy !h milk",
+        "title": "milk",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk 6pm # 26/8",
+        "title": "milk #",
+        "date": "2027-08-26",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@6pmmilk2027-01-05buy@SAI~Work",
+        "title": "@6pmmilk2027-01-05buy@SAI~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5",
+        "title": "5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high ~Errands~ today ~Work 2027-01-05 @ !x",
+        "title": "today ~Work @ !x",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high  #[  #[  26/8  #[  [[nobody]]",
+        "title": "#[ #[ #[ [[nobody]]",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "# [[Call Bob]] 2027-01-05 next mon #[ [[Call Bob]]",
+        "title": "# [[Call Bob|^9f1e]] next mon #[ [[Call Bob|^9f1e]]",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!xtoday#Bugfriday##bugbuy",
+        "title": "!xtoday#Bugfriday##bugbuy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3 # a~b tomorrow @batunii @ #",
+        "title": "# a~b tomorrow @ #",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "!h !high [[nobody]] !high !high @SAI #",
+        "title": "!high [[nobody]] !high !high #",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "tomorrow ~ Work trips #ui #bug #bug @sai @",
+        "title": "@",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "ui",
+            "bug"
+        ]
+    },
+    {
+        "typed": "#[ ~Errands~ @nobody ~ !h",
+        "title": "#[ @nobody ~",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x # [[Call Bob]] ~ tomorrow today ~",
+        "title": "!x # [[Call Bob|^9f1e]] ~ today ~",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h  #",
+        "title": "#",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug ~Work",
+        "title": "#Bug ~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "a~b",
+        "title": "a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "today 6pm [[nobody]] [[nobody]]",
+        "title": "[[nobody]] [[nobody]]",
+        "date": "2026-12-24",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday  #  #ui  #[",
+        "title": "# #[",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "!high",
+        "title": "!high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h next mon ~Work",
+        "title": "!h next mon ~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x  !h  #bug  #[  @nobody  #",
+        "title": "!x #[ @nobody #",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "[[nobody]] 2027-01-05 next mon milk a~b tomorrow",
+        "title": "[[nobody]] next mon milk a~b tomorrow",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[@batunii",
+        "title": "#[@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ @sai",
+        "title": "~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@nobody #ui [[nobody]]",
+        "title": "@nobody [[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "next mon #ui ~Work",
+        "title": "next mon #ui ~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work ~ !h ~ Work trips",
+        "title": "~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5~Work~5next mon",
+        "title": "5~Work~5next",
+        "date": "2026-12-28",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii",
+        "title": "@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "a~b a~b 26/8 !high",
+        "title": "a~b a~b",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "18:30[[nobody]]a~b!h#ui",
+        "title": "18:30[[nobody]]a~b!h#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii ~Work buy milk 26/8 ~5",
+        "title": "~5",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "~  ~Errands~  #Bug  next mon  @",
+        "title": "~ @",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "next mon  #[  a~b  aug 3",
+        "title": "next mon #[ a~b",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8  today  @SAI  milk  @SAI  [[nobody]]",
+        "title": "today milk @SAI [[nobody]]",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "today #ui 18:30 #ui #Bug @SAI",
+        "title": "today #ui 18:30 #ui #Bug @SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 @SAI @ @",
+        "title": "@ @",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "#ui #[ #[ @nobody # tomorrow #bug",
+        "title": "#[ #[ @nobody #",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui",
+            "bug"
+        ]
+    },
+    {
+        "typed": "~Work",
+        "title": "~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high today @sai @SAI 6pm @nobody next mon",
+        "title": "today @SAI @nobody",
+        "date": "2027-01-04",
+        "time": "18:00",
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]] 5",
+        "title": "[[Call Bob|^9f1e]] 5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high today ~5",
+        "title": "~5",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may # @SAI 2027-01-05 !x tomorrow",
+        "title": "may # !x tomorrow",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ 5 6pm 2027-01-05 milk @SAI",
+        "title": "5 milk",
+        "date": "2027-01-05",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "aug 3 6pm @sai aug 3 @nobody",
+        "title": "aug 3 @nobody",
+        "date": "2027-08-03",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@SAI buy",
+        "title": "buy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~Work  @sai  a~b  today  @  @batunii",
+        "title": "a~b @ @batunii",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "tomorrow today #bug @batunii",
+        "title": "today",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "aug 3  #  5  ~ Work trips",
+        "title": "# 5",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody  ~  #  ~ Work trips  @sai  next mon  ~",
+        "title": "@nobody ~ # ~",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ @SAI a~b",
+        "title": "a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "!xa~b!h[[nobody]]",
+        "title": "!xa~b!h[[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@  a~b  aug 3  tomorrow",
+        "title": "@ a~b tomorrow",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii",
+        "title": "@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~5 [[nobody]]",
+        "title": "~5 [[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[nobody]] @nobody @SAI #Bug today ~Work",
+        "title": "[[nobody]] @nobody",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "@batunii#",
+        "title": "@batunii#",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips  #  ~5",
+        "title": "5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui@batunii[[Call Bob]]",
+        "title": "@batunii[[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "#bug!x",
+        "title": "!x",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "@SAI #ui today",
+        "title": "@SAI #ui today",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5  #Bug  @nobody  tomorrow  2027-01-05",
+        "title": "5 @nobody tomorrow",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "@sai @SAI ~ Work trips",
+        "title": "@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "a~b buy buy",
+        "title": "a~b buy buy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~",
+        "title": "~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai 2027-01-05 # #Bug tomorrow @batunii ~ Work trips",
+        "title": "# tomorrow @batunii",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "next mon may [[Call Bob]] milk milk [[Call Bob]] 2027-01-05",
+        "title": "next mon may [[Call Bob|^9f1e]] milk milk [[Call Bob|^9f1e]]",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8 ~ Work trips next mon 2027-01-05",
+        "title": "26/8",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work @SAI 26/8 @sai",
+        "title": "@sai",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "friday may ~Work ~ Work trips 2027-01-05 @batunii @",
+        "title": "friday may Work trips @",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05",
+        "title": "2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug #bug",
+        "title": "#Bug #bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@~",
+        "title": "@~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~  may  !high",
+        "title": "~  may  !high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii a~b aug 3 today",
+        "title": "a~b today",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "friday  !high  18:30",
+        "title": "friday  !high  18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high @",
+        "title": "@",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy today 26/8 may ~Work !h",
+        "title": "buy today may",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday  may  friday  ~Errands~  ~Work",
+        "title": "may friday ~Work",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui",
+        "title": "#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5  #Bug  [[nobody]]  next mon  next mon  ~5  18:30",
+        "title": "5 [[nobody]] next mon ~5",
+        "date": "2027-01-04",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "#Bug",
+        "title": "#Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk 5 ~Work #ui",
+        "title": "milk 5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "5  #bug  ~Errands~",
+        "title": "5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "#ui [[nobody]] tomorrow",
+        "title": "[[nobody]]",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "@batunii milk 26/8 ~Work 5",
+        "title": "milk",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "@ @nobody",
+        "title": "@ @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ !h",
+        "title": "~",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug today milk ~ Work trips #bug # #ui",
+        "title": "milk #",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug",
+            "ui"
+        ]
+    },
+    {
+        "typed": "#  [[Call Bob]]",
+        "title": "# [[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai",
+        "title": "@sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug#6pm#",
+        "title": "#6pm#",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "#ui ~ 26/8 #bug ~",
+        "title": "~ ~",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui",
+            "bug"
+        ]
+    },
+    {
+        "typed": "2027-01-05 aug 3 18:30",
+        "title": "aug 3",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x",
+        "title": "!x",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "a~b#[milk~52027-01-056pm@sai",
+        "title": "a~b#[milk~52027-01-056pm@sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAI aug 3 5 !h 2027-01-05 18:30 friday",
+        "title": "aug 3 5 friday",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@nobody @sai !x @nobody",
+        "title": "@nobody !x @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~  #  ~Work  @SAI  today  @sai",
+        "title": "~ # @sai",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@SAI",
+        "title": "@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui#Bug!high#uitoday#~Errands~",
+        "title": "#Bug!high#uitoday#~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "@batunii aug 3 5",
+        "title": "5",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "@sai  may  next mon  #ui",
+        "title": "may",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "5 #bug !high aug 3 @sai",
+        "title": "5",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "aug 3 ~ ~Errands~ 26/8 #[ milk",
+        "title": "aug 3 ~ #[ milk",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8 @nobody ~",
+        "title": "@nobody ~",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody aug 3 [[Call Bob]] @sai [[Call Bob]] @batunii",
+        "title": "@nobody [[Call Bob|^9f1e]] [[Call Bob|^9f1e]] @batunii",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "#bug @ !x !h",
+        "title": "@ !x",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "!x a~b #ui",
+        "title": "!x a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "18:30  buy  milk  buy  26/8  today",
+        "title": "buy milk buy today",
+        "date": "2027-08-26",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8#uinext mon6pm",
+        "title": "26/8#uinext mon6pm",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow",
+        "title": "tomorrow",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug [[Call Bob]] [[Call Bob]] next mon 2027-01-05",
+        "title": "[[Call Bob|^9f1e]] [[Call Bob|^9f1e]] next mon",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "[[nobody]]  5",
+        "title": "[[nobody]]  5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii 18:30 2027-01-05 ~",
+        "title": "~",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "#bug  ~5",
+        "title": "~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "milk@#ui",
+        "title": "milk@#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii",
+        "title": "@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday#Bug[[Call Bob]]",
+        "title": "friday#Bug[[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody may @SAI 2027-01-05 a~b",
+        "title": "@nobody may a~b",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "milk @SAI ~Errands~",
+        "title": "milk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "#[ @",
+        "title": "#[ @",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips2027-01-05~Work@SAI",
+        "title": "Work@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 ~Errands~",
+        "title": "2027-01-05 ~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk  @batunii  ~  buy  ~5",
+        "title": "milk 5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "5 2027-01-05 ~Errands~ milk a~b @sai 6pm",
+        "title": "5 milk a~b",
+        "date": "2027-01-05",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "5 ~Errands~ ~ Work trips 5 ~5",
+        "title": "5 ~ Work trips 5 ~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday#ui",
+        "title": "friday#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@~ Work trips",
+        "title": "@~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@ @ ~5 today 2027-01-05",
+        "title": "@ @ ~5 today",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h !h [[nobody]] @batunii ~Work #[",
+        "title": "!h [[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "next mon 18:30 # today friday today #[",
+        "title": "# today friday today #[",
+        "date": "2027-01-04",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug",
+        "title": "#bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x",
+        "title": "!x",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h tomorrow ~5 ~ ~Work",
+        "title": "~5 ~",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk 2027-01-05 #[ #Bug 2027-01-05 ~5",
+        "title": "milk #[ 2027-01-05 ~5",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "!h  ~ Work trips  @sai  #Bug",
+        "title": "!h  ~ Work trips  @sai  #Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ #Bug today a~b a~b",
+        "title": "#[ a~b a~b",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "@batunii #[ @nobody @batunii ~Errands~ may [[nobody]]",
+        "title": "#[ @nobody @batunii may [[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05~5next mon@batunii2027-01-05",
+        "title": "2027-01-05~5next mon@batunii2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@ ~ Work trips [[nobody]] 5",
+        "title": "@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk #Bug",
+        "title": "milk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "@nobody",
+        "title": "@nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@",
+        "title": "@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "6pm  next mon  26/8  #ui  tomorrow  [[nobody]]  @nobody",
+        "title": "next mon tomorrow [[nobody]] @nobody",
+        "date": "2027-08-26",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "@batunii @batunii !h",
+        "title": "@batunii",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "18:30  ~Work  ~ Work trips  6pm  aug 3  may",
+        "title": "Work trips 6pm aug",
+        "date": "2027-05-03",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui#5!highmaybuy",
+        "title": "#5!highmaybuy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "next mon #bug !h next mon ~ Work trips #ui today",
+        "title": "next mon today",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "bug",
+            "ui"
+        ]
+    },
+    {
+        "typed": "18:30",
+        "title": "18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next mon [[Call Bob]]",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "18:30  !h  tomorrow  ~Work",
+        "title": "18:30  !h  tomorrow  ~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x next mon aug 3 !x tomorrow",
+        "title": "!x next mon !x tomorrow",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x 2027-01-05 #[ [[nobody]] @nobody",
+        "title": "!x #[ [[nobody]] @nobody",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "todaymaymaybuynext mon[[nobody]]18:30",
+        "title": "todaymaymaybuynext mon[[nobody]]18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may !x",
+        "title": "may !x",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ ~ ~ Work trips next mon",
+        "title": "#[ ~",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ ~ ~5 may",
+        "title": "~ ~ ~5 may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ aug 3",
+        "title": "#[",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05@batunii[[Call Bob]]@SAI@SAI",
+        "title": "2027-01-05@batunii[[Call Bob|^9f1e]]@SAI@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x5next mon18:30friday~ Work trips5",
+        "title": "!x5next mon18:30friday~ Work trips5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@ #ui @ #Bug next mon [[nobody]] next mon",
+        "title": "@ @ [[nobody]] next mon",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui",
+            "Bug"
+        ]
+    },
+    {
+        "typed": "@SAI next mon #ui",
+        "title": "@SAI next mon #ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x milk a~b buy friday ~Work",
+        "title": "!x milk a~b buy",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may ~Errands~ @sai",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@batunii  @  #[  ~ Work trips  #",
+        "title": "@ #[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "@batunii",
+        "title": "@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow  next mon  aug 3  #bug  @  today  @batunii",
+        "title": "tomorrow next mon @ today",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "@",
+        "title": "@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ @sai #bug tomorrow ~5 [[nobody]]",
+        "title": "~ ~5 [[nobody]]",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "@batuniinext mon@SAI~Work5a~b~",
+        "title": "@batuniinext mon@SAI~Work5a~b~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug  26/8",
+        "title": "#Bug  26/8",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]] [[nobody]] 2027-01-05",
+        "title": "[[Call Bob|^9f1e]] [[nobody]]",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow tomorrow",
+        "title": "tomorrow",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "18:305[[Call Bob]]next mon",
+        "title": "18:305[[Call Bob|^9f1e]]next",
+        "date": "2026-12-28",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5 today next mon !high ~Work ~",
+        "title": "5 today",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk#Bugmilkfriday@nobody",
+        "title": "milk#Bugmilkfriday@nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[nobody]] 18:30 2027-01-05 next mon #[ ~ Work trips",
+        "title": "[[nobody]] next mon #[",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday  18:30",
+        "title": "friday  18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work 5 # 6pm",
+        "title": "~Work 5 # 6pm",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#  #  aug 3  ~  ~",
+        "title": "# # ~ ~",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5 buy ~Work next mon 2027-01-05 @nobody #Bug",
+        "title": "5 buy @nobody",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "may  tomorrow  26/8  !high  !h  [[nobody]]  a~b",
+        "title": "may tomorrow !h [[nobody]] a~b",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAImay#Bug#[#@SAI",
+        "title": "@SAImay#Bug#[#@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~  next mon  !h  !x",
+        "title": "!x",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#  @batunii  #bug  26/8",
+        "title": "#",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "2027-01-05",
+        "title": "2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug#uinext mon[[Call Bob]]~Work@",
+        "title": "#uinext mon[[Call Bob|^9f1e]]~Work@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "~Errands~ ~ tomorrow",
+        "title": "~",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ 6pm #ui 26/8 aug 3 aug 3",
+        "title": "aug 3 aug 3",
+        "date": "2027-08-26",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "may",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug  @batunii",
+        "title": "#Bug  @batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui18:30#!high~ Work tripsbuy",
+        "title": ":30#!high~ Work tripsbuy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui18"
+        ]
+    },
+    {
+        "typed": "tomorrow aug 3 #bug ~ @sai",
+        "title": "tomorrow ~",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "next mon  [[Call Bob]]  friday  5  #ui",
+        "title": "[[Call Bob|^9f1e]] friday 5",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "aug 3 !high #",
+        "title": "#",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8##Bug",
+        "title": "26/8##Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday  [[nobody]]  ~Work  aug 3  6pm  18:30",
+        "title": "friday [[nobody]] 18:30",
+        "date": "2027-08-03",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]]  milk  !high  tomorrow  aug 3  friday  #bug",
+        "title": "[[Call Bob|^9f1e]] milk tomorrow friday",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "#ui@@batuniinext mon~Errands~next mon",
+        "title": "@@batuniinext mon~Errands~next",
+        "date": "2026-12-28",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "may  26/8",
+        "title": "may",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work#ui",
+        "title": "~Work#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ buy",
+        "title": "buy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy  #bug  ~ Work trips",
+        "title": "buy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "@sai ~ today !x #[ #ui !x",
+        "title": "~ !x #[ !x",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "aug 3 @batunii 6pm ~Work ~Work",
+        "title": "Work",
+        "date": "2027-08-03",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "today6pm#bug!x2027-01-05",
+        "title": "today6pm#bug!x2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody",
+        "title": "@nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug  next mon  #bug  may",
+        "title": "may",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "#[  !high  buy  2027-01-05",
+        "title": "#[ buy",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "# #ui 18:30 next mon",
+        "title": "#",
+        "date": "2027-01-04",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "!hightomorrow6pm",
+        "title": "!hightomorrow6pm",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug  ~Work  ~  friday",
+        "title": "#Bug  ~Work  ~  friday",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may ~ [[Call Bob]] #Bug a~b next mon",
+        "title": "may ~ [[Call Bob|^9f1e]] a~b",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "[[Call Bob]] next mon [[nobody]] milk tomorrow ~Work",
+        "title": "[[Call Bob|^9f1e]] [[nobody]] milk tomorrow",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 aug 3 buy buy ~Errands~ today",
+        "title": "aug 3 buy buy today",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high  6pm  18:30  [[Call Bob]]  friday  next mon",
+        "title": "18:30 [[Call Bob|^9f1e]] friday",
+        "date": "2027-01-04",
+        "time": "18:00",
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~",
+        "title": "~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAI",
+        "title": "@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui",
+        "title": "#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next mon ~Work aug 3 tomorrow",
+        "title": "next mon tomorrow",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui @batunii friday #ui @",
+        "title": "@",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "milka~b#~Work",
+        "title": "milka~b#~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui milk 5 aug 3 ~5 18:30 6pm",
+        "title": "milk 3 ~5 6pm",
+        "date": "2027-08-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "~ [[Call Bob]] @sai @nobody",
+        "title": "~ [[Call Bob|^9f1e]] @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips milk @nobody 2027-01-05 @sai",
+        "title": "~ Work trips milk @nobody 2027-01-05 @sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5  @sai  @SAI  #  aug 3  !high  next mon",
+        "title": "5 @SAI # next mon",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@batunii @ #[ ~ Work trips #ui @SAI",
+        "title": "@ #[ @SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "[[nobody]]",
+        "title": "[[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05~5@SAIaug 3!htomorrow",
+        "title": "2027-01-05~5@SAIaug 3!htomorrow",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "today!h",
+        "title": "today!h",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x today 5 !high aug 3 ~Errands~",
+        "title": "!x today 5",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui next mon #bug !h ~Errands~ ~ Work trips today",
+        "title": "~ Work trips today",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "ui",
+            "bug"
+        ]
+    },
+    {
+        "typed": "2027-01-05 #[ ~Errands~ ~Errands~",
+        "title": "#[ ~Errands~",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow @batunii 26/8 !high a~b aug 3",
+        "title": "tomorrow a~b aug 3",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "#Bug  a~b  @  tomorrow  26/8  !high",
+        "title": "a~b @ tomorrow",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "6pm today #bug @SAI",
+        "title": "6pm today #bug @SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk~Errands~##bug#Bug2027-01-05",
+        "title": "milk~Errands~##bug#Bug2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk 18:30 2027-01-05",
+        "title": "milk",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "18:30 2027-01-05 [[nobody]] @sai ~5",
+        "title": "[[nobody]] ~5",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 milk [[nobody]] !h",
+        "title": "milk [[nobody]]",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk #bug [[nobody]] tomorrow",
+        "title": "milk [[nobody]]",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "aug 3 #bug may 5 !h aug 3 next mon",
+        "title": "may 5 aug 3 next mon",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "~ [[Call Bob]] ~Errands~ friday #ui ~ Work trips @",
+        "title": "~ [[Call Bob|^9f1e]] ~ Work trips @",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "#ui[[nobody]]18:30",
+        "title": "[[nobody]]18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "tomorrow ~5 a~b",
+        "title": "~5 a~b",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ ~5",
+        "title": "~ ~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ @batunii",
+        "title": "~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "#[  ~Errands~  a~b  !h  26/8",
+        "title": "#[ a~b",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]]",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii ~ Work trips !high",
+        "title": "@batunii ~ Work trips !high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]]  a~b  milk  26/8  @SAI  ~  milk",
+        "title": "[[Call Bob|^9f1e]] a~b milk",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "buy  ~Work  ~Errands~",
+        "title": "buy Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work !h 26/8 18:30 today",
+        "title": "today",
+        "date": "2027-08-26",
+        "time": "18:30",
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high !x 5 #bug",
+        "title": "!x 5",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "5 #Bug",
+        "title": "5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "26/8",
+        "title": "26/8",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAI~5!h@SAI~5",
+        "title": "@SAI~5!h@SAI~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ tomorrow",
+        "title": "~Errands~ tomorrow",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ [[Call Bob]] @nobody",
+        "title": "~ [[Call Bob|^9f1e]] @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy may @nobody",
+        "title": "buy may @nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ !x milk 26/8 !x buy",
+        "title": "#[ !x milk !x buy",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai a~b [[Call Bob]]",
+        "title": "a~b [[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~  next mon",
+        "title": "~",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h ~5 !h !high tomorrow !h",
+        "title": "~5 !h !high !h",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug",
+        "title": "#bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next mon2027-01-05[[nobody]]~ Work trips",
+        "title": "next mon2027-01-05[[nobody]]~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h@sai18:30",
+        "title": "@sai18:30",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody may #Bug !h today",
+        "title": "@nobody may",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "[[nobody]] !h @",
+        "title": "[[nobody]] @",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ #ui @nobody a~b @SAI",
+        "title": "#[ @nobody a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "may #[ !h @nobody",
+        "title": "may #[ @nobody",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips  #ui  today  aug 3  #ui",
+        "title": "today",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "friday",
+        "title": "friday",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "today  26/8  26/8",
+        "title": "today 26/8",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05@nobodytomorrow6pm",
+        "title": "2027-01-05@nobodytomorrow6pm",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow @nobody milk",
+        "title": "@nobody milk",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "6pm @sai",
+        "title": "6pm @sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8 ~Errands~ milk @ !h 2027-01-05",
+        "title": "26/8 milk @",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow ~Errands~",
+        "title": "tomorrow ~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high  a~b",
+        "title": "a~b",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips",
+        "title": "~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "a~b @nobody friday may may",
+        "title": "a~b @nobody may may",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5 ~Work !high # @batunii @sai tomorrow",
+        "title": "5 # @sai",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "a~b",
+        "title": "a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~ ~Work #bug",
+        "title": "~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "[[Call Bob]]  aug 3  26/8  [[nobody]]",
+        "title": "[[Call Bob|^9f1e]] aug 3 [[nobody]]",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "today!h18:30#Bug~~Errands~",
+        "title": "today!h18:30#Bug~~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 [[Call Bob]] #Bug",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "~Work friday 6pm !h 5",
+        "title": "5",
+        "date": "2026-12-25",
+        "time": "18:00",
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5  today  friday  next mon  ~Errands~  !h  buy",
+        "title": "5 today friday buy",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 !x today [[Call Bob]] @nobody 2027-01-05",
+        "title": "!x today [[Call Bob|^9f1e]] @nobody 2027-01-05",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ !h #[ #[ milk @nobody",
+        "title": "#[ #[ #[ milk @nobody",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai  @nobody  ~Work  ~5  #",
+        "title": "@nobody 5 #",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "5  ~5",
+        "title": "5  ~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work  ~  @SAI  #bug  ~  milk",
+        "title": "~ milk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "#[aug 3~Errands~[[nobody]]!highaug 3",
+        "title": "#[aug 3~Errands~[[nobody]]!highaug 3",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]] [[nobody]] #[ 2027-01-05",
+        "title": "[[Call Bob|^9f1e]] [[nobody]] #[",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug #bug !h aug 3 @batunii ~Errands~",
+        "title": "#Bug #bug !h aug 3 @batunii ~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~  @SAI  6pm  tomorrow",
+        "title": "~",
+        "date": "2026-12-25",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@ friday buy ~5",
+        "title": "@ buy ~5",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~18:30",
+        "title": "~18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii18:30@SAI",
+        "title": "@batunii18:30@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody @sai #Bug ~Errands~ aug 3",
+        "title": "@nobody",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "#bug friday !x 2027-01-05 #bug ~5",
+        "title": "friday !x ~5",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "#Bug [[nobody]] [[Call Bob]] #ui ~Work ~",
+        "title": "[[nobody]] [[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug",
+            "ui"
+        ]
+    },
+    {
+        "typed": "6pm#[#ui",
+        "title": "6pm#[#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday#uitomorrow#ui@sai@SAI",
+        "title": "friday#uitomorrow#ui@sai@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "# #[ #ui !h @SAI",
+        "title": "# #[",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "~ Work trips buy # aug 3 !high",
+        "title": "~ Work trips buy # aug 3 !high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "18:30#[18:30@SAI",
+        "title": "18:30#[18:30@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may may @nobody tomorrow may !high tomorrow",
+        "title": "may may @nobody may tomorrow",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~5",
+        "title": "~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work ~Errands~",
+        "title": "Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug#ui!xtodayaug 36pma~b",
+        "title": "#ui!xtodayaug 36pma~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "aug 3",
+        "title": "aug 3",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug@nobodytomorrow@batunii",
+        "title": "@nobodytomorrow@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "may aug 3 buy today next mon",
+        "title": "may buy today next mon",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may buy !h !x",
+        "title": "may buy !x",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAI !h 2027-01-05 [[Call Bob]] milk #Bug #Bug",
+        "title": "[[Call Bob|^9f1e]] milk",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "2027-01-05 aug 3 6pm @batunii ~ Work trips ~Work",
+        "title": "aug 3 Work",
+        "date": "2027-01-05",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "26/8",
+        "title": "26/8",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@",
+        "title": "@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high  #Bug  !h  next mon  #Bug  ~Errands~  ~Work",
+        "title": "!h ~Work",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "5  ~  aug 3",
+        "title": "5 ~",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "a~bnext monmilknext mona~bbuy",
+        "title": "a~bnext monmilknext mona~bbuy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[",
+        "title": "#[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@#[@SAI#26/8a~b",
+        "title": "@#[@SAI#26/8a~b",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui ~ !x 2027-01-05 ~Work",
+        "title": "~ !x",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "a~b @batunii 2027-01-05 today ~ Work trips",
+        "title": "a~b today",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "a~b a~b #Bug ~ aug 3 # ~ Work trips",
+        "title": "a~b a~b ~ #",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "@batunii today friday",
+        "title": "friday",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "#ui",
+        "title": "#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug",
+        "title": "#Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody ~Errands~ milk ~Work ~5 @batunii",
+        "title": "@nobody milk ~Work ~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "@batunii may",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "@sai @sai ~ # @SAI @sai",
+        "title": "@sai ~ # @SAI @sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "5 !h !h @SAI ~",
+        "title": "5 !h ~",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "may @batunii",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "@nobodytomorrow~5@nobody@saimay~5",
+        "title": "@nobodytomorrow~5@nobody@saimay~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~5 tomorrow friday #[ @nobody !h !h",
+        "title": "~5 friday #[ @nobody !h",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "today ~Work may",
+        "title": "today ~Work may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next mon  6pm  may",
+        "title": "may",
+        "date": "2027-01-04",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~5#Bug@",
+        "title": "~5#Bug@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5~Work6pm#Bug!high",
+        "title": "5~Work6pm#Bug!high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3 [[Call Bob]] #Bug 18:30 today friday 18:30",
+        "title": "[[Call Bob|^9f1e]] today friday 18:30",
+        "date": "2027-08-03",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "!x tomorrow",
+        "title": "!x",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5friday5@SAI~Work",
+        "title": "5friday5@SAI~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[nobody]] aug 3 26/8 !x",
+        "title": "[[nobody]] aug 3 !x",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may ~ Work trips",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@",
+        "title": "@",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow",
+        "title": "tomorrow",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next mon  ~5  #ui  18:30",
+        "title": "~5",
+        "date": "2027-01-04",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "~ Work trips !high ~5 aug 3 buy # #ui",
+        "title": "~5 buy #",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "!x~5#buga~b!h",
+        "title": "!x~5#buga~b!h",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "next monfriday[[Call Bob]]18:30#ui",
+        "title": "next monfriday[[Call Bob|^9f1e]]18:30#ui",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody 2027-01-05 6pm 5 # #Bug",
+        "title": "@nobody 5 #",
+        "date": "2027-01-05",
+        "time": "18:00",
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "5 friday next mon @sai !high",
+        "title": "5 friday",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~5",
+        "title": "~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~5#Bug2027-01-056pm18:30~5",
+        "title": "~5#Bug2027-01-056pm18:30~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy 5 #[ @SAI 5",
+        "title": "buy 5 #[ 5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~Work ~Work",
+        "title": "Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk aug 3",
+        "title": "milk",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]]",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[nobody]]  a~b  buy  a~b  !high  @sai  @batunii",
+        "title": "[[nobody]] a~b buy a~b @batunii",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips @ ~5 @sai",
+        "title": "5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "@sai~Errands~#ui#[",
+        "title": "@sai~Errands~#ui#[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday ~5 26/8",
+        "title": "friday ~5",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5  #bug  #[",
+        "title": "5 #[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "18:30 ~ buy",
+        "title": "18:30 ~ buy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk  friday  may  @SAI  ~ Work trips",
+        "title": "milk may",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "18:30",
+        "title": "18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ [[Call Bob]]",
+        "title": "#[ [[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody  26/8  #bug",
+        "title": "@nobody",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "@SAI  #ui  2027-01-05",
+        "title": "@SAI  #ui  2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug  ~Work",
+        "title": "#bug  ~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3 # ~ may today",
+        "title": "#",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "# ~Work [[nobody]] aug 3 milk may",
+        "title": "# milk may",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[nobody]] ~Errands~ @",
+        "title": "[[nobody]] @",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "fridaybuy@sai#bugaug 3today[[nobody]]",
+        "title": "fridaybuy@sai#bugaug 3today[[nobody]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3#Bug",
+        "title": "aug 3#Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@[[nobody]]today@batuniiaug 3aug 3",
+        "title": "@[[nobody]]today@batuniiaug 3aug 3",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may milk #ui @sai #ui may aug 3",
+        "title": "may milk may",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "today  #Bug  ~Errands~",
+        "title": "today  #Bug  ~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@batunii today #bug next mon",
+        "title": "today",
+        "date": "2027-01-04",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "milk 26/8 #[ today aug 3",
+        "title": "milk #[ today aug 3",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy friday milk @SAI 18:30 milk",
+        "title": "buy milk milk",
+        "date": "2026-12-25",
+        "time": "18:30",
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "buy #Bug @sai @sai",
+        "title": "buy @sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "!x[[nobody]]@batunii~Errands~@batunii@SAI~ Work trips",
+        "title": "!x[[nobody]]@batunii~Errands~@batunii@SAI~ Work trips",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3 !high @batunii",
+        "title": "aug 3 !high @batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8 !high",
+        "title": "26/8 !high",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may @ aug 3",
+        "title": "may @",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!h #[ @batunii @sai 26/8",
+        "title": "#[ @sai",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "~Work",
+        "title": "~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday@batunii",
+        "title": "friday@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5 ~5 2027-01-05 tomorrow today @",
+        "title": "5 ~5 tomorrow today @",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bugmay",
+        "title": "#Bugmay",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday [[nobody]]",
+        "title": "[[nobody]]",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Work ~Errands~ 26/8 next mon",
+        "title": "Errands~ next mon",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@ @sai @batunii ~5",
+        "title": "@ @batunii ~5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "#[!x18:30friday@friday",
+        "title": "#[!x18:30friday@friday",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5",
+        "title": "5",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "tomorrow",
+        "title": "tomorrow",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may  tomorrow  26/8  @batunii  #bug  ~ Work trips",
+        "title": "may tomorrow",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "6pm6pm#Bug26/8",
+        "title": "6pm6pm#Bug26/8",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!x  a~b  milk  aug 3  !h  @nobody  friday",
+        "title": "!x a~b milk @nobody friday",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday",
+        "title": "friday",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "friday buy a~b ~ Work trips #[ ~ 2027-01-05",
+        "title": "friday buy a~b",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@sai",
+        "title": "@sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~5#bug#@~Errands~",
+        "title": "5#bug#@~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 ~Work",
+        "title": "2027-01-05 ~Work",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~  friday  #Bug  friday  5  ~ Work trips",
+        "title": "~ friday 5",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "today[[Call Bob]]milk2027-01-05#ui@batunii",
+        "title": "today[[Call Bob|^9f1e]]milk2027-01-05#ui@batunii",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#ui 26/8 [[nobody]] buy ~ 26/8",
+        "title": "[[nobody]] buy ~ 26/8",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "a~b buy @nobody ~Errands~ tomorrow #ui",
+        "title": "a~b buy @nobody",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "5 [[Call Bob]] ~",
+        "title": "5 [[Call Bob|^9f1e]] ~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 3 @batunii @SAI @nobody @sai 6pm #Bug",
+        "title": "@SAI @nobody @sai",
+        "date": "2027-08-03",
+        "time": "18:00",
+        "priority": null,
+        "assignee": "Batunii",
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "~Errands~",
+        "title": "~Errands~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5[[Call Bob]]next mon##bugbuy",
+        "title": "5[[Call Bob|^9f1e]]next mon##bugbuy",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "aug 36pm~@batunii~ Work trips2027-01-05#[",
+        "title": "aug 36pm~@batunii~ Work trips2027-01-05#[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~5 buy next mon aug 3",
+        "title": "~5 buy next mon",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "2027-01-05 ~Errands~ buy milk tomorrow ~5 next mon",
+        "title": "buy milk tomorrow ~5 next mon",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~ Work trips  @nobody  milk",
+        "title": "~ Work trips  @nobody  milk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]] buy #",
+        "title": "[[Call Bob|^9f1e]] buy #",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "26/8  #Bug  #Bug  [[Call Bob]]",
+        "title": "[[Call Bob|^9f1e]]",
+        "date": "2027-08-26",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "[[nobody]] @SAI milk #ui 2027-01-05",
+        "title": "[[nobody]] milk",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "ui"
+        ]
+    },
+    {
+        "typed": "2027-01-05  #[  tomorrow  @batunii  aug 3  !h  ~5",
+        "title": "#[ tomorrow aug 3 ~5",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": "High",
+        "assignee": "Batunii",
+        "labels": []
+    },
+    {
+        "typed": "aug 3 #[",
+        "title": "#[",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]] today 26/8 2027-01-05",
+        "title": "[[Call Bob|^9f1e]] today 26/8",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#[ aug 3 may aug 3 2027-01-05 18:30",
+        "title": "#[ aug 3 may aug 3",
+        "date": "2027-01-05",
+        "time": "18:30",
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!hnext mon",
+        "title": "!hnext",
+        "date": "2026-12-28",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "may @SAI",
+        "title": "may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "!high may today ~Errands~ @nobody today !high",
+        "title": "may @nobody today !high",
+        "date": "2026-12-24",
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody ~Work @nobody # buy",
+        "title": "@nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bugmilk",
+        "title": "#Bugmilk",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "milk @nobody @nobody aug 3 ~",
+        "title": "milk @nobody @nobody ~",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@SAI",
+        "title": "@SAI",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~Errands~  !high  2027-01-05",
+        "title": "~Errands~  !high  2027-01-05",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~",
+        "title": "~",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "buy ~5 tomorrow",
+        "title": "buy ~5",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#Bug @sai @sai #ui",
+        "title": "@sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "Bug",
+            "ui"
+        ]
+    },
+    {
+        "typed": "milk  #bug  a~b  ~5  !x  may  @SAI",
+        "title": "milk a~b ~5 !x may",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "may buy friday @SAI @sai @batunii",
+        "title": "may buy @sai @batunii",
+        "date": "2026-12-25",
+        "time": null,
+        "priority": null,
+        "assignee": "sai",
+        "labels": []
+    },
+    {
+        "typed": "friday 5 2027-01-05 #[ ~Errands~ buy",
+        "title": "friday 5 #[ buy",
+        "date": "2027-01-05",
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "5 ~5 [[Call Bob]] #Bug",
+        "title": "5 ~5 [[Call Bob|^9f1e]]",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "!haug 3#ui#[",
+        "title": "!haug 3#ui#[",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "@nobody #Bug",
+        "title": "@nobody",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": [
+            "Bug"
+        ]
+    },
+    {
+        "typed": "#bug #[ tomorrow #bug aug 3 !h @sai",
+        "title": "#[ tomorrow",
+        "date": "2027-08-03",
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "a~b26/8~Work#bug",
+        "title": "a~b26/8~Work#bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "6pm today",
+        "title": "6pm today",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high  #Bug  aug 3  #Bug",
+        "title": "!high  #Bug  aug 3  #Bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "a~b@~ Work trips~ Work trips~ Work tripstodaytomorrow",
+        "title": "a~b@~ Work trips~ Work trips~ Work tripstodaytomorrow",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "!high~Workmilk@nobody@batunii",
+        "title": "~Workmilk@nobody@batunii",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "~26/8today!h#Bug@18:30",
+        "title": "~26/8today!h#Bug@18:30",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "[[Call Bob]]#bug",
+        "title": "[[Call Bob|^9f1e]]#bug",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    },
+    {
+        "typed": "#bug #[ !h ~Work may !h @SAI",
+        "title": "#[",
+        "date": null,
+        "time": null,
+        "priority": "High",
+        "assignee": "sai",
+        "labels": [
+            "bug"
+        ]
+    },
+    {
+        "typed": "@sai",
+        "title": "@sai",
+        "date": null,
+        "time": null,
+        "priority": null,
+        "assignee": null,
+        "labels": []
+    }
+]

@@ -15,6 +15,7 @@ not change for iOS; nothing here is written by a modified Android.
 | `focus/lock.json` | the log's one-line-per-id rule (earliest end wins) and the cross-device timer lock | by hand | Android (`FocusLockTest`), web (`focus/log.test.ts`), iOS |
 | `focus/lock-random.json` | 300 random logs: which session locks this device, its minutes, and the line "Stop it here" appends | `tools/oracle.sh` | iOS |
 | `capture/` | the quick-capture grammar | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
+| `capture/typed-random.json` | 500 random lines as a view's capture bar reads them: no list names | `tools/oracle.sh` | iOS |
 | `labels/` | the label palette and list icons | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `pages/lines.json` | lines through `decodeBlock`: kind, rebuilt line, raw passthrough | `tools/oracle.sh` | iOS |
 | `pages/roundtrip/` | 26 whole pages, `in/` and what `encode(decode(in))` makes of them in `out/` | `tools/oracle.sh` | iOS |

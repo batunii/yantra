@@ -1,5 +1,6 @@
 package oracle
 
+import ie.shoonya.yantra.data.capture.CaptureParse
 import ie.shoonya.yantra.data.db.FocusSessionEntity
 import ie.shoonya.yantra.data.filter.*
 import ie.shoonya.yantra.data.format.*
@@ -404,6 +405,36 @@ fun lockCases(count: Int): List<LockCase> {
     }
 }
 
+/**
+ * A line typed into a view's capture bar, read as `captureIntoSmartList` reads it: no list names, so
+ * a `~name` leaves the title and is spent on nothing.
+ */
+@Serializable data class TypedCase(
+    val typed: String, val title: String, val date: String?, val time: String?, val priority: String?,
+    val assignee: String?, val labels: List<String>,
+)
+
+fun typedCases(count: Int): List<TypedCase> {
+    val random = java.util.Random(20261228)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    val out = ArrayList<TypedCase>()
+    while (out.size < count) {
+        val typed = (0 until 1 + random.nextInt(7)).joinToString(pick(" ", " ", " ", "  ", "")) {
+            pick("buy", "milk", "~", "~Work", "~ Work trips", "~5", "a~b", "~Errands~", "#bug", "#Bug", "#ui", "#", "#[", "!high", "!h", "!x",
+                "@sai", "@SAI", "@batunii", "@nobody", "@", "friday", "tomorrow", "26/8", "2027-01-05", "aug 3", "next mon", "6pm",
+                "18:30", "[[Call Bob]]", "[[nobody]]", "today", "may", "5")
+        }
+        val c = CaptureParse.parse(typed, today = TODAY, people = listOf("sai", "Batunii"), links = mapOf("call bob" to "9f1e"))
+        // A time with no day is today or tomorrow by the wall clock, which a fixture cannot hold.
+        if (c.time != null && c.spans.none { it.kind == ie.shoonya.yantra.data.capture.Captured.Kind.DATE }) continue
+        out += TypedCase(
+            typed, c.title, c.date?.toString(), c.time?.toString(), c.priority, c.assignee,
+            c.labels.map(LabelCanon::wordFor).filter { it.isNotEmpty() }.distinctBy { LabelCanon.key(it) },
+        )
+    }
+    return out
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -459,6 +490,7 @@ fun main(args: Array<String>) {
         "log" -> write(args[1], SessionCase.serializer(), sessionCases())
         // logmerge <out.json> [cases]
         "lock" -> write(args[1], LockCase.serializer(), lockCases(args.getOrNull(2)?.toInt() ?: 300))
+        "typed" -> write(args[1], TypedCase.serializer(), typedCases(args.getOrNull(2)?.toInt() ?: 500))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))

@@ -326,6 +326,14 @@ final class AppModel: ObservableObject {
     /// Quick capture: the grammar reads dates, times, #labels, !priority and ~list off the line; a smart
     /// list's apply-on-create values fill in what its rule needs. Capture is never blocked.
     func capture(_ raw: String, into target: Node?) {
+        // A view's bar reads the line its own way: no list names, the view's home, its rule.
+        if let target, target.type == NodeType.smartList, let def = index.smartLists[target.id], let home = def.captureHome {
+            // `@name` is checked against the roster of the workspace the task will land in.
+            let people = People.shared.logins(workspaceId: index.nodes[home]?.workspaceId ?? "", index: index)
+            guard let made = index.viewCapture(raw, def: def, people: people) else { return }
+            write { try writerFor(home).add(made) }
+            return
+        }
         let listNames = index.children(of: nil).filter { $0.type == NodeType.list }
         // `people:` is what makes `@name` an assignment rather than a word. A login outside the set
         // is left in the title, which is what stops "email me @ 5" and "meet @ the office" being
@@ -348,8 +356,10 @@ final class AppModel: ObservableObject {
                 if let l = listNames.first(where: { inlinePlain($0.title ?? "").caseInsensitiveCompare(name) == .orderedSame }) { home = l.id }
                 else if parsed.listIsNew { home = try writer.createTopLevel(type: NodeType.list, title: name) }
             }
+            // A view with no home of its own. Android shows no bar there; until this screen does the
+            // same, the line goes to Inbox rather than nowhere.
             if home == nil, let target, target.type == NodeType.smartList, let def = index.smartLists[target.id] {
-                home = def.homeParentId ?? def.scopeRootId ?? index.node(systemKey: SystemKey.inbox)?.id
+                home = index.node(systemKey: SystemKey.inbox)?.id
                 stamp = index.ruleStamp(def)
             }
             if home == nil { home = target?.id ?? index.node(systemKey: SystemKey.inbox)?.id }
