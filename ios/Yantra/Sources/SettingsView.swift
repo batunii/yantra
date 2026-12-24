@@ -177,7 +177,8 @@ struct StatsView: View {
     @Binding var path: NavigationPath
 
     var body: some View {
-        let counted = model.sessions.filter(\.counts)
+        // Stats is about your time: somebody else's session on a shared task is not in it.
+        let counted = model.sessions.filter { $0.counts && FocusLock.isMine($0, logins: [SyncSettings.login].compactMap { $0 }) }
         let today = LocalDate.today()
         let week = counted.filter { LocalDate.of(Date(timeIntervalSince1970: TimeInterval($0.startedAt) / 1000)) >= today.adding(days: -6) }
         let days = Set(week.map { LocalDate.of(Date(timeIntervalSince1970: TimeInterval($0.startedAt) / 1000)) }).count

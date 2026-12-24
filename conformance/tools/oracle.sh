@@ -141,12 +141,58 @@ CAL="$SRC/../ui/calendar"
   for name in SearchNode SearchTag; do cut_out "$SRC/db/SearchDao.kt" "^data class $name[(]" '^[)]$'; done
 } | sed -E 's/@ColumnInfo[(]name = "[a-z_]+"[)] //' > "$GEN/SearchRows.kt"
 
+# Stats: the data, the grouping and the words are cut out of the screen, and `build` itself out of its
+# view model, over a container cut down to the five things it asks of one.
+STATS="$SRC/../ui/focus/StatsScreen.kt"
+{ echo "package oracle.stats"
+  echo "import ie.shoonya.yantra.data.db.*"
+  echo "import ie.shoonya.yantra.data.format.Links"
+  echo "import ie.shoonya.yantra.ui.format.Durations"
+  echo "import java.time.*"
+  cut_out "$STATS" '^data class DayStat[(]' 'todayCount = stats[.]todayCount,'
+  echo ")"
+  grep -E '^private fun plural[(]' "$STATS" | sed 's/private //'
+  cut_out "$STATS" '^private fun personOf[(]' 'else s[.]by[.]lowercase[(][)]'
+  cut_out "$STATS" '^private fun rollup[(]' '^        [.]take[(]8[)]'
+  echo "class Workspace(val id: String, val name: String)"
+  echo "class Nodes(private val held: Map<String, NodeEntity>) {"
+  echo "  fun byId(id: String) = held[id]"
+  cut_out "$SRC/repo/Repos.kt" 'suspend fun ancestors[(]id: String[)]' '^    [}]$' | sed -e 's/suspend //' -e 's/dao[.]byId/byId/g'
+  echo "}"
+  echo "class Focus { fun isMine(s: FocusSessionEntity) = oracle.cut.isMine(s) }"
+  echo "class Container(val nodes: Nodes, private val open: List<Workspace>, val today: LocalDate, val zone: ZoneId) {"
+  echo "  val focus = Focus()"
+  echo "  fun openWorkspaces() = open"
+  echo "  fun workspaceNames() = open.takeIf { it.size >= 2 }.orEmpty().associate { it.id to it.name }"
+  echo "}"
+  echo "class Model(private val container: Container) {"
+  cut_out "$STATS" 'private suspend fun build[(]sessions' '^    }$' \
+    | sed -e 's/private suspend fun/fun/' -e 's/ZoneId[.]systemDefault[(][)]/container.zone/' -e 's/LocalDate[.]now[(][)]/container.today/'
+  echo "}"
+  echo "fun heroWords(span: Span, stats: Stats, review: WeekReview): List<String> {"
+  cut_out "$STATS" '^    val b = stats[.]breakdown[(]span[)]$' '^    }$'
+  echo "return lines }"
+  echo "fun figure(secs: Int): List<String> {"
+  cut_out "$STATS" '^    val text = when [{]$' '^    }$'
+  cut_out "$STATS" '^    val spoken = if' 'else Durations[.]spoken'
+  echo "return listOf(text, spoken) }"
+  echo "fun note(row: GroupStat, isTask: Boolean): String {"
+  cut_out "$STATS" 'val note = buildString [{]$' '^                                    }$'
+  echo "return note }"
+  echo "fun opening(stats: Stats): Span { val spanPick: Span? = null"
+  grep -E '^    val span = spanPick' "$STATS"
+  echo "return span }"
+  echo "fun cutsOffered(stats: Stats): List<Cut> {"
+  grep -E '^    val cutsOffered = ' "$STATS"
+  echo "return cutsOffered }"
+} > "$GEN/Stats.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
-  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
 )
 
@@ -197,6 +243,8 @@ case "${1:-fixtures}" in
     run week "$F/calendar/week-random.json" 300
     mkdir -p "$F/search"
     run search "$F/search/random.json" 150
+    mkdir -p "$F/stats"
+    run stats "$F/stats/random.json" 100
     run labeldraft "$F/capture/label-draft.json" 1500
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
