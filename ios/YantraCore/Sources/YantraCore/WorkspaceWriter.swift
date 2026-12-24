@@ -495,6 +495,15 @@ public final class WorkspaceWriter {
         return row
     }
 
+    /// "Stop it here": closes another device's session now, as though it had been stopped there —
+    /// `FocusRepository.stopElsewhere`. Call it on the writer that owns the session's task. Its
+    /// device finds the closing line on its next sync and stops its own clock.
+    public func stopElsewhere(_ session: FocusSession, now: Int64) throws {
+        guard let logged = FocusLedger.read(store).first(where: { $0.id == session.id }) else { return }
+        let row = FocusLedger.settle(logged, actualSecs: FocusLock.credit(session, now: now), outcome: FocusOutcome.stopped, now: now)
+        try appendFocus(row.line, month: row.monthKey)
+    }
+
     /// Re-homes a task line onto another list's page (its own page, if any, moves parent too).
     ///
     /// **One workspace.** A writer owns one store, so a destination that lives in another

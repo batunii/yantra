@@ -101,12 +101,19 @@ ENTITIES="$SRC/db/Entities.kt"
   echo "class LogFiles(private val lines: List<String>) { fun migrateLegacyFocusDir() {}; fun readFocus() = lines }"
   cut_out "$SRC/workspace/WorkspaceReconciler.kt" '^    private fun readSessions[(]' '^        [.]let [{] FocusLog[.]collapse' \
     | sed -e 's/private fun/fun/' -e 's/store: WorkspaceStore,/store: LogFiles,/'
+  # The cross-device lock: whose a session is (FocusRepository.isMine) and what closing one records
+  # (the rule inside FocusRepository.endSession).
+  echo "private fun myLogins() = setOf(\"sai\", \"Sai-Work\")"
+  cut_out "$SRC/repo/FocusRepository.kt" '^    fun isMine[(]' '^    }'
+  echo "fun settled(actualSecs: Int, outcome: String): String {"
+  cut_out "$SRC/repo/FocusRepository.kt" 'val settled =$' 'else outcome$'
+  echo "return settled }"
 } > "$GEN/Cut.kt"
 
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
-  "$SRC/label/LabelRegistry.kt" "$GEN/Palette.kt"
+  "$SRC/label/LabelRegistry.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Store.kt" "$GEN/Registry.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt"
 )
 
@@ -145,6 +152,7 @@ case "${1:-fixtures}" in
     run words "$F/labels/words.json"
     run registry "$F/labels/registry.json" 200
     run ranks "$F/rank/positions.json"
+    run lock "$F/focus/lock-random.json" 300
     ;;
   roundtrip) run roundtrip "$2" "$3" ;;
   *) run "$@" ;;

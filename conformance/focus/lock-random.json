@@ -1,0 +1,2402 @@
+[
+    {
+        "log": "s3\tt1\t1699999940001\t\t60\t\t0\tstopped\tsai\t\ns4\tt1\t1699994600001\t1699994672356\t-1\t60\t0\t\tsai-work\t\ns3\tt1\t1700000030000\t\t0\t\t0\tran_out\t\tPixel 8\ns3\tt1\t1699994600000\t\t60\t\t0\t\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699992640958\t\t1500\t\t0\t\t\tPixel 8\ns1\tt1\t1699994599999\t\t0\t\t0\tstopped\tsai-work\tPixel 8\ns4\tt1\t1699994599999\t\t0\t\t0\tstopped\tsai\tiPhone\ns1\tt1\t1699994599999\t1699994634144\tx\t60\t0\tran_out\tann\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t1699998510974\t0\t60\t0\tran_out\t\tiPhone\ns4\tt1\t1700000000000\t\t0\t\t0\t\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai-work",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai-work"
+    },
+    {
+        "log": "s2\tt1\t1699999999500\t\t0\t\t0\tstopped\t\t\ns4\tt1\t1699999999500\t\t0\t\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999999500\t\t0\t\t0\tstopped",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded"
+    },
+    {
+        "log": "s2\tt1\t1699994600001\t\t0\t\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699994600001\t\t0\t\t1\tran_out\tsai-work\tPixel 8",
+        "minutes": 89,
+        "stopped": "s2\tt1\t1699994600001\t1700000000000\t0\t5399\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699994600001\t\t0\t\t0\tran_out\tsai-work\t\ns2\tt1\t1699998499000\t\t1500\t\t0\tran_out\tsai\tiPhone\ns4\tt1\t1699998499000\t1699998522738\t0\t60\t0\tran_out\tsai-work\tiPhone\ns1\tt1\t1699994600001\t1699994669689\t1500\t60\t0\t\tsai\t\ns4\tt1\t1699999940000\t\t1500\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699998500001\t1699998507357\t1500\t60\t0\t\tsai-work\tiPhone\ns4\tt1\t1699994600000\t\t0\t\t0\tran_out\tsai-work\tiPhone\ns4\tt1\t1699995571289\t\t1500\t\t0\tran_out\tSAI\tPixel 8\ns1\tt1\t1699994600001\t\t0\t\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t0\t\t0\t\tann\t\ns3\tt1\t1699994599999\t\tx\t\t0\t\tsai-work\tiPhone\ns4\tt1\t1699993987855\t1699994042369\t0\t60\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994600000\t\t1500\t\t0\tran_out\tsai-work\t\ns2\tt1\t1699999940001\t\tx\t\t0\tran_out\tsai\tiPhone\ns2\tt1\t1699998735705\t1699998737090\t0\t60\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999940000\t\t1500\t\t0\t\tsai\t\ns4\tt1\t1699998500000\t\tx\t\t0\tstopped\tsai-work\tPixel 8\ns1\tt1\t1699994600001\t1699994630557\t1500\t60\t0\t\tSAI\tPixel 8\ns2\tt1\t1699999999500\t1700000076727\t0\t60\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998500000\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998500000\t1700000000000\t0\t1500\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699998500001\t\t60\t\t0\t\tsai-work\t\ns1\tt1\t1699998500001\t1699998556518\t-1\t60\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t\t60\t\t0\tran_out\tsai-work\tiPhone\ns3\tt1\t1699994599999\t\t1500\t\t0\tran_out\tsai-work\t\ns3\tt1\t1699999940000\t\t0\t\t0\tran_out\tSAI\tiPhone\ns3\tt1\t1699998499999\t\t-1\t\t0\tran_out\tann\tiPhone\ns2\tt1\t1699994804269\t\t0\t\t0\t\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699994804269\t\t0\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 86,
+        "stopped": "s2\tt1\t1699994804269\t1700000000000\t0\t5195\t0\tstopped\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\t60\t\t0\tstopped\tann\tiPhone\ns4\tt1\t1699998499999\t\t1500\t\t0\t\t\t\ns3\tt1\t1699994198792\t\t60\t\t0\tran_out\tann\tiPhone\ns4\tt1\t1699994599999\t\t-1\t\t0\t\t\t\ns4\tt1\t1699994599999\t\t0\t\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940000\t\t-1\t\t0\tstopped\t\tPixel 8\ns1\tt1\t1699998500000\t\t0\t\t0\t\tsai\t\ns3\tt1\t1699994599999\t1699994650479\tx\t60\t0\t\tsai-work\tPixel 8\ns4\tt1\t1699998499000\t\t1500\t\t0\t\tSAI\t\ns2\tt1\t1700000000000\t\t0\t\t0\tran_out\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000000000\t\t0\t\t1\tran_out",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000000000\t\tx\t\t0\t\tsai-work\tPixel 8\ns1\tt1\t1699999940001\t\t1500\t\t0\tstopped\tSAI\tiPhone\ns1\tt1\t1699999999500\t\t0\t\t0\tran_out\tsai\tPixel 8\ns3\tt1\t1700000000000\t1700000047420\t60\t60\t0\tran_out\t\t\ns2\tt1\t1699994599999\t\t0\t\t0\tstopped\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1699999999500\t\t0\t\t1\tran_out\tsai\tPixel 8",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tsai\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699997684941\t\t0\t\t0\tstopped\tSAI\tiPhone\ns2\tt1\t1700000000000\t\t1500\t\t0\t\tsai\tPixel 8\ns4\tt1\t1699999940001\t\t60\t\t0\tran_out\t\t\ns2\tt1\t1699994600000\t\t1500\t\t0\tstopped\tsai\t\ns2\tt1\t1699994600000\t\tx\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1699999940001\t\t60\t\t1\tran_out",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1699999940001\t1700000000000\t60\t59\t0\tdiscarded"
+    },
+    {
+        "log": "s2\tt1\t1699998500000\t\tx\t\t0\t\tsai\tPixel 8\ns4\tt1\t1699995560528\t\t-1\t\t0\t\tann\t\ns2\tt1\t1699998499000\t1699998500703\t0\t60\t0\tran_out\tann\t\ns1\tt1\t1699998500001\t\t60\t\t0\t\t\tiPhone\ns3\tt1\t1699998500000\t\t-1\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998500000\t\t-1\t\t1\tran_out\tSAI\tiPhone",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998500000\t1700000000000\t-1\t1500\t0\tstopped\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\t0\t\t0\tran_out\tsai\tPixel 8\ns3\tt1\t1700000000000\t\t0\t\t0\t\tann\tPixel 8\ns1\tt1\t1699999999500\t1700000001815\t0\t60\t0\tran_out\tann\tiPhone\ns4\tt1\t1699994600001\t1699994606039\tx\t60\t0\tran_out\tann\tPixel 8\ns1\tt1\t1699998499000\t\tx\t\t0\tstopped\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000000000\t1700000039737\t0\t60\t0\t\tann\t\ns3\tt1\t1699994599999\t\t-1\t\t0\t\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000030000\t\t1500\t\t0\tran_out\tSAI\tiPhone\ns4\tt1\t1699998499000\t\t0\t\t0\tstopped\tsai-work\tiPhone\ns2\tt1\t1699998500000\t1699998590717\t0\t60\t0\tran_out\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1700000030000\t\t1500\t\t1\tran_out\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000030000\t1700000000000\t1500\t0\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "s2\tt1\t1699994600000\t\tx\t\t0\tran_out\t\t\ns3\tt1\t1699994600000\t\tx\t\t0\tran_out\tSAI\t\ns2\tt1\t1699998500000\t1699998515979\t1500\t60\t0\tran_out\tann\tPixel 8\ns4\tt1\t1699992401387\t1699992442324\tx\t60\t0\tran_out\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699994600000\t\t0\t\t1\tran_out\tSAI",
+        "minutes": 90,
+        "stopped": "s3\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tSAI"
+    },
+    {
+        "log": "s3\tt1\t1699998500001\t\t1500\t\t0\tstopped\tSAI\t\ns2\tt1\t1700000030000\t\t60\t\t0\t\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000030000\t\t60\t\t0\tstopped\t\tiPhone",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000030000\t1700000000000\t60\t0\t0\tdiscarded\t\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699994566049\t\t1500\t\t0\tran_out\tSAI\tPixel 8\ns1\tt1\t1699994599999\t\t-1\t\t0\t\tsai-work\t\ns2\tt1\t1699994203271\t1699994287469\t-1\t60\t0\t\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699998500001\t\t-1\t\t0\t\tsai-work\tPixel 8\ns1\tt1\t1699994600000\t\tx\t\t0\t\tSAI\tiPhone\ns2\tt1\t1699994600000\t1699994636064\t-1\t60\t0\tran_out\tsai-work\tiPhone\ns2\tt1\t1700000030000\t\t0\t\t0\tstopped\tSAI\tPixel 8\ns3\tt1\t1699994600001\t\t0\t\t0\tran_out\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1699994600001\t\t0\t\t1\tran_out\tSAI",
+        "minutes": 89,
+        "stopped": "s3\tt1\t1699994600001\t1700000000000\t0\t5399\t0\tstopped\tSAI"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t\t0\t\t0\t\tsai-work\tPixel 8\ns2\tt1\t1699999940001\t1699999991445\t60\t60\t0\tstopped\tSAI\tPixel 8\ns2\tt1\t1699998500001\t\t0\t\t0\t\tsai\tiPhone\ns2\tt1\t1700000030000\t\t-1\t\t0\tran_out\t\tPixel 8\ns1\tt1\t1699994599999\t\t0\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998499999\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s2\tt1\t1699998500000\t\t0\t\t0\tstopped\tann\tPixel 8\ns2\tt1\t1699994599999\t\t-1\t\t0\t\tann\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994302954\t\tx\t\t0\tran_out\t\t\ns1\tt1\t1699999940001\t\tx\t\t0\t\tsai-work\tiPhone\ns4\tt1\t1699994599999\t1699994654392\t0\t60\t0\tstopped\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai-work\tiPhone\ns3\tt1\t1700000030000\t\t1500\t\t0\tran_out\tann\tPixel 8\ns2\tt1\t1699998499000\t\t60\t\t0\tran_out\tsai\tPixel 8\ns2\tt1\t1699999940000\t1699999991460\t0\t60\t0\tran_out\tSAI\tiPhone\ns1\tt1\t1699999940000\t\t60\t\t0\tstopped\tann\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t0\t\t0\tran_out\tann\tiPhone\ns4\tt1\t1699995756578\t1699995852674\t0\t60\t0\tstopped\tsai\tiPhone\ns1\tt1\t1700000030000\t\t0\t\t0\t\tsai\t\ns4\tt1\t1699994599999\t\t0\t\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1700000030000\t\t0\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s1\tt1\t1699995431098\t\t0\t\t0\tstopped\tsai\tPixel 8\ns3\tt1\t1699994599999\t\tx\t\t0\tran_out\tsai\t\ns1\tt1\t1700000030000\t\t-1\t\t0\t\tSAI\tiPhone\ns2\tt1\t1699994600001\t\t60\t\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\t-1\t\t0\t\tann\tPixel 8\ns3\tt1\t1699999999500\t1700000076879\t1500\t60\t0\t\t\tiPhone\ns3\tt1\t1699999940000\t\t0\t\t0\tran_out\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994599999\t\tx\t\t0\t\tSAI\t\ns2\tt1\t1699994600000\t\t0\t\t0\tran_out\tann\tiPhone\ns3\tt1\t1699994599999\t\t0\t\t0\t\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t\t0\t\t0\tstopped\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000000000\t\t-1\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1700000000000\t\t-1\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000000000\t1700000000000\t-1\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t1700000002991\t-1\t60\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994600001\t\t0\t\t0\tran_out\tsai\t\ns1\tt1\t1700000030000\t\t0\t\t0\tran_out\tsai-work\tPixel 8\ns4\tt1\t1699998500000\t\t1500\t\t0\tran_out\tsai\tiPhone\ns4\tt1\t1699994600000\t\tx\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699994600001\t\t0\t\t1\tran_out\tsai",
+        "minutes": 89,
+        "stopped": "s2\tt1\t1699994600001\t1700000000000\t0\t5399\t0\tstopped\tsai"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940001\t\tx\t\t0\tstopped\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699999940001\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s3\tt1\t1699998499000\t\tx\t\t0\tran_out\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998499000\t\t0\t\t1\tran_out\tsai\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499000\t1700000000000\t0\t1501\t0\tstopped\tsai\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998500001\t1699998506366\t60\t60\t0\tstopped\tsai\tiPhone\ns1\tt1\t1699998500001\t\t-1\t\t0\t\t\t\ns1\tt1\t1699998500001\t1699998575180\t1500\t60\t0\tstopped\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000030000\t1700000120419\t-1\t60\t0\tstopped\t\tPixel 8\ns4\tt1\t1699994600000\t\t0\t\t0\t\tsai-work\t\ns1\tt1\t1699998500001\t\t1500\t\t0\tran_out\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1699998500001\t\t1500\t\t1\tran_out\tSAI\tPixel 8",
+        "minutes": 24,
+        "stopped": "s1\tt1\t1699998500001\t1700000000000\t1500\t1499\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\t60\t\t0\t\tsai\tPixel 8\ns1\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1699999940001\t\t60\t\t0\tstopped\tsai\tPixel 8",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999940001\t1700000000000\t60\t59\t0\tdiscarded\tsai\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699999940000\t\t0\t\t0\tran_out\tsai-work\t\ns1\tt1\t1699998500001\t\t-1\t\t0\tran_out\tSAI\tiPhone\ns3\tt1\t1700000030000\t\t0\t\t0\t\tSAI\t\ns1\tt1\t1699998500000\t\tx\t\t0\t\t\tiPhone\ns4\tt1\t1699999999500\t1700000095344\tx\t60\t0\tstopped\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1700000030000\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t1699998566001\t0\t60\t0\tstopped\tann\t\ns3\tt1\t1699998500001\t1699998506625\tx\t60\t0\t\tSAI\tPixel 8\ns1\tt1\t1699998499999\t\t0\t\t0\tstopped\tann\t\ns3\tt1\t1699994600000\t\t60\t\t0\tstopped\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000030000\t1700000042263\t-1\t60\t0\t\tSAI\t\ns3\tt1\t1699994599999\t\tx\t\t0\tstopped\tann\tiPhone\ns4\tt1\t1700000030000\t\t1500\t\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699998499000\t\t-1\t\t0\tstopped\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1700000030000\t\t1500\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000030000\t1700000000000\t1500\t0\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t60\t\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1700000000000\t\t60\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000000000\t1700000000000\t60\t0\t0\tdiscarded\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998500000\t\t60\t\t0\tstopped\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t1699998581536\t-1\t60\t0\tstopped\tsai-work\tPixel 8\ns1\tt1\t1699998499999\t\t0\t\t0\tran_out\tSAI\tPixel 8\ns2\tt1\t1699999999500\t1700000064363\t0\t60\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699998499999\t\t0\t\t0\tran_out\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998499999\t\t0\t\t1\tran_out\tsai\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\tsai\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t1700000039170\t0\t60\t0\tran_out\tsai-work\tiPhone\ns2\tt1\t1699999999500\t\tx\t\t0\tstopped\tSAI\t\ns2\tt1\t1699996365771\t1699996369734\t1500\t60\t0\tran_out\tSAI\t\ns2\tt1\t1699994599999\t\t0\t\t0\t\tSAI\tiPhone\ns3\tt1\t1699998500000\t1699998562081\t-1\t60\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000030000\t1700000070571\t0\t60\t0\tstopped\tann\tiPhone\ns3\tt1\t1699998499999\t\t0\t\t0\tstopped\tann\t\ns3\tt1\t1699998499999\t\t0\t\t0\t\tsai-work\tiPhone\ns4\tt1\t1699994599999\t\t1500\t\t0\tstopped\tann\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998499999\t\t0\t\t0\tstopped\tsai-work\tiPhone",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\tsai-work\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699994600001\t\t1500\t\t0\tran_out\tann\tiPhone\ns3\tt1\t1700000030000\t\tx\t\t0\t\tann\tiPhone\ns1\tt1\t1699994600001\t\t-1\t\t0\tran_out\tann\tPixel 8\ns4\tt1\t1699998500000\t1699998597257\t60\t60\t0\tran_out\tann\t\ns2\tt1\t1699999940000\t\t0\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999940000\t\t0\t\t1\tran_out\tsai",
+        "minutes": 1,
+        "stopped": "s2\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\tsai"
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t\t0\t\t0\tstopped\tann\tiPhone\ns3\tt1\t1699999940001\t\tx\t\t0\tstopped\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\t-1\t\t0\tstopped\t\tPixel 8\ns4\tt1\t1699994599999\t1699994625383\tx\t60\t0\t\t\t\ns1\tt1\t1699998500000\t\t-1\t\t0\t\t\tiPhone\ns4\tt1\t1700000030000\t\t0\t\t0\tstopped\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699999940001\t\t-1\t\t0\tstopped\t\tPixel 8",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999940001\t1700000000000\t-1\t59\t0\tdiscarded\t\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t\tx\t\t0\t\tann\t\ns2\tt1\t1700000030000\t1700000111631\t0\t60\t0\tstopped\tsai\t\ns3\tt1\t1699998499000\t\t60\t\t0\tran_out\tsai\tiPhone\ns2\tt1\t1699999999500\t\t1500\t\t0\tstopped\tsai\tPixel 8\ns4\tt1\t1700000000000\t\t0\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s1\tt1\t1699994599999\t\t60\t\t0\t\t\tiPhone\ns1\tt1\t1699998500001\t\t60\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai-work\tPixel 8\ns4\tt1\t1699998500001\t\t1500\t\t0\t\tsai\t\ns4\tt1\t1699998499000\t1699998555510\t0\t60\t0\t\tsai-work\tPixel 8\ns3\tt1\t1699999940000\t\t0\t\t0\t\tsai-work\tPixel 8\ns4\tt1\t1699999940001\t\t0\t\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699999940000\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 1,
+        "stopped": "s3\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t\t1500\t\t0\tstopped\t\t\ns1\tt1\t1699994600001\t1699994689275\t0\t60\t0\tstopped\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940001\t\t-1\t\t0\tstopped\tann\tPixel 8\ns3\tt1\t1700000030000\t\t-1\t\t0\tstopped\tSAI\t\ns1\tt1\t1699998500000\t\t1500\t\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1700000030000\t\t-1\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000030000\t1700000000000\t-1\t0\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s3\tt1\t1699998499000\t1699998549565\t60\t60\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\t0\t\t0\t\t\tPixel 8\ns2\tt1\t1699999940000\t\tx\t\t0\tstopped\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1700000030000\t\t0\t\t0\tstopped\t\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\t\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t1699994659647\t0\t60\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000000000\t1700000082484\t1500\t60\t0\tstopped\tsai\tPixel 8\ns3\tt1\t1699994600001\t1699994688301\t0\t60\t0\t\t\tiPhone\ns2\tt1\t1699999940000\t\t1500\t\t0\t\tsai-work\t\ns1\tt1\t1699998500001\t1699998555925\t1500\t60\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai-work",
+        "minutes": 1,
+        "stopped": "s2\tt1\t1699999940000\t1700000000000\t1500\t60\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s3\tt1\t1699999940000\t\t60\t\t0\tstopped\t\tiPhone\ns1\tt1\t1699999999500\t\t0\t\t0\t\tann\tiPhone\ns4\tt1\t1699994600001\t1699994643809\t60\t60\t0\tran_out\tann\tPixel 8\ns4\tt1\t1699999940001\t\t-1\t\t0\tstopped\tann\tiPhone\ns4\tt1\t1699995137197\t\t1500\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699999940000\t\t60\t\t0\tstopped\t\tiPhone",
+        "minutes": 1,
+        "stopped": "s3\tt1\t1699999940000\t1700000000000\t60\t60\t0\tstopped\t\tiPhone"
+    },
+    {
+        "log": "s4\tt1\t1699994600000\t\t1500\t\t0\tstopped\tsai-work\tPixel 8\ns4\tt1\t1699998500001\t\t0\t\t0\t\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998500001\t\t0\t\t0\tstopped\t\tPixel 8",
+        "minutes": 24,
+        "stopped": "s4\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\t\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998500001\t1699998540619\t-1\t60\t0\t\t\tiPhone\ns1\tt1\t1699994599999\t\t1500\t\t0\t\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699994600001\t1699994665993\t0\t60\t0\tran_out\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699998499000\t\tx\t\t0\tstopped\tsai-work\t\ns2\tt1\t1699998500001\t1699998568751\tx\t60\t0\t\tsai-work\t\ns2\tt1\t1699998500000\t1699998567041\t0\t60\t0\t\tSAI\tPixel 8\ns1\tt1\t1699999940001\t\t-1\t\t0\t\t\tiPhone\ns3\tt1\t1699994599999\t\t1500\t\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940000\t\t0\t\t0\t\tann\tPixel 8\ns2\tt1\t1699993795701\t\t0\t\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\t-1\t\t0\tstopped\tsai\tiPhone\ns3\tt1\t1699998499000\t\t-1\t\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1700000030000\t\t-1\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000030000\t1700000000000\t-1\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "s4\tt1\t1699998500000\t\tx\t\t0\tran_out\tsai\tiPhone\ns3\tt1\t1699998500001\t\tx\t\t0\t\tsai\t\ns4\tt1\t1699998499000\t\t0\t\t0\t\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998500001\t\t0\t\t0\tstopped\tsai",
+        "minutes": 24,
+        "stopped": "s3\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tsai"
+    },
+    {
+        "log": "s1\tt1\t1699998499999\t\t0\t\t0\tstopped\tsai\t\ns2\tt1\t1699998500000\t1699998592378\t0\t60\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1699998499999\t\t0\t\t0\tstopped\tsai",
+        "minutes": 25,
+        "stopped": "s1\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\tsai"
+    },
+    {
+        "log": "s4\tt1\t1699999999500\t\t0\t\t0\t\t\t\ns4\tt1\t1699999999500\t1700000082674\t1500\t60\t0\tstopped\tSAI\t\ns3\tt1\t1699998499999\t\t-1\t\t0\tstopped\tann\tPixel 8\ns2\tt1\t1699999999500\t\t1500\t\t0\t\t\tiPhone\ns2\tt1\t1700000000000\t\tx\t\t0\tstopped\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000000000\t\t0\t\t0\tstopped\t\tiPhone",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\t\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699994599999\t\t60\t\t0\tstopped\tsai\t\ns2\tt1\t1700000030000\t1700000129625\t0\t60\t0\tran_out\tsai\tPixel 8\ns4\tt1\t1699994600000\t\tx\t\t0\tstopped\tsai\tiPhone\ns3\tt1\t1700000030000\t\t-1\t\t0\tran_out\tsai-work\t\ns3\tt1\t1699996494794\t\t60\t\t0\tstopped\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699994600000\t\t0\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 90,
+        "stopped": "s4\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tsai\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999940001\t\t1500\t\t0\t\t\t\ns4\tt1\t1699998500001\t\t0\t\t0\t\tann\tPixel 8\ns1\tt1\t1700000000000\t1700000062805\t-1\t60\t0\tran_out\tann\tPixel 8\ns3\tt1\t1699998500000\t1699998550033\t0\t60\t0\t\tsai-work\tPixel 8\ns1\tt1\t1699994600000\t\t60\t\t0\tran_out\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\tx\t\t0\tstopped\tsai\tPixel 8\ns1\tt1\t1699998500000\t\t60\t\t0\t\tsai\t\ns3\tt1\t1699999940001\t\t-1\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699998500001\t\t-1\t\t0\tstopped\tann\t\ns3\tt1\t1699999940000\t\t0\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai\tPixel 8",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699997673185\t\t-1\t\t0\tstopped\t\t\ns3\tt1\t1699999940001\t\t-1\t\t0\t\tann\t\ns1\tt1\t1699999940000\t\t0\t\t0\tstopped\tSAI\tPixel 8\ns1\tt1\t1699999940001\t\t0\t\t0\tstopped\tSAI\tPixel 8\ns3\tt1\t1699994599999\t\t60\t\t0\t\tann\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999940001\t\t0\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded\tSAI\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699998500001\t\t1500\t\t0\tran_out\tSAI\t\ns4\tt1\t1699998500001\t\t-1\t\t0\tstopped\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998500001\t\t1500\t\t1\tran_out\tSAI",
+        "minutes": 24,
+        "stopped": "s3\tt1\t1699998500001\t1700000000000\t1500\t1499\t0\tstopped\tSAI"
+    },
+    {
+        "log": "s1\tt1\t1699994600000\t1699994654579\t-1\t60\t0\tstopped\t\tiPhone\ns4\tt1\t1699998499000\t\t0\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699994599999\t1699994699621\tx\t60\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998499000\t\t0\t\t0\tstopped\tsai-work\tiPhone",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998499000\t1700000000000\t0\t1501\t0\tstopped\tsai-work\tiPhone"
+    },
+    {
+        "log": "s2\tt1\t1699994600001\t\t60\t\t0\t\t\tPixel 8\ns3\tt1\t1700000000000\t\t0\t\t0\t\tsai\tiPhone\ns4\tt1\t1700000000000\t1700000042414\t0\t60\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "s4\tt1\t1699998499999\t\t60\t\t0\tstopped\tann\t\ns1\tt1\t1699999940000\t1700000011170\t1500\t60\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t1700000096546\t0\t60\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994600001\t1699994654025\t0\t60\t0\tran_out\tsai\t\ns3\tt1\t1699999940001\t\tx\t\t0\tran_out\tSAI\tiPhone\ns2\tt1\t1699999940001\t\t0\t\t0\tstopped\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1699999940001\t\t0\t\t1\tran_out\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699999999500\t\t60\t\t0\tstopped\tSAI\tPixel 8\ns3\tt1\t1699993445252\t\tx\t\t0\tran_out\tsai\tiPhone\ns3\tt1\t1699994599999\t\t0\t\t0\t\tann\tiPhone\ns1\tt1\t1699999999500\t1700000097251\t0\t60\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699996733974\t\t0\t\t0\tran_out\tann\t\ns2\tt1\t1699999940001\t\t0\t\t0\tran_out\tsai-work\tPixel 8\ns2\tt1\t1700000000000\t\t1500\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1700000000000\t\t1500\t\t1\tran_out\tsai",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000000000\t1700000000000\t1500\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s2\tt1\t1699998499000\t\t-1\t\t0\t\t\tPixel 8\ns4\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai-work\t\ns1\tt1\t1699994327565\t\t0\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t1\tran_out\tsai-work",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai-work"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940001\t\tx\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999940001\t\t0\t\t1\tran_out\tsai",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s1\tt1\t1699999940001\t1699999998924\t0\t60\t0\tran_out\t\t\ns1\tt1\t1699998499000\t1699998518934\t60\t60\t0\tstopped\tsai-work\tPixel 8\ns4\tt1\t1699998500000\t1699998588518\t-1\t60\t0\t\tsai-work\tiPhone\ns4\tt1\t1699994599999\t\t60\t\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999937341\t\t1500\t\t0\tran_out\tsai\tiPhone\ns2\tt1\t1699994600000\t1699994626715\t60\t60\t0\tstopped\tsai-work\tiPhone\ns2\tt1\t1700000030000\t\t1500\t\t0\tran_out\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999937341\t\t1500\t\t1\tran_out\tsai\tiPhone",
+        "minutes": 1,
+        "stopped": "s4\tt1\t1699999937341\t1700000000000\t1500\t62\t0\tstopped\tsai\tiPhone"
+    },
+    {
+        "log": "s4\tt1\t1699998499999\t\t0\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699994599999\t\t0\t\t0\t\tSAI\t\ns2\tt1\t1700000030000\t\t0\t\t0\t\tsai\tiPhone\ns4\tt1\t1699998499999\t\t-1\t\t0\tstopped\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000030000\t\t0\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999940000\t1699999986929\t0\t60\t0\tstopped\tann\tiPhone\ns2\tt1\t1699999940000\t1699999988014\t0\t60\t0\t\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699994599999\t\t0\t\t0\tstopped\t\tiPhone\ns1\tt1\t1699998500000\t\t60\t\t0\tstopped\tSAI\tPixel 8\ns2\tt1\t1699998500001\t\tx\t\t0\tran_out\tsai-work\tiPhone\ns3\tt1\t1699994600001\t\t-1\t\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699998500001\t\t0\t\t1\tran_out\tsai-work\tiPhone",
+        "minutes": 24,
+        "stopped": "s2\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tsai-work\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699998618619\t1699998661047\t0\t60\t0\tstopped\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998500000\t\t60\t\t0\tran_out\t\t\ns3\tt1\t1699995995642\t\t60\t\t0\tstopped\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499999\t\t1500\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699997738177\t1699997827033\tx\t60\t0\tran_out\tSAI\tiPhone\ns3\tt1\t1699999940000\t\t-1\t\t0\tran_out\tsai\tiPhone\ns3\tt1\t1699995057983\t\t-1\t\t0\t\tSAI\t\ns4\tt1\t1699994600000\t\t1500\t\t0\t\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499000\t\t0\t\t0\t\t\tiPhone\ns4\tt1\t1699998499000\t1699998523589\t-1\t60\t0\tstopped\tsai\t\ns3\tt1\t1699998500001\t1699998562551\t60\t60\t0\t\tann\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t1700000093972\tx\t60\t0\tstopped\tann\t\ns3\tt1\t1699998500000\t\tx\t\t0\t\tSAI\t\ns2\tt1\t1699994600001\t\t0\t\t0\tran_out\tSAI\tPixel 8\ns1\tt1\t1700000030000\t\t0\t\t0\t\tann\tPixel 8\ns2\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1699998500000\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998500000\t1700000000000\t0\t1500\t0\tstopped\tSAI"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699998499000\t\t0\t\t0\tran_out\tSAI\tiPhone\ns2\tt1\t1699994599999\t\t-1\t\t0\tran_out\tSAI\t\ns1\tt1\t1699999940001\t\tx\t\t0\tstopped\tsai\t\ns2\tt1\t1699998500000\t\t0\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999940001\t\t0\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s4\tt1\t1699998499000\t\t1500\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699999940001\t\t1500\t\t0\tstopped\t\t\ns2\tt1\t1699999940001\t\tx\t\t0\t\tsai\tPixel 8\ns3\tt1\t1699994599999\t\t0\t\t0\tran_out\tSAI\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999940001\t\t1500\t\t0\tstopped",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999940001\t1700000000000\t1500\t59\t0\tdiscarded"
+    },
+    {
+        "log": "s1\tt1\t1699998500000\t1699998592802\t0\t60\t0\tstopped\tann\tiPhone\ns4\tt1\t1699999940000\t1699999997114\tx\t60\t0\tstopped\t\tPixel 8\ns3\tt1\t1700000030000\t\t60\t\t0\tran_out\t\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1700000030000\t\t60\t\t1\tran_out",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000030000\t1700000000000\t60\t0\t0\tdiscarded"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999276430\t\t60\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t1700000078758\t0\t60\t0\t\t\tiPhone\ns3\tt1\t1699994599999\t\t60\t\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699998499000\t1699998578265\t-1\t60\t0\tran_out\t\tiPhone\ns3\tt1\t1699994600001\t1699994661887\t60\t60\t0\tstopped\tsai-work\t\ns2\tt1\t1699994600001\t\tx\t\t0\tran_out\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499999\t\tx\t\t0\t\tSAI\t\ns2\tt1\t1699999999500\t\t0\t\t0\tstopped\tsai-work\t\ns3\tt1\t1700000000000\t\t0\t\t0\tstopped\tann\t\ns4\tt1\t1699999940000\t\t0\t\t0\tstopped\t\t\ns1\tt1\t1699992992143\t\t60\t\t0\tstopped\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999940000\t\t0\t\t0\tstopped",
+        "minutes": 1,
+        "stopped": "s4\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped"
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t1700000010385\t0\t60\t0\t\tSAI\tiPhone\ns1\tt1\t1699994600000\t\t1500\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998499999\t\t-1\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699998499999\t\t-1\t\t0\tstopped\tsai",
+        "minutes": 25,
+        "stopped": "s1\tt1\t1699998499999\t1700000000000\t-1\t1500\t0\tstopped\tsai"
+    },
+    {
+        "log": "s1\tt1\t1699998499000\t1699998586233\t0\t60\t0\tstopped\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994599999\t\t0\t\t0\tran_out\tsai\tiPhone\ns2\tt1\t1699994600000\t\t0\t\t0\tran_out\t\tiPhone\ns2\tt1\t1699998499000\t\t60\t\t0\t\tSAI\tPixel 8\ns3\tt1\t1699998500001\t\t0\t\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998500001\t\t0\t\t0\tstopped",
+        "minutes": 24,
+        "stopped": "s3\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped"
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t1699998504951\tx\t60\t0\tstopped\tsai-work\tiPhone\ns2\tt1\t1699998499000\t\t0\t\t0\tstopped\tsai-work\tiPhone\ns4\tt1\t1699999940001\t\t0\t\t0\tstopped\tann\tPixel 8\ns2\tt1\t1699999940000\t1700000029983\t1500\t60\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999940001\t\t60\t\t0\t\tann\tPixel 8\ns2\tt1\t1699999940000\t\t0\t\t0\tstopped\t\t\ns4\tt1\t1699998499000\t\t-1\t\t0\t\t\tPixel 8\ns2\tt1\t1699999250167\t\t1500\t\t0\t\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699998499000\t\t-1\t\t0\tstopped\t\tPixel 8",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998499000\t1700000000000\t-1\t1501\t0\tstopped\t\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699999999500\t\t60\t\t0\tran_out\tsai-work\tPixel 8\ns3\tt1\t1699999940001\t\t1500\t\t0\tran_out\tann\tiPhone\ns2\tt1\t1699998500000\t\t-1\t\t0\tran_out\tsai\t\ns2\tt1\t1700000000000\t\t0\t\t0\t\tsai\tiPhone\ns2\tt1\t1699998500001\t\t60\t\t0\tran_out\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai-work\tPixel 8\ns3\tt1\t1699999940001\t\tx\t\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699998500001\t\t0\t\t0\tstopped\tSAI\t\ns2\tt1\t1700000030000\t\t1500\t\t0\tstopped\t\tiPhone\ns2\tt1\t1699998500000\t\t0\t\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998500001\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 24,
+        "stopped": "s3\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tSAI"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499000\t\t60\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998500001\t1699998571934\t-1\t60\t0\t\tsai\tiPhone\ns3\tt1\t1699998499000\t\t-1\t\t0\tran_out\tsai\t\ns4\tt1\t1699999940000\t1699999955081\t0\t60\t0\tran_out\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998499000\t\t-1\t\t1\tran_out\tsai",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499000\t1700000000000\t-1\t1501\t0\tstopped\tsai"
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\t1500\t\t0\tran_out\tann\tiPhone\ns4\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t1\tran_out\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t1700000054784\t0\t60\t0\t\tsai-work\tiPhone\ns1\tt1\t1699998500001\t1699998546243\t1500\t60\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999940001\t\t60\t\t0\tstopped\tsai-work\tiPhone\ns4\tt1\t1699998500001\t\t-1\t\t0\t\tSAI\t\ns1\tt1\t1699994600001\t\t0\t\t0\tstopped\tSAI\tiPhone\ns1\tt1\t1699994599999\t\tx\t\t0\tran_out\t\t\ns3\tt1\t1699992910678\t\t-1\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1699998500001\t\t-1\t\t0\tstopped\tSAI",
+        "minutes": 24,
+        "stopped": "s4\tt1\t1699998500001\t1700000000000\t-1\t1499\t0\tstopped\tSAI"
+    },
+    {
+        "log": "s4\tt1\t1699998499000\t\t1500\t\t0\t\tann\tiPhone\ns2\tt1\t1699994600001\t1699994666275\t1500\t60\t0\t\t\t\ns3\tt1\t1699994599999\t\t1500\t\t0\tstopped\tann\tPixel 8\ns1\tt1\t1699999940001\t\t1500\t\t0\tstopped\tSAI\tiPhone\ns4\tt1\t1699994599999\t\t1500\t\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999940001\t\t1500\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999940001\t1700000000000\t1500\t59\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994600000\t\t1500\t\t0\tran_out\tann\t\ns1\tt1\t1699999999500\t\t0\t\t0\tran_out\tsai\tiPhone\ns4\tt1\t1699994600000\t\tx\t\t0\t\tsai-work\tPixel 8\ns2\tt1\t1699994599999\t\t1500\t\t0\tstopped\tann\tiPhone\ns1\tt1\t1699998499000\t\t1500\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1699994600000\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 90,
+        "stopped": "s4\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699998500000\t\t0\t\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1699998500000\t\t0\t\t0\tstopped\tsai\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998500000\t1700000000000\t0\t1500\t0\tstopped\tsai\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699994600000\t\t0\t\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699994600000\t\t0\t\t0\tstopped\tsai",
+        "minutes": 90,
+        "stopped": "s3\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tsai"
+    },
+    {
+        "log": "s3\tt1\t1700000030000\t\t-1\t\t0\tran_out\tsai-work\t\ns3\tt1\t1699998499000\t1699998499122\t0\t60\t0\tstopped\t\tPixel 8\ns1\tt1\t1699994600000\t\t-1\t\t0\tran_out\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994600000\t\t0\t\t0\tran_out\tsai-work\t\ns1\tt1\t1699994600001\t\t-1\t\t0\tran_out\t\t\ns4\tt1\t1699994599999\t\tx\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699994600001\t\t-1\t\t1\tran_out",
+        "minutes": 89,
+        "stopped": "s1\tt1\t1699994600001\t1700000000000\t-1\t5399\t0\tstopped"
+    },
+    {
+        "log": "s4\tt1\t1699994600001\t\t0\t\t0\tran_out\tann\tiPhone\ns3\tt1\t1699999730680\t\t60\t\t0\t\tsai-work\tPixel 8\ns2\tt1\t1700000000000\t1700000056725\t0\t60\t0\tran_out\tsai-work\tPixel 8\ns3\tt1\t1699999940001\t\t60\t\t0\tran_out\tSAI\t\ns2\tt1\t1700000000000\t\t-1\t\t0\tran_out\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699999940001\t\t60\t\t1\tran_out\tSAI",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999940001\t1700000000000\t60\t59\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s3\tt1\t1699994600001\t\tx\t\t0\t\t\t\ns3\tt1\t1699998500000\t\t0\t\t0\t\tsai-work\tiPhone\ns2\tt1\t1699998500001\t\t-1\t\t0\tran_out\tsai-work\tiPhone\ns2\tt1\t1699998500000\t\t-1\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998500000\t\t0\t\t0\tstopped\tsai-work\tiPhone",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998500000\t1700000000000\t0\t1500\t0\tstopped\tsai-work\tiPhone"
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\t0\t\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\t60\t\t0\tran_out\tSAI\t\ns4\tt1\t1699999999500\t\t60\t\t0\tran_out\tSAI\tPixel 8\ns1\tt1\t1699994600000\t\t-1\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999999500\t\t60\t\t1\tran_out\tSAI\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1699999999500\t1700000000000\t60\t0\t0\tdiscarded\tSAI\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699997908491\t\tx\t\t0\tran_out\t\tiPhone\ns1\tt1\t1699994600000\t\t0\t\t0\tstopped\tSAI\tPixel 8\ns1\tt1\t1699997925288\t\t0\t\t0\tran_out\tann\tiPhone\ns2\tt1\t1699994600001\t1699994663491\t-1\t60\t0\tran_out\t\tPixel 8\ns1\tt1\t1699998500000\t\t1500\t\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699998500000\t\t1500\t\t1\tran_out\tsai-work",
+        "minutes": 25,
+        "stopped": "s1\tt1\t1699998500000\t1700000000000\t1500\t1500\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s4\tt1\t1700000000000\t\t0\t\t0\t\tSAI\tPixel 8\ns2\tt1\t1699999940001\t1699999962261\t60\t60\t0\tran_out\tSAI\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tSAI\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998500001\t1699998531904\t60\t60\t0\tran_out\tsai-work\tiPhone\ns4\tt1\t1699998499000\t\t-1\t\t0\tstopped\t\t\ns3\tt1\t1699998499999\t\t0\t\t0\tran_out\t\tPixel 8\ns2\tt1\t1699998500001\t1699998524356\t0\t60\t0\t\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998499999\t\t0\t\t1\tran_out\t\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\t\tPixel 8"
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t1699994666730\tx\t60\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t\t0\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999999500\t\t0\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\t1500\t\t0\tran_out\t\tiPhone\ns4\tt1\t1699994600000\t\tx\t\t0\tstopped\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699994600000\t\t0\t\t0\tstopped\tsai-work",
+        "minutes": 90,
+        "stopped": "s4\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s2\tt1\t1699998499000\t1699998508030\t1500\t60\t0\tstopped\tSAI\t\ns3\tt1\t1699994599999\t\t1500\t\t0\tstopped\tSAI\tPixel 8\ns2\tt1\t1699998499999\t\t60\t\t0\t\t\t\ns3\tt1\t1699994699875\t\t1500\t\t0\tstopped\tSAI\tPixel 8\ns1\tt1\t1699998500001\t\t60\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000000000\t1700000038334\t0\t60\t0\tstopped\t\tiPhone\ns4\tt1\t1699998499000\t\t1500\t\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699998499000\t\t0\t\t0\t\tSAI\tiPhone\ns3\tt1\t1700000030000\t\t60\t\t0\t\tsai-work\tPixel 8\ns3\tt1\t1699998499000\t\t-1\t\t0\tstopped\t\tPixel 8\ns2\tt1\t1699994600000\t1699994620457\t60\t60\t0\t\tsai-work\tPixel 8\ns4\tt1\t1699998499999\t\t1500\t\t0\tstopped\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998499000\t\t-1\t\t0\tstopped\t\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499000\t1700000000000\t-1\t1501\t0\tstopped\t\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998499000\t1699998531484\tx\t60\t0\tran_out\tSAI\tiPhone\ns3\tt1\t1699994600001\t\t-1\t\t0\t\tsai-work\t\ns4\tt1\t1699994600001\t\t60\t\t0\tstopped\tann\t\ns1\tt1\t1699994600001\t\t60\t\t0\tran_out\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699994600001\t\t-1\t\t0\tstopped\tsai-work",
+        "minutes": 89,
+        "stopped": "s3\tt1\t1699994600001\t1700000000000\t-1\t5399\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\t60\t\t0\tran_out\tSAI\tiPhone\ns2\tt1\t1699994599999\t\t0\t\t0\tran_out\tsai\t\ns4\tt1\t1699998500001\t1699998531024\tx\t60\t0\t\t\tPixel 8\ns3\tt1\t1699994600001\t1699994616369\t0\t60\t0\t\tann\t\ns1\tt1\t1699994600001\t1699994638897\t-1\t60\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499999\t\t0\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998499999\t\t0\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\tsai\tiPhone"
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\tx\t\t0\tran_out\tann\t\ns4\tt1\t1699998500001\t\t60\t\t0\t\t\tiPhone\ns4\tt1\t1700000000000\t\t-1\t\t0\tran_out\tsai-work\tPixel 8\ns2\tt1\t1699994600000\t1699994695560\tx\t60\t0\tran_out\t\tPixel 8\ns2\tt1\t1699994600001\t\t-1\t\t0\tstopped\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1700000000000\t\t-1\t\t1\tran_out\tsai-work\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t-1\t0\t0\tdiscarded\tsai-work\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499999\t\t-1\t\t0\tran_out\tSAI\tPixel 8\ns2\tt1\t1699998499999\t\t-1\t\t0\t\tSAI\tPixel 8\ns3\tt1\t1700000000000\t\t0\t\t0\t\tann\t\ns2\tt1\t1699994599999\t1699994625312\t-1\t60\t0\t\tann\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998499999\t\t-1\t\t1\tran_out\tSAI\tPixel 8",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998499999\t1700000000000\t-1\t1500\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699994600000\t\t-1\t\t0\t\tsai-work\tPixel 8\ns2\tt1\t1699998499999\t\t1500\t\t0\t\tann\tPixel 8\ns3\tt1\t1699999940000\t\tx\t\t0\tstopped\tsai\t\ns4\tt1\t1699994600000\t1699994633298\tx\t60\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699995269501\t\t1500\t\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s3\tt1\t1699999940000\t\t0\t\t0\tstopped\tsai",
+        "minutes": 1,
+        "stopped": "s3\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\tsai"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999999500\t\t-1\t\t0\t\t\tPixel 8\ns4\tt1\t1699999940000\t1699999943071\t1500\t60\t0\t\t\tPixel 8\ns4\tt1\t1700000030000\t\t1500\t\t0\tran_out\tSAI\tPixel 8\ns3\tt1\t1699998499000\t\t1500\t\t0\t\t\tPixel 8\ns3\tt1\t1699994600000\t1699994603268\tx\t60\t0\tstopped\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t\t1500\t\t0\t\t\t\ns2\tt1\t1700000000000\t1700000066881\t0\t60\t0\tran_out\t\tPixel 8\ns1\tt1\t1700000000000\t1700000074564\t60\t60\t0\tstopped\tann\tiPhone\ns1\tt1\t1699998499999\t\t0\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699994599999\t\t0\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t\t-1\t\t0\tstopped\tsai\tiPhone\ns2\tt1\t1699999940001\t\t0\t\t0\tstopped\tsai-work\tPixel 8\ns3\tt1\t1699998500000\t1699998582221\t0\t60\t0\t\tann\tPixel 8\ns2\tt1\t1700000030000\t1700000066395\t60\t60\t0\tran_out\t\t\ns4\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai-work",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai-work"
+    },
+    {
+        "log": "s1\tt1\t1699994599999\t\t0\t\t0\tstopped\t\tiPhone\ns4\tt1\t1699999940001\t\t-1\t\t0\tran_out\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999940001\t\t-1\t\t1\tran_out\t\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1699999940001\t1700000000000\t-1\t59\t0\tdiscarded\t\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699998499999\t\t60\t\t0\tstopped\tann\tPixel 8\ns3\tt1\t1699994599999\t\t60\t\t0\tstopped\tsai\t\ns2\tt1\t1699999940001\t\t1500\t\t0\tran_out\tsai-work\tPixel 8\ns4\tt1\t1699998499000\t\tx\t\t0\tstopped\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699999940001\t\t1500\t\t1\tran_out\tsai-work\tPixel 8",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1699999940001\t1700000000000\t1500\t59\t0\tdiscarded\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699998499000\t\tx\t\t0\t\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998499000\t\t0\t\t0\tstopped\t\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499000\t1700000000000\t0\t1501\t0\tstopped\t\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai-work\tiPhone",
+        "minutes": 1,
+        "stopped": "s1\tt1\t1699999940000\t1700000000000\t1500\t60\t0\tstopped\tsai-work\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t1500\t\t0\tstopped\tsai\tPixel 8\ns4\tt1\t1699998499000\t\t-1\t\t0\tran_out\t\t\ns1\tt1\t1699998499000\t\t1500\t\t0\tstopped\tsai\tPixel 8\ns3\tt1\t1699998499999\t\t60\t\t0\t\tann\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699998499000\t\t-1\t\t1\tran_out",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998499000\t1700000000000\t-1\t1501\t0\tstopped"
+    },
+    {
+        "log": "s3\tt1\t1699992031777\t\t1500\t\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500000\t\t1500\t\t0\t\tsai-work\t\ns4\tt1\t1699998499999\t1699998515870\t60\t60\t0\tstopped\tsai\tiPhone\ns3\tt1\t1699999999500\t1700000033565\t0\t60\t0\tran_out\t\tiPhone\ns2\tt1\t1700000000000\t\tx\t\t0\tstopped\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699998500000\t\t1500\t\t0\tstopped\tsai-work",
+        "minutes": 25,
+        "stopped": "s1\tt1\t1699998500000\t1700000000000\t1500\t1500\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998499000\t\t-1\t\t0\tran_out\tsai\tiPhone\ns2\tt1\t1699998499000\t1699998581087\t60\t60\t0\t\tSAI\tPixel 8\ns2\tt1\t1699998499000\t\t-1\t\t0\tstopped\tsai\tPixel 8\ns4\tt1\t1700000000000\t\t0\t\t0\t\tann\tPixel 8\ns4\tt1\t1699999940001\t\t60\t\t0\t\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940000\t\t0\t\t0\tran_out\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999940000\t\t0\t\t1\tran_out",
+        "minutes": 1,
+        "stopped": "s2\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped"
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t\t-1\t\t0\tran_out\tSAI\t\ns4\tt1\t1699998499000\t\t-1\t\t0\t\tSAI\tiPhone\ns1\tt1\t1699998499999\t1699998565567\t1500\t60\t0\t\tann\t\ns2\tt1\t1699999940001\t\t0\t\t0\tran_out\tsai\tPixel 8\ns3\tt1\t1699999999500\t\t0\t\t0\tstopped\tSAI\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699999999500\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s4\tt1\t1699994600000\t\t-1\t\t0\t\tsai-work\t\ns3\tt1\t1699999940000\t\t-1\t\t0\t\tann\tPixel 8\ns1\tt1\t1699994599999\t1699994600929\t-1\t60\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1699994600000\t\t-1\t\t0\tstopped\tsai-work",
+        "minutes": 90,
+        "stopped": "s4\tt1\t1699994600000\t1700000000000\t-1\t5400\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s4\tt1\t1699999940001\t\t-1\t\t0\tstopped\tsai\tPixel 8\ns3\tt1\t1699998499000\t\t-1\t\t0\t\tSAI\t\ns2\tt1\t1699999999500\t\t1500\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999999500\t\t1500\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1699999999500\t1700000000000\t1500\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "s2\tt1\t1699998500000\t\t0\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699994600000\t1699994660694\t0\t60\t0\tstopped\tsai\tPixel 8\ns2\tt1\t1699998499000\t\tx\t\t0\t\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\t-1\t\t0\t\tsai-work\tPixel 8\ns3\tt1\t1699994600000\t\t60\t\t0\tstopped\tann\tiPhone\ns3\tt1\t1699994599999\t1699994644529\tx\t60\t0\tran_out\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1700000030000\t\t0\t\t0\tran_out\t\t\ns3\tt1\t1699998499000\t\t0\t\t0\t\t\t\ns4\tt1\t1699999940000\t\t0\t\t0\t\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999940000\t\t0\t\t0\tstopped\t\tiPhone",
+        "minutes": 1,
+        "stopped": "s4\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\t\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t\t60\t\t0\tstopped\t\tiPhone\ns4\tt1\t1699996654497\t\t1500\t\t0\tstopped\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999940001\t\t0\t\t0\t\t\tPixel 8\ns4\tt1\t1699999940000\t\t0\t\t0\t\tann\t\ns2\tt1\t1700000000000\t\t0\t\t0\tstopped\tann\tPixel 8\ns3\tt1\t1699994600001\t\t0\t\t0\tran_out\tann\tPixel 8\ns2\tt1\t1699999940001\t\t0\t\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t\t0\t\t0\tstopped\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999999500\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tsai-work\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999940001\t\t0\t\t0\t\t\t\ns4\tt1\t1699994600001\t1699994601613\tx\t60\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999940001\t\t0\t\t0\tstopped",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded"
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t\tx\t\t0\tstopped\tSAI\t\ns4\tt1\t1699998500001\t\t0\t\t0\tstopped\tSAI\tPixel 8\ns4\tt1\t1700000000000\t\t-1\t\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1700000000000\t\t-1\t\t0\tstopped\tsai\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t-1\t0\t0\tdiscarded\tsai\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940000\t\t-1\t\t0\tstopped\tsai\t\ns4\tt1\t1699994600000\t1699994631953\tx\t60\t0\tstopped\tsai\tiPhone\ns4\tt1\t1699998499999\t1699998568983\t0\t60\t0\tstopped\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699999940000\t\t-1\t\t0\tstopped\tsai",
+        "minutes": 1,
+        "stopped": "s2\tt1\t1699999940000\t1700000000000\t-1\t60\t0\tstopped\tsai"
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t\t0\t\t0\tran_out\t\tiPhone\ns3\tt1\t1700000000000\t1700000059706\t-1\t60\t0\tran_out\t\tiPhone\ns3\tt1\t1699998500001\t1699998551043\t0\t60\t0\tstopped\t\tiPhone\ns2\tt1\t1699998499000\t\tx\t\t0\t\tsai\tiPhone\ns4\tt1\t1699999940001\t1699999975651\tx\t60\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699998499000\t\t0\t\t0\tstopped\tsai\tiPhone",
+        "minutes": 25,
+        "stopped": "s2\tt1\t1699998499000\t1700000000000\t0\t1501\t0\tstopped\tsai\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t\t1500\t\t0\tstopped\tann\tPixel 8\ns3\tt1\t1700000000000\t\t0\t\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1700000000000\t\t0\t\t0\tstopped",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t1700000013088\tx\t60\t0\tran_out\tSAI\t\ns1\tt1\t1700000000000\t\t0\t\t0\tran_out\tann\t\ns3\tt1\t1699994600001\t\t-1\t\t0\tran_out\tSAI\tiPhone\ns4\tt1\t1699998499999\t1699998569839\t1500\t60\t0\tstopped\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699994600001\t\t-1\t\t1\tran_out\tSAI\tiPhone",
+        "minutes": 89,
+        "stopped": "s3\tt1\t1699994600001\t1700000000000\t-1\t5399\t0\tstopped\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1700000030000\t1700000092345\tx\t60\t0\tstopped\tsai\tPixel 8\ns1\tt1\t1700000000000\t\t0\t\t0\t\tann\tPixel 8\ns1\tt1\t1700000030000\t\t-1\t\t0\tran_out\tSAI\t\ns4\tt1\t1699999940000\t\t1500\t\t0\tstopped\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1700000030000\t\t-1\t\t1\tran_out\tSAI",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1700000030000\t1700000000000\t-1\t0\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s2\tt1\t1699998500000\t\t60\t\t0\tran_out\tann\t\ns3\tt1\t1699998499000\t\tx\t\t0\tstopped\t\tiPhone\ns2\tt1\t1699998310378\t\t0\t\t0\tstopped\t\t\ns4\tt1\t1699999940000\t1700000039809\tx\t60\t0\t\tsai\tiPhone\ns4\tt1\t1699998500000\t\tx\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998499000\t\t0\t\t0\tstopped\t\tiPhone",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499000\t1700000000000\t0\t1501\t0\tstopped\t\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699998500000\t\tx\t\t0\t\tann\tPixel 8\ns4\tt1\t1699998499000\t\t60\t\t0\tstopped\tsai\tiPhone\ns2\tt1\t1699998500001\t1699998590725\t60\t60\t0\tran_out\tann\tPixel 8\ns1\tt1\t1699994600000\t\t60\t\t0\tran_out\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994600000\t1699994611587\t0\t60\t0\tran_out\t\t\ns2\tt1\t1699994600000\t\t-1\t\t0\tstopped\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998499000\t\t1500\t\t0\tran_out\tsai-work\tPixel 8\ns1\tt1\t1699994600000\t\t0\t\t0\tstopped\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994600000\t\t0\t\t0\t\tSAI\tPixel 8\ns3\tt1\t1699999999500\t\t1500\t\t0\tstopped\tann\t\ns4\tt1\t1699999940001\t\t60\t\t0\tran_out\tann\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699994600000\t\t0\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 90,
+        "stopped": "s2\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t\t60\t\t0\tstopped\tsai-work\t\ns3\tt1\t1699998500000\t\t60\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1699999999500\t1700000079359\t60\t60\t0\t\t\tPixel 8\ns3\tt1\t1699998499000\t\t0\t\t0\tstopped\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000000000\t\t60\t\t0\tstopped\tsai-work",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000000000\t1700000000000\t60\t0\t0\tdiscarded\tsai-work"
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\t0\t\t0\tran_out\tann\tiPhone\ns4\tt1\t1700000000000\t\tx\t\t0\t\tSAI\t\ns2\tt1\t1699994600000\t\t60\t\t0\tstopped\tsai\tPixel 8\ns4\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai-work\t\ns3\tt1\t1699999940000\t1699999983901\t-1\t60\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1700000000000\t\t0\t\t1\tran_out\tsai-work",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai-work"
+    },
+    {
+        "log": "s4\tt1\t1699998500001\t\t0\t\t0\tstopped\tsai-work\t\ns3\tt1\t1699998500000\t1699998567475\t0\t60\t0\tran_out\tsai\tiPhone\ns1\tt1\t1699994600000\t1699994611619\t60\t60\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699998500001\t1699998542557\t60\t60\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998500001\t\t0\t\t0\tstopped\tsai-work",
+        "minutes": 24,
+        "stopped": "s4\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s1\tt1\t1699999940000\t\tx\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999940000\t\t0\t\t0\t\tSAI\tPixel 8\ns3\tt1\t1699994600000\t1699994657973\t0\t60\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1699999940000\t\t0\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 1,
+        "stopped": "s1\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999999500\t\tx\t\t0\t\tsai-work\tiPhone\ns2\tt1\t1699994600001\t\t-1\t\t0\tstopped\tsai-work\tPixel 8\ns2\tt1\t1699999940001\t1699999985005\t0\t60\t0\tstopped\tsai-work\tiPhone\ns3\tt1\t1699998499000\t\t1500\t\t0\tstopped\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999999500\t\t0\t\t0\tstopped\tsai-work\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tsai-work\tiPhone"
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t1700000041464\t60\t60\t0\tran_out\tann\t\ns3\tt1\t1699994600000\t1699994621034\t1500\t60\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000030000\t1700000102464\t0\t60\t0\t\tSAI\t\ns2\tt1\t1700000030000\t\t-1\t\t0\tstopped\tSAI\tPixel 8\ns2\tt1\t1700000030000\t\t0\t\t0\tran_out\tSAI\tPixel 8\ns3\tt1\t1699998499999\t\t0\t\t0\tstopped\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000030000\t\t0\t\t1\tran_out\tSAI\tPixel 8",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\tSAI\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t1700000042580\t60\t60\t0\t\tSAI\tiPhone\ns3\tt1\t1699994599999\t1699994614738\t-1\t60\t0\tstopped\tann\tPixel 8\ns2\tt1\t1699998499000\t1699998526466\t60\t60\t0\t\t\tiPhone\ns3\tt1\t1699994600001\t\t-1\t\t0\tran_out\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699999834417\t\t1500\t\t0\tran_out\tsai-work\tPixel 8\ns2\tt1\t1700000030000\t\t0\t\t0\t\t\tiPhone\ns3\tt1\t1699998500001\t\t60\t\t0\tstopped\tann\tiPhone\ns1\tt1\t1699999940000\t1700000020816\t0\t60\t0\t\t\tPixel 8\ns1\tt1\t1700000000000\t1700000032838\tx\t60\t0\tstopped\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000030000\t\t0\t\t0\tstopped\t\tiPhone",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\t\tiPhone"
+    },
+    {
+        "log": "s2\tt1\t1700000030000\t\t0\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1700000030000\t\t0\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s1\tt1\t1699999940000\t\t-1\t\t0\tstopped\tsai\t\ns2\tt1\t1699998500001\t\t-1\t\t0\t\tann\tPixel 8\ns2\tt1\t1699994600000\t\t1500\t\t0\tran_out\t\tiPhone\ns3\tt1\t1699999999500\t\tx\t\t0\tstopped\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699999999500\t\t0\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t\t0\t\t0\tran_out\tsai\t\ns4\tt1\t1699998500001\t\t0\t\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1699998500001\t\t0\t\t1\tran_out\tsai-work\tPixel 8",
+        "minutes": 24,
+        "stopped": "s4\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s2\tt1\t1699999999500\t\t-1\t\t0\tran_out\tsai\t\ns4\tt1\t1699999999500\t1700000076059\t0\t60\t0\tstopped\t\t\ns2\tt1\t1699999940000\t\t0\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t\t0\t\t0\tran_out\tsai-work\tPixel 8\ns3\tt1\t1699999010566\t\t-1\t\t0\tran_out\tann\tiPhone\ns4\tt1\t1699998500000\t1699998580891\t0\t60\t0\tran_out\t\tPixel 8\ns1\tt1\t1699998442127\t\t60\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994600000\t\t0\t\t0\tran_out\tSAI\tPixel 8\ns3\tt1\t1699994600001\t\t1500\t\t0\tran_out\t\tiPhone\ns1\tt1\t1699998499999\t1699998568217\t0\t60\t0\tstopped\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\tx\t\t0\tran_out\t\tiPhone\ns3\tt1\t1699998499000\t1699998587114\t-1\t60\t0\tran_out\tsai-work\tiPhone\ns3\tt1\t1699994600001\t1699994689808\t60\t60\t0\t\tsai\tPixel 8\ns2\tt1\t1699999940001\t\t-1\t\t0\tran_out\tsai\t\ns1\tt1\t1699998499999\t\t0\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1700000030000\t\t0\t\t1\tran_out\t\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\t\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699999999500\t\t60\t\t0\tran_out\t\tPixel 8\ns4\tt1\t1699999940000\t1699999991127\tx\t60\t0\tstopped\tann\tPixel 8\ns4\tt1\t1699999999500\t1700000016857\t60\t60\t0\t\tSAI\t\ns1\tt1\t1699994599999\t\t-1\t\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699998500001\t\t60\t\t0\t\t\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t\tx\t\t0\t\tSAI\tiPhone\ns4\tt1\t1699998499999\t\t0\t\t0\t\tsai\t\ns2\tt1\t1700000030000\t\t1500\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1700000030000\t\t1500\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s2\tt1\t1700000030000\t1700000000000\t1500\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s3\tt1\t1699998500000\t\t-1\t\t0\tstopped\tsai\tiPhone\ns3\tt1\t1699998203838\t1699998242426\t0\t60\t0\tran_out\tsai\t\ns2\tt1\t1699998500001\t\t1500\t\t0\tstopped\tsai\t\ns4\tt1\t1699999940001\t\t60\t\t0\t\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699999940001\t\t60\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1699999940001\t1700000000000\t60\t59\t0\tdiscarded\tSAI\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699994600000\t\t-1\t\t0\t\tSAI\tPixel 8\ns4\tt1\t1699999940000\t1700000011139\t-1\t60\t0\tran_out\tSAI\tPixel 8\ns4\tt1\t1699993339877\t\t-1\t\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699994600000\t\t-1\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 90,
+        "stopped": "s3\tt1\t1699994600000\t1700000000000\t-1\t5400\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "s2\tt1\t1699999940000\t\t60\t\t0\tran_out\tsai-work\tPixel 8\ns1\tt1\t1699994600001\t\t-1\t\t0\tran_out\tsai-work\tiPhone\ns4\tt1\t1699999263194\t\t60\t\t0\tran_out\t\tPixel 8\ns3\tt1\t1699998499999\t1699998575565\t0\t60\t0\tran_out\tSAI\tiPhone\ns1\tt1\t1699998499000\t\t0\t\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1699998499000\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 25,
+        "stopped": "s1\tt1\t1699998499000\t1700000000000\t0\t1501\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699999999500\t\t-1\t\t0\tstopped\tsai\t\ns2\tt1\t1699994600001\t\t-1\t\t0\tran_out\tSAI\tiPhone\ns4\tt1\t1699998499999\t\t0\t\t0\tstopped\tSAI\t\ns2\tt1\t1699998499000\t\t0\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699999999500\t\t-1\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999999500\t1700000000000\t-1\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s3\tt1\t1699994599999\t\t1500\t\t0\t\tSAI\t\ns1\tt1\t1699994600001\t\t0\t\t0\tstopped\t\tPixel 8\ns2\tt1\t1699997138852\t\t60\t\t0\tran_out\t\tiPhone\ns1\tt1\t1699998500001\t\t1500\t\t0\t\tsai\tPixel 8\ns3\tt1\t1700000000000\t\t60\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1700000000000\t\t60\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000000000\t1700000000000\t60\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699996887571\t1699996971035\tx\t60\t0\tran_out\tsai-work\tiPhone\ns1\tt1\t1699994600001\t1699994679944\t60\t60\t0\tstopped\tsai-work\tPixel 8\ns1\tt1\t1700000000000\t\t0\t\t0\tstopped\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994599999\t\t0\t\t0\tran_out\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994600000\t\tx\t\t0\tstopped\t\tiPhone\ns3\tt1\t1699998499999\t\t-1\t\t0\t\t\tPixel 8\ns3\tt1\t1699993037892\t1699993064540\tx\t60\t0\tran_out\tsai-work\tiPhone\ns2\tt1\t1699999999500\t1700000062797\t1500\t60\t0\t\t\tiPhone\ns1\tt1\t1699994440945\t1699994531804\t0\t60\t0\t\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000000000\t1700000014199\t0\t60\t0\tstopped\tann\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699998500000\t\tx\t\t0\tran_out\t\tiPhone\ns2\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai\tPixel 8\ns1\tt1\t1700000030000\t\t1500\t\t0\tran_out\tann\tPixel 8\ns3\tt1\t1699994600000\t1699994699447\tx\t60\t0\t\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai\tPixel 8",
+        "minutes": 1,
+        "stopped": "s2\tt1\t1699999940000\t1700000000000\t1500\t60\t0\tstopped\tsai\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998500001\t\tx\t\t0\t\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699998500001\t\t0\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 24,
+        "stopped": "s4\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tSAI\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t\t1500\t\t0\tstopped\tsai-work\t\ns4\tt1\t1700000030000\t\t60\t\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699992824599\t\tx\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1700000030000\t\t60\t\t0\tstopped\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000030000\t1700000000000\t60\t0\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994599999\t\t0\t\t0\tstopped\tsai-work\tiPhone\ns1\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1700000000000\t\t0\t\t0\tstopped\tsai",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai"
+    },
+    {
+        "log": "s3\tt1\t1699998499999\t\tx\t\t0\t\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699998499999\t\t0\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998499999\t1700000000000\t0\t1500\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1699998500000\t\t0\t\t0\tran_out\tsai\tiPhone\ns4\tt1\t1699999512700\t\t60\t\t0\tstopped\tSAI\t\ns4\tt1\t1699994600000\t1699994612963\t0\t60\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699994600001\t\t60\t\t0\t\tsai\tiPhone\ns4\tt1\t1700000000000\t\t60\t\t0\tstopped\tsai-work\t\ns4\tt1\t1699994600001\t1699994693862\t-1\t60\t0\tran_out\tsai\tPixel 8\ns1\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1700000000000\t\t0\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s1\tt1\t1699999940001\t1700000002928\tx\t60\t0\tran_out\tsai\t\ns4\tt1\t1699998499000\t\t60\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699992485604\t\tx\t\t0\t\tsai-work\t\ns4\tt1\t1699999940001\t1700000014664\t-1\t60\t0\t\tsai-work\t\ns2\tt1\t1699998499000\t\t0\t\t0\t\tann\t\ns2\tt1\t1699994599999\t\t-1\t\t0\t\tSAI\t\ns2\tt1\t1699998499000\t1699998507428\t-1\t60\t0\tran_out\tann\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t1699994611280\t60\t60\t0\t\tsai\tiPhone\ns3\tt1\t1699998500001\t\tx\t\t0\tran_out\tann\tPixel 8\ns4\tt1\t1699998500001\t1699998578644\tx\t60\t0\tstopped\tsai-work\tPixel 8\ns3\tt1\t1699994599999\t\t0\t\t0\t\tann\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500000\t1699998542193\t1500\t60\t0\t\tSAI\t\ns2\tt1\t1699998500000\t\t60\t\t0\tstopped\tann\tPixel 8\ns1\tt1\t1699998499000\t\t0\t\t0\tstopped\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999940001\t\tx\t\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\tx\t\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s4\tt1\t1700000030000\t\t0\t\t1\tran_out\tSAI\tiPhone",
+        "minutes": 0,
+        "stopped": "s4\tt1\t1700000030000\t1700000000000\t0\t0\t0\tdiscarded\tSAI\tiPhone"
+    },
+    {
+        "log": "s3\tt1\t1699994600000\t\t60\t\t0\t\t\tiPhone\ns1\tt1\t1699994600001\t\t1500\t\t0\tran_out\tSAI\t\ns2\tt1\t1699994600001\t1699994663363\t60\t60\t0\t\tSAI\tiPhone\ns2\tt1\t1699998500000\t1699998573569\t60\t60\t0\tstopped\tann\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t\t60\t\t0\t\tSAI\tiPhone\ns1\tt1\t1699998500000\t\t0\t\t0\t\tSAI\tiPhone\ns2\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai\t\ns3\tt1\t1699998499000\t1699998552666\t0\t60\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699999940000\t\t1500\t\t0\tstopped\tsai",
+        "minutes": 1,
+        "stopped": "s2\tt1\t1699999940000\t1700000000000\t1500\t60\t0\tstopped\tsai"
+    },
+    {
+        "log": "s3\tt1\t1699999940000\t\t0\t\t0\tstopped\tann\tiPhone\ns4\tt1\t1699998500000\t\t1500\t\t0\t\t\t\ns3\tt1\t1699999940001\t\t-1\t\t0\t\tSAI\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699999940001\t\t-1\t\t0\tstopped\tSAI",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999940001\t1700000000000\t-1\t59\t0\tdiscarded\tSAI"
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t\tx\t\t0\t\tSAI\tPixel 8\ns4\tt1\t1699998499000\t\t-1\t\t0\tstopped\t\tPixel 8\ns2\tt1\t1699998500000\t\t1500\t\t0\tran_out\tann\tPixel 8\ns2\tt1\t1700000000000\t\t1500\t\t0\tstopped\tann\tiPhone\ns4\tt1\t1699994600001\t1699994616109\t0\t60\t0\t\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699999940001\t\t0\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1699999940001\t1700000000000\t0\t59\t0\tdiscarded\tSAI\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699999940000\t\t0\t\t0\tstopped\tann\t\ns3\tt1\t1699999940001\t\t-1\t\t0\tstopped\tsai-work\t\ns1\tt1\t1699998500001\t\t0\t\t0\t\tsai\tPixel 8\ns3\tt1\t1699994599999\t\tx\t\t0\t\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699998500001\t\t0\t\t0\tstopped\tsai\tPixel 8",
+        "minutes": 24,
+        "stopped": "s1\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\tsai\tPixel 8"
+    },
+    {
+        "log": "s2\tt1\t1699998500001\t\t0\t\t0\t\t\tiPhone\ns4\tt1\t1700000030000\t1700000052328\t0\t60\t0\tstopped\t\tiPhone\ns1\tt1\t1699999999500\t\t0\t\t0\t\tsai-work\tPixel 8\ns1\tt1\t1699994546315\t1699994620182\t0\t60\t0\tstopped\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699998500001\t\t0\t\t0\tstopped\t\tiPhone",
+        "minutes": 24,
+        "stopped": "s2\tt1\t1699998500001\t1700000000000\t0\t1499\t0\tstopped\t\tiPhone"
+    },
+    {
+        "log": "s4\tt1\t1699999940000\t1700000015097\t0\t60\t0\tstopped\tsai-work\t\ns2\tt1\t1699994599999\t1699994667757\t60\t60\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1700000030000\t1700000116339\t1500\t60\t0\t\tsai-work\tiPhone\ns3\tt1\t1699999999500\t1700000046420\t-1\t60\t0\tstopped\t\t\ns3\tt1\t1699998499000\t\t1500\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s3\tt1\t1699999999500\t\t0\t\t0\tstopped\tsai\tiPhone\ns4\tt1\t1699994600001\t\tx\t\t0\tran_out\tann\tPixel 8\ns2\tt1\t1699999940001\t\t1500\t\t0\t\t\tPixel 8\ns3\tt1\t1699998500000\t\tx\t\t0\tstopped\tsai-work\t\ns4\tt1\t1699999940000\t\tx\t\t0\t\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s4\tt1\t1699999940000\t\t0\t\t0\tstopped\t\tiPhone",
+        "minutes": 1,
+        "stopped": "s4\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\t\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699994599999\t\t-1\t\t0\tstopped\tann\tiPhone\ns1\tt1\t1699998499000\t1699998552880\tx\t60\t0\tran_out\tann\tPixel 8\ns2\tt1\t1699994419715\t\t0\t\t0\tstopped\t\tiPhone\ns2\tt1\t1699999999500\t1700000016935\t0\t60\t0\t\tsai\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998633868\t1699998705069\t1500\t60\t0\tran_out\tsai\tiPhone\ns4\tt1\t1699994600000\t\t1500\t\t0\t\tsai\t\ns3\tt1\t1699998499999\t\tx\t\t0\tran_out\t\tPixel 8\ns3\tt1\t1699999940000\t\t0\t\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1699999940000\t\t0\t\t0\tstopped\tsai",
+        "minutes": 1,
+        "stopped": "s3\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\tsai"
+    },
+    {
+        "log": "s4\tt1\t1699994600000\t\t-1\t\t0\tstopped\t\t\ns4\tt1\t1699994600000\t\t60\t\t0\tran_out\tsai\t\ns3\tt1\t1699994600001\t\t1500\t\t0\tran_out\tsai\tPixel 8\ns4\tt1\t1699992230185\t\t0\t\t0\t\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1700000000000\t1700000020593\t-1\t60\t0\tstopped\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t\t1500\t\t0\tran_out\tsai\tiPhone\ns3\tt1\t1699999940000\t\t0\t\t0\tran_out\tann\tPixel 8\ns3\tt1\t1699994599999\t\tx\t\t0\tran_out\tsai\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999999500\t\t1500\t\t1\tran_out\tsai\tiPhone",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999999500\t1700000000000\t1500\t0\t0\tdiscarded\tsai\tiPhone"
+    },
+    {
+        "log": "s1\tt1\t1699998500000\t\t1500\t\t0\tran_out\tsai-work\tiPhone\ns4\tt1\t1699994600000\t1699994643452\t0\t60\t0\tran_out\tsai\tPixel 8\ns4\tt1\t1699998499999\t\t1500\t\t0\tran_out\tsai-work\tPixel 8\ns1\tt1\t1699994908853\t1699994913515\tx\t60\t0\t\tann\tiPhone\ns2\tt1\t1699994599999\t1699994619823\t-1\t60\t0\t\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699994599999\t\tx\t\t0\tstopped\tsai\tPixel 8\ns1\tt1\t1699994599999\t\t60\t\t0\t\t\t\ns2\tt1\t1699994599999\t\t60\t\t0\tran_out\t\t\ns2\tt1\t1699998500000\t\tx\t\t0\tstopped\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s2\tt1\t1699998500000\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 25,
+        "stopped": "s2\tt1\t1699998500000\t1700000000000\t0\t1500\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s3\tt1\t1699999940001\t1699999955003\t0\t60\t0\tstopped\tSAI\tiPhone\ns4\tt1\t1699998499000\t\t-1\t\t0\tstopped\tSAI\tPixel 8\ns1\tt1\t1699998500001\t\t60\t\t0\tstopped\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699998499000\t\t-1\t\t0\tstopped\tSAI\tPixel 8",
+        "minutes": 25,
+        "stopped": "s4\tt1\t1699998499000\t1700000000000\t-1\t1501\t0\tstopped\tSAI\tPixel 8"
+    },
+    {
+        "log": "s1\tt1\t1699994600001\t\t-1\t\t0\tstopped\tsai-work\t\ns1\tt1\t1699994600000\t\t0\t\t0\tran_out\t\t\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699998500000\t\t0\t\t0\tran_out\t\tPixel 8\ns2\tt1\t1699999940001\t1700000026248\t0\t60\t0\tran_out\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699999999500\t\t0\t\t0\tran_out\tsai-work\t\ns3\tt1\t1699998500000\t1699998582718\t0\t60\t0\tran_out\tsai-work\t\ns3\tt1\t1699998499999\t1699998514960\t60\t60\t0\t\tsai\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s1\tt1\t1699999999500\t\t0\t\t1\tran_out\tsai-work",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1699999999500\t1700000000000\t0\t0\t0\tdiscarded\tsai-work"
+    },
+    {
+        "log": "s1\tt1\t1700000000000\t1700000020160\t1500\t60\t0\tran_out\tSAI\tPixel 8\ns4\tt1\t1699998499000\t1699998564158\t1500\t60\t0\t\tsai-work\t\ns4\tt1\t1699999354456\t\t1500\t\t0\tran_out\t\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s2\tt1\t1699999999500\t1700000043237\t-1\t60\t0\tran_out\tSAI\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\tx\t\t0\tstopped\tann\tiPhone\ns1\tt1\t1700000030000\t\t1500\t\t0\t\tsai-work\tPixel 8\ns4\tt1\t1699998499000\t1699998499238\t60\t60\t0\t\tsai-work\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s1\tt1\t1700000030000\t\t1500\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 0,
+        "stopped": "s1\tt1\t1700000030000\t1700000000000\t1500\t0\t0\tdiscarded\tsai-work\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1700000000000\t\tx\t\t0\tstopped\tSAI\tPixel 8\ns1\tt1\t1699994600001\t\t1500\t\t0\tstopped\t\tPixel 8\ns2\tt1\t1699994600000\t\tx\t\t0\tstopped\tsai-work\tPixel 8\ns4\tt1\t1699994599999\t\t60\t\t0\t\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": "s2\tt1\t1699994600000\t\t0\t\t0\tstopped\tsai-work\tPixel 8",
+        "minutes": 90,
+        "stopped": "s2\tt1\t1699994600000\t1700000000000\t0\t5400\t0\tstopped\tsai-work\tPixel 8"
+    },
+    {
+        "log": "s4\tt1\t1700000030000\t\t-1\t\t0\tstopped\tann\tPixel 8\ns1\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai-work\tPixel 8\ns3\tt1\t1699994600001\t1699994669624\tx\t60\t0\t\tsai-work\tiPhone\ns1\tt1\t1699998500000\t1699998588707\t1500\t60\t0\tran_out\tsai-work\t\ns3\tt1\t1700000000000\t1700000074300\tx\t60\t0\tran_out\tsai\t\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699994600001\t\t1500\t\t0\tstopped\tSAI\t\ns1\tt1\t1699999999500\t\t1500\t\t0\t\tsai-work\t\ns2\tt1\t1700000030000\t\t1500\t\t0\tran_out\tann\t\ns1\tt1\t1699998500001\t\t1500\t\t0\tran_out\tann\tiPhone\ns4\tt1\t1699999940000\t\t0\t\t0\tran_out\tsai-work\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s4\tt1\t1699999940000\t\t0\t\t1\tran_out\tsai-work",
+        "minutes": 1,
+        "stopped": "s4\tt1\t1699999940000\t1700000000000\t0\t60\t0\tstopped\tsai-work"
+    },
+    {
+        "log": "s2\tt1\t1699998499999\t\t1500\t\t0\t\tann\tPixel 8\ns1\tt1\t1699994600000\t\t1500\t\t0\tran_out\tann\t\ns3\tt1\t1699998500001\t\t0\t\t0\tstopped\tann\t\ns1\tt1\t1700000030000\t\t0\t\t0\t\tsai\tPixel 8\ns1\tt1\t1699994600000\t1699994656230\t1500\t60\t0\tran_out\tsai-work\tiPhone\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699998500000\t1699998564229\tx\t60\t0\tran_out\tann\t\ns3\tt1\t1700000000000\t\t0\t\t0\tran_out\tsai-work\tPixel 8\ns4\tt1\t1699994600001\t1699994689056\t0\t60\t0\tran_out\t\t\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": "s3\tt1\t1700000000000\t\t0\t\t1\tran_out\tsai-work\tPixel 8",
+        "minutes": 0,
+        "stopped": "s3\tt1\t1700000000000\t1700000000000\t0\t0\t0\tdiscarded\tsai-work\tPixel 8"
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998500001\t1699998502973\tx\t60\t0\tran_out\tsai-work\t\ns2\tt1\t1699994599999\t\t60\t\t0\tran_out\t\t\ns1\tt1\t1699998500000\t\tx\t\t0\tstopped\tann\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s1",
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s4\tt1\t1699999940001\t1699999951183\t1500\t60\t0\t\tann\t\ns3\tt1\t1699998500001\t\t0\t\t0\tstopped\tann\t\ns2\tt1\t1699999477378\t\t-1\t\t0\tstopped\tsai\tiPhone\ns2\tt1\t1699998499000\t1699998530632\t1500\t60\t0\tstopped\tSAI\tPixel 8\n",
+        "now": 1700000000000,
+        "here": null,
+        "elsewhere": null,
+        "minutes": null,
+        "stopped": null
+    },
+    {
+        "log": "s1\tt1\t1699998499999\t1699998526149\t60\t60\t0\t\tSAI\tPixel 8\ns2\tt1\t1699998500001\t\t60\t\t0\tstopped\tSAI\tiPhone\ns3\tt1\t1699998500000\t\t0\t\t0\tstopped\t\tPixel 8\n",
+        "now": 1700000000000,
+        "here": "s2",
+        "elsewhere": "s3\tt1\t1699998500000\t\t0\t\t0\tstopped\t\tPixel 8",
+        "minutes": 25,
+        "stopped": "s3\tt1\t1699998500000\t1700000000000\t0\t1500\t0\tstopped\t\tPixel 8"
+    }
+]

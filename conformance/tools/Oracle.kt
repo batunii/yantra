@@ -9,6 +9,7 @@ import ie.shoonya.yantra.data.label.LabelRegistry
 import ie.shoonya.yantra.data.workspace.LabelDef as RegistryDef
 import ie.shoonya.yantra.data.rank.Rank
 import ie.shoonya.yantra.data.sync.ConflictResolver
+import ie.shoonya.yantra.domain.FocusLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -367,6 +368,42 @@ fun ranks(pairs: Int): Ranks {
     return Ranks(positions, appended, between)
 }
 
+/**
+ * One clock across devices: a shared log, a moment, and the session this device is timing. What
+ * locks it, for how long it has run, and the line "Stop it here" appends.
+ */
+@Serializable data class LockCase(
+    val log: String, val now: Long, val here: String?, val elsewhere: String?, val minutes: Int?, val stopped: String?,
+)
+
+fun lockCases(count: Int): List<LockCase> {
+    val random = java.util.Random(20261227)
+    fun <T> pick(vararg of: T): T = of[random.nextInt(of.size)]
+    val base = 1_700_000_000_000L
+    return (0 until count).map {
+        // Around the two edges: a committed session's planned end, and ninety minutes of stopwatch.
+        fun start() = base - pick(0L, 500L, 59_999L, 60_000L, 1_499_999L, 1_500_000L, 1_500_001L, 1_501_000L,
+            5_399_999L, 5_400_000L, 5_400_001L, -30_000L, random.nextInt(8_000_000).toLong())
+        val lines = (0 until random.nextInt(6)).map {
+            val id = pick("s1", "s2", "s3", "s4")
+            val started = start()
+            val ended = if (random.nextInt(4) == 0) (started + random.nextInt(100_000)).toString() else ""
+            listOf(id, "t1", started.toString(), ended, pick("0", "0", "60", "1500", "-1", "x"), if (ended.isEmpty()) "" else "60", "0",
+                pick("", "stopped", "ran_out"), pick("", "sai", "SAI", "sai-work", "ann"), pick("", "Pixel 8", "iPhone")).joinToString("\t")
+        }
+        val now = base
+        val here = pick(null, null, "s1", "s2")
+        val read = oracle.cut.readSessions(oracle.cut.LogFiles(lines), setOf("t1"), "w", mutableListOf())
+        val other = FocusLock.elsewhere(read.filter { it.endedAt == null }, here, { oracle.cut.isMine(it) }, now)
+        val stopped = other?.let { s ->
+            val actual = FocusLock.credit(s, now)
+            oracle.cut.sessionLine(s.copy(endedAt = now, actualSecs = actual, outcome = oracle.cut.settled(actual, "stopped")))
+        }
+        LockCase(lines.joinToString("") { it + "\n" }, now, here, other?.let { oracle.cut.sessionLine(it) },
+            other?.let { FocusLock.minutesIn(it, now) }, stopped)
+    }
+}
+
 fun main(args: Array<String>) {
     when (args[0]) {
         // lines <in.json: array of strings> <out.json>
@@ -421,6 +458,7 @@ fun main(args: Array<String>) {
         "filters" -> write(args[1], FilterCase.serializer(), filterCases())
         "log" -> write(args[1], SessionCase.serializer(), sessionCases())
         // logmerge <out.json> [cases]
+        "lock" -> write(args[1], LockCase.serializer(), lockCases(args.getOrNull(2)?.toInt() ?: 300))
         "logmerge" -> write(args[1], LogCase.serializer(), logCases(args.getOrNull(2)?.toInt() ?: 200))
         // pagemerge <out.json> [cases]
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))
