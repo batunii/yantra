@@ -693,6 +693,7 @@ fun main(args: Array<String>) {
         "labeldraft" -> write(args[1], DraftCase.serializer(), labelDraftCases(args.getOrNull(2)?.toInt() ?: 1500))
         "search" -> write(args[1], SearchWorld.serializer(), searchWorlds(args.getOrNull(2)?.toInt() ?: 150))
         "stats" -> write(args[1], StatsCase.serializer(), statsCases(args.getOrNull(2)?.toInt() ?: 100))
+        "notify" -> write(args[1], NotifyCase.serializer(), notifyCases(args.getOrNull(2)?.toInt() ?: 200))
         "week" -> write(args[1], WeekCase.serializer(), weekCases(args.getOrNull(2)?.toInt() ?: 300))
         "rowmeta" -> write(args[1], RowCase.serializer(), rowCases(args.getOrNull(2)?.toInt() ?: 1500))
         "views" -> writeViews(args[1], args[2].toInt(), args[3].toInt())

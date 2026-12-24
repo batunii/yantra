@@ -187,12 +187,40 @@ STATS="$SRC/../ui/focus/StatsScreen.kt"
   echo "return cutsOffered }"
 } > "$GEN/Stats.kt"
 
+# Notifications: the planner is compiled whole; the words are cut out of the receiver that says them.
+REM="$SRC/../reminders"
+{ echo "package ie.shoonya.yantra.data.db"
+  cut_out "$SRC/db/Daos.kt" '^data class ReminderRow[(]' '^[}]$'
+} > "$GEN/ReminderRow.kt"
+RECEIVER="$REM/ReminderReceiver.kt"
+{ echo "package oracle.notify"
+  echo "import ie.shoonya.yantra.data.db.*"
+  echo "import ie.shoonya.yantra.data.format.Links"
+  echo "import ie.shoonya.yantra.reminders.NotificationPlanner"
+  echo "import ie.shoonya.yantra.ui.format.Clock"
+  cut_out "$RECEIVER" '^    private fun leadTime[(]' '^    }' | sed 's/private fun/fun/'
+  cut_out "$RECEIVER" '^    private fun eventWhen[(]' '^    }' | sed 's/private fun/fun/'
+  # title, text, tag, what opens and what there is to focus on: `fire`, from the state it has read.
+  echo "fun reminderWords(node: NodeEntity, event: EventEntity?, forTask: NodeEntity?, offsetMin: Int, nodeId: String): List<String?> {"
+  cut_out "$RECEIVER" '^        val isEvent = event != null$' '^            else -> if [(]offsetMin <= 0[)] "It is time"'
+  echo "        }"
+  # Which actions it carries, by the same tests the builder makes.
+  echo '        val actions = listOf(if (focusTask != null) "Start focus" else "Open", "Snooze ${NotificationPlanner.SNOOZE_MIN} min") +'
+  echo '            (if (!isEvent || forTask != null) listOf("Done") else emptyList())'
+  echo "return listOf(title, text, tag, opens, focusTask, actions.joinToString(\",\")) }"
+  grep -F 'ifBlank { "A task" }' "$RECEIVER" | sed -e 's/.*[.]setContentTitle[(]/fun deadlineTitle(node: NodeEntity) = /' -e 's/[)]$//'
+  grep -F '"Deadline tomorrow"' "$RECEIVER" | sed -e 's/.*[.]setContentText[(]/fun deadlineText(offsetMin: Int) = /' -e 's/[)]$//'
+  echo "fun summaryWords(summary: NotificationPlanner.DaySummary, is24: Boolean): List<String> {"
+  cut_out "$RECEIVER" '^        fun line[(]p: NotificationPlanner[.]Planned[)]' 'if [(]summary[.]count > 3[)] " and [$][{]summary[.]count - 3[}] more" else ""$'
+  echo 'return listOf(text) + summary.first.map { line(it) } }'
+} > "$GEN/Notify.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
-  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$GEN/ReminderRow.kt" "$REM/NotificationPlanner.kt" "$GEN/Notify.kt" "$HERE/Notify.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
 )
 
@@ -245,6 +273,8 @@ case "${1:-fixtures}" in
     run search "$F/search/random.json" 150
     mkdir -p "$F/stats"
     run stats "$F/stats/random.json" 100
+    mkdir -p "$F/notify"
+    run notify "$F/notify/random.json" 200
     run labeldraft "$F/capture/label-draft.json" 1500
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
