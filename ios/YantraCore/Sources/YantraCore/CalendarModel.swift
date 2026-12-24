@@ -334,8 +334,15 @@ public enum CalendarBucketer {
                 sortKey: t.dueHasTime ? at.secondOfDay : DayItem.undatedKey)))
         }
 
+        // By the clock, then by the words as they are read — links as their names — in the order
+        // Kotlin's strings compare.
         return out.mapValues { items in
-            items.sorted { ($0.sortKey, $0.title) < ($1.sortKey, $1.title) }
+            items.map { (item: $0, words: Array(Links.plain($0.title).utf16)) }
+                .sorted {
+                    if $0.item.sortKey != $1.item.sortKey { return $0.item.sortKey < $1.item.sortKey }
+                    return $0.words.lexicographicallyPrecedes($1.words)
+                }
+                .map(\.item)
         }
     }
 }

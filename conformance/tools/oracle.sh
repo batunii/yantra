@@ -123,12 +123,25 @@ ROW="$SRC/../ui/components/RowContext.kt"
   cut_out "$ROW" '^fun RowContext[.]metaContext[(]' '^[)]$'
 } > "$GEN/Row.kt"
 
+# The week Home: its model is compiled whole, the day's items and the rail's task cut out of files
+# that need Room.
+CAL="$SRC/../ui/calendar"
+{ echo "package ie.shoonya.yantra.ui.calendar"
+  echo "import java.time.LocalDate"
+  echo "import java.time.LocalDateTime"
+  cut_out "$CAL/CalendarModel.kt" '^sealed interface DayItem' '^}'
+  grep -E '^typealias CalendarDays' "$CAL/CalendarModel.kt"
+} > "$GEN/Day.kt"
+{ echo "package ie.shoonya.yantra.data.db"
+  cut_out "$SRC/db/Daos.kt" '^data class RailTask[(]' '^[)]$'
+} > "$GEN/Rail.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
-  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
 )
 
@@ -175,6 +188,8 @@ case "${1:-fixtures}" in
     run inline "$F/pages/inline.json" 1500
     run selection "$F/pages/selection.json" 600
     run rowmeta "$F/meta/rowmeta.json" 1500
+    mkdir -p "$F/calendar"
+    run week "$F/calendar/week-random.json" 300
     run labeldraft "$F/capture/label-draft.json" 1500
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
