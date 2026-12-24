@@ -1,7 +1,7 @@
 # First hour on a Mac
 
-Branch `ios/parity-2026-12`. Batch 1 was written and tested on Linux (Swift 6.4.4): core only, never on
-Apple's Foundation, and the app was never built.
+Branch `ios/parity-2026-12`. Batches 1 and 2 were written and tested on Linux (Swift 6.4.4): core only,
+never on Apple's Foundation, and the app was never built.
 
 ## 1. Core tests (10 min)
 
@@ -9,7 +9,7 @@ Apple's Foundation, and the app was never built.
 cd ios/YantraCore && swift test
 ```
 
-Linux gave 512 tests, 18 opt-in skipped, 0 failures, in GMT and UTC. If your Mac's zone is ahead of Dublin,
+Linux gave 537 tests, 18 opt-in skipped, 0 failures, in GMT and UTC. If your Mac's zone is ahead of Dublin,
 use `TZ=Europe/Dublin swift test`: two calendar tests depend on the zone (see `docs/IOS_PARITY.md`).
 
 The first commit, `1ee54ce`, is Linux build support. On a Mac, `Package.swift` should resolve with **no
@@ -22,6 +22,10 @@ dependencies** and no `CZlib` target. If anything it touches behaves differently
 cd ios && xcodegen generate
 xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination 'id=<SIM-UDID>' -derivedDataPath build build
 ```
+
+Batch 2 changed three files that no compiler has seen: `Yantra/Sources/SmartListBuilder.swift`,
+`Yantra/Sources/AppModel.swift` and `Shared/UITestFixture.swift`. Errors are most likely there. What to try
+in each is in `docs/IOS_PARITY.md`, "Waiting for a Mac".
 
 Then make the `TaskPageView.convert` change in `docs/IOS_PARITY.md`, "Waiting for a Mac", and build again.
 
@@ -39,6 +43,8 @@ One destination at a time.
 - `WorkspaceWriter.setInProgress` compares logins with `caseInsensitiveCompare`.
 - `WorkspaceWriter.convertBlock` deletes an empty task page through `WorkspaceStore.deletePage`.
 - `registry.json`'s first write: Linux takes a move, Apple keeps `replaceItemAt` (`WorkspaceRegistry.swift`).
+- Smart-list rules: `KotlinElement.swift` turns numbers to and from text with Swift's own `Double`, which has
+  only run on Linux. `ConformanceTests` and `SmartListPreservationTests` compare the results with Kotlin's.
 
 ## 5. Check the two apps agree (10 min)
 

@@ -21,7 +21,8 @@ not change for iOS; nothing here is written by a modified Android.
 | `pages/status.json` | what starting, stopping, finishing and reopening do to a task line, `on:` included | `tools/oracle.sh` | iOS |
 | `pages/embeds.json` | which texts are exactly one picture embed (`ImageEmbed`) | `tools/oracle.sh` | not yet |
 | `pages/merge.json` | three-way page merges, and focus-log unions | `tools/oracle.sh` | not yet |
-| `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | not yet |
+| `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | iOS |
+| `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
 | `focus/log.json` | the focus line with fields 9 (`by`) and 10 (device) | `tools/oracle.sh` | not yet |
 | `labels/words.json` | what a typed label name becomes, and its key | `tools/oracle.sh` | not yet |
 | `ink/android/` | strokes the real androidx.ink wrote, beside the points it reads back | `scripts/ink-interop.sh` | iOS |
@@ -46,8 +47,8 @@ the Gradle cache. On a machine with neither, these are what was used, unpacked u
 | `kotlin-compiler-2.2.21.zip` | `github.com/JetBrains/kotlin`, release `v2.2.21` | SHA-256, `.zip.sha256` |
 | `kotlinx-serialization-{core,json}-jvm` 1.8.1 | `repo1.maven.org/maven2/org/jetbrains/kotlinx` | SHA-1, `.jar.sha1` |
 
-`tools/make-sources.py` and `tools/make-pages.py` hold the line and page inputs; the inputs for the
-other oracle fixtures are in `tools/Oracle.kt`. To check iOS against a real workspace clone (Swift
+`tools/make-sources.py`, `tools/make-pages.py` and `tools/make-filters.py` hold the line, page and rule
+inputs; the inputs for the other oracle fixtures are in `tools/Oracle.kt`. To check iOS against a real workspace clone (Swift
 round trip, Kotlin round trip, and a diff of the two):
 
     conformance/tools/roundtrip.sh ~/clones/yantra-tasks
