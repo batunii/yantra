@@ -1,6 +1,6 @@
 import Foundation
 
-/// What to do when two devices changed the same file — `ConflictResolver.kt` at 17d0beb, rule for
+/// What to do when two devices changed the same file — `ConflictResolver.kt` at 4ead5d7, rule for
 /// rule and in the same order.
 ///
 /// - A delete never beats an edit.

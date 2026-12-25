@@ -1,6 +1,7 @@
 # iOS parity: what is left
 
-**Updated 2026-12-24**, branch `ios/parity-2026-12`. Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
+**Updated 2026-12-25**, branch `ios/fable-fixes` (on `ios/parity-2026-12`, not pushed or merged; what it
+changed is under "A review of storage, sync and the app model"). Android is at 0.7.5 (`4ead5d7`, 22 December); `ios/`
 was last touched on 16 October (`cd404b4`). This covers the Android changes in between (48 commits
 touching `app/`; some are dated late September and merged in December) and re-checks the September list.
 The list was written by reading code; batches 1 to 5 (steps 1 to 7 under "Order of work") have since been
@@ -25,7 +26,7 @@ does not list `ios/**` branches: this branch gets CI only through a pull request
 
 ## Done already (details in `git log -- ios`)
 
-Sync safety and Android-matching conflict rules (as of `17d0beb`), byte-exact page codec and workspace
+Sync safety and Android-matching conflict rules (as of `4ead5d7` since F8), byte-exact page codec and workspace
 files (same pin), ink in Android's format, multiple workspaces, grouped and pinned Home, assignees,
 meeting headers, row salience, calendar paging and tap-to-place.
 
@@ -90,6 +91,17 @@ GitHub's `macos-15` runner, Xcode 16.4, iOS 18.5 simulator SDK, the `iOS` workfl
   no compiler error and no new warning seen. Green means it compiles and the core tests pass, no more.
 
 ## Waiting for a Mac
+
+- **Try first (25 December fixes; app side never compiled).** Build, and if it fails look at the three files
+  named under "A review of storage, sync and the app model". Then, on a throwaway copy:
+  1. Start a clock on a task in a shared workspace, then one on a Personal task. The shared
+     `.yantra/focus` log has a closing line for the first; Personal's has only the second.
+  2. Move a task with notes and subtasks from Personal to a shared list and back, once with a sync running.
+     One copy each time, notes intact.
+  3. "Stop it here" for a clock running on Android: one closing line, one new session, no second alert.
+  4. Write "call the bank" and "call at 6pm" under a day on the week: each line has that day after one write.
+  5. Title a task "Meeting on:friday", tick it, sync, open on Android: "Meeting on: friday" in both.
+  6. With VoiceOver on, stop the iPhone's clock from Android: "Stopped on another device" is spoken.
 
 - **Screen code written without a screen: compiles, not run.** Nothing below has been launched, looked at or
   UI-tested; CI builds the app and runs no UI test. What to try, in order: `docs/MAC_FIRST_HOUR.md`.
@@ -198,7 +210,7 @@ Android is the specification, so "match Android" is the default if the answer is
    - Kotlin: `Kt:389` takes a picture's file only for a picture line of its own (`ImageRef`); the same test at
      `Kt:547`, `:589`, `:718`, `WorkspaceStore.kt:403`, `:437` and `Workspaces.kt:246`. A bullet or numbered
      item's file stays.
-   - Swift: `picture` (`PageCodec.swift:412`) counts items too, so `W:426` and `W:685` delete the file once no
+   - Swift: `Block.picture` counts items too, so `removeBlock` and `dropFiles` delete the file once no
      line names it (`Workspace.swift` `deleteUnnamedPictures`). It also keeps a picture line's file while
      another line names it, where Android deletes it.
    - Keep: no unreachable pictures pile up in the repository; the two apps leave different files after the
@@ -206,7 +218,8 @@ Android is the specification, so "match Android" is the default if the answer is
 2. **Sittings of deleted tasks.**
    - Kotlin: `Kt:362` `removeBlock` and `Kt:572` `removeLines` remove only the lines asked for; a sitting
      (`@ … for:<task>`) stays.
-   - Swift: `W:429` (one line), `W:460` (a page), `W:779` (several) and `W:860` (a text selection) drop them.
+   - Swift: `removeBlock` (one line), `deletePage` (a page), `removeLines` (several), `editTextRange` (a text
+     selection) and, since 25 December, `convertBlock` drop them.
      The single delete did this before this branch.
    - Keep: the calendar holds no block with nothing to name it; a delete on iOS also edits other pages, which
      then sync. Match Android: the lines stay, and Android raises no notification for them.
@@ -214,8 +227,8 @@ Android is the specification, so "match Android" is the default if the answer is
    - Kotlin: `Kt:509-515` `moveLines` strikes the lines after `appendLines` (`Kt:784-793`), which writes
      nothing when the destination has no page; and `pick` (`Kt:753-782`) can carry, inside a picked line's
      indented run, the line that owns the destination.
-   - Swift: `W:718` moves nothing when the destination cannot be opened; `W:631` leaves a run that holds the
-     destination where it is.
+   - Swift: `moveLines` moves nothing when the destination cannot be opened; `pick` leaves a run that holds
+     the destination where it is.
    - Keep: no line is lost; on such a move iOS does nothing where Android drops lines. Match Android: iOS
      loses the same lines. A fix on Android would settle it without that. Read from the code, not reproduced
      on a phone.
@@ -227,6 +240,22 @@ Two more, raised by a review. Both apps behave the same today, so neither was ch
 5. **A markdown marker typed on a task that has notes** is eaten and the line stays a task
    (`NodePageViewModel.becomeBlock`: rename, then `convertBlock` declines). Keep, or leave the characters in.
 
+Added by the 25 December review. In each, iOS was made safe and Android was not changed:
+
+6. **`on:` and `by:` typed at the end of a title.** Android takes them for tokens and drops the word on the next
+   write. iOS keeps a stranded `on:` unless the line is in progress and the word looks like a login, keeps a
+   `by:` when the line already names another author after its id, and writes a typed one as `on: word` so
+   Android keeps it too. One Kotlin status case differs, by name, in `ConformanceTests`. Still read as tokens by
+   both: "Review by:friday" with no author, and an in-progress "… on:friday", when Android wrote them.
+   Settling it on Android would let iOS drop the space.
+7. **Ids with a path in them.** Android's `pageFile` and `inkFile` take any id, so a collaborator's line can
+   make an Android phone remove or blank files outside the workspace. Worth fixing there.
+8. **Moves.** Android reads the lines, copies, and picks them again without holding a lock between, and can
+   strike a line it never copied. iOS holds both locks.
+9. **Focus time after a move to another workspace** stops counting in both apps. Should the log lines follow?
+10. **The device field** of a focus log: "iPhone" for every iPhone, so two cannot be told apart. Ask Apple for
+    the entitlement (and publish the owner's device name), or use the hardware model?
+
 ## Found while doing batch 1
 
 - Two tests in `ios/YantraCore/Tests/YantraCoreTests/CalendarTests.swift`
@@ -234,7 +263,8 @@ Two more, raised by a review. Both apps behave the same today, so neither was ch
   whose zone is ahead of Dublin (seen: Paris, Kolkata), and the second crashes the rest of the run. An
   all-day task is turned into an instant in the machine's zone (`Workspace.swift` `Node.dueDate`) and bucketed
   in the zone the test passes. The app passes the machine's own, and Kotlin is built the same way
-  (`data/time/Days.kt`, `ui/calendar/CalendarModel.kt`), so this is the tests, not the behaviour. Not fixed.
+  (`data/time/Days.kt`, `ui/calendar/CalendarModel.kt`), so this is the tests, not the behaviour. Fixed
+  25 December: the two tests bucket in the machine's zone, as the app does.
 - `conformance/tools/oracle.sh` ignored a failed Kotlin compile and reused its output folder (fixed, `9412195`).
 
 ## Found while doing batch 2
@@ -384,6 +414,46 @@ so "Done" cannot finish a next occurrence; the login is already in the App Group
 
 Still open: a start, the 15-second check for a clock stopped elsewhere and the Focus page all read files on
 the main thread. Not measured.
+
+## A review of storage, sync and the app model (25 December)
+
+A second reviewer read only that code, and no screen. Each finding was checked against the code, and against
+the Kotlin where it turns on Android. The fixes are on `ios/fable-fixes`. Core changes have tests in
+`ReviewFixTests.swift`, each seen failing first, except L3 and the out-of-range move, which already behaved.
+**The app files changed here (`Shared/AppGroup.swift`, `AppModel.swift`, `YantraApp.swift`) have only been
+parsed on Linux: no Apple compiler has seen them.**
+
+| # | Finding | Outcome |
+|---|---|---|
+| B1 | The app has never been launched; CI runs no UI test and skips `ios/**` pushes | **Owed.** Needs a Mac: `docs/MAC_FIRST_HOUR.md` |
+| H1 | Starting a second clock closed the first in the new task's workspace | Fixed. A closing line goes to the log that holds the session (`SessionHome`) |
+| H2 | A move across workspaces could strike lines it never copied | Fixed. Both workspaces stay locked from the first read to the last removal. `moveTask` also removed a line by a number read before its lock: fixed |
+| M1 | Several-line Delete, Move, Done, Copy and marks found unnamed lines by number | Fixed. They take what the screen held (`seen: [String: LineRef]`); a line that changed is left, a text range is refused. **P8's screens must pass it** |
+| M2 | A cross-workspace move copied before checking either end | Fixed. Checked first; copies taken back on failure |
+| M3 | "Stop it here" could write nothing and ask again for ever | Fixed. Found by session; on failure it says so and starts nothing |
+| M4 | `yantra://focus/<id>` might start a clock | **Does not hold.** `FocusView` only starts from its own buttons; the link and the notification just open it, as Android does |
+| M5 | Android may not merge events by id | **Does not hold.** `ConflictResolver.kt:217` keys `event:<id>`, the file is the one at `4ead5d7`, and `merge-random.json` has event lines with ids. The Swift header's old pin was corrected |
+| M6 | A title ending `on:word` or `by:word` lost the word | Fixed, and **differs from Android**: see "Decisions for the owners", 6 |
+| M7 | Ids from shared files used as file names | Fixed: an id with `/` or `..` names no file. **Android does not check either** (7) |
+| M8 | Upkeep wrote `labels.json` outside the lock | Fixed: upkeep holds the workspace lock. It still calls no `onChange`, so the change goes with the next sync |
+| L1 | Converting a task deleted its page before the line changed, and left its sittings | Fixed |
+| L2 | A drawing's `.ink` file might never be removed | **Does not hold.** `deletePage(id)` removes `<id>.ink`; `SelectionTests` covers it |
+| L3 | `commitLine` could pass -1 or an index past the end | **Does not hold.** `addBlock` clamps; now tested |
+| L4 | A view's capture returned nil after writing | Fixed (no caller was harmed) |
+| L5 | A line written under a day got the day in a second write | Fixed: one write (`WeekModel.lineDue`) |
+| L6 | Focus time stays behind when a task moves to another workspace | **Not changed.** Android the same: the lines stay in the old log, nothing is deleted. Copying them would publish Personal history into a shared repository. See (9) |
+| L7 | Starts read every workspace on the main thread | **Owed**: needs measuring on an old phone with a large repository |
+| L8 | The device name goes into a shared log | **Not changed.** No target has the user-assigned-device-name entitlement, so iOS writes "iPhone". Android writes the phone's set name. See (10) |
+| L9 | A refused widget start never expired | Fixed: asked about for 5 minutes only |
+| L10 | "Stopped on another device" vanished unannounced | Fixed: every toast is announced to VoiceOver (not run) |
+| L11 | Doc and comment disagreed about a view with no home | The doc was right; the comment is corrected |
+| L12 | Stale line numbers | Now function names |
+| L13 | Two calendar tests failed east of Dublin | Fixed; the suite passes in UTC, Kolkata, Auckland and Los Angeles |
+
+Seen and left: `CommitSchedulerTests.testABurstOfTypingIsOneCommit` failed once on a loaded machine (its fake
+sleep races the three edits) and passes alone. A move still trusts a destination write that fails silently
+(a full disk), as every write in `WorkspaceStore` does. A cross-workspace move still leaves event pages
+nested inside a moved task behind (noted under batch 3).
 
 ## Missing, by area
 

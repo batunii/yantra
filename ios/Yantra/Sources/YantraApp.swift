@@ -139,7 +139,7 @@ struct RootView: View {
                     .padding(.bottom, 90).transition(.move(edge: .bottom).combined(with: .opacity))
                     // Said as well as shown: it is gone again before VoiceOver would get to it.
                     .task(id: r) {
-                        AccessibilityNotification.Announcement(r).post()
+                        UIAccessibility.post(notification: .announcement, argument: r)
                         try? await Task.sleep(for: .seconds(3.5)); model.refusal = nil
                     }
             }

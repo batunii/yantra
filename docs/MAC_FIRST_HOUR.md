@@ -14,6 +14,9 @@ git fetch origin
 git checkout ios/parity-2026-12
 ```
 
+The 25 December review fixes are on `ios/fable-fixes`, which was **not pushed**: it exists only in the local
+clone on the Linux machine until somebody pushes or merges it. No Apple compiler has seen it.
+
 Pushes to this branch do not start CI on their own (the workflow runs for `main`, `feature/**`, `fix/**`,
 `release/**`, pull requests and manual runs). To have GitHub's Mac build it: Actions, "iOS", "Run workflow",
 choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
@@ -24,8 +27,9 @@ choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
 cd ios/YantraCore && swift test
 ```
 
-Linux and GitHub's Mac both give 641 tests, 18 opt-in skipped, 0 failures. Two older calendar tests depend on
-the zone: if your Mac is ahead of Dublin, use `TZ=Europe/Dublin swift test`.
+Linux gives 676 tests, 18 opt-in skipped, 0 failures on `ios/fable-fixes`, in any time zone (641 on
+`ios/parity-2026-12`, the last count GitHub's Mac confirmed). `testABurstOfTypingIsOneCommit` can fail on a
+heavily loaded machine; run it again alone.
 
 The first commit, `1ee54ce`, is Linux build support: on a Mac `Package.swift` resolves with no dependencies and
 no `CZlib` target.
@@ -71,6 +75,10 @@ fault it has been fixed, and **none of the fixes has been run**.
    here": one closing line for the old session and one new session in the log. Watch for freezes: a start
    rereads every page once or twice on the main thread, a running clock reads the focus logs there every 15 s,
    and the Focus page builds there.
+
+6. **The 25 December review fixes** (`ios/fable-fixes`). Six short checks at the top of "Waiting for a Mac" in
+   `docs/IOS_PARITY.md`: two workspaces and two clocks, moving a task with notes between workspaces, "Stop it
+   here", writing under a day, a title ending `on:friday`, and the spoken "Stopped on another device".
 
 Also try Back twice quickly on search, the week and the Focus page, and leave search open during a sync: what
 arrives should be found, what was deleted should drop out.
