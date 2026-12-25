@@ -171,3 +171,120 @@ final class MoveSafetyTests: ReviewFixCase {
         XCTAssertEqual(words(s, l), ["synced in", "stays"])
     }
 }
+
+/// M1: a screen's selection names unnamed lines by their number, and a sync changes the numbers.
+final class SeveralLinesSeenTests: ReviewFixCase {
+    /// What a screen holds of a page: every line, by the id the index gives it.
+    private func seen(_ s: WorkspaceStore, _ page: String) -> [String: LineRef] {
+        var out: [String: LineRef] = [:]
+        for (i, b) in (s.readPage(page)?.blocks ?? []).enumerated() {
+            let ref = LineRef(b, at: i)
+            out[ref.id.isEmpty ? WorkspaceIndex.blockId(pageId: page, index: i) : ref.id] = ref
+        }
+        return out
+    }
+    private func setUpPage(_ blocks: [Block]) throws -> (WorkspaceStore, WorkspaceWriter, String) {
+        let s = store(), w = writer(s)
+        let l = try list(w)
+        try w.editPage(l) { var p = $0; p.blocks = blocks; return p }
+        return (s, w, l)
+    }
+    private func syncInsert(_ w: WorkspaceWriter, _ page: String, _ block: Block, at i: Int = 0) throws {
+        try w.editPage(page) { var p = $0; p.blocks.insert(block, at: i); return p }
+    }
+
+    func testDeleteTakesTheSelectedLineAfterALineWasInsertedAbove() throws {
+        let (s, w, l) = try setUpPage([.bullet("a"), .bullet("b"), .bullet("c")])
+        let held = seen(s, l)
+        try syncInsert(w, l, .bullet("new"))
+        XCTAssertEqual(try w.removeLines(["\(l)~1"], seen: held), 1)
+        XCTAssertEqual(words(s, l), ["new", "a", "c"])
+    }
+
+    func testALineThatHasChangedOrWasNeverDescribedIsLeftAlone() throws {
+        let (s, w, l) = try setUpPage([.bullet("a"), .bullet("b")])
+        let held = seen(s, l)
+        try w.editBlockText(pageId: l, index: 1, text: "b, edited")
+        XCTAssertEqual(try w.removeLines(["\(l)~1"], seen: held), 0)
+        XCTAssertEqual(try w.removeLines(["\(l)~0"], seen: [:]), 0)
+        XCTAssertEqual(words(s, l), ["a", "b, edited"])
+    }
+
+    func testTwoLinesSayingTheSameThingAreBothTaken() throws {
+        let (s, w, l) = try setUpPage([.bullet("x"), .bullet("same"), .bullet("same"), .bullet("z")])
+        let held = seen(s, l)
+        try syncInsert(w, l, .bullet("new"))
+        XCTAssertEqual(try w.removeLines(["\(l)~1", "\(l)~2"], seen: held), 2)
+        XCTAssertEqual(words(s, l), ["new", "x", "z"])
+    }
+
+    /// The number the screen used is past the end by now.
+    func testALineNumberThatNoLongerExistsIsStillFound() throws {
+        let (s, w, l) = try setUpPage([.bullet("a"), .bullet("b")])
+        let held = seen(s, l)
+        try w.removeBlock(pageId: l, index: 0)
+        XCTAssertEqual(try w.removeLines(["\(l)~1"], seen: held), 1)
+        XCTAssertEqual(words(s, l), [])
+    }
+
+    func testAPictureIsFoundByItsOwnFileNotByBeingAPicture() throws {
+        let (s, w, l) = try setUpPage([.image(uri: "one"), .image(uri: "two")])
+        s.writeImage("one", Data([1])); s.writeImage("two", Data([2]))
+        let held = seen(s, l)
+        try w.removeBlock(pageId: l, index: 0)
+        try syncInsert(w, l, .image(uri: "three"))
+        XCTAssertEqual(try w.removeLines(["\(l)~1"], seen: held), 1)
+        XCTAssertEqual(s.readPage(l)?.blocks.compactMap(\.picture), ["three"])
+        XCTAssertTrue(exists(s.imageFile("one")) == false && exists(s.imageFile("two")) == false)
+    }
+
+    func testMoveAndCopyTakeTheSelectedLine() throws {
+        let (s, w, l) = try setUpPage([.bullet("a"), .bullet("b")])
+        let target = try list(w, "Target")
+        let held = seen(s, l)
+        try syncInsert(w, l, .bullet("new"))
+        XCTAssertEqual(w.copyLines(["\(l)~1"], seen: held), "- b")
+        XCTAssertEqual(try w.moveLines(["\(l)~1"], seen: held, to: target), 1)
+        XCTAssertEqual(words(s, target), ["b"])
+        XCTAssertEqual(words(s, l), ["new", "a"])
+    }
+
+    func testAMoveToAnotherWorkspaceTakesTheSelectedLine() throws {
+        let (s, w, l) = try setUpPage([.bullet("a"), .bullet("b")])
+        let to = store("shared"), destination = writer(to)
+        let target = try list(destination, "Theirs")
+        let held = seen(s, l)
+        try syncInsert(w, l, .bullet("new"))
+        XCTAssertEqual(try WorkspaceMove.moveLines(["\(l)~1"], seen: held, to: target, from: w, to: destination), 1)
+        XCTAssertEqual(words(to, target), ["b"])
+        XCTAssertEqual(words(s, l), ["new", "a"])
+    }
+
+    func testDoneTicksTheSelectedTaskWithNoId() throws {
+        let (s, w, l) = try setUpPage([.task(TaskRef(id: "", title: "a")), .task(TaskRef(id: "", title: "b"))])
+        let held = seen(s, l)
+        try syncInsert(w, l, .task(TaskRef(id: "", title: "new")))
+        XCTAssertEqual(try w.completeTasks(["\(l)~1"], seen: held), 1)
+        let done = (s.readPage(l)?.blocks ?? []).compactMap { b -> String? in
+            if case let .task(t) = b, t.status == .done { return t.title }
+            return nil
+        }
+        XCTAssertEqual(done, ["b"])
+    }
+
+    func testARangeMovesWithItsLinesAndIsRefusedWhenAnyOfThemChanged() throws {
+        let (s, w, l) = try setUpPage([.bullet("keep"), .bullet("one"), .bullet("two"), .bullet("three")])
+        let held = seen(s, l)
+        try syncInsert(w, l, .bullet("new"))
+        XCTAssertEqual(w.copyTextRange(startId: "\(l)~1", startOffset: 0, endId: "\(l)~3", endOffset: 5, seen: held),
+                       "- one\n- two\n- three")
+        // Something arrives inside the selection: it was never selected, so nothing is deleted.
+        try syncInsert(w, l, .bullet("between"), at: 3)
+        XCTAssertFalse(try w.editTextRange(startId: "\(l)~1", startOffset: 0, endId: "\(l)~3", endOffset: 5, seen: held, edit: .delete))
+        XCTAssertEqual(words(s, l), ["new", "keep", "one", "between", "two", "three"])
+        try w.removeBlock(pageId: l, index: 3)
+        XCTAssertTrue(try w.editTextRange(startId: "\(l)~1", startOffset: 0, endId: "\(l)~3", endOffset: 5, seen: held, edit: .delete))
+        XCTAssertFalse(words(s, l).contains("two"))
+        XCTAssertEqual(words(s, l).prefix(2), ["new", "keep"])
+    }
+}

@@ -71,16 +71,29 @@ public enum WorkspaceMove {
     /// the lines are put down, and only then is anything removed, so a failure in the middle leaves
     /// two copies rather than none. Lines from the destination's own workspace are one `moveLines`.
     ///
-    /// `afterCopy` is for tests: the moment between the two halves, with the lock held.
     @discardableResult
-    public static func moveLines(_ nodeIds: [String], to targetId: String,
-                                 from source: WorkspaceWriter, to destination: WorkspaceWriter,
-                                 afterCopy: () -> Void = {}) throws -> Int {
-        guard source.store.id != destination.store.id else { return try destination.moveLines(nodeIds, to: targetId) }
+    public static func moveLines(_ nodeIds: [String], seen: [String: LineRef], to targetId: String,
+                                 from source: WorkspaceWriter, to destination: WorkspaceWriter) throws -> Int {
+        try carry(nodeIds, seen: seen, to: targetId, from: source, to: destination)
+    }
+
+    /// Android's form, which believes a line's number: for the ported tests. `afterCopy` is for tests
+    /// too, the moment between the two halves, with the lock held.
+    @discardableResult
+    static func moveLines(_ nodeIds: [String], to targetId: String,
+                          from source: WorkspaceWriter, to destination: WorkspaceWriter,
+                          afterCopy: () -> Void = {}) throws -> Int {
+        try carry(nodeIds, seen: nil, to: targetId, from: source, to: destination, afterCopy: afterCopy)
+    }
+
+    private static func carry(_ nodeIds: [String], seen: [String: LineRef]?, to targetId: String,
+                              from source: WorkspaceWriter, to destination: WorkspaceWriter,
+                              afterCopy: () -> Void = {}) throws -> Int {
+        guard source.store.id != destination.store.id else { return try destination.move(nodeIds, seen: seen, to: targetId) }
         try source.guardWritable()
         try destination.guardWritable()
         let moved: Int = try locked(source, destination) {
-            let going = source.leaving(nodeIds)
+            let going = source.leaving(nodeIds, seen: seen)
             if going.lines.isEmpty { return 0 }
             let refused = Refused(reason: "that list is not in the workspace being moved to")
             guard destination.canOpen(targetId) else { throw refused }
