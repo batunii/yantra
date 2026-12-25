@@ -213,25 +213,21 @@ public enum SessionCommands {
                                  now: Int64(Date().timeIntervalSince1970 * 1000))
     }
 
-    /// A start a widget asked for and was refused. A widget has nowhere to ask "Stop it here?", so
-    /// the app asks when it is next opened.
-    struct Wanted: Codable {
-        var nodeId: String
-        var title: String
-        var plannedSecs: Int
-    }
     private static let wantedKey = "refused_start"
 
     public static func keepRefused(nodeId: String, title: String, plannedSecs: Int) {
-        let wanted = Wanted(nodeId: nodeId, title: title, plannedSecs: plannedSecs)
+        let wanted = RefusedStart(nodeId: nodeId, title: title, plannedSecs: plannedSecs,
+                                  askedAt: Int64(Date().timeIntervalSince1970 * 1000))
         AppGroup.defaults.set(try? JSONEncoder().encode(wanted), forKey: wantedKey)
     }
 
-    /// The kept start, once: nil when there is none or the other clock has since stopped.
+    /// The kept start, once: nil when there is none, it was asked too long ago (`RefusedStart`) or
+    /// the other clock has since stopped.
     public static func takeRefused() -> FocusLock.Elsewhere? {
         guard let data = AppGroup.defaults.data(forKey: wantedKey) else { return nil }
         AppGroup.defaults.removeObject(forKey: wantedKey)
-        guard let w = try? JSONDecoder().decode(Wanted.self, from: data) else { return nil }
+        guard let w = try? JSONDecoder().decode(RefusedStart.self, from: data),
+              w.isFresh(now: Int64(Date().timeIntervalSince1970 * 1000)) else { return nil }
         return refusal(nodeId: w.nodeId, title: w.title, plannedSecs: w.plannedSecs)
     }
 
@@ -243,7 +239,7 @@ public enum SessionCommands {
         // The ledger row belongs beside the task it is about, so a session on a shared task syncs
         // to the repository that task lives in rather than to this device's own workspace.
         let (_, writer) = AppGroup.owning(nodeId)
-        if let live = LiveSession.load() { end(live, outcome: FocusOutcome.interrupted, writer: writer) }
+        if let live = LiveSession.load() { end(live, outcome: FocusOutcome.interrupted) }
         let now = Date()
         // The row, and the task marked in progress.
         let id = UUID().uuidString.lowercased()
@@ -263,8 +259,7 @@ public enum SessionCommands {
     /// Stop: the session ends `stopped` (or `ran_out` if its promise was already met); the task stays as it was.
     public static func stop() {
         guard let s = LiveSession.load() else { return }
-        let (_, writer) = AppGroup.owning(s.nodeId)
-        end(s, outcome: s.isSpent ? FocusOutcome.ranOut : FocusOutcome.stopped, writer: writer)
+        end(s, outcome: s.isSpent ? FocusOutcome.ranOut : FocusOutcome.stopped)
     }
 
     /// Done: stop the clock and finish the task.
@@ -277,12 +272,14 @@ public enum SessionCommands {
     /// Closes a session that reached its end while nobody was running — the lazy `ran_out`.
     public static func settleIfSpent() -> Bool {
         guard let s = LiveSession.load(), s.isSpent else { return false }
-        let (_, writer) = AppGroup.owning(s.nodeId)
-        end(s, outcome: FocusOutcome.ranOut, writer: writer)
+        end(s, outcome: FocusOutcome.ranOut)
         return true
     }
 
-    static func end(_ s: LiveSession, outcome: String, writer: WorkspaceWriter) {
+    /// The closing line goes to the log the opening one is in (`SessionHome`).
+    static func end(_ s: LiveSession, outcome: String) {
+        let writers = AppGroup.openWorkspaces().map(\.1)
+        let writer = SessionHome.writer(of: s.sessionId, nodeId: s.nodeId, among: writers) ?? writers[0]
         let actual = outcome == FocusOutcome.ranOut ? s.plannedSecs : s.elapsed()
         let clock = FocusSession(id: s.sessionId, nodeId: s.nodeId, startedAt: Int64(s.startedAt.timeIntervalSince1970 * 1000), plannedSecs: s.plannedSecs)
         let row = writer.closingRow(clock, device: AppGroup.deviceName)

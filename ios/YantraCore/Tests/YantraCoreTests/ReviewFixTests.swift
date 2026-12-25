@@ -288,3 +288,66 @@ final class SeveralLinesSeenTests: ReviewFixCase {
         XCTAssertEqual(words(s, l).prefix(2), ["new", "keep"])
     }
 }
+
+/// H1, M3 and L9: the clock across workspaces.
+final class SessionHomeTests: ReviewFixCase {
+    private let t0: Int64 = 1_787_000_000_000
+
+    private func two() throws -> (mine: WorkspaceWriter, shared: WorkspaceWriter, here: String, there: String) {
+        let mine = writer(store()), shared = writer(store("shared"))
+        let here = try task(mine, try list(mine), "mine"), there = try task(shared, try list(shared), "theirs")
+        return (mine, shared, here, there)
+    }
+
+    func testTheSessionThatIsInterruptedIsClosedInItsOwnWorkspace() throws {
+        let (mine, shared, here, there) = try two()
+        let old = try shared.startSession(id: "s1", nodeId: there, startedAt: t0, plannedSecs: 0, device: "phone")
+        // A second clock is started on a Personal task; the first one is closed on the way.
+        let home = try XCTUnwrap(SessionHome.writer(of: old.id, nodeId: old.nodeId, among: [mine, shared]))
+        let row = FocusLedger.settle(home.closingRow(old, device: "phone"), actualSecs: 600, outcome: FocusOutcome.interrupted, now: t0 + 600_000)
+        try home.appendFocus(row.line, month: row.monthKey)
+        _ = try mine.startSession(id: "s2", nodeId: here, startedAt: t0 + 600_000, plannedSecs: 0, device: "phone")
+        XCTAssertEqual(FocusLedger.read(shared.store).map(\.endedAt), [t0 + 600_000])
+        XCTAssertEqual(FocusLedger.read(mine.store).map(\.id), ["s2"])
+    }
+
+    func testTheSessionIsFoundByItsOwnLineEvenWhenItsTaskHasMovedAway() throws {
+        let (mine, shared, _, there) = try two()
+        let old = try shared.startSession(id: "s1", nodeId: there, startedAt: t0, plannedSecs: 0, device: "phone")
+        let target = try list(mine, "Target")
+        try WorkspaceMove.move(nodeId: there, toList: target, from: shared, to: mine)
+        XCTAssertTrue(SessionHome.writer(of: old.id, nodeId: old.nodeId, among: [mine, shared]) === shared)
+    }
+
+    func testWithNoLineYetTheTasksWorkspaceHasIt() throws {
+        let (mine, shared, _, there) = try two()
+        XCTAssertTrue(SessionHome.writer(of: "unwritten", nodeId: there, among: [mine, shared]) === shared)
+        XCTAssertNil(SessionHome.writer(of: "unwritten", nodeId: "nobody", among: [mine, shared]))
+    }
+
+    /// The task is one this device's index does not have, so routing by task would miss the log.
+    func testStopItHereWritesWhereTheSessionIs() throws {
+        let (mine, shared, _, _) = try two()
+        let s = try shared.startSession(id: "s1", nodeId: "not-indexed", startedAt: t0, plannedSecs: 0, device: "tablet")
+        XCTAssertTrue(SessionHome.stopElsewhere(s, among: [mine, shared], now: t0 + 600_000))
+        XCTAssertEqual(FocusLedger.read(shared.store).first?.endedAt != nil, true)
+        XCTAssertEqual(FocusLedger.read(mine.store), [])
+    }
+
+    func testStopItHereSaysSoWhenItCannotWrite() throws {
+        let (mine, shared, _, there) = try two()
+        let s = try shared.startSession(id: "s1", nodeId: there, startedAt: t0, plannedSecs: 0, device: "tablet")
+        shared.store.writeManifest(Manifest(formatVersion: 99, name: "newer", createdAt: 1))
+        XCTAssertFalse(SessionHome.stopElsewhere(s, among: [mine, shared], now: t0 + 600_000))
+        var gone = s
+        gone.id = "no-such-session"
+        XCTAssertFalse(SessionHome.stopElsewhere(gone, among: [mine, shared], now: t0 + 600_000))
+    }
+
+    func testARefusedStartIsOnlyAskedAboutForAFewMinutes() {
+        let asked = RefusedStart(nodeId: "n", title: "t", plannedSecs: 0, askedAt: t0)
+        XCTAssertTrue(asked.isFresh(now: t0 + 60_000))
+        XCTAssertFalse(asked.isFresh(now: t0 + 6 * 60_000))
+        XCTAssertFalse(asked.isFresh(now: t0 + 24 * 3_600_000))
+    }
+}

@@ -512,8 +512,12 @@ final class AppModel: ObservableObject {
     /// starts what was asked for.
     func stopElsewhereAndStart(_ e: FocusLock.Elsewhere) {
         timer.elsewhere = nil
-        write {
-            try writerFor(e.session.nodeId).stopElsewhere(e.session, now: Int64(Date().timeIntervalSince1970 * 1000))
+        // By the session, not its task, and nothing is started if it could not be written: the start
+        // would be refused again and the same question asked for ever.
+        guard SessionHome.stopElsewhere(e.session, among: Array(writers.values),
+                                        now: Int64(Date().timeIntervalSince1970 * 1000)) else {
+            refusal = "Could not stop it from here. It is still running."
+            return
         }
         timer.start(nodeId: e.wantNodeId, title: e.wantTitle, plannedSecs: e.wantPlannedSecs)
         rebuildRunning()
