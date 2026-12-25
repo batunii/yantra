@@ -255,10 +255,22 @@ public final class WorkspaceStore: @unchecked Sendable {
     public var isReadOnly: Bool { readManifest().map { !$0.readable } ?? false }
 
     // pages
-    public func pageFile(_ id: String) -> URL { pagesDir.appendingPathComponent("\(id).md") }
+    /// An id is a file name, and it comes from files anybody sharing the repository can write. One that
+    /// is a path (`../../other/pages/x`) would reach outside its directory, so it names nothing:
+    /// reads find no file there, and writes and deletes do nothing. Android does not check this.
+    static func isFileName(_ id: String) -> Bool { !id.contains("/") && !id.contains("..") }
+    private static let nowhere = URL(fileURLWithPath: "/dev/null/yantra-refused-id")
+    private func file(_ dir: URL, _ id: String, _ ext: String) -> URL {
+        Self.isFileName(id) ? dir.appendingPathComponent("\(id).\(ext)") : Self.nowhere
+    }
+
+    public func pageFile(_ id: String) -> URL { file(pagesDir, id, "md") }
     public func readPage(_ id: String) -> PageDoc? {
         guard let d = try? Data(contentsOf: pageFile(id)) else { return nil }
-        return PageCodec.decode(Self.decodeText(d))
+        var page = PageCodec.decode(Self.decodeText(d))
+        // A page is written to the file its `id:` names; one that names a path goes back where it was.
+        if !Self.isFileName(page.id) { page.id = id }
+        return page
     }
 
     /// `File.readText()`: UTF-8, a malformed sequence becoming U+FFFD rather than the whole file
@@ -331,7 +343,7 @@ public final class WorkspaceStore: @unchecked Sendable {
     }
 
     // ink and images
-    public func inkFile(_ id: String) -> URL { pagesDir.appendingPathComponent("\(id).ink") }
+    public func inkFile(_ id: String) -> URL { file(pagesDir, id, "ink") }
     public func readInk(_ id: String) -> [Data] {
         guard let d = try? Data(contentsOf: inkFile(id)) else { return [] }
         return (try? InkSidecar.decode(d)) ?? []
@@ -340,7 +352,7 @@ public final class WorkspaceStore: @unchecked Sendable {
         if isReadOnly { return }
         if strokes.isEmpty { try? fm.removeItem(at: inkFile(id)) } else { write(inkFile(id), InkSidecar.encode(strokes)) }
     }
-    public func imageFile(_ id: String) -> URL { pagesDir.appendingPathComponent("\(id).jpg") }
+    public func imageFile(_ id: String) -> URL { file(pagesDir, id, "jpg") }
     public func writeImage(_ id: String, _ bytes: Data) { write(imageFile(id), bytes) }
 
     /// The picture id a line means. `![[image:<id>]]` names `pages/<id>.jpg`, the whole of what is
@@ -365,7 +377,7 @@ public final class WorkspaceStore: @unchecked Sendable {
         let names = ((try? fm.contentsOfDirectory(atPath: smartDir.path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
         return names.compactMap { n in (try? Data(contentsOf: smartDir.appendingPathComponent(n))).flatMap { try? JSONDecoder().decode(SmartListDef.self, from: $0) } }
     }
-    public func smartListFile(_ nodeId: String) -> URL { smartDir.appendingPathComponent("\(nodeId).json") }
+    public func smartListFile(_ nodeId: String) -> URL { file(smartDir, nodeId, "json") }
     public func writeSmartList(_ def: SmartListDef) { write(smartListFile(def.nodeId), Data(FilterJSON.encode(def).utf8)) }
     public func deleteSmartList(_ nodeId: String) {
         if isReadOnly { return }
@@ -374,8 +386,8 @@ public final class WorkspaceStore: @unchecked Sendable {
 
     // archive: one archived task LINE per line in archive/<pageId>.md; the task's own page moves to archive/pages/
     var archiveDir: URL { root.appendingPathComponent("archive") }
-    public func archiveFile(_ pageId: String) -> URL { archiveDir.appendingPathComponent("\(pageId).md") }
-    public func archivedPageFile(_ pageId: String) -> URL { archiveDir.appendingPathComponent("pages/\(pageId).md") }
+    public func archiveFile(_ pageId: String) -> URL { file(archiveDir, pageId, "md") }
+    public func archivedPageFile(_ pageId: String) -> URL { file(archiveDir.appendingPathComponent("pages"), pageId, "md") }
     public func archivedPageIds() -> [String] {
         ((try? fm.contentsOfDirectory(atPath: archiveDir.path)) ?? []).filter { $0.hasSuffix(".md") }.map { String($0.dropLast(3)) }.sorted()
     }

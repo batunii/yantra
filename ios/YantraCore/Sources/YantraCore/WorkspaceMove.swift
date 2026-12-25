@@ -8,6 +8,11 @@ import Foundation
 /// the line to a page it had just invented in the *source* repository and left the node in neither
 /// place a person could reach. `moveTask` now refuses a destination it does not hold, and this is
 /// what to call instead.
+///
+/// **Both workspaces stay locked from the first read to the last removal.** Android reads the lines,
+/// copies, and then picks them again, so a sync or a widget that writes in between can have a line
+/// struck that was never copied. Nothing is copied until both ends are known to take the move, and
+/// copies are taken back when it fails part-way.
 public enum WorkspaceMove {
 
     public struct Refused: Error, CustomStringConvertible {
@@ -32,81 +37,121 @@ public enum WorkspaceMove {
             try source.moveTask(nodeId, toList: listId)
             return
         }
-        guard destination.store.readPage(listId) != nil else {
-            throw Refused(reason: "that list is not in the workspace being moved to")
-        }
-        guard let (home, index) = source.writerLocate(nodeId) else {
-            throw Refused(reason: "the task is not where the index says it is")
-        }
-        guard let line = source.store.readPage(home)?.blocks[safeIndex: index] else {
-            throw Refused(reason: "the task's line has gone")
-        }
+        try source.guardWritable()
+        try destination.guardWritable()
+        try locked(source, destination) {
+            guard destination.store.readPage(listId) != nil else {
+                throw Refused(reason: "that list is not in the workspace being moved to")
+            }
+            guard let (home, index) = source.writerLocate(nodeId) else {
+                throw Refused(reason: "the task is not where the index says it is")
+            }
+            guard let line = source.store.readPage(home)?.blocks[safeIndex: index] else {
+                throw Refused(reason: "the task's line has gone")
+            }
 
-        // 1. The files, first. A node's own page, its descendants' pages, and the sidecars they own.
-        try copyTree(nodeId, from: source.store, to: destination.store)
-
-        // 2. The line, into the destination list.
-        try destination.editPage(listId, change: .structural) { page in
-            var p = page; p.blocks.append(line.strippingRaw); return p
+            // 1. The files, first. A node's own page, its descendants' pages, and the sidecars they own.
+            var copies = Copies()
+            copies.tree(nodeId, from: source.store, to: destination.store)
+            // 2. The line, into the destination list.
+            guard destination.put([line.strippingRaw], on: listId) else {
+                copies.undo()
+                throw Refused(reason: "that list is not in the workspace being moved to")
+            }
+            // 3. The originals, last.
+            source.remove(at: index, from: home)
+            source.store.deletePage(nodeId)
         }
-        if destination.store.readPage(nodeId) != nil {
-            try destination.editPage(nodeId) { var p = $0; p.parent = listId; return p }
-        }
-
-        // 3. The originals, last.
-        try source.editPage(home, change: .structural) { page in
-            var p = page
-            guard index < p.blocks.count else { return p }
-            p.blocks.remove(at: index)
-            return p
-        }
-        source.store.deletePage(nodeId)
+        destination.onChange(.structural)
+        source.onChange(.structural)
     }
 
     /// Several lines, each with what is indented under it, to the end of a page of another
     /// workspace: `Workspaces.moveNodes` for the lines of one source. Files are copied first, then
     /// the lines are put down, and only then is anything removed, so a failure in the middle leaves
     /// two copies rather than none. Lines from the destination's own workspace are one `moveLines`.
+    ///
+    /// `afterCopy` is for tests: the moment between the two halves, with the lock held.
     @discardableResult
     public static func moveLines(_ nodeIds: [String], to targetId: String,
-                                 from source: WorkspaceWriter, to destination: WorkspaceWriter) throws -> Int {
+                                 from source: WorkspaceWriter, to destination: WorkspaceWriter,
+                                 afterCopy: () -> Void = {}) throws -> Int {
         guard source.store.id != destination.store.id else { return try destination.moveLines(nodeIds, to: targetId) }
-        let lines = source.peekLines(nodeIds)
-        if lines.isEmpty { return 0 }
-        for line in lines {
-            switch line {
-            case let .task(t) where !t.id.isEmpty: try copyTree(t.id, from: source.store, to: destination.store)
-            case let .event(e) where !e.id.isEmpty: try copyTree(e.id, from: source.store, to: destination.store)
-            default: copyFiles(of: line, from: source.store, to: destination.store)
+        try source.guardWritable()
+        try destination.guardWritable()
+        let moved: Int = try locked(source, destination) {
+            let going = source.leaving(nodeIds)
+            if going.lines.isEmpty { return 0 }
+            let refused = Refused(reason: "that list is not in the workspace being moved to")
+            guard destination.canOpen(targetId) else { throw refused }
+            var copies = Copies()
+            for line in going.lines {
+                switch line {
+                case let .task(t) where !t.id.isEmpty: copies.tree(t.id, from: source.store, to: destination.store)
+                case let .event(e) where !e.id.isEmpty: copies.tree(e.id, from: source.store, to: destination.store)
+                default: copies.files(of: line, from: source.store, to: destination.store)
+                }
             }
+            guard destination.put(going.lines, on: targetId) else {
+                copies.undo()
+                throw refused
+            }
+            afterCopy()
+            going.remove()
+            return going.heads
         }
-        guard try destination.putLines(lines, on: targetId) else {
-            throw Refused(reason: "that list is not in the workspace being moved to")
+        if moved > 0 {
+            destination.onChange(.structural)
+            source.onChange(.structural)
         }
-        return try source.dropLines(nodeIds)
+        return moved
     }
 
-    /// The picture and the strokes one line owns.
-    private static func copyFiles(of block: Block, from source: WorkspaceStore, to destination: WorkspaceStore) {
-        if let uri = block.picture {
-            let id = source.pictureId(uri)
-            if !id.contains("/"), let bytes = try? Data(contentsOf: source.imageFile(id)) {
-                destination.writeImage(id, bytes)
-            }
-        }
-        if case let .ink(inkId, _, _) = block {
-            let strokes = source.readInk(inkId)
-            if !strokes.isEmpty { destination.writeInk(inkId, strokes) }
-        }
+    /// Both locks, always taken in the same order, so that two moves in opposite directions cannot
+    /// each hold the one the other is waiting for.
+    private static func locked<T>(_ a: WorkspaceWriter, _ b: WorkspaceWriter, _ body: () throws -> T) rethrows -> T {
+        let (first, second) = a.store.root.path < b.store.root.path ? (a, b) : (b, a)
+        return try first.locked { try second.locked(body) }
     }
 
-    /// A page, everything filed under it, and the sidecars its blocks own.
-    private static func copyTree(_ pageId: String, from source: WorkspaceStore, to destination: WorkspaceStore) throws {
-        guard let page = source.readPage(pageId) else { return }     // a line with no page of its own
-        destination.writePage(page)
-        for block in page.blocks {
-            copyFiles(of: block, from: source, to: destination)
-            if case let .task(t) = block, !t.id.isEmpty { try copyTree(t.id, from: source, to: destination) }
+    /// The files a move has written at the other end, so that one that fails can take them back.
+    private struct Copies {
+        private var made: [URL] = []
+
+        /// Remembers `file` if it is about to be new: one that was there before is not ours to remove.
+        private mutating func note(_ file: URL) {
+            if !FileManager.default.fileExists(atPath: file.path) { made.append(file) }
+        }
+
+        func undo() { for file in made { try? FileManager.default.removeItem(at: file) } }
+
+        /// The picture and the strokes one line owns.
+        mutating func files(of block: Block, from source: WorkspaceStore, to destination: WorkspaceStore) {
+            if let uri = block.picture {
+                let id = source.pictureId(uri)
+                if let bytes = try? Data(contentsOf: source.imageFile(id)) {
+                    note(destination.imageFile(id))
+                    destination.writeImage(id, bytes)
+                }
+            }
+            if case let .ink(inkId, _, _) = block {
+                let strokes = source.readInk(inkId)
+                if !strokes.isEmpty {
+                    note(destination.inkFile(inkId))
+                    destination.writeInk(inkId, strokes)
+                }
+            }
+        }
+
+        /// A page, everything filed under it, and the sidecars its blocks own.
+        mutating func tree(_ pageId: String, from source: WorkspaceStore, to destination: WorkspaceStore) {
+            guard let page = source.readPage(pageId) else { return }     // a line with no page of its own
+            note(destination.pageFile(page.id))
+            destination.writePage(page)
+            for block in page.blocks {
+                files(of: block, from: source, to: destination)
+                if case let .task(t) = block, !t.id.isEmpty { tree(t.id, from: source, to: destination) }
+            }
         }
     }
 }

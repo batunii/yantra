@@ -21,7 +21,7 @@ public final class WorkspaceWriter {
     /// `author()`, with nobody signed in and an empty name both nil.
     private func signedIn() -> String? { author().flatMap { $0.isEmpty ? nil : $0 } }
 
-    private func guardWritable() throws {
+    func guardWritable() throws {
         if store.isReadOnly { throw ReadOnly(formatVersion: store.readManifest()?.formatVersion ?? -1) }
     }
 
@@ -618,18 +618,20 @@ public final class WorkspaceWriter {
     }
 
     public func moveTask(_ taskId: String, toList listId: String) throws {
-        guard store.readPage(listId) != nil else {
-            throw MoveRefused(reason: "that list is in another workspace")
+        try guardWritable()
+        // One hold of the lock from finding the line to removing it, or a sync in between moves the
+        // lines and another one is taken. Written there before it is taken from here, as `reparent` does.
+        let moved = try locked {
+            guard store.readPage(listId) != nil else {
+                throw MoveRefused(reason: "that list is in another workspace")
+            }
+            guard let (home, i) = locate(taskId: taskId), home != listId,
+                  let line = store.readPage(home)?.blocks[safeIndex: i] else { return false }
+            append([line.strippingRaw], to: listId)
+            remove(at: i, from: home)
+            return true
         }
-        guard let (home, i) = locate(taskId: taskId), home != listId else { return }
-        var line: Block?
-        try editPage(home, change: .structural) { page in
-            var p = page; guard i < p.blocks.count else { return p }
-            line = p.blocks[i]; p.blocks.remove(at: i); return p
-        }
-        guard let moved = line else { return }
-        try editPage(listId, change: .structural) { var p = $0; p.blocks.append(moved.strippingRaw); return p }
-        if store.readPage(taskId) != nil { try editPage(taskId) { var p = $0; p.parent = listId; return p } }
+        if moved { onChange(.structural) }
     }
 
     // MARK: several lines at once
@@ -705,6 +707,36 @@ public final class WorkspaceWriter {
         return store.readPage(parentId) != nil
     }
 
+    // MARK: the halves of a move, for `WorkspaceMove`, which holds the lock across all of them
+
+    func locked<T>(_ body: () throws -> T) rethrows -> T { try lock.withLock(body) }
+
+    /// Takes one line off a page, by number. The caller holds the lock and has just read the number.
+    func remove(at index: Int, from pageId: String) {
+        strike(Leaving(page: pageId, at: [index], lines: [], heads: 1))
+    }
+
+    /// What a move of `nodeIds` out of this workspace carries, and how to take it away once the other
+    /// end has it: the lines off their pages, then the files they own. The caller holds the lock.
+    func leaving(_ nodeIds: [String]) -> (lines: [Block], heads: Int, remove: () -> Void) {
+        let picked = pick(nodeIds, nil)
+        return (picked.flatMap(\.lines), picked.reduce(0) { $0 + $1.heads }, {
+            picked.forEach(self.strike)
+            self.dropFiles(of: picked.flatMap(\.lines))
+        })
+    }
+
+    /// Whether lines can be put on `parentId`: it has a page, or can be given one.
+    func canOpen(_ parentId: String) -> Bool { store.readPage(parentId) != nil || locateLine(parentId) != nil }
+
+    /// Puts `blocks` at the end of `parentId` in one write. False when there is no page to put them
+    /// on. The caller holds the lock.
+    func put(_ blocks: [Block], on parentId: String) -> Bool {
+        guard !blocks.isEmpty, openPage(parentId) else { return false }
+        append(blocks, to: parentId)
+        return true
+    }
+
     /// The destination, then the pages the lines own (their `parent`). The caller holds the lock.
     private func append(_ blocks: [Block], to parentId: String) {
         guard var page = store.readPage(parentId) else { return }
@@ -777,39 +809,6 @@ public final class WorkspaceWriter {
         if picked.isEmpty || !openPage(targetId) { return 0 }
         append(picked.flatMap(\.lines), to: targetId)
         picked.forEach(strike)
-        onChange(.structural)
-        return picked.reduce(0) { $0 + $1.heads }
-    }
-
-    /// What `moveLines` would carry, without carrying it: the first half of a move to another
-    /// workspace, which copies files across between reading the lines and removing them.
-    public func peekLines(_ nodeIds: [String], to targetId: String? = nil) -> [Block] {
-        lock.lock(); defer { lock.unlock() }
-        return pick(nodeIds, targetId).flatMap(\.lines)
-    }
-
-    /// Puts `blocks` at the end of `parentId` in one write: the receiving half of a move across.
-    /// False when there is no page to put them on, and then nothing may be dropped at the other end.
-    @discardableResult
-    public func putLines(_ blocks: [Block], on parentId: String) throws -> Bool {
-        try guardWritable()
-        lock.lock(); defer { lock.unlock() }
-        guard !blocks.isEmpty, openPage(parentId) else { return false }
-        append(blocks, to: parentId)
-        onChange(.structural)
-        return true
-    }
-
-    /// Takes the lines `peekLines` reported off their pages, and removes the files they own, after
-    /// the other workspace has its copies.
-    @discardableResult
-    public func dropLines(_ nodeIds: [String]) throws -> Int {
-        try guardWritable()
-        lock.lock(); defer { lock.unlock() }
-        let picked = pick(nodeIds, nil)
-        if picked.isEmpty { return 0 }
-        picked.forEach(strike)
-        dropFiles(of: picked.flatMap(\.lines))
         onChange(.structural)
         return picked.reduce(0) { $0 + $1.heads }
     }
