@@ -328,7 +328,8 @@ public final class WorkspaceWriter {
     ///   found by, and everything else on its line.
     /// - An event: it has a time no line of text can hold, so the new kind goes in below it.
     /// - A task with something on its page stays a task, or the page would be left with no line
-    ///   naming it. An empty page is deleted.
+    ///   naming it. An empty page is deleted, and the time set aside for the task goes with it, as
+    ///   when a task is deleted. Both only once the line has changed.
     /// - A drawing or a picture is not a line of text and is left alone.
     ///
     /// A line that becomes a task is given an id here, and `by:` in a shared workspace.
@@ -353,12 +354,13 @@ public final class WorkspaceWriter {
             if let text, text != block.text { try editBlockText(pageId: pageId, line: LineRef(block, at: index), text: text) }
             return ownId
         }
-        if case let .task(t) = block, !t.id.isEmpty, store.readPage(t.id) != nil {
+        var wasTask: String?
+        if case let .task(t) = block, !t.id.isEmpty {
             if store.readPage(t.id)?.blocks.isEmpty == false {
                 if let text, text != t.title { try editBlockText(pageId: pageId, line: LineRef(block, at: index), text: text) }
                 return t.id
             }
-            store.deletePage(t.id)
+            wasTask = t.id
         }
         let words = text ?? block.text ?? ""
         let id = type == NodeType.task ? newId() : here
@@ -367,6 +369,11 @@ public final class WorkspaceWriter {
             var p = page
             // Still the line that was read above: a sync may have written between.
             guard p.blocks.indices.contains(index), p.blocks[index] == block else { return p }
+            if let wasTask {
+                // Nothing has been written on its page meanwhile either.
+                guard store.readPage(wasTask)?.blocks.isEmpty != false else { return p }
+                store.deletePage(wasTask)
+            }
             applied = true
             let indent = p.blocks[index].indent
             switch type {
@@ -378,6 +385,7 @@ public final class WorkspaceWriter {
             }
             return p
         }
+        if applied, let wasTask { try dropSittings(for: wasTask) }
         return applied ? id : nil
     }
 

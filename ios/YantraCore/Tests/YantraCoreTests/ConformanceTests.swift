@@ -325,7 +325,13 @@ extension ConformanceTests {
             let written = String(decoding: try Data(contentsOf: store.pageFile(list)), as: UTF8.self)
                 .split(separator: "\n").last.map(String.init) ?? ""
             // The oracle ticks on a fixed day; the writer ticks today.
-            let expected = c.line.replacingOccurrences(of: "done:2026-12-24", with: "done:\(LocalDate.today())")
+            var expected = c.line.replacingOccurrences(of: "done:2026-12-24", with: "done:\(LocalDate.today())")
+            // On purpose, one difference: Android takes an `on:` stranded on an open line for a token
+            // and drops the word. Nothing tells it from "Meeting on:friday", so it is kept here.
+            if c.source == "- [ ] Draft on:batunii ^t1" {
+                XCTAssertTrue(expected.contains("Draft ^t1"), "the oracle no longer drops it: \(expected)")
+                expected = expected.replacingOccurrences(of: "Draft ^t1", with: "Draft on: batunii ^t1")
+            }
             assertBytes(written, expected, "\(c.action) by \(c.me ?? "nobody") of \(c.source)")
         }
     }

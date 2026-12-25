@@ -351,3 +351,121 @@ final class SessionHomeTests: ReviewFixCase {
         XCTAssertFalse(asked.isFresh(now: t0 + 24 * 3_600_000))
     }
 }
+
+/// M6: `on:` and `by:` at the end of a title are words somebody typed, unless they plainly are not.
+final class TypedOnByTests: ReviewFixCase {
+    private func read(_ line: String) throws -> TaskRef {
+        guard case let .task(t) = PageCodec.decodeBlock(line) else { throw XCTSkip("not a task: \(line)") }
+        return t
+    }
+    private func written(_ t: TaskRef) -> String { PageCodec.encodeBlock(.task(t)) }
+
+    func testAnOpenOrFinishedLineKeepsATrailingOn() throws {
+        for line in ["- [ ] Meeting on:friday ^t1", "- [x] Meeting on:friday ^t1 done:2026-12-01"] {
+            XCTAssertEqual(try read(line).title, "Meeting on:friday", line)
+        }
+    }
+
+    func testWhatIsNotALoginStaysInTheTitle() throws {
+        XCTAssertEqual(try read("- [ ] Due by:12/04 ^t1").title, "Due by:12/04")
+        XCTAssertEqual(try read("- [~] Lights on:/off ^t1").title, "Lights on:/off")
+    }
+
+    func testTheLineAlreadySaysWhoAddedItSoTheWordIsAWord() throws {
+        let t = try read("- [ ] Review by:friday ^t1 by:alice")
+        XCTAssertEqual(t.title, "Review by:friday")
+        XCTAssertEqual(t.author, "alice")
+    }
+
+    func testTokensAnOlderBuildStrandedAreStillTakenBack() throws {
+        let t = try read("- [~] look into e-tenders on:batunii by:batunii ^abc")
+        XCTAssertEqual(t.title, "look into e-tenders")
+        XCTAssertEqual(t.startedBy, ["batunii"])
+        XCTAssertEqual(t.author, "batunii")
+    }
+
+    /// Android takes these off any line with an id, so what is written must not look like one.
+    func testWhatIsWrittenKeepsTheWordsInBothApps() throws {
+        let s = store(), w = writer(s)
+        w.author = { "alice" }
+        let l = try list(w)
+        for title in ["Meeting on:friday", "Review by:friday", "Stand on:one by:two"] {
+            let id = try task(w, l, title)
+            try w.setDone(id, true)
+            guard case let .task(t)? = s.readPage(l)?.blocks.last else { return XCTFail("no task") }
+            XCTAssertEqual(t.title, title.replacingOccurrences(of: ":", with: ": "))
+            XCTAssertEqual(t.author, "alice")
+            XCTAssertEqual(t.startedBy, [])
+        }
+        XCTAssertEqual(written(TaskRef(id: "", title: "by:friday")), "- [ ] by: friday")
+        // Alone on a named line it is safe as typed, and in the middle it always was.
+        XCTAssertEqual(written(TaskRef(id: "t", title: "by:friday")), "- [ ] by:friday ^t")
+        XCTAssertEqual(written(TaskRef(id: "t", title: "on:call rota")), "- [ ] on:call rota ^t")
+    }
+}
+
+/// M8, L1, L3.
+final class SmallerWriteTests: ReviewFixCase {
+    func testUpkeepWaitsForTheWorkspaceLock() throws {
+        let s = store()
+        s.writeLabels([LabelDef(id: ":label:bug", name: "Bug"), LabelDef(id: ":label:bug", name: "bug")])
+        let lock = WorkspaceLock(root: s.root)
+        lock.lock()
+        let upkeep = elsewhere { s.upkeep() }
+        XCTAssertEqual(s.readLabels().count, 2, "written while somebody else held the lock")
+        // What the holder was doing: a sync swapping in another device's labels.
+        s.writeLabels(s.readLabels() + [LabelDef(id: ":label:new", name: "new")])
+        lock.unlock()
+        upkeep.wait()
+        XCTAssertEqual(s.readLabels().map(\.name).sorted(), ["Bug", "new"])
+    }
+
+    func testAConversionThatIsRefusedKeepsTheTasksPage() throws {
+        let s = store(), w = writer(s)
+        let l = try list(w)
+        let t = try task(w, l, "a")
+        s.writePage(PageDoc(id: t, type: NodeType.task, parent: l, title: nil, modifiedAt: Date(), device: nil, blocks: []))
+        let lock = WorkspaceLock(root: s.root)
+        lock.lock()
+        var converted: String?
+        let convert = elsewhere { converted = try? w.convertBlock(pageId: l, index: 0, to: NodeType.bullet) }
+        var page = try XCTUnwrap(s.readPage(l))
+        page.blocks.insert(.prose("synced in"), at: 0)
+        s.writePage(page)
+        lock.unlock()
+        convert.wait()
+        XCTAssertNil(converted)
+        XCTAssertTrue(exists(s.pageFile(t)))
+    }
+
+    func testAConvertedTaskTakesItsPageAndSittingsAsADeletedOneDoes() throws {
+        let s = store(), w = writer(s)
+        let l = try list(w)
+        let t = try task(w, l, "a")
+        _ = try w.addEvent(to: l, title: "", time: EventTime(start: LocalDateTime("2026-12-28T09:00")!, end: LocalDateTime("2026-12-28T10:00")!), forTaskId: t)
+        s.writePage(PageDoc(id: t, type: NodeType.task, parent: l, title: nil, modifiedAt: Date(), device: nil, blocks: []))
+        XCTAssertNotNil(try w.convertBlock(pageId: l, index: 0, to: NodeType.bullet))
+        XCTAssertFalse(exists(s.pageFile(t)))
+        XCTAssertEqual(s.readPage(l)?.blocks.map(\.nodeType), [NodeType.bullet])
+    }
+
+    func testAnOpenFirstOrLastLineThatHasGoneIsStillKept() throws {
+        let s = store(), w = writer(s)
+        let l = try list(w)
+        try w.editPage(l) { var p = $0; p.blocks = [.bullet("other")]; return p }
+        XCTAssertFalse(try w.commitLine(pageId: l, line: LineRef(.bullet("first"), at: 0), text: "first, edited"))
+        XCTAssertEqual(words(s, l), ["first, edited", "other"])
+        XCTAssertFalse(try w.commitLine(pageId: l, line: LineRef(.bullet("last"), at: 40), text: "last, edited"))
+        XCTAssertEqual(words(s, l), ["first, edited", "other", "last, edited"])
+    }
+
+    func testAMoveOfABlockPastEitherEndStopsAtTheEnd() throws {
+        let s = store(), w = writer(s)
+        let l = try list(w)
+        try w.editPage(l) { var p = $0; p.blocks = [.bullet("a"), .bullet("b"), .bullet("c")]; return p }
+        try w.moveBlock(pageId: l, from: 0, to: 99)
+        XCTAssertEqual(words(s, l), ["b", "c", "a"])
+        try w.moveBlock(pageId: l, from: 2, to: -5)
+        XCTAssertEqual(words(s, l), ["a", "b", "c"])
+    }
+}

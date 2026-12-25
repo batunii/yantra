@@ -166,11 +166,17 @@ public final class WorkspaceStore: @unchecked Sendable {
 
     /// The four catch-ups Android runs every time it opens an existing workspace. Each writes only
     /// when something is missing, so an up-to-date workspace is not touched.
+    ///
+    /// Under the workspace lock: this runs from the app, the widgets and the intents whenever they
+    /// open the workspaces, and a registry read before a sync swapped in another and written after
+    /// would undo what arrived. Never call it with the lock held.
     public func upkeep() {
-        ensureBuiltInProperties()
-        upgradeFormat()
-        ensureGitignore()
-        mergeDuplicateLabels()
+        WorkspaceLock(root: root).withLock {
+            _ = ensureBuiltInProperties()
+            _ = upgradeFormat()
+            _ = ensureGitignore()
+            _ = mergeDuplicateLabels()
+        }
     }
 
     /// A registry that says one name twice is put right (`LabelRegistry`). Once: a clean one is not

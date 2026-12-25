@@ -702,12 +702,20 @@ public enum PageCodec {
         }
         // No id turned up: the leniency had nothing to protect, so read the line as Android does.
         if sawUnknown, id.isEmpty { return parseTask(body, status: status, indent: indent, raw: raw, lenient: false) }
+        // Android takes these off any line with an id, and so loses the last word of "Meeting
+        // on:friday" the next time the line is written. Here a word is only taken back when it can
+        // be what an older build stranded: a login; `on:` on a line in progress, the only kind that
+        // is written with one; `by:` when the line does not already name somebody else after its id.
         if !id.isEmpty {
+            let afterId = author
             while words.count > 1, let w = words.last {
                 if KText.starts(w, "by:"), KText.length(w) > 3 {
-                    if author == nil { author = decodeValue(KText.drop(w, 3)) }
+                    let who = decodeValue(KText.drop(w, 3))
+                    guard isLogin(who), afterId == nil || afterId == who else { break }
+                    author = author ?? who
                 } else if KText.starts(w, "on:"), KText.length(w) > 3 {
                     let who = decodeValue(KText.drop(w, 3))
+                    guard isLogin(who), status == .inProgress else { break }
                     if !startedBy.contains(where: { KText.same($0, who) }) { startedBy.append(who) }
                 } else { break }
                 words.removeLast()
@@ -718,6 +726,35 @@ public enum PageCodec {
                        priority: priority, labels: labels.reversed(), assignee: assignee, doneAt: doneAt,
                        external: external, author: author, startedBy: status == .inProgress ? startedBy.reversed() : [],
                        extras: extras.reversed(), raw: raw)
+    }
+
+    /// Whether `word` could be a GitHub login: letters, digits and hyphens, not starting with one,
+    /// 39 at most, with a bot's `[bot]` allowed after.
+    private static func isLogin(_ word: String) -> Bool {
+        let name = word.hasSuffix("[bot]") ? String(word.dropLast(5)) : word
+        return !name.isEmpty && name.count <= 39 && !name.hasPrefix("-")
+            && name.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains($0) || $0 == "-") }
+    }
+
+    /// A title as it is written: an `on:word` or `by:word` at its end is given a space after the
+    /// colon. Both apps would otherwise read it back as who is on the task or who added it, and
+    /// Android has no other rule to lean on. A line with an id keeps its first word as title whatever
+    /// it says, so that one is left as typed.
+    private static func titleAsWritten(_ title: String, named: Bool, authored: Bool) -> String {
+        var words = KText.split(KText.trim(title), " ")
+        var i = words.count - 1, changed = false
+        while i >= (named ? 1 : 0) {
+            let w = words[i]
+            if !w.isEmpty {
+                // With no id, a second `by:` stops the scan instead of being taken (`author == null`).
+                let taken = KText.starts(w, "on:") || (KText.starts(w, "by:") && (named || !authored))
+                guard taken, KText.length(w) > 3 else { break }
+                words[i] = (KText.starts(w, "by:") ? "by: " : "on: ") + KText.drop(w, 3)
+                changed = true
+            }
+            i -= 1
+        }
+        return changed ? words.joined(separator: " ") : title
     }
 
     /// Where a task line's title ends and its trailing tokens begin — `PageCodec.tokenStart`.
@@ -1008,7 +1045,7 @@ public enum PageCodec {
     static func renderTask(_ t: TaskRef) -> String {
         var s: String
         switch t.status { case .open: s = "- [ ]"; case .done: s = "- [x]"; case .inProgress: s = "- [~]" }
-        if !t.title.isEmpty { s += " " + t.title }
+        if !t.title.isEmpty { s += " " + titleAsWritten(t.title, named: !t.id.isEmpty, authored: t.author != nil) }
         if !t.id.isEmpty { s += " ^" + t.id }
         if let d = t.due { s += " due:" + renderDue(d) }
         if let d = t.deadline { s += " deadline:" + d.description }
