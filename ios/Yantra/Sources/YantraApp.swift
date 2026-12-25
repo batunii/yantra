@@ -137,7 +137,11 @@ struct RootView: View {
                 Text(r).font(Face.text(13, .semibold)).foregroundStyle(y.ink).padding(.horizontal, 16).padding(.vertical, 12)
                     .background(Capsule().fill(y.surfaceHigh)).overlay(Capsule().stroke(y.tileBorder, lineWidth: 1))
                     .padding(.bottom, 90).transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task { try? await Task.sleep(for: .seconds(3.5)); model.refusal = nil }
+                    // Said as well as shown: it is gone again before VoiceOver would get to it.
+                    .task(id: r) {
+                        AccessibilityNotification.Announcement(r).post()
+                        try? await Task.sleep(for: .seconds(3.5)); model.refusal = nil
+                    }
             }
         }
         .onOpenURL(perform: follow)

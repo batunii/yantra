@@ -469,3 +469,23 @@ final class SmallerWriteTests: ReviewFixCase {
         XCTAssertEqual(words(s, l), ["a", "b", "c"])
     }
 }
+
+/// L5: a line written under a day is created with that day, not given it by a second write.
+final class LineDueTests: ReviewFixCase {
+    private let day = LocalDate("2026-12-28")!
+
+    func testTheDayIsOnTheLineFromTheFirstWrite() throws {
+        let read = CaptureParse.parse("ring the bank", lists: [])
+        XCTAssertEqual(WeekModel.lineDue(read, day: day), DueSpec(.allDay(day)))
+        XCTAssertNil(WeekModel.lineDue(read, day: nil))
+    }
+
+    func testATypedDateWinsAndATypedTimeIsKeptOnTheDay() throws {
+        let dated = CaptureParse.parse("ring the bank tomorrow", lists: [])
+        XCTAssertEqual(WeekModel.lineDue(dated, day: day), dated.due())
+        let timed = CaptureParse.parse("ring the bank at 6pm", lists: [])
+        let due = try XCTUnwrap(WeekModel.lineDue(timed, day: day))
+        XCTAssertEqual(due.value, WeekModel.dueOnDay(timed, current: timed.due(), day: day)?.value)
+        XCTAssertEqual(due.reminders, timed.due()?.reminders)
+    }
+}

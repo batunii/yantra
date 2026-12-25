@@ -213,6 +213,11 @@ public enum WeekModel {
         return due
     }
 
+    /// The due a line written under `day` is created with: `dueOnDay`, else what capture read.
+    public static func lineDue(_ read: Captured, day: LocalDate?, calendar: Calendar = .current) -> DueSpec? {
+        dueOnDay(read, current: read.due(), day: day, calendar: calendar) ?? read.due()
+    }
+
     /// Where a day's heading is, or -1 when the day is not on the page.
     public static func headIndex(_ lines: [PageLine], _ day: LocalDate) -> Int {
         lines.firstIndex { $0 == .head(day) } ?? -1

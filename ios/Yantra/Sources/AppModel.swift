@@ -343,17 +343,19 @@ final class AppModel: ObservableObject {
 
     /// Quick capture: the grammar reads dates, times, #labels, !priority and ~list off the line; a smart
     /// list's apply-on-create values fill in what its rule needs. Capture is never blocked.
-    /// The new task's id, for a line captured outside a view.
+    /// The new task's id, or nil when nothing was written. `day` is the day of the week the line was
+    /// written under, which it is given unless it names one of its own.
     @discardableResult
-    func capture(_ raw: String, into target: Node?) -> String? {
+    func capture(_ raw: String, into target: Node?, on day: LocalDate? = nil) -> String? {
         // A view's bar reads the line its own way: no list names, the view's home, its rule.
         if let target, target.type == NodeType.smartList, let def = index.smartLists[target.id], let home = def.captureHome {
             // `@name` is checked against the roster of the workspace the task will land in.
             let people = People.shared.logins(workspaceId: index.nodes[home]?.workspaceId ?? "", index: index)
             guard let made = index.viewCapture(raw, def: def, people: people,
                                                links: index.linkIds(for: raw)) else { return nil }
-            write { try writerFor(home).add(made) }
-            return nil
+            var added: String?
+            write { added = try writerFor(home).add(made) }
+            return added
         }
         let listNames = index.children(of: nil).filter { $0.type == NodeType.list }
         // `people:` is what makes `@name` an assignment rather than a word. A login outside the set
@@ -378,8 +380,8 @@ final class AppModel: ObservableObject {
                 if let l = listNames.first(where: { inlinePlain($0.title ?? "").caseInsensitiveCompare(name) == .orderedSame }) { home = l.id }
                 else if parsed.listIsNew { home = try writer.createTopLevel(type: NodeType.list, title: name) }
             }
-            // A view with no home of its own. Android shows no bar there; until this screen does the
-            // same, the line goes to Inbox rather than nowhere.
+            // A view with no home of its own. The list screen shows no bar there, as Android; a line
+            // that reaches this by another door goes to Inbox rather than nowhere.
             if home == nil, let target, target.type == NodeType.smartList, let def = index.smartLists[target.id] {
                 home = index.node(systemKey: SystemKey.inbox)?.id
                 stamp = index.ruleStamp(def)
@@ -395,7 +397,7 @@ final class AppModel: ObservableObject {
             // A typed tag goes on the line in the spelling it already has (`#Bug` as `bug`).
             let typed = index.attaching(parsed.labels, to: [])
             // What was typed wins over what the smart list gives.
-            written = try writer.addBlock(to: home, type: NodeType.task, text: t, due: parsed.due() ?? stamp.due,
+            written = try writer.addBlock(to: home, type: NodeType.task, text: t, due: WeekModel.lineDue(parsed, day: day) ?? stamp.due,
                                     priority: parsed.priority ?? stamp.priority, labels: stamp.labels(adding: typed),
                                     deadline: stamp.deadline, assignee: parsed.assignee ?? stamp.assignee)
             // Every `#tag` becomes a label the workspace knows, as `captureTask` does on Android —
@@ -405,22 +407,14 @@ final class AppModel: ObservableObject {
         return written
     }
 
-    /// A line written under a day of the week (nil for Someday): captured as any line is, then
-    /// given that day unless it named one of its own.
+    /// A line written under a day of the week (nil for Someday): captured as any line is, with that
+    /// day unless it named one of its own, all in the one write.
     ///
     /// False when nothing was written (no title, or the write was refused): the field keeps the words.
     @discardableResult
     func writeLine(_ line: String, on day: LocalDate?) -> Bool {
         let typed = line.trimmingCharacters(in: .whitespaces)
-        guard !typed.isEmpty else { return false }
-        let lists = index.children(of: nil).filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
-        let read = CaptureParse.parse(typed, lists: lists, people: People.shared.everyLogin(index: index))
-        guard let id = capture(typed, into: nil) else { return false }
-        guard let due = WeekModel.dueOnDay(read, current: read.due(), day: day) else { return true }
-        // Read back first, so the writer is the one the task's workspace has.
-        reindex()
-        write { try writerFor(id).setDue(id, due) }
-        return true
+        return !typed.isEmpty && capture(typed, into: nil, on: day) != nil
     }
 
     /// The colour a list wears, as a palette name — its own if somebody chose one, else the one its

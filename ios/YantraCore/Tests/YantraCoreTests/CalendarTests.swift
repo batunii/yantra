@@ -36,9 +36,9 @@ final class CalendarTests: XCTestCase {
     }
 
     func run(_ nodes: [Node], device: [DeviceEvent] = [], workspaceTints: [String: String] = [:],
-             listTints: [String: String] = [:]) -> CalendarDays {
+             listTints: [String: String] = [:], in other: TimeZone? = nil) -> CalendarDays {
         CalendarBucketer.bucket(nodes: nodes, device: device, workspaceTints: workspaceTints,
-                                listTints: listTints, from: from, toExclusive: to, zone: zone)
+                                listTints: listTints, from: from, toExclusive: to, zone: other ?? zone)
     }
 
     // MARK: spans
@@ -93,9 +93,10 @@ final class CalendarTests: XCTestCase {
     func testAllDayTaskSortsAfterEverythingTimed() {
         let nodes = [
             taskNode("t1", "Whenever", due: DueSpec(.allDay(day("2026-09-11")))),
-            taskNode("t2", "At three", due: DueSpec(.at(at("2026-09-11T15:00").instant(in: zone)))),
+            taskNode("t2", "At three", due: DueSpec(.at(at("2026-09-11T15:00").instant(in: .current)))),
         ]
-        let items = run(nodes)[day("2026-09-11")] ?? []
+        // An all-day task becomes an instant in the machine's zone, so it is bucketed there, as the app does.
+        let items = run(nodes, in: .current)[day("2026-09-11")] ?? []
         XCTAssertEqual(items.map(\.nodeId), ["t2", "t1"])
     }
 
@@ -264,9 +265,9 @@ final class CalendarWidgetTests: XCTestCase {
                     done: false, inProgress: false, indent: 0, systemKey: nil, createdAt: 0, event: e)
     }
 
-    func build(_ shape: CalendarWidgetShape, _ nodes: [Node], rowLimit: Int = 4) -> CalendarWidgetData {
+    func build(_ shape: CalendarWidgetShape, _ nodes: [Node], rowLimit: Int = 4, in other: TimeZone? = nil) -> CalendarWidgetData {
         CalendarWidgetBuilder.build(shape: shape, anchor: today, index: index(nodes), rowLimit: rowLimit,
-                                    today: today, locale: Locale(identifier: "en_GB"), zone: zone)
+                                    today: today, locale: Locale(identifier: "en_GB"), zone: other ?? zone)
     }
 
     func testDayShowsOneColumnAndThreeDayShowsThree() {
@@ -307,9 +308,10 @@ final class CalendarWidgetTests: XCTestCase {
         let open = Node(id: "t2", workspaceId: "w1", parentId: "p", type: NodeType.task, title: "Open thing",
                         rank: "j", done: false, inProgress: false, indent: 0, systemKey: nil, createdAt: 0,
                         due: DueSpec(.allDay(today)))
-        let rows = build(.day, [done, open]).columns[0].rows
+        // The machine's zone, for the reason in `testAllDayTaskSortsAfterEverythingTimed`.
+        let rows = build(.day, [done, open], in: .current).columns[0].rows
         XCTAssertEqual(rows.map(\.nodeId), ["t2", "t1"])
-        XCTAssertTrue(rows[1].done)
+        XCTAssertEqual(rows.last?.done, true)
     }
 
     func testTimesArePrintedAsAListingNotAsAClock() {
