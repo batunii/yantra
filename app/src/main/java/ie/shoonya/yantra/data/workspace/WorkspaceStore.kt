@@ -497,15 +497,33 @@ class WorkspaceStore(
      * Ids are unique across workspaces — they are random, not per-repo counters — so a move keeps
      * them, and every link into the moved page goes on resolving. The caller removes the originals
      * once this has returned; doing it the other way round is how a failed copy becomes a lost page.
+     *
+     * Returns the files it made that were not there before, which [discard] takes back if the move
+     * fails before the originals go.
      */
-    fun adopt(from: WorkspaceStore, id: String) {
-        if (refuseWhenAhead("adopt($id)")) return
+    fun adopt(from: WorkspaceStore, id: String): List<File> {
+        if (refuseWhenAhead("adopt($id)")) return emptyList()
         pagesDir.mkdirs()
+        val made = ArrayList<File>()
         from.subtreeFiles(id).forEach { src ->
             val dest = File(pagesDir, src.name)
+            if (!dest.exists()) made += dest
             dest.writeBytesAtomically(src.readBytes())
             pageCache.remove(dest.name)
             inkCache.remove(dest.name)
+        }
+        return made
+    }
+
+    /**
+     * Takes back files [adopt] made, when the move they were copied for failed before the originals
+     * were removed. Only files that did not exist before the copy are ever passed here.
+     */
+    fun discard(files: List<File>) {
+        files.forEach { f ->
+            f.delete()
+            pageCache.remove(f.name)
+            inkCache.remove(f.name)
         }
     }
 

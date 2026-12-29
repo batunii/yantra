@@ -477,6 +477,173 @@ class WorkspaceWriter internal constructor(
         onChange(Change.STRUCTURAL)
     }
 
+    // ---- moves to another workspace ----
+
+    /**
+     * Runs [block] holding this writer's lock **and** [other]'s, for a write that spans the two.
+     *
+     * Always taken in one order — by workspace id, then by identity — whichever side asks, so two
+     * moves going opposite ways between the same pair queue behind each other instead of each
+     * holding one lock and waiting forever on the other. The block must not call anything that
+     * takes either lock itself: the mutex is not re-entrant.
+     */
+    private suspend inline fun <T> lockedWith(other: WorkspaceWriter, crossinline block: suspend () -> T): T {
+        require(other !== this) { "a move to the same writer is not a move across" }
+        val thisFirst = store.id.compareTo(other.store.id).let {
+            if (it != 0) it < 0 else System.identityHashCode(this) <= System.identityHashCode(other)
+        }
+        val first = if (thisFirst) this else other
+        val second = if (thisFirst) other else this
+        return withContext(Dispatchers.IO) { first.mutex.withLock { second.mutex.withLock { block() } } }
+    }
+
+    /**
+     * Why a move across cannot start, or null when it can: both workspaces writable, and [targetId]
+     * a page [dest] holds or can make (a task there that has never held anything has no file yet).
+     * Asked **before anything is copied**, because a destination that turns out not to take the
+     * lines is how a move used to delete them from here with no copy anywhere.
+     */
+    private suspend fun refusalToMove(dest: WorkspaceWriter, targetId: String): String? {
+        if (store.isAhead) return "workspace '${store.id}' is from a newer build and read-only"
+        if (dest.store.isAhead) return "workspace '${dest.store.id}' is from a newer build and read-only"
+        if (dest.loadPage(targetId) == null) {
+            if (dest.index.node(targetId)?.workspaceId != dest.store.id) {
+                return "${ie.shoonya.yantra.Trace.id(targetId)} is not in workspace '${dest.store.id}'"
+            }
+            dest.ensurePage(targetId)
+            if (dest.loadPage(targetId) == null) return "could not open ${ie.shoonya.yantra.Trace.id(targetId)}"
+        }
+        return null
+    }
+
+    /**
+     * Copies what [lines] own into [dest], and takes every copy back if anything after it throws
+     * before the originals are touched. Returns what [write] returned.
+     */
+    private suspend fun <T> copyingTo(dest: WorkspaceWriter, lines: List<Block>, targetId: String, write: suspend () -> T): T {
+        val copied = ArrayList<java.io.File>()
+        val targetBefore = dest.loadPage(targetId)
+        try {
+            lines.forEach { line -> fileKeyOf(line)?.let { copied += dest.store.adopt(store, it) } }
+            return write()
+        } catch (t: Throwable) {
+            dest.store.discard(copied)
+            targetBefore?.let { dest.store.writePage(it) }
+            throw t
+        }
+    }
+
+    /**
+     * Moves one line, and the page and sidecars it owns, onto [newParent] in [dest]'s workspace —
+     * CALENDAR_PLAN.md §28, the one-node move behind [Workspaces.moveAcross]. True when it moved.
+     *
+     * **Both workspaces stay locked from the first read to the last removal.** This used to be
+     * four calls — copy the files, read the line, put it there, take it from here — each taking
+     * and releasing its own lock, so a sync or a widget writing into the task's page in between
+     * had its line copied nowhere and then deleted with the page. The order inside is unchanged
+     * and still the point: written there before it is taken from here, so a failure part-way
+     * leaves two copies rather than none, and the copies are taken back if it throws.
+     *
+     * [afterCopy] is for tests: the moment between the two halves, with both locks held.
+     */
+    internal suspend fun moveLineTo(
+        dest: WorkspaceWriter, nodeId: String, newParent: String, afterCopy: suspend () -> Unit = {},
+    ): Boolean = lockedWith(dest) {
+        val home = homePageOf(nodeId)
+        val page = home?.let { loadPage(it) }
+        val at = page?.let { indexOfBlock(it, nodeId) } ?: -1
+        val refused = if (at < 0) null else refusalToMove(dest, newParent)
+        when {
+            page == null || at < 0 -> false.also { ie.shoonya.yantra.Trace.warn("move", "no line for ${ie.shoonya.yantra.Trace.id(nodeId)}; nothing moved") }
+            refused != null -> false.also { ie.shoonya.yantra.Trace.warn("move", "not moved: $refused") }
+            else -> {
+                val line = page.blocks[at]
+                copyingTo(dest, listOf(line), newParent) {
+                    val stamp = Instant.ofEpochMilli(now())
+                    val target = dest.loadPage(newParent)!!
+                    dest.store.writePage(target.copy(blocks = target.blocks + line, modifiedAt = stamp, device = dest.device))
+                    dest.loadPage(nodeId)?.let {
+                        dest.store.writePage(it.copy(parent = newParent, modifiedAt = stamp, device = dest.device))
+                    }
+                }
+                afterCopy()
+                // Read again under the same lock: nothing can have moved it, but the page the line
+                // owned may share the cache with this one.
+                loadPage(page.id)?.let { fresh ->
+                    store.writePage(
+                        fresh.copy(blocks = fresh.blocks.filterIndexed { i, _ -> i != at }, modifiedAt = Instant.ofEpochMilli(now()), device = device)
+                    )
+                }
+                store.deletePage(nodeId)
+                dest.refreshIndex(Change.STRUCTURAL)
+                refreshIndex(Change.STRUCTURAL)
+                dest.onChange(Change.STRUCTURAL)
+                onChange(Change.STRUCTURAL)
+                true
+            }
+        }
+    }
+
+    /**
+     * Moves several lines, each with what is indented under it, to the end of [targetId] in
+     * [dest]'s workspace: [moveLines] across two workspaces, behind [Workspaces.moveNodes].
+     * Returns how many of [nodeIds] moved.
+     *
+     * **Both workspaces stay locked from the first read to the last removal**, for the reason
+     * [moveLineTo] gives and one more: this used to read the lines, copy them, and then *pick them
+     * again* to remove them. A subtask added under a picked line in between was struck with no
+     * copy anywhere, and a line known only by its number (`page~3`) could be a different line by
+     * then — so the one removed was not the one copied. Now what is removed is exactly what was
+     * read, at the positions it was read from, and nothing can write here in between.
+     *
+     * The target is checked before anything is copied; files go first, then the lines, then the
+     * originals, and the copies are taken back if anything throws before the originals go.
+     *
+     * [afterCopy] is for tests: the moment between the two halves, with both locks held.
+     */
+    internal suspend fun moveLinesTo(
+        dest: WorkspaceWriter, nodeIds: List<String>, targetId: String, afterCopy: suspend () -> Unit = {},
+    ): Int = lockedWith(dest) {
+        val picked = pick(nodeIds, null)
+        val refused = if (picked.isEmpty()) null else refusalToMove(dest, targetId)
+        when {
+            picked.isEmpty() -> 0
+            refused != null -> 0.also { ie.shoonya.yantra.Trace.warn("move", "not moved: $refused") }
+            else -> {
+                val lines = picked.flatMap { it.lines }
+                copyingTo(dest, lines, targetId) { dest.appendLines(lines, targetId) }
+                afterCopy()
+                picked.forEach { strike(it) }
+                lines.forEach { b ->
+                    when (b) {
+                        is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                        is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
+                        is InkRef -> store.deletePage(b.id)
+                        is ImageRef -> store.imageFile(b.uri).delete()
+                        else -> Unit
+                    }
+                }
+                dest.refreshIndex(Change.STRUCTURAL)
+                refreshIndex(Change.STRUCTURAL)
+                dest.onChange(Change.STRUCTURAL)
+                onChange(Change.STRUCTURAL)
+                picked.sumOf { it.heads }
+            }
+        }
+    }
+
+    /**
+     * What a line's files are named after, if it can own any: a task's or an event's page tree, a
+     * drawing's strokes, a picture. The key [WorkspaceStore.adopt] is asked for.
+     */
+    private fun fileKeyOf(line: Block): String? = when (line) {
+        is TaskRef -> line.id.takeIf { it.isNotEmpty() }
+        is EventRef -> line.id.takeIf { it.isNotEmpty() }
+        is InkRef -> line.id
+        is ImageRef -> line.uri
+        else -> null
+    }
+
     // ---- several lines at once ----
 
     /**

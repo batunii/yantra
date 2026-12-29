@@ -162,32 +162,19 @@ class Workspaces(
             writer.reparent(nodeId, newParent)
             return
         }
-        val source = stores[from] ?: return Trace.warn("move", "no store for '${from}'")
-        val dest = stores[to] ?: return Trace.warn("move", "no store for '${to}'")
         val sourceWriter = writers[from] ?: return Trace.warn("move", "no writer for '${from}'")
         val destWriter = writers[to] ?: return Trace.warn("move", "no writer for '${to}'")
 
-        // **Written there before it is taken from here.**
+        // **Written there before it is taken from here**, and **both workspaces held throughout**.
         //
         // The order used to be: copy the files, take the line out of the source, put it on the
-        // destination, delete the source files. The note above it claimed a failure in the middle
-        // leaves two copies rather than none, and that is true of a node with a *page* — `adopt`
-        // copies those first. It is not true of a node that is only a line, and a meeting tapped
-        // off a calendar is exactly that: `adopt` copies nothing, the take deletes the only copy,
-        // and anything stopping the put loses it outright. One did — an event node made at 21:30
-        // was in neither list by 21:43.
-        //
-        // Now the copy lands first and the original goes only once it has. A failure in the middle
-        // leaves a duplicate, which is something a person can delete.
-        // A subtree's files, copied byte for byte — off the main thread, where the move is asked for.
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dest.adopt(source, nodeId) }
-        val line = sourceWriter.peekLine(nodeId)
-            ?: return Trace.warn("move", "no line for ${Trace.id(nodeId)}; nothing moved")
-        if (!destWriter.putLine(line, newParent, nodeId)) {
-            return Trace.warn("move", "could not write into ${Trace.id(newParent)}; left it where it was")
-        }
-        sourceWriter.dropLine(nodeId)
-        sourceWriter.dropFiles(nodeId)
+        // destination, delete the source files. That lost a node that is only a line — a meeting
+        // tapped off a calendar — when anything stopped the put: one event node made at 21:30 was
+        // in neither list by 21:43. Then it became copy, put, take — but as four calls, each taking
+        // and releasing one workspace's lock, so a sync or a widget writing into the task's page in
+        // between had its write deleted with the page (review finding H2). The writer now does the
+        // whole move under both locks; see [WorkspaceWriter.moveLineTo].
+        sourceWriter.moveLineTo(destWriter, nodeId, newParent)
     }
 
     /**
@@ -206,7 +193,6 @@ class Workspaces(
     suspend fun moveNodes(nodeIds: List<String>, targetId: String): Int {
         val to = awaitPresent { db.nodeDao().byId(targetId) }?.workspaceId
             ?: return 0.also { Trace.warn("move", "no list ${Trace.id(targetId)} to move into") }
-        val dest = stores[to] ?: return 0.also { Trace.warn("move", "no store for '${to}'") }
         val destWriter = writers[to] ?: return 0.also { Trace.warn("move", "no writer for '${to}'") }
 
         // By the workspace each is in now, keeping the order they were given in within each.
@@ -222,29 +208,12 @@ class Workspaces(
                 moved += destWriter.moveLines(ids, targetId)
                 return@forEach
             }
-            val source = stores[from] ?: return@forEach Trace.warn("move", "no store for '${from}'")
             val sourceWriter = writers[from] ?: return@forEach Trace.warn("move", "no writer for '${from}'")
-            val lines = sourceWriter.peekLines(ids)
-            if (lines.isEmpty()) return@forEach
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                lines.forEach { line -> fileKeyOf(line)?.let { dest.adopt(source, it) } }
-            }
-            destWriter.putLines(lines, targetId)
-            moved += sourceWriter.dropLines(ids)
+            // One call holding both workspaces, so nothing written in the middle is struck with
+            // lines copied before it landed — see [WorkspaceWriter.moveLinesTo].
+            moved += sourceWriter.moveLinesTo(destWriter, ids, targetId)
         }
         return moved
-    }
-
-    /**
-     * What a line's files are named after, if it can own any: a task's or an event's page tree, a
-     * drawing's strokes, a picture. The key [WorkspaceStore.adopt] is asked for.
-     */
-    private fun fileKeyOf(line: ie.shoonya.yantra.data.format.Block): String? = when (line) {
-        is ie.shoonya.yantra.data.format.TaskRef -> line.id.takeIf { it.isNotEmpty() }
-        is ie.shoonya.yantra.data.format.EventRef -> line.id.takeIf { it.isNotEmpty() }
-        is ie.shoonya.yantra.data.format.InkRef -> line.id
-        is ie.shoonya.yantra.data.format.ImageRef -> line.uri
-        else -> null
     }
 
     /** Applies any index rebuild a deferred edit still owes. The app going to the background. */
