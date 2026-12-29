@@ -377,10 +377,12 @@ struct NavCircle: View {
     var label: String? = nil
     let action: () -> Void
     @Environment(\.y) private var y
+    /// The circle grows with the reader's text size, as the mark inside it already does.
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 38
     var body: some View {
         Button(action: action) {
             YantraIcon(mark: mark, size: YantraIcons.medium, tint: accent ? y.accent : y.secondary)
-                .frame(width: 38, height: 38)
+                .frame(width: side, height: side)
                 .background(Circle().fill(accent ? y.accentFill : y.ink.opacity(0.05)))
         }.buttonStyle(.plain)
         .accessibilityLabel(label ?? Self.name(of: mark))

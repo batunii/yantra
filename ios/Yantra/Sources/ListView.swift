@@ -224,7 +224,7 @@ struct TaskRow: View {
                         Text(inlinePlain(node.title ?? "").isEmpty ? "Untitled" : inlinePlain(node.title ?? ""))
                             .font(Face.text(15, .medium)).foregroundStyle(node.done ? y.dim : y.ink)
                             .lineLimit(node.done ? 1 : 2).multilineTextAlignment(.leading)
-                            .overlay(alignment: .leading) { if node.done { InkStrike(seed: node.id.hashValue).allowsHitTesting(false) } }
+                            .overlay(alignment: .leading) { if node.done { InkStrike(id: node.id).allowsHitTesting(false) } }
                         Spacer(minLength: 4)
                         let kids = model.index.openChildCount(node.id)
                         if kids > 0 { Text("\(kids)").font(Face.mono(11)).foregroundStyle(y.dim) }
@@ -256,7 +256,7 @@ struct TaskRow: View {
         .onTapGesture(perform: onOpen)
         // The drag used to track a distance nothing drew, so a swipe looked like nothing at all
         // until it committed — and a task already finished still ran the gesture to no effect.
-        .swipeToProgress($swipe, enabled: !node.done) { model.toggleInProgress(node) }
+        .swipeToProgress($swipe, enabled: !node.done, inProgress: node.inProgress) { model.toggleInProgress(node) }
     }
 
     /// The row's grammar, defaulting to a list page's when nobody has said otherwise.

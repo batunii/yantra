@@ -606,7 +606,7 @@ struct BlockRow: View {
                 Button(action: onBegin) {
                     Text(text.isEmpty ? placeholder : inlinePlain(text)).font(font).foregroundStyle(text.isEmpty ? y.dim : color)
                         .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
-                        .overlay(alignment: .leading) { if case let .task(t) = block, t.status == .done { InkStrike(seed: t.id.hashValue).frame(height: 20).allowsHitTesting(false) } }
+                        .overlay(alignment: .leading) { if case let .task(t) = block, t.status == .done { InkStrike(id: t.id).frame(height: 20).allowsHitTesting(false) } }
                         .padding(.vertical, padding)
                 }.buttonStyle(.plain)
             }

@@ -27,6 +27,9 @@ struct AssigneeSheet: View {
     }
 
     var body: some View {
+        // The whole sheet scrolls: at the medium detent on an iPhone SE, four names pushed the
+        // action row, and "Take it off" with it, below the fold.
+        ScrollView {
         VStack(alignment: .leading, spacing: 0) {
             Text("Who is it for").font(Face.display(22)).foregroundStyle(y.ink)
             Text(model.allStores.count > 1
@@ -93,6 +96,7 @@ struct AssigneeSheet: View {
             Spacer(minLength: 0)
         }
         .padding(22).padding(.top, 14)
+        }
         .background(y.cardBg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .sheet(isPresented: $inviting) {

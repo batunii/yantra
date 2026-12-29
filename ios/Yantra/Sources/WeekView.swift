@@ -301,6 +301,6 @@ private struct WeekTaskLine: View {
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
-        .swipeToProgress($swipe, enabled: !node.done) { model.toggleInProgress(node) }
+        .swipeToProgress($swipe, enabled: !node.done, inProgress: node.inProgress) { model.toggleInProgress(node) }
     }
 }

@@ -549,11 +549,11 @@ final class ArchiveUITests: YantraUITestCase {
         assertExists(shelf(Fixture.archivedTask), "the archived task is not listed")
 
         // One tap returns it exactly where it was, which is the screen's whole promise.
-        let back = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'arrow'")).firstMatch
-        if back.exists {
-            back.tap()
-            expectGone(shelf(Fixture.archivedTask), "restoring did not take it out of the archive")
-        }
+        // Named for VoiceOver as "Put back <title>" — which is also how a test finds it.
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Put back'")).firstMatch
+        assertExists(back, "the archived task has no Put back key")
+        back.tap()
+        expectGone(shelf(Fixture.archivedTask), "restoring did not take it out of the archive")
     }
 
     func expectGone(_ el: XCUIElement, _ message: String, timeout: TimeInterval = 6) {

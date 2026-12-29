@@ -49,12 +49,37 @@ final class MeetingUITests: YantraUITestCase {
         return event
     }
 
+    /// The first page made for somebody else's meeting asks first: its title, time and place go
+    /// into the Inbox, which syncs. Answers yes where a test is about what comes after.
+    private func agreeToMeetingPage() {
+        let alert = app.alerts["Make a page for this meeting?"]
+        if alert.waitForExistence(timeout: 5) { alert.buttons["Make the page"].tap() }
+    }
+
+    /// Cancel writes nothing: the Inbox stays without the meeting.
+    func testTheFirstMeetingPageAsksAndCancelWritesNothing() throws {
+        let event = try writeMeeting()
+        launch(route: "calendar", extra: ["-calmode", "month", "-uitest-calendars"])
+        let row = el("calendar.item.\(event.title!)")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the meeting was not listed under the month")
+        row.tap()
+        let alert = app.alerts["Make a page for this meeting?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "a meeting was copied into the Inbox without asking")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Cancel left the calendar")
+
+        launch(route: "open:fixture-inbox", reset: false)
+        XCTAssertTrue(el("nav.back").waitForExistence(timeout: 8), "the Inbox did not open")
+        XCTAssertFalse(el("event.row.\(event.title!)").exists, "Cancel still wrote the meeting's page")
+    }
+
     func testTappingAMeetingOpensItAsAPageOfYourOwn() throws {
         let event = try writeMeeting()
         launch(route: "calendar", extra: ["-calmode", "day", "-uitest-calendars"])
         let block = el(event.title)
         XCTAssertTrue(block.waitForExistence(timeout: 10), "the meeting was not drawn on the day")
         block.tap()
+        agreeToMeetingPage()
 
         // A page, not a card: Android settled this — an event is a node like any other, and a
         // meeting is a thing you work on, with notes under it.
@@ -84,6 +109,7 @@ final class MeetingUITests: YantraUITestCase {
         let row = el("calendar.item.\(event.title!)")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the meeting was not listed under the month")
         row.tap()
+        agreeToMeetingPage()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "FROM ")).firstMatch
                         .waitForExistence(timeout: 8),
                       "tapping the meeting in the month's list opened nothing")
@@ -114,6 +140,7 @@ final class MeetingUITests: YantraUITestCase {
         let block = el(event.title)
         XCTAssertTrue(block.waitForExistence(timeout: 10), "the meeting was not drawn on the day")
         block.tap()
+        agreeToMeetingPage()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "FROM ")).firstMatch
                         .waitForExistence(timeout: 8), "the meeting did not open")
 

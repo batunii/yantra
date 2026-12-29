@@ -13,7 +13,14 @@ enum CalendarPresentation: Identifiable, Equatable {
 
 /// Month, week, or one day. The switcher is three letters because the word for each is longer than
 /// the control needs to be, and a phone is only so wide.
-enum CalendarMode: String, CaseIterable { case month = "M", week = "W", day = "D" }
+enum CalendarMode: String, CaseIterable {
+    case month = "M", week = "W", day = "D"
+
+    /// The same mode in YantraCore's words, where the paging rules live.
+    var span: CalendarSpan {
+        switch self { case .month: return .month; case .week: return .week; case .day: return .day }
+    }
+}
 
 /// What the calendar screen is looking at, and everything it needs to draw it.
 ///
@@ -32,9 +39,21 @@ final class CalendarModel: ObservableObject {
     @Published private(set) var days: CalendarDays = [:]
     /// How tall an hour is. Remembered on this device — re-pinching on every visit would be worse
     /// than having no zoom at all, which is what makes persisting it the point rather than a nicety.
+    ///
+    /// Written once the pinch settles, not on every frame of it: a pinch changes this sixty times a
+    /// second and each write went to the shared defaults.
     @Published var hourHeight: CGFloat = CalendarModel.loadHourHeight() {
-        didSet { CalendarModel.saveHourHeight(hourHeight) }
+        didSet {
+            pendingSave?.cancel()
+            let h = hourHeight
+            pendingSave = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                guard !Task.isCancelled else { return }
+                CalendarModel.saveHourHeight(h)
+            }
+        }
     }
+    private var pendingSave: Task<Void, Never>?
 
     // MARK: a task being carried onto the day
 
@@ -79,17 +98,34 @@ final class CalendarModel: ObservableObject {
     }
     static func saveHourHeight(_ h: CGFloat) { AppGroup.defaults.set(Double(h), forKey: hourKey) }
 
+    /// Where the calendar is looking, in YantraCore's terms — the paging rules are tested there.
+    private var nav: CalendarNav {
+        CalendarNav(mode: mode.span, month: month, selected: selected, daysAcross: daysAcross)
+    }
+
+    /// Takes a moved `nav` back, assigning only what changed: each published assignment is a
+    /// redraw and a rebuild request whether or not the value moved.
+    private func apply(_ n: CalendarNav) {
+        if n.month != month { month = n.month }
+        if n.selected != selected { selected = n.selected }
+    }
+
     /// The window currently on screen, which is what the device read is asked for.
-    var window: (LocalDate, LocalDate) {
-        switch mode {
-        case .month:
-            let g = monthGrid(month)
-            return (g.first!, g.last!.adding(days: 1))
-        case .week:
-            let s = TimelineLayout.span(selected, daysAcross)
-            return (s.first!, s.last!.adding(days: 1))
-        case .day:
-            return (selected, selected.adding(days: 1))
+    var window: (LocalDate, LocalDate) { let w = nav.window; return (w.from, w.toExclusive) }
+
+    /// Several changes in one turn of the run loop — `select` moves the day and the month, a sync
+    /// lands while the mode switches — become one rebuild on the next turn. Rebuilding reads
+    /// EventKit and walks every task's ancestors, so doing it twice per tap was the stutter.
+    ///
+    /// The next turn is also what makes `AppModel.$index` safe to watch: `@Published` announces
+    /// before it stores, so a rebuild run inside that announcement would read the old index.
+    private var rebuildQueued = false
+    func requestRebuild(_ work: @escaping @MainActor () -> Void) {
+        guard !rebuildQueued else { return }
+        rebuildQueued = true
+        Task { @MainActor [weak self] in
+            self?.rebuildQueued = false
+            work()
         }
     }
 
@@ -118,31 +154,15 @@ final class CalendarModel: ObservableObject {
 
     func items(_ day: LocalDate) -> [DayItem] { days[day] ?? [] }
 
-    /// Steps by whatever the view is a view *of* — a month in Month, a screenful in Week, a day in Day.
-    func step(_ direction: Int) {
-        switch mode {
-        case .month:
-            let d = month.adding(days: direction > 0 ? LocalDate.daysIn(month: month.month, year: month.year) : -1)
-            month = LocalDate(year: d.year, month: d.month, day: 1)
-        case .week: selected = selected.adding(days: direction * daysAcross)
-        case .day: selected = selected.adding(days: direction)
-        }
-    }
+    /// Steps by whatever the view is a view *of* — a month in Month, a screenful in Week, a day in
+    /// Day. Paging a month keeps the chosen day inside it (`CalendarNav.show`), or + and Day mode
+    /// acted on a day that was no longer on screen.
+    func step(_ direction: Int) { var n = nav; n.step(direction); apply(n) }
 
-    func select(_ day: LocalDate) {
-        selected = day
-        month = LocalDate(year: day.year, month: day.month, day: 1)
-    }
+    func select(_ day: LocalDate) { var n = nav; n.select(day); apply(n) }
 
     /// Whether today is already on screen, which is the only thing that makes a Today key worth drawing.
-    var showsToday: Bool {
-        let t = LocalDate.today()
-        switch mode {
-        case .month: return t.year == month.year && t.month == month.month
-        case .day: return t == selected
-        case .week: return TimelineLayout.span(selected, daysAcross).contains(t)
-        }
-    }
+    var showsToday: Bool { nav.showsToday(.today()) }
 }
 
 /// The month, and what is on the day you tapped.
@@ -163,6 +183,14 @@ struct CalendarView: View {
     /// Open by default where it is a column, closed where it is a sheet: a sheet thrown over the
     /// day the moment you arrive would hide the thing you came to look at.
     @State private var railOpen = false
+    /// Whether the widget's day and the launch arguments have been applied. `.task` runs again
+    /// each time the screen comes back from a page pushed over it, and re-applying them threw away
+    /// wherever the person had paged to.
+    @State private var startApplied = false
+    /// Somebody else's meeting waiting for a yes before a page is made for it — see `openMeeting`.
+    @State private var askingMeeting: DayItem.DeviceItem?
+    /// Set once the person has agreed to a meeting page in a workspace nobody else reads.
+    private static let meetingCopyKey = "calendar_meeting_page_agreed"
     /// Whether the default above has been applied yet.
     ///
     /// The default can only be chosen once the window has been measured, so it has to happen in
@@ -171,8 +199,6 @@ struct CalendarView: View {
     /// phone that made the Tasks key look broken: it set `railOpen` true, the sheet began to
     /// present, the re-layout fired `onAppear`, and the default put it straight back to false.
     @State private var railDefaulted = false
-    /// The last measured width class, so the sheet modifiers outside the GeometryReader can read it.
-    @State private var isWide = false
     /// How tall the drawer is. About a third of a phone: enough for four or five tasks, and little
     /// enough that the hours being aimed at are still on screen above it.
     private let railHeight: CGFloat = 250
@@ -224,12 +250,10 @@ struct CalendarView: View {
             .coordinateSpace(name: CalendarModel.space)
             .animation(.spring(response: 0.32, dampingFraction: 0.86), value: railOpen)
             .onAppear {
-                isWide = wide
                 cal.daysAcross = wide ? 7 : 3
                 if !railDefaulted { railDefaulted = true; railOpen = wide }
             }
             .onChange(of: wide) { _, w in
-                isWide = w
                 cal.daysAcross = w ? 7 : 3
                 // The rail is a column when there is room and a drawer when there is not; neither
                 // is a sheet any more, so a width change is only a change of shape.
@@ -256,30 +280,49 @@ struct CalendarView: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(Capsule().fill(y.surfaceHigh))
                 .overlay(Capsule().stroke(y.accentBorder, lineWidth: 1))
-                .padding(.horizontal, Layout.pageMargin).padding(.bottom, 16)
+                // Above the bottom bar, not over it: the Tasks and + keys stay where the thumb
+                // expects them while something is held.
+                .padding(.horizontal, Layout.pageMargin).padding(.bottom, 76)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityElement(children: .contain)
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: cal.placing)
-        .navigationBarBackButtonHidden(true)
+        // Said once, when something is picked up: a banner that appears without a word is a mode
+        // VoiceOver never learns it is in.
+        .onChange(of: cal.placing?.id) { _, now in
+            if now != nil, let title = cal.placing?.title {
+                AccessibilityNotification.Announcement("Holding \(title). Tap a time to place it.").post()
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .task {
-            if let iso = startOn, let d = LocalDate(iso) { cal.select(d) }
-            // `-calmode week|day` — the same launch-argument scaffolding `-route` uses, so a view
-            // that needs a tap to reach can still be driven for screenshots and UI tests.
-            let args = CommandLine.arguments
-            // `-calrail` opens the rail on launch, so the drawer and a carry out of it can be
-            // driven for a test or a screenshot without a tap that has to find the key first.
-            if args.contains("-calrail") { railDefaulted = true; railOpen = true }
-            if let i = args.firstIndex(of: "-calmode"), i + 1 < args.count,
-               let m = CalendarMode.allCases.first(where: { $0.rawValue.lowercased() == String(args[i + 1].prefix(1)) }) {
-                cal.mode = m
+            if !startApplied {
+                startApplied = true
+                if let iso = startOn, let d = LocalDate(iso) { cal.select(d) }
+                #if DEBUG
+                // `-calmode week|day` — the same launch-argument scaffolding `-route` uses, so a view
+                // that needs a tap to reach can still be driven for screenshots and UI tests.
+                let args = CommandLine.arguments
+                // `-calrail` opens the rail on launch, so the drawer and a carry out of it can be
+                // driven for a test or a screenshot without a tap that has to find the key first.
+                if args.contains("-calrail") { railDefaulted = true; railOpen = true }
+                if let i = args.firstIndex(of: "-calmode"), i + 1 < args.count,
+                   let m = CalendarMode.allCases.first(where: { $0.rawValue.lowercased() == String(args[i + 1].prefix(1)) }) {
+                    cal.mode = m
+                }
+                #endif
             }
             refresh()
         }
         // A permission granted in Settings, or a calendar ticked there, cannot reach this screen as
         // a publisher. Asking again on resume is the cheap and correct answer: it is one query.
         .onChange(of: phase) { _, p in if p == .active { DeviceCalendars.shared.refreshAuthorization(); refresh() } }
-        .onChange(of: model.index.nodes.count) { _, _ in refresh() }
+        // Every new index, not its size: a due date moved, a task ticked or a sync that adds one
+        // node and removes another all leave the count where it was.
+        .onReceive(model.$index.dropFirst()) { _ in refresh() }
+        // A meeting added or moved in another app while this screen is open.
+        .onReceive(DeviceCalendars.shared.$changes.dropFirst()) { _ in refresh() }
         .onChange(of: cal.month) { _, _ in refresh() }
         .onChange(of: cal.selected) { _, _ in refresh() }
         .onChange(of: cal.mode) { _, _ in refresh() }
@@ -289,6 +332,18 @@ struct CalendarView: View {
         // Two `.sheet` modifiers on the *same* view do not give you two sheets: SwiftUI honours one
         // and silently drops the other, with no error anywhere. That is what made the Tasks key a
         // button that flipped its own state and opened nothing.
+        .alert("Make a page for this meeting?",
+               isPresented: Binding(get: { askingMeeting != nil }, set: { if !$0 { askingMeeting = nil } }),
+               presenting: askingMeeting) { item in
+            Button("Make the page") {
+                if meetingWorkspace.isEmpty { AppGroup.defaults.set(true, forKey: CalendarView.meetingCopyKey) }
+                askingMeeting = nil
+                makeMeetingPage(item)
+            }
+            Button("Cancel", role: .cancel) { askingMeeting = nil }
+        } message: { item in
+            Text(meetingWords(item))
+        }
         .sheet(item: $presented) { what in
             switch what {
             case let .event(target):
@@ -314,7 +369,40 @@ struct CalendarView: View {
     /// subtasks in it, a focus session against it. Android settled this — an event is a node like
     /// any other, and the details of whose meeting it is belong at the top of that page rather than
     /// in a card you have to dismiss to write anything.
+    ///
+    /// **Asked first.** Making the page writes the meeting's title, time and place into the Inbox,
+    /// and the Inbox syncs to a repository. Somebody else's meeting going into a file other people
+    /// can read is not something one tap should do unannounced — so the first page asks, and every
+    /// one asks while the Inbox is in a shared workspace. A meeting that already has a page opens
+    /// straight away: nothing new is written. (Android makes the page without asking.)
     private func openMeeting(_ item: DayItem.DeviceItem) {
+        if item.noteId == nil, meetingNeedsAsking {
+            askingMeeting = item
+            return
+        }
+        makeMeetingPage(item)
+    }
+
+    /// The workspace a new meeting page lands in: the Inbox's.
+    private var meetingWorkspace: String { model.index.node(systemKey: SystemKey.inbox)?.workspaceId ?? "" }
+
+    private var meetingNeedsAsking: Bool {
+        !meetingWorkspace.isEmpty || !AppGroup.defaults.bool(forKey: CalendarView.meetingCopyKey)
+    }
+
+    /// What the question says: what is copied, where to, and who can read it there.
+    private func meetingWords(_ item: DayItem.DeviceItem) -> String {
+        let ws = meetingWorkspace
+        let place = "your Inbox in \(model.workspaceName(ws))"
+        let what = "Its title, time\(item.location == nil ? "" : " and place") are written to \(place)"
+        guard let repo = SyncSettings.repo(for: ws) else {
+            return what + ". Your calendar itself is not changed."
+        }
+        let who = ws.isEmpty ? "anyone with access to that repository" : "everyone who shares this workspace"
+        return what + ", which syncs to \(repo.slug) on GitHub, where \(who) can read it. Your calendar itself is not changed."
+    }
+
+    private func makeMeetingPage(_ item: DayItem.DeviceItem) {
         guard let id = model.openMeetingLocally(item) else {
             // The one outcome a tap must never have: nothing, with no reason given.
             model.refusal = "There is no Inbox to put this meeting in"
@@ -325,20 +413,29 @@ struct CalendarView: View {
     }
 
     private func refresh() {
-        cal.rebuild(index: model.index) { taskId in
-            // A sitting is drawn as its task, so it is coloured as its task: the list the task lives
-            // on is where that colour comes from.
-            model.index.ancestors(of: taskId).last { $0.type == NodeType.list }
-                .flatMap { model.listColor($0.id) }
+        let model = model, cal = cal
+        cal.requestRebuild {
+            cal.rebuild(index: model.index) { taskId in
+                // A sitting is drawn as its task, so it is coloured as its task: the list the task
+                // lives on is where that colour comes from.
+                model.index.ancestors(of: taskId).last { $0.type == NodeType.list }
+                    .flatMap { model.listColor($0.id) }
+            }
         }
     }
+
+    /// The back key's box grows with the reader's text size, as the mark inside it already does.
+    @ScaledMetric(relativeTo: .body) private var backSide: CGFloat = 38
 
     private var header: some View {
         HStack {
             Button { if !path.isEmpty { path.removeLast() } } label: {
                 YantraIcon(mark: .back, size: YantraIcons.medium, tint: y.secondary)
-                    .frame(width: 38, height: 38)
-            }.buttonStyle(.plain)
+                    .frame(width: backSide, height: backSide)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            .accessibilityIdentifier("nav.back")
             Text("Calendar").font(Face.display(22)).tracking(-0.3).foregroundStyle(y.ink)
             Spacer()
             ModeSwitch(mode: $cal.mode)
@@ -383,18 +480,20 @@ struct CalendarView: View {
 struct ModeSwitch: View {
     @Binding var mode: CalendarMode
     @Environment(\.y) private var y
+    @ScaledMetric(relativeTo: .body) private var key: CGFloat = 30
     var body: some View {
         HStack(spacing: 2) {
             ForEach(CalendarMode.allCases, id: \.self) { m in
                 Button { mode = m } label: {
                     Text(m.rawValue).font(Face.mono(12, bold: mode == m))
                         .foregroundStyle(mode == m ? y.accentText : y.muted)
-                        .frame(width: 30, height: 30)
+                        .frame(width: key, height: key)
                         .background(RoundedRectangle(cornerRadius: 8).fill(mode == m ? y.accentFill : .clear))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("calendar.mode.\(m.rawValue)")
                 .accessibilityLabel(m == .month ? "Month" : m == .week ? "Week" : "Day")
+                .accessibilityAddTraits(mode == m ? .isSelected : [])
             }
         }
         .padding(2)
@@ -410,25 +509,40 @@ struct MonthBar: View {
     @ObservedObject var cal: CalendarModel
     @Environment(\.y) private var y
 
+    /// `heading` in `CalendarScreen.kt`, through the same `Dates` every other screen uses: the
+    /// month's full name and its year; a day by the name Home gives it, then its date; a week that
+    /// names both months across a month's end ("28 Dec – 3 Jan", not "29–4 Jan").
     private var heading: String {
         switch cal.mode {
         case .month:
-            let f = DateFormatter(); f.dateFormat = "MMM yyyy"
-            return f.string(from: cal.month.startOfDay())
+            return "\(CalendarText.monthName(cal.month)) \(cal.month.year)"
         case .day:
-            let f = DateFormatter(); f.dateFormat = "EEE d MMM"
-            return f.string(from: cal.selected.startOfDay())
+            let date = Dates.withWeekday(cal.selected)
+            return Dates.relativeDay(cal.selected).map { "\($0) · \(date)" } ?? date
         case .week:
-            let span = TimelineLayout.span(cal.selected, cal.daysAcross)
-            let f = DateFormatter(); f.dateFormat = "d MMM"
-            return "\(span.first!.day)–\(f.string(from: span.last!.startOfDay()))"
+            return Dates.weekSpan(TimelineLayout.span(cal.selected, cal.daysAcross))
         }
     }
+
+    private var unit: String { cal.mode == .month ? "month" : cal.mode == .week ? "week" : "day" }
 
     var body: some View {
         HStack {
             Text(heading).font(Face.text(15, .bold)).foregroundStyle(y.ink)
                 .accessibilityIdentifier("calendar.heading")
+                // Paging is a swipe on this band and the grid, which VoiceOver and Switch Control
+                // cannot make. Up and down on the heading step, as an adjustable control does,
+                // and the two actions say so by name.
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: cal.step(1)
+                    case .decrement: cal.step(-1)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityAction(named: "Next \(unit)") { cal.step(1) }
+                .accessibilityAction(named: "Previous \(unit)") { cal.step(-1) }
             Spacer()
             // Only worth drawing when today is somewhere else.
             if !cal.showsToday {
@@ -462,26 +576,35 @@ struct MonthGrid: View {
     /// Nine in the morning, and then the day opens so the time can be dragged if it is wrong —
     /// better than refusing the tap, which would make the month the one place the banner lies about
     /// what a tap does.
-    private func place(on day: LocalDate, taskId: String? = nil) {
-        guard let id = taskId ?? cal.placing?.id else { return }
+    ///
+    /// Only once the write has landed: a refused one (a read-only workspace, a task with no page)
+    /// keeps the task in hand, says why through `model.refusal`, and gives the error haptic.
+    @discardableResult
+    private func place(on day: LocalDate, taskId: String? = nil) -> Bool {
+        guard let id = taskId ?? cal.placing?.id else { return false }
         let start = LocalDateTime(date: day, hour: 9)
         let total = 9 * 60 + TimelineLayout.defaultSittingMinutes
-        model.schedule(taskId: id, from: start,
-                       to: LocalDateTime(date: day, hour: min(total / 60, 23), minute: total % 60))
+        let ok = model.schedule(taskId: id, from: start,
+                                to: LocalDateTime(date: day, hour: min(total / 60, 23), minute: total % 60))
+        guard ok else {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            return false
+        }
         cal.placing = nil
-        cal.selected = day
+        cal.select(day)
         cal.mode = .day
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        return true
     }
 
-    private let cellHeight: CGFloat = 52
-    private let weekdays = ["M", "T", "W", "T", "F", "S", "S"]
+    @ScaledMetric(relativeTo: .body) private var cellHeight: CGFloat = 52
 
     var body: some View {
         VStack(spacing: 2) {
             HStack(spacing: 2) {
-                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, d in
+                ForEach(Array(CalendarText.weekdayLetters().enumerated()), id: \.offset) { _, d in
                     Text(d).font(Face.mono(10, bold: true)).foregroundStyle(y.dim).frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.bottom, 2)
@@ -496,16 +619,20 @@ struct MonthGrid: View {
                                 items: cal.items(day))
                             .frame(maxWidth: .infinity, minHeight: cellHeight)
                             .contentShape(Rectangle())
-                            .onTapGesture { cal.placing == nil ? (cal.selected = day) : place(on: day) }
+                            .onTapGesture { if cal.placing == nil { cal.selected = day } else { place(on: day) } }
                             // A month cell is a day with no hours in it, so a drop here means the
                             // day rather than a time — the same answer the tap gives.
                             .dropDestination(for: CarriedTaskRef.self) { items, _ in
                                 guard let item = items.first else { return false }
-                                place(on: day, taskId: item.id)
-                                return true
+                                return place(on: day, taskId: item.id)
                             }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(.isButton)
+                            // Android's words for the same cell: the whole date, then whether it
+                            // is today and whether anything is on it — never the bare numeral.
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Dates.long(day) + (day == .today() ? ", today" : "")
+                                                + (cal.items(day).isEmpty ? "" : ", has things on it"))
+                            .accessibilityAddTraits(day == cal.selected ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityAction { if cal.placing == nil { cal.selected = day } else { place(on: day) } }
                             .accessibilityIdentifier("calendar.cell.\(day)")
                     }
                 }
@@ -526,6 +653,7 @@ struct DayCell: View {
     @Environment(\.y) private var y
 
     private var isToday: Bool { day == .today() }
+    @ScaledMetric(relativeTo: .body) private var numberSide: CGFloat = 24
 
     var body: some View {
         VStack(spacing: 3) {
@@ -534,7 +662,7 @@ struct DayCell: View {
                 // Out-of-month days are dim rather than absent: a grid with holes in it is harder to
                 // read than one where the edges are quiet.
                 .foregroundStyle(inMonth ? (isToday ? y.accentText : y.ink) : y.dim)
-                .frame(width: 24, height: 24)
+                .frame(width: numberSide, height: numberSide)
                 .background(Circle().fill(isToday ? y.accentFill : .clear))
             // Dots, not counts. The question a month answers is "is that day busy", and a numeral
             // invites you to compare two days by a number that means nothing.
@@ -583,8 +711,7 @@ struct DayList: View {
         let items = cal.items(cal.selected)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                let f = DateFormatter(); let _ = (f.dateFormat = "EEEE d MMMM")
-                Text(f.string(from: cal.selected.startOfDay()).uppercased())
+                Text(Dates.long(cal.selected).uppercased())
                     .font(Face.text(11, .bold)).kerning(1.4).foregroundStyle(y.muted)
                     .padding(.top, 14).padding(.bottom, 8)
                 if items.isEmpty {
@@ -609,14 +736,18 @@ struct DayItemRow: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
 
+    /// The phone's 12/24-hour setting, as `Clock.format` everywhere else; Android's words for the
+    /// rows with no time ("all day", "due").
     private var timeText: String {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        func clock(_ t: LocalDateTime) -> String { Clock.format(t.hour * 3600 + t.minute * 60) }
         switch item {
-        case let .event(e): return e.allDay ? "All day" : f.string(from: e.start.instant())
-        case let .device(d): return d.allDay ? "All day" : f.string(from: d.start.instant())
-        case let .task(t): return t.hasTime ? f.string(from: t.at.instant()) : "—"
+        case let .event(e): return e.allDay ? "all day" : clock(e.start)
+        case let .device(d): return d.allDay ? "all day" : clock(d.start)
+        case let .task(t): return t.hasTime ? clock(t.at) : "due"
         }
     }
+    /// Wide enough for "12:30 PM" when the phone keeps a 12-hour clock, and growing with text size.
+    @ScaledMetric(relativeTo: .body) private var timeUnit: CGFloat = 1
 
     var body: some View {
         Button {
@@ -630,7 +761,8 @@ struct DayItemRow: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Text(timeText).font(Face.mono(11)).foregroundStyle(y.muted).frame(width: 48, alignment: .leading)
+                Text(timeText).font(Face.mono(11)).foregroundStyle(y.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(width: (Clock.phone24 ? 48 : 62) * timeUnit, alignment: .leading)
                 // The spine: which repository, or — for somebody else's meeting — whose calendar.
                 RoundedRectangle(cornerRadius: 2).fill(spine).frame(width: 3)
                 VStack(alignment: .leading, spacing: 2) {
@@ -728,5 +860,26 @@ struct CalendarBar: View {
             }.buttonStyle(.plain).accessibilityIdentifier("calendar.add").accessibilityLabel("New event")
         }
         .padding(.horizontal, Layout.pageMargin).padding(.bottom, 6)
+    }
+}
+
+/// Calendar words the shared `Dates` does not carry: a month's full name, and the weekday letters
+/// over the grid. Both from the reader's locale (`TextStyle.FULL` and `TextStyle.NARROW` on
+/// Android), Monday first to match `monthGrid`.
+enum CalendarText {
+    private static func symbols() -> DateFormatter {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = .current
+        return f
+    }
+
+    static func monthName(_ day: LocalDate) -> String {
+        symbols().standaloneMonthSymbols[day.month - 1]
+    }
+
+    static func weekdayLetters() -> [String] {
+        let s = symbols().veryShortStandaloneWeekdaySymbols ?? ["S", "M", "T", "W", "T", "F", "S"]
+        return Array(s[1...]) + [s[0]]
     }
 }

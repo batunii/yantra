@@ -12,6 +12,7 @@ struct FocusView: View {
     @State private var customText = ""
     @State private var askShort: (() -> Void)? = nil
     @State private var switchTo: Int? = nil
+    @FocusState private var typingMinutes: Bool
 
     /// Watched directly: the app model no longer forwards the clock's every second.
     @EnvironmentObject private var timer: FocusTimer
@@ -43,7 +44,7 @@ struct FocusView: View {
             Button("Keep going", role: .cancel) { askShort = nil }
         } message: { Text("Nothing has been focused on for long enough to keep. Stopping now ends the session without adding it to your history.") }
         .alert("A focus is already running", isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } })) {
-            Button("SWITCH HERE") { if let s = switchTo, let n = requested { model.timer.start(nodeId: n.id, title: n.title ?? "", plannedSecs: s) }; switchTo = nil }
+            Button("Switch here") { if let s = switchTo, let n = requested { model.timer.start(nodeId: n.id, title: n.title ?? "", plannedSecs: s) }; switchTo = nil }
             Button("Leave it running", role: .cancel) { switchTo = nil }
         } message: { Text("“\(live?.nodeTitle.isEmpty == false ? live!.nodeTitle : "Untitled")” has the clock. Starting this one stops that session — the time it has already taken still counts.") }
     }
@@ -68,8 +69,22 @@ struct FocusView: View {
         }.padding(.horizontal, 30)
     }
 
+    /// The running session, at the largest size that fits.
+    ///
+    /// A 272 pt glyph, a 46 pt clock and a 76 pt key in a column that does not scroll overflowed an
+    /// iPhone SE with a two-line title, Display Zoom or larger text. `ViewThatFits` tries the full
+    /// size, then a smaller glyph and clock, and scrolls only if even that will not fit.
     private func active(_ s: FocusTimer.State) -> some View {
+        ViewThatFits(in: .vertical) {
+            activeColumn(s, glyph: 272, clock: 46)
+            activeColumn(s, glyph: 190, clock: 38)
+            ScrollView { activeColumn(s, glyph: 150, clock: 34) }
+        }
+    }
+
+    private func activeColumn(_ s: FocusTimer.State, glyph: CGFloat, clock: CGFloat) -> some View {
         let history = model.sessions(for: s.nodeId)
+        let shown = s.isOpen ? s.elapsedSecs : s.remainingSecs
         return VStack(spacing: 0) {
             Spacer()
             SectionLabel(text: "Focusing", color: y.accentText)
@@ -79,9 +94,13 @@ struct FocusView: View {
                     YantraIcon(mark: .forward, size: YantraIcons.small, tint: y.dim)
                 }
             }.buttonStyle(.plain).padding(.top, 6).padding(.horizontal, 30)
-            FocusGlyph(dayCounts: dayCounts(history), progress: s.progress).frame(width: 272, height: 272).padding(.top, 18)
-            Text(String(format: "%d:%02d", (s.isOpen ? s.elapsedSecs : s.remainingSecs) / 60, (s.isOpen ? s.elapsedSecs : s.remainingSecs) % 60))
-                .font(Face.mono(46, bold: true)).foregroundStyle(y.ink).monospacedDigit().padding(.top, 26)
+            FocusGlyph(dayCounts: dayCounts(history), progress: s.progress).frame(width: glyph, height: glyph).padding(.top, 18)
+                .accessibilityHidden(true)
+            Text(String(format: "%d:%02d", shown / 60, shown % 60))
+                .font(Face.mono(clock, bold: true)).foregroundStyle(y.ink).monospacedDigit().padding(.top, 26)
+                // Read as time, and as which kind: what is left of a promise, or what has been given.
+                .accessibilityLabel(s.isOpen ? "Elapsed" : "Remaining")
+                .accessibilityValue("\(shown / 60) minutes \(shown % 60) seconds")
             Text((s.isRunning ? "focus" : "paused") + (history.isEmpty ? "" : " · session \(history.count + 1) · day \(dayCounts(history).count)"))
                 .font(Face.mono(11)).kerning(1).foregroundStyle(y.dim).padding(.top, 6)
             Spacer()
@@ -125,13 +144,28 @@ struct FocusView: View {
             SectionLabel(text: "How long").padding(.top, 28)
             HStack(spacing: 10) {
                 ForEach([15, 25, 50], id: \.self) { m in durationChip("\(m)", selected: minutes == m) { minutes = m } }
-                durationChip([15, 25, 50].contains(minutes) ? "···" : "\(minutes)", selected: ![15, 25, 50].contains(minutes)) { customText = "" }
+                // Android's chip opens the field; here the field is always there, so the chip puts
+                // the cursor in it — it did nothing anyone could see.
+                durationChip([15, 25, 50].contains(minutes) ? "···" : "\(minutes)", selected: ![15, 25, 50].contains(minutes)) { customText = ""; typingMinutes = true }
+                    .accessibilityLabel([15, 25, 50].contains(minutes) ? "Another length" : "\(minutes) minutes")
             }.padding(.top, 12)
             HStack(spacing: 10) {
-                TextField("minutes", text: $customText).keyboardType(.numberPad).font(Face.text(15)).foregroundStyle(y.ink)
+                // Android keeps digits only, three at most, in any script (`FocusMinutes`).
+                TextField("minutes", text: Binding(get: { customText }, set: { customText = FocusMinutes.clean($0) }))
+                    .keyboardType(.numberPad).focused($typingMinutes).font(Face.text(15)).foregroundStyle(y.ink)
                     .padding(.horizontal, 14).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 12).fill(y.surfaceHigh)).overlay(RoundedRectangle(cornerRadius: 12).stroke(y.tileBorder, lineWidth: 1))
-                YantraButton(label: "Set", tone: .quiet, enabled: (Int(customText) ?? 0) > 0) { minutes = Int(customText) ?? minutes }.frame(width: 90)
+                YantraButton(label: "Set", tone: .quiet, enabled: FocusMinutes.parse(customText) != nil) {
+                    minutes = FocusMinutes.parse(customText) ?? minutes
+                    typingMinutes = false
+                }.frame(width: 90)
             }.padding(.top, 10)
+            // A number pad has no return key, so without this the keyboard could not be put away.
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { typingMinutes = false }
+                }
+            }
             Text("Anything up to a few hours. 90 for a long stretch, 5 for a nudge.").font(Face.text(11.5)).foregroundStyle(y.dim).padding(.top, 6)
             YantraButton(label: "Focus for \(minutes) min", tone: .soft) { start(n, minutes * 60) }.padding(.top, 24)
             YantraButton(label: "Just start the clock", tone: .quiet) { start(n, 0) }.padding(.top, 10)
@@ -173,13 +207,17 @@ struct SessionRow: View {
         HStack(spacing: 12) {
             if FocusOutcome.keptItsPromise(session.outcome, planned: session.plannedSecs) {
                 YantraIcon(mark: .focus, size: YantraIcons.small, tint: y.accent).frame(width: 16)
-            } else { Text("◌").font(Face.text(16)).foregroundStyle(y.dim).frame(width: 16) }
+            } else {
+                // Android's Ring mark, not "◌", which VoiceOver reads as "dotted circle".
+                YantraIcon(mark: .ring, size: YantraIcons.small, tint: y.dim).frame(width: 16)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(Date(timeIntervalSince1970: TimeInterval(session.startedAt) / 1000), format: .dateTime.month(.abbreviated).day().hour().minute()).font(Face.text(13.5, .medium)).foregroundStyle(y.ink)
                 Text(session.endedAt == nil ? "In progress" : "\(how) · \(durationLabel(session.actualSecs ?? 0))").font(Face.text(12)).foregroundStyle(y.muted)
             }
             Spacer()
-            Text("\(session.plannedSecs / 60)m planned").font(Face.text(11, .semibold)).foregroundStyle(y.dim)
+            // A clock started without a length had no plan: "0m planned" said it had planned nothing.
+            Text(session.plannedSecs > 0 ? "\(session.plannedSecs / 60)m planned" : "Open clock").font(Face.text(11, .semibold)).foregroundStyle(y.dim)
         }.padding(.vertical, 8)
     }
     private var how: String {
