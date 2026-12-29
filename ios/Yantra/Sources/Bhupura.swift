@@ -99,6 +99,21 @@ struct InkStrike: View {
     }
 }
 
+extension InkStrike {
+    /// Seeded by a task id the same way on every launch. `String.hashValue` is randomised per
+    /// process, so a strike seeded by it wobbled differently each time the app opened.
+    init(id: String, progress: CGFloat = 1) {
+        self.init(seed: InkStrike.stableSeed(id), progress: progress)
+    }
+
+    /// FNV-1a over the id's UTF-8 bytes.
+    static func stableSeed(_ id: String) -> Int {
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for b in id.utf8 { h = (h ^ UInt64(b)) &* 0x0000_0100_0000_01b3 }
+        return Int(truncatingIfNeeded: h)
+    }
+}
+
 struct SeededRandom {
     var state: UInt64
     init(seed: UInt64) { state = seed &+ 0x9E3779B97F4A7C15 }
