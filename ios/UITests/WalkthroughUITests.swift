@@ -67,19 +67,26 @@ final class WalkthroughUITests: YantraUITestCase {
 /// it, and finish.
 final class TimerUITests: YantraUITestCase {
 
+    /// The big reading. VoiceOver hears it as "Remaining" (or "Elapsed", an open session) with
+    /// "24 minutes 47 seconds" as its value, not as "24:47", so that is how a test finds and reads it.
+    private var focusClock: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Remaining", "Elapsed"])).firstMatch
+    }
+    private func clockReading(_ clock: XCUIElement) -> String { (clock.value as? String) ?? "" }
+
     /// A clock that does not advance is not a timer. This reads it twice, a few seconds apart, and
     /// fails if the number is the same — which is the one thing a screenshot cannot tell you.
     func testTheClockActuallyRuns() {
         let app = launch(route: "start:\(Fixture.plainTaskId):1500")
         app.tap()   // let the interruption monitor fire before anything is asked
 
-        // The reading is a mono clock somewhere on the screen: mm:ss, or h:mm:ss past an hour.
-        let clock = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\\d{1,2}:\\d{2}(:\\d{2})?")).firstMatch
+        let clock = focusClock
         XCTAssertTrue(clock.waitForExistence(timeout: 10), "the focus screen shows no clock")
-        let first = clock.label
+        let first = clockReading(clock)
+        XCTAssertTrue(first.hasSuffix("seconds"), "the clock reads \(first.debugDescription), not a time")
 
         // Long enough that a seconds-resolution clock must have moved.
-        let moved = NSPredicate(format: "label != %@", first)
+        let moved = NSPredicate(format: "value != %@", first)
         expectation(for: moved, evaluatedWith: clock)
         waitForExpectations(timeout: 12) { error in
             XCTAssertNil(error, "the clock read \(first) and never changed — the timer is not running")
@@ -90,18 +97,18 @@ final class TimerUITests: YantraUITestCase {
     func testPauseHoldsTheClockAndResumeReleasesIt() {
         let app = launch(route: "start:\(Fixture.plainTaskId):1500")
         app.tap()
-        let clock = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\\d{1,2}:\\d{2}(:\\d{2})?")).firstMatch
+        let clock = focusClock
         XCTAssertTrue(clock.waitForExistence(timeout: 10), "the focus screen shows no clock")
 
         assertExists(el("focus.playpause"), "the session has no pause control")
         el("focus.playpause").tap()
-        let held = clock.label
+        let held = clockReading(clock)
         // Nothing should move while it is held.
         Thread.sleep(forTimeInterval: 3)
-        XCTAssertEqual(clock.label, held, "the clock kept running while paused")
+        XCTAssertEqual(clockReading(clock), held, "the clock kept running while paused")
 
         el("focus.playpause").tap()
-        let running = NSPredicate(format: "label != %@", held)
+        let running = NSPredicate(format: "value != %@", held)
         expectation(for: running, evaluatedWith: clock)
         waitForExpectations(timeout: 12) { error in
             XCTAssertNil(error, "the clock never restarted after resuming")

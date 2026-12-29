@@ -6,7 +6,12 @@ final class WidgetQuickAddUITests: YantraUITestCase {
 
     func testTheWidgetsPlusFilesTheTaskInItsOwnList() {
         let app = launch(route: "home")
-        app.open(URL(string: "yantra://quickadd/\(Fixture.listId)")!)
+        // Through the system, as a widget's tap arrives: to the running app. `app.open(url)`
+        // relaunched the app on the simulator and the link never reached it (no "link" line in
+        // the app's diagnostics, two runs).
+        XCUIDevice.shared.system.open(URL(string: "yantra://quickadd/\(Fixture.listId)")!)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Open"].waitForExistence(timeout: 3) { springboard.buttons["Open"].tap() }
         let field = app.textFields["New task"]
         XCTAssertTrue(field.waitForExistence(timeout: 8), "the quick add sheet did not open")
         field.tap()

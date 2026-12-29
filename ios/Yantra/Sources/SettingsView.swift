@@ -279,6 +279,10 @@ struct CalendarSetting: View {
                                        tint: picked ? y.accent : y.dim)
                         }
                         .padding(.vertical, 9)
+                        // The whole row: a plain button takes taps only on what is drawn, and the
+                        // middle of the row is a Spacer, so a tap there did nothing (seen on the
+                        // simulator; a finger aims at the middle as often as at the tick).
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)

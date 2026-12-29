@@ -272,7 +272,8 @@ final class CalendarUITests: YantraUITestCase {
     func testMonthOpensOnThisMonthAndTodayIsSelectable() {
         let app = launch(route: "calendar", extra: ["-calmode", "month"])
         assertExists(app.staticTexts["calendar.heading"], "the calendar never appeared")
-        let f = DateFormatter(); f.dateFormat = "MMM yyyy"
+        // The month's full name and its year, as `heading` in `CalendarScreen.kt` says it.
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "LLLL yyyy"
         XCTAssertEqual(app.staticTexts["calendar.heading"].label, f.string(from: Date()),
                        "the month should open on the month it is")
         assertExists(el("calendar.cell.\(Self.isoToday())"), "today's cell is missing from the grid")
@@ -294,8 +295,9 @@ final class CalendarUITests: YantraUITestCase {
         let month = heading.label
 
         tap("calendar.mode.D")
-        let dayFmt = DateFormatter(); dayFmt.dateFormat = "EEE d MMM"
-        expectHeading(heading, becomes: dayFmt.string(from: Date()), "Day mode should name the day you are on")
+        // Named the way Home names a day, then its date (`CalendarScreen.kt`): "Today · Tue 29 Dec".
+        let dayFmt = DateFormatter(); dayFmt.locale = Locale(identifier: "en_US_POSIX"); dayFmt.dateFormat = "EEE d MMM"
+        expectHeading(heading, becomes: "Today · " + dayFmt.string(from: Date()), "Day mode should name the day you are on")
 
         tap("calendar.mode.M")
         expectHeading(heading, becomes: month, "going back to Month should name the month again")

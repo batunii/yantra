@@ -17,14 +17,15 @@ final class ScreenFixUITests: YantraUITestCase {
     /// F4: Delete on a line that takes nothing with it is one tap, as on Android.
     func testDeletingALineWithNothingUnderItIsOneTap() {
         _ = launch(route: "open:\(Fixture.plainTaskId)")
-        let line = app.staticTexts[Fixture.subtask]
+        // A closed line is a button holding its words, not a bare text.
+        let line = shelf(Fixture.subtask)
         XCTAssertTrue(line.waitForExistence(timeout: 8), "no subtask on the page")
         line.tap()
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete on the type bar with a line open")
         delete.tap()
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "a line with an empty page was asked about")
-        XCTAssertTrue(app.staticTexts[Fixture.subtask].waitForNonExistence(timeout: 5), "the line was not deleted")
+        XCTAssertTrue(shelf(Fixture.subtask).waitForNonExistence(timeout: 5), "the line was not deleted")
     }
 
     /// F4: a task line whose page holds something is asked about before Delete takes it.
@@ -34,13 +35,13 @@ final class ScreenFixUITests: YantraUITestCase {
         let open = app.buttons["Open task"]
         XCTAssertTrue(open.waitForExistence(timeout: 8), "no way into the subtask")
         open.tap()
-        let write = app.staticTexts["Write something…"]
+        let write = shelf("Write something…")
         XCTAssertTrue(write.waitForExistence(timeout: 5), "the subtask's page did not open empty")
         write.tap()
         app.typeText("a note under it")
         app.buttons["Back"].tap()
 
-        let line = app.staticTexts[Fixture.subtask]
+        let line = shelf(Fixture.subtask)
         XCTAssertTrue(line.waitForExistence(timeout: 8), "back on the page, no subtask")
         line.tap()
         app.buttons["Delete"].tap()
@@ -59,7 +60,12 @@ final class ScreenFixUITests: YantraUITestCase {
         let list = app.buttons["List"]
         XCTAssertTrue(list.waitForExistence(timeout: 5), "no List kind in the create sheet")
         list.tap()
-        app.switches.firstMatch.tap()
+        // On the switch itself: a tap in the middle of a Toggle's row lands on its words, which
+        // do not flip it (the first run's recording: the switch stayed off).
+        let smart = app.switches.firstMatch
+        XCTAssertTrue(smart.waitForExistence(timeout: 5), "no smart list switch")
+        smart.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(smart.value as? String, "1", "the smart list switch did not turn on")
         app.textFields.firstMatch.tap()
         app.typeText("Due soon\n")
         assertExists(el("smart.addCondition"), "Done made a plain list instead of opening the builder")
@@ -76,9 +82,10 @@ final class ScreenFixUITests: YantraUITestCase {
         rename.tap()
         let field = app.alerts["Rename"].textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "no field to rename in")
-        field.press(forDuration: 1.0)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        field.typeText("Office")
+        // Cleared with the delete key: the edit menu's Select All sits over the app's own alert,
+        // and XCTest took that alert for an interruption and cancelled it.
+        let old = (field.value as? String) ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(old.count, 1) + 2) + "Office")
         app.alerts["Rename"].buttons["Rename"].tap()
         XCTAssertTrue(app.staticTexts["Office"].waitForExistence(timeout: 5), "the new name is not on Home")
 

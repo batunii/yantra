@@ -107,6 +107,8 @@ jobs:
       - name: Install, grant calendars, start the app log
         run: |
           xcrun simctl bootstatus "$UDID" -b
+          # The keyboard's one-time "slide to type" card sits over whatever is being typed into.
+          xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true || true
           products=ios/build/Build/Products/Debug-iphonesimulator
           xcrun simctl install "$UDID" "$products/Yantra.app"
           xcrun simctl install "$UDID" "$products/YantraUITests-Runner.app"
