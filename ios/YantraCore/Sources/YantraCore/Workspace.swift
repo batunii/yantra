@@ -263,8 +263,10 @@ public final class WorkspaceStore: @unchecked Sendable {
     // pages
     /// An id is a file name, and it comes from files anybody sharing the repository can write. One that
     /// is a path (`../../other/pages/x`) would reach outside its directory, so it names nothing:
-    /// reads find no file there, and writes and deletes do nothing. Android does not check this.
-    static func isFileName(_ id: String) -> Bool { !id.contains("/") && !id.contains("..") }
+    /// reads find no file there, and writes and deletes do nothing. An empty id would name the
+    /// hidden file `.md` and is refused too. Android's `WorkspaceStore.isFileName` applies the same
+    /// rule (branch fix/android-paths-and-moves, fixture `conformance/ids/file-names.json`).
+    static func isFileName(_ id: String) -> Bool { !id.isEmpty && !id.contains("/") && !id.contains("..") }
     private static let nowhere = URL(fileURLWithPath: "/dev/null/yantra-refused-id")
     private func file(_ dir: URL, _ id: String, _ ext: String) -> URL {
         Self.isFileName(id) ? dir.appendingPathComponent("\(id).\(ext)") : Self.nowhere
