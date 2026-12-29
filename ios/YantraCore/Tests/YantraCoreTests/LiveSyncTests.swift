@@ -69,7 +69,7 @@ final class LiveSyncTests: XCTestCase {
 
     func testTheRepositoryIsReachableAndWritable() async {
         let check = await transport.check()
-        guard case let .ok(canPush) = check else {
+        guard case let .ok(canPush, _) = check else {
             return XCTFail("check() said \(check) for \(repo.slug)")
         }
         XCTAssertTrue(canPush, "the token cannot push to \(repo.slug)")

@@ -477,14 +477,21 @@ public struct GitHubTransport: GitTransport {
         return (login, (obj["id"] as? NSNumber)?.int64Value ?? 0)
     }
 
-    public enum RepoCheck { case ok(canPush: Bool), notFound, unauthorized, failed(String) }
+    /// `isPublic` is carried because every path that links a repository has to ask about it, not
+    /// only the list rows that happen to show it: a typed `me/dotfiles` pushes every task and note
+    /// to a repository anyone can read, and git history keeps them after they are deleted. Anything
+    /// GitHub does not plainly call private is treated as public — the cost of a wrong guess that
+    /// way is one extra question.
+    public enum RepoCheck: Equatable { case ok(canPush: Bool, isPublic: Bool), notFound, unauthorized, failed(String) }
     public func check() async -> RepoCheck {
         do {
             let (code, data) = try await request("GET", "/repos/\(repo.slug)")
             switch code {
             case 200:
-                let perms = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["permissions"] as? [String: Bool]) ?? [:]
-                return .ok(canPush: (perms["push"] ?? false) || (perms["admin"] ?? false))
+                let obj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+                let perms = (obj["permissions"] as? [String: Bool]) ?? [:]
+                return .ok(canPush: (perms["push"] ?? false) || (perms["admin"] ?? false),
+                           isPublic: (obj["private"] as? Bool) != true)
             case 401, 403: return .unauthorized
             case 404: return .notFound
             default: return .failed("HTTP \(code)")
@@ -613,6 +620,13 @@ public extension GitHubTransport {
     ///
     /// One page. Somebody with more than a hundred repositories has a search field for it.
     static func repositories(token: String, host: String = "github.com") async -> [Listed] {
+        await repositoryList(token: token, host: host) ?? []
+    }
+
+    /// The same list, or nil when GitHub could not be asked or refused — so a screen can tell
+    /// "this sign-in sees nothing yet" (install Yantra somewhere, then refresh) apart from "the
+    /// question never got an answer" (try again).
+    static func repositoryList(token: String, host: String = "github.com") async -> [Listed]? {
         let api = host == "github.com" ? "https://api.github.com" : "https://\(host)/api/v3"
         var req = URLRequest(url: URL(string: api + "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member")!)
         req.timeoutInterval = 30
@@ -622,7 +636,7 @@ public extension GitHubTransport {
         req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
               (resp as? HTTPURLResponse)?.statusCode == 200,
-              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
         return rows.compactMap { r in
             guard let slug = r["full_name"] as? String else { return nil }
             let perms = (r["permissions"] as? [String: Bool]) ?? [:]
@@ -710,9 +724,9 @@ public extension GitHubTransport {
     /// fixed at registration and do not include adding people. `canAdminister` is how a screen knows
     /// which of those it is looking at before it offers anything.
     func invite(_ login: String, as permission: String = "push") async -> Invite {
-        let name = login.trimmingCharacters(in: .whitespaces)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "@"))
-        guard !name.isEmpty else { return .failed("no login given") }
+        // Checked before it becomes part of a URL path: `a/../../x` is not a login, and nothing
+        // that is not one should reach GitHub as one.
+        guard let name = GitHubLogin.clean(login) else { return .failed("That is not a GitHub login") }
         do {
             let (code, data) = try await request("PUT", "/repos/\(repo.slug)/collaborators/\(name)",
                                                  body: ["permission": permission])
