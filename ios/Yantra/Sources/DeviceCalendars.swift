@@ -25,10 +25,19 @@ final class DeviceCalendars: ObservableObject {
     }
 
     @Published private(set) var authorized = false
+    /// Bumped whenever EventKit says its database changed — a meeting added or moved in another
+    /// app while the calendar is open. Android re-reads on the provider's change notice the same way.
+    @Published private(set) var changes = 0
+    private var observer: NSObjectProtocol?
     /// Nil until a read has happened, so "no calendars" and "not asked yet" stay different.
     @Published private(set) var available: [CalendarInfo]?
 
-    private init() { refreshAuthorization() }
+    private init() {
+        refreshAuthorization()
+        observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.changes += 1 }
+        }
+    }
 
     func refreshAuthorization() { authorized = DeviceEvents.authorized }
 
@@ -36,9 +45,8 @@ final class DeviceCalendars: ObservableObject {
     /// re-prompts is a screen that trains people to refuse.
     @discardableResult
     func requestAccess() async -> Bool {
-        let granted: Bool
-        if #available(iOS 17.0, *) { granted = (try? await store.requestFullAccessToEvents()) ?? false }
-        else { granted = await withCheckedContinuation { c in store.requestAccess(to: .event) { ok, _ in c.resume(returning: ok) } } }
+        // iOS 17 is the floor (project.yml), so the older `requestAccess(to:)` branch is gone.
+        let granted = (try? await store.requestFullAccessToEvents()) ?? false
         refreshAuthorization()
         if granted { loadCalendars() }
         return granted
@@ -59,10 +67,17 @@ final class DeviceCalendars: ObservableObject {
     }
 
     /// Hands a meeting back to the app that owns it, which is the only thing we do *to* one.
-    func ownerURL(eventId: String) -> URL? {
-        guard let e = store.event(withIdentifier: eventId) else { return nil }
+    ///
+    /// `occurrence` is the start of the one that was tapped. `event(withIdentifier:)` answers with
+    /// the *first* occurrence of a repeating event, so going by its date sent today's weekly
+    /// meeting to the week the series began.
+    func ownerURL(eventId: String, occurrence: Date? = nil) -> URL? {
+        let start: Date
+        if let occurrence { start = occurrence }
+        else if let e = store.event(withIdentifier: eventId) { start = e.startDate }
+        else { return nil }
         // `calshow:` takes seconds since the reference date, which is what opens the day it is on.
-        return URL(string: "calshow:\(e.startDate.timeIntervalSinceReferenceDate)")
+        return URL(string: "calshow:\(start.timeIntervalSinceReferenceDate)")
     }
 
 }

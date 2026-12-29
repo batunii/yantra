@@ -30,7 +30,13 @@ struct DayTimeline: View {
         Diagnostics.log("calendar.place", ["task": id, "at": "\(start)", "dropped": taskId != nil])
         let total = start.hour * 60 + start.minute + TimelineLayout.defaultSittingMinutes
         let end = LocalDateTime(date: start.date, hour: min(total / 60, 23), minute: total % 60)
-        model.schedule(taskId: id, from: start, to: end)
+        // Put down only once the write landed. A refused one (read-only workspace, a task with no
+        // page) keeps the task in hand, so the banner still says what a tap will do, and
+        // `model.refusal` says why it did not.
+        guard model.schedule(taskId: id, from: start, to: end) else {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            return
+        }
         cal.placing = nil
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

@@ -540,7 +540,10 @@ final class AppModel: ObservableObject {
     /// The block carries no title of its own: its words *are* the task's, which is why there is only
     /// ever one place to rename from. It lives on the page the task's own line lives on, so the
     /// claim and the thing claimed stay together in one file.
-    func schedule(taskId: String, from: LocalDateTime, to: LocalDateTime) {
+    ///
+    /// True when the sitting was written, so the calendar only puts the task down on success.
+    @discardableResult
+    func schedule(taskId: String, from: LocalDateTime, to: LocalDateTime) -> Bool {
         // A task whose line has no page is not something to fail quietly about: the block the person
         // just dropped would simply not appear, with nothing anywhere to say why.
         guard let page = index.nodes[taskId]?.homePageId else {
@@ -550,12 +553,15 @@ final class AppModel: ObservableObject {
                 "why": index.nodes[taskId] == nil ? "no such node" : "the node has no home page",
             ])
             refusal = "That task has nowhere to keep the time"
-            return
+            return false
         }
+        var written = false
         write {
             _ = try writerFor(taskId).addEvent(to: page, title: "", time: EventTime(start: from, end: to),
                                                forTaskId: taskId)
+            written = true
         }
+        return written
     }
 
     /// The sittings covering this moment, read through the same bucketer the calendar uses so a
