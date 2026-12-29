@@ -345,6 +345,43 @@ extension CaptureParse {
         return (span, name)
     }
 
+    /// The labels finished by a change that inserted several characters at once.
+    ///
+    /// iOS only, with no Kotlin twin: Compose reports every keystroke, but a SwiftUI field hands
+    /// over the keystrokes that arrive close together as one change (a quick typist, or XCUITest's
+    /// `typeText`, which is how this was found on the simulator), so `labelClosedBy`'s
+    /// one-character rule never saw the space after `#pets` in `Call the vet #pets !High`. The
+    /// keyboard does the same on purpose: a QuickType suggestion or a swiped word arrives with its
+    /// space in one change. Each inserted character is put through that rule in order, as if typed
+    /// alone. The cost: a paste is not told apart, so pasting `#x ` attaches `x`, where Android
+    /// leaves pasted words alone. Returns the names,
+    /// the text with each finished token taken out as `withoutToken` does, and the caret just after
+    /// the insertion; nil when the change is not one insertion of two or more characters, or
+    /// finishes nothing.
+    public static func labelsClosedByInsertion(before: String, after: String) -> (names: [String], text: String, caret: Int)? {
+        let a = Array(before.utf16), b = Array(after.utf16)
+        guard b.count >= a.count + 2 else { return nil }
+        var head = 0
+        while head < a.count, a[head] == b[head] { head += 1 }
+        let tail = a.count - head
+        guard b[(b.count - tail)...].elementsEqual(a[head...]) else { return nil }
+        var now = a, names: [String] = []
+        for u in b[head..<(b.count - tail)] {
+            let at = now.count - tail
+            var next = now
+            next.insert(u, at: at)
+            let was = String(decoding: now, as: UTF16.self)
+            if let (span, name) = labelClosedBy(before: was, beforeCaret: at,
+                                                after: String(decoding: next, as: UTF16.self), afterCaret: at + 1) {
+                names.append(name)
+                next = Array(withoutToken(was, span).0.utf16)
+                next.insert(u, at: next.count - tail)
+            }
+            now = next
+        }
+        return names.isEmpty ? nil : (names, String(decoding: now, as: UTF16.self), now.count - tail)
+    }
+
     /// Where the caret is after an edit, for a field that cannot say (SwiftUI's `TextField` before
     /// iOS 18): just past what changed, in UTF-16 units. Where a repeated character leaves a
     /// choice, one typed space is read as early as it can be, since it closes the word before it,

@@ -554,6 +554,16 @@ struct BlockRow: View {
                 draft = next
                 caret = settled.1
             }
+        } else if held.type == NodeType.task, !held.id.isEmpty,
+                  let closed = CaptureParse.labelsClosedByInsertion(before: old, after: new) {
+            // Several keystrokes in one change: see `labelsClosedByInsertion`.
+            var attached = false
+            model.write {
+                let writer = model.writerFor(pageId)
+                for name in closed.names { try writer.attachLabel(held.id, name, known: model.index) }
+                attached = true
+            }
+            if attached { next = closed.text; draft = next; caret = closed.caret }
         }
         // A line is one line of the file. Return — wherever the caret is — closes it, as Return at
         // the end always has; a pasted break becomes a space. (Android splits the line at the caret,

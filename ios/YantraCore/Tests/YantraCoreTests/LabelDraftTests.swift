@@ -99,4 +99,23 @@ final class LabelDraftTests: XCTestCase {
         XCTAssertNil(CaptureParse.labelClosedBy(before: "#ho", beforeCaret: 3, after: "#home ", afterCaret: 6))
         XCTAssertNil(CaptureParse.labelClosedBy(before: "", beforeCaret: -1, after: "", afterCaret: 0))
     }
+
+    /// SwiftUI hands keystrokes that come close together over as one change; each is still asked.
+    func testSeveralCharactersAtOnceCloseTheLabelsTheyFinish() {
+        let r = CaptureParse.labelsClosedByInsertion(before: "Call the vet", after: "Call the vet #pets !High\n")
+        XCTAssertEqual(r?.names, ["pets"])
+        XCTAssertEqual(r?.text, "Call the vet !High\n")
+        XCTAssertEqual(r?.caret, "Call the vet !High\n".utf16.count)
+        // Two labels, typed in the middle: the text after the caret is untouched.
+        let m = CaptureParse.labelsClosedByInsertion(before: "a  z", after: "a #b #c  z")
+        XCTAssertEqual(m?.names, ["b", "c"])
+        XCTAssertEqual(m?.text, "a  z")
+        XCTAssertEqual(m?.caret, 2)
+        // A suggestion that completes the word and adds its space.
+        XCTAssertEqual(CaptureParse.labelsClosedByInsertion(before: "x #pe", after: "x #pets ")?.text, "x ")
+        // Nothing finished, one character, or not an insertion: nil, and the one-key rule decides.
+        XCTAssertNil(CaptureParse.labelsClosedByInsertion(before: "x", after: "x #pets"))
+        XCTAssertNil(CaptureParse.labelsClosedByInsertion(before: "#pets", after: "#pets "))
+        XCTAssertNil(CaptureParse.labelsClosedByInsertion(before: "#pets abc", after: "#pets xyz w"))
+    }
 }

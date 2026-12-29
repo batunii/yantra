@@ -85,8 +85,13 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
     /// A subtask typed on a task's page. What the grammar does there, pinned down.
     ///
     /// A task's page is a document on both platforms: no capture bar, and a line typed into it is
-    /// saved as typed — `rename`, not `captureTask`. The trailing `#tag` and `!priority` still come
-    /// off, because that is the line *format*, not the capture grammar; "tomorrow" stays a word.
+    /// saved as typed — `rename`, not `captureTask` (`Repos.kt`'s `renamed`). The one thing taken
+    /// out is a `#tag` finished by a space, which the row makes a label as you type
+    /// (`CaptureParse.labelClosedBy`, as Android's `NodePageScreen`). `!High` and "tomorrow" stay
+    /// words: a new subtask has an id, the format reads tokens only after it, and Android does the
+    /// same. (Written in September as "the format takes `!priority` off"; that held while new
+    /// subtasks had no id.) Typed in one go, which is also what found that SwiftUI hands quick
+    /// keystrokes over in batches: `CaptureParse.labelsClosedByInsertion`.
     func testASubtaskKeepsItsWordsAndTheFormatTakesItsTokens() {
         launch(route: "open:\(Fixture.plainTaskId)")
         let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
@@ -102,8 +107,8 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         add(shot)
 
         let line = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Call the vet tomorrow")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 5), "the subtask's title is not the words before the tokens")
+            .matching(NSPredicate(format: "label == %@", "Call the vet tomorrow !High")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the subtask's title is not its words without the finished #tag")
 
         // The tokens are not lost, only unseen on the line: the subtask's own page carries them.
         launch(route: "open:\(Fixture.plainTaskId)", reset: false)
@@ -112,8 +117,8 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: app.frame.maxX - 30, dy: frame.midY)).tap()
         XCTAssertTrue(el("task.label.pets").waitForExistence(timeout: 8), "#pets did not become a label")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Priority · High")).firstMatch.exists,
-                      "!High did not become the priority")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", "Priority · High")).firstMatch.exists,
+                       "!High left the title and became the priority, which Android does not do on a row")
         XCTAssertFalse(el("task.due").exists, "tomorrow was read as a date — that is new behaviour")
     }
 

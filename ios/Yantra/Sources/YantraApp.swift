@@ -35,6 +35,8 @@ struct RootView: View {
     @State private var quickAdd = false
     /// Where a quick add lands: the list a widget's "+" was on, when it still names one.
     @State private var quickAddInto: String?
+    /// A quick add asked for before the scene was active — see `follow`.
+    @State private var quickAddWaiting = false
     @Environment(\.scenePhase) private var phase
 
     /// Opens a node, if it is one.
@@ -58,6 +60,8 @@ struct RootView: View {
     private func follow(_ url: URL) {
         guard url.scheme == "yantra" else { return }
         let first = url.pathComponents.dropFirst().first
+        // Which route arrived, never the id: a link nobody sees followed is otherwise silent.
+        Diagnostics.log("link", ["host": url.host ?? "", "phase": "\(phase)"])
         switch url.host {
         case "open":
             first.map(openNode)
@@ -74,7 +78,10 @@ struct RootView: View {
             // added from a list's own widget went to the Inbox instead. An id that names no list
             // is dropped rather than trusted: this link can come from any app.
             quickAddInto = first.flatMap { model.index.nodes[$0] }.flatMap { $0.type == NodeType.list ? $0.id : nil }
-            quickAdd = true
+            // A link that launches the app arrives before the scene is active, and a sheet asked
+            // for then may never be shown (seen on the simulator: the "+" opened Home only). Held
+            // until the scene is active.
+            if phase == .active { quickAdd = true } else { quickAddWaiting = true }
         default:
             break
         }
@@ -161,6 +168,7 @@ struct RootView: View {
         .onChange(of: phase) { _, p in
             if p == .active {
                 Diagnostics.log("foreground")
+                if quickAddWaiting { quickAddWaiting = false; quickAdd = true }
                 // On the way in as well as out: a session iOS kills while suspended never reaches
                 // `.background` again, so flushing only on the way out loses its last counts.
                 Diagnostics.flushCounts()

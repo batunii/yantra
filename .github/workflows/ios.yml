@@ -42,17 +42,48 @@ jobs:
   # Manual runs only (`gh workflow run ios.yml --ref <branch>`), so pushes to other branches are
   # unaffected. The one place the app is launched and the UI tests are run: there is no Mac to do it
   # by hand. Every launch is `-uitest-reset -uitest`, the made-up `UITestFixture` workspace.
+  #
+  # Two machines, each with its own simulator (never two test destinations on one: CLAUDE.md), so
+  # the whole suite fits well inside the time limit. Shard `a` also takes the screenshots.
   sim:
-    name: Simulator — launch, screens, UI tests
+    name: Simulator — UI tests (${{ matrix.shard }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: a
+            shots: true
+            # YantraUITests.swift and WalkthroughUITests.swift.
+            select: >-
+              -only-testing:YantraUITests/HomeUITests -only-testing:YantraUITests/TaskUITests
+              -only-testing:YantraUITests/CalendarUITests -only-testing:YantraUITests/LayoutUITests
+              -only-testing:YantraUITests/SettingsUITests -only-testing:YantraUITests/FocusUITests
+              -only-testing:YantraUITests/ArchiveUITests -only-testing:YantraUITests/SignInUITests
+              -only-testing:YantraUITests/InkUITests -only-testing:YantraUITests/DeepLinkUITests
+              -only-testing:YantraUITests/ListLookUITests -only-testing:YantraUITests/ReminderUITests
+              -only-testing:YantraUITests/SmartListBuilderUITests -only-testing:YantraUITests/NowPlayerUITests
+              -only-testing:YantraUITests/WalkthroughUITests -only-testing:YantraUITests/TimerUITests
+              -only-testing:YantraUITests/GroupUITests
+          - shard: b
+            shots: false
+            # Everything else, less the two live suites: they need a GitHub token and a human.
+            select: >-
+              -skip-testing:YantraUITests/HomeUITests -skip-testing:YantraUITests/TaskUITests
+              -skip-testing:YantraUITests/CalendarUITests -skip-testing:YantraUITests/LayoutUITests
+              -skip-testing:YantraUITests/SettingsUITests -skip-testing:YantraUITests/FocusUITests
+              -skip-testing:YantraUITests/ArchiveUITests -skip-testing:YantraUITests/SignInUITests
+              -skip-testing:YantraUITests/InkUITests -skip-testing:YantraUITests/DeepLinkUITests
+              -skip-testing:YantraUITests/ListLookUITests -skip-testing:YantraUITests/ReminderUITests
+              -skip-testing:YantraUITests/SmartListBuilderUITests -skip-testing:YantraUITests/NowPlayerUITests
+              -skip-testing:YantraUITests/WalkthroughUITests -skip-testing:YantraUITests/TimerUITests
+              -skip-testing:YantraUITests/GroupUITests
+              -skip-testing:YantraUITests/SyncLiveTests -skip-testing:YantraUITests/TwoDeviceSyncTests
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: xcodegen generate
-        working-directory: ios
-      - name: Boot an iPhone simulator
+      - name: Start an iPhone simulator booting
         run: |
           xcodebuild -version
           udid=$(xcrun simctl list devices available -j | python3 -c '
@@ -63,7 +94,9 @@ jobs:
           print(pick["udid"]); print(pick["name"], file=sys.stderr)')
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
       # Ad-hoc signed as project.yml says (no CODE_SIGNING_ALLOWED=NO): the entitlements are what
       # give the app its App Group container on the simulator.
       - name: Build app and UI tests
@@ -71,34 +104,45 @@ jobs:
         run: >
           xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination "id=$UDID"
           -derivedDataPath build -configuration Debug build-for-testing
+      - name: Install, grant calendars, start the app log
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          products=ios/build/Build/Products/Debug-iphonesimulator
+          xcrun simctl install "$UDID" "$products/Yantra.app"
+          xcrun simctl install "$UDID" "$products/YantraUITests-Runner.app"
+          # MeetingUITests writes a real event from the runner, which asks for calendars; the app
+          # reads them. A system alert over the runner is not one the test can answer.
+          for b in ie.shoonya.yantra ie.shoonya.yantra.uitests.xctrunner; do
+            xcrun simctl privacy "$UDID" grant calendar "$b" || true
+          done
+          nohup xcrun simctl spawn "$UDID" log stream --style compact --level debug \
+            --predicate 'process == "Yantra"' > sim-app.log 2>&1 &
       - name: Launch on each screen and take screenshots
         id: screens
+        if: matrix.shots
         continue-on-error: true
         timeout-minutes: 8
-        run: |
-          xcrun simctl spawn "$UDID" log stream --style compact --predicate 'process == "Yantra"' > sim-app.log 2>&1 &
-          logger=$!
-          status=0
-          scripts/ios-sim-shots.sh "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Yantra.app shots || status=$?
-          kill "$logger" || true
-          exit $status
+        run: scripts/ios-sim-shots.sh "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Yantra.app shots
       - name: Run the UI tests
         id: uitests
         continue-on-error: true
-        timeout-minutes: 28
+        timeout-minutes: 32
         working-directory: ios
-        # The two live suites need a GitHub token and a human; they are skipped here by name.
         run: >
           xcodebuild -project Yantra.xcodeproj -scheme Yantra -destination "id=$UDID"
           -derivedDataPath build test-without-building
           -resultBundlePath ../UITests.xcresult
           -parallel-testing-enabled NO
           -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 180
-          -skip-testing:YantraUITests/SyncLiveTests -skip-testing:YantraUITests/TwoDeviceSyncTests
+          ${{ matrix.select }}
           | tee ../uitests.log | grep -E "Test Case|error:|Executed|\*\* TEST" ; exit ${PIPESTATUS[0]}
       - name: Summarise the UI test results
         if: always()
         run: |
+          pkill -f 'log stream' || true
+          # The app's own diagnostics file (ids, counts, outcomes; no content), from its Documents.
+          data=$(xcrun simctl get_app_container "$UDID" ie.shoonya.yantra data 2>/dev/null) && \
+            cp -R "$data/Documents" app-documents 2>/dev/null || true
           [ -d UITests.xcresult ] || { echo "no result bundle"; exit 0; }
           xcrun xcresulttool get test-results summary --path UITests.xcresult > uitests-summary.json || true
           xcrun xcresulttool get test-results tests --path UITests.xcresult > uitests-tests.json || true
@@ -123,29 +167,29 @@ jobs:
           except Exception as e:
               print("tests unreadable:", e)
           PY
-          mkdir -p failure-attachments
-          xcrun xcresulttool export attachments --path UITests.xcresult --output-path failure-attachments --only-failures || true
-          find ~/Library/Logs/DiagnosticReports -name 'Yantra*' -exec cp {} failure-attachments/ \; 2>/dev/null || true
+          find ~/Library/Logs/DiagnosticReports -name 'Yantra*' -exec cp {} . \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sim-screens
+          name: sim-${{ matrix.shard }}
           path: |
             shots/
             sim-app.log
             uitests.log
             uitests-results.txt
             uitests-summary.json
-            failure-attachments/
+            uitests-tests.json
+            app-documents/
+            Yantra*.ips
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: UITests-xcresult
+          name: UITests-${{ matrix.shard }}-xcresult
           path: UITests.xcresult
           if-no-files-found: ignore
       - name: Fail if a screen or the UI tests failed
-        if: steps.screens.outcome != 'success' || steps.uitests.outcome != 'success'
+        if: steps.screens.outcome == 'failure' || steps.uitests.outcome != 'success'
         run: |
           echo "screens: ${{ steps.screens.outcome }}, UI tests: ${{ steps.uitests.outcome }}"
           exit 1
