@@ -45,7 +45,7 @@ struct ListQuery: EntityStringQuery {
 
     private struct Candidate { let entity: ListEntity; let named: Bool; let done: Bool; var title: String { entity.title } }
     private func all(_ ix: WorkspaceIndex) -> [Candidate] {
-        (ix.allLists + ix.nodes.values.filter { $0.type == NodeType.task }.sorted { $0.rank < $1.rank }).map { n in
+        (ix.allLists + ix.nodes.values.filter { $0.type == NodeType.task }.sorted(by: Node.byRank)).map { n in
             let plain = inlinePlain(n.title ?? "")
             return Candidate(entity: ListEntity(id: n.id, title: plain.isEmpty ? "Untitled" : plain, kind: n.type), named: !plain.isEmpty, done: n.done)
         }

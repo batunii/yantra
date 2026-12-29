@@ -71,8 +71,7 @@ struct HomeView: View {
 
     /// Every list and smart list, wherever it is filed.
     private var allLists: [Node] {
-        model.index.nodes.values.filter { $0.type == NodeType.list || $0.type == NodeType.smartList }
-            .sorted { $0.rank < $1.rank }
+        model.index.allLists
     }
 
     /// Views — the top of Home, the way a mail app puts its inboxes above its folders: Inbox and

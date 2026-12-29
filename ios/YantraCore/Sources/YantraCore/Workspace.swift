@@ -627,6 +627,13 @@ public struct Node: Identifiable, Equatable, Sendable {
     /// EventRef — badly — everywhere one is written back.
     public var event: EventRef?
 
+    /// Rank order, and the id where ranks tie. Every top-level page has `Rank.first` (its rank is
+    /// "first among its siblings in its parent's lines", and it has no parent), and `nodes` is a
+    /// dictionary whose order Swift seeds anew in every process: Home's lists came up in a different
+    /// order at each launch (seen on the simulator, Work above Projects and then below). The id is
+    /// the page's file name, the order a fresh Android import inserts them in (`pages()` sorts by it).
+    public static func byRank(_ a: Node, _ b: Node) -> Bool { a.rank != b.rank ? a.rank < b.rank : a.id < b.id }
+
     public init(id: String, workspaceId: String, parentId: String?, type: String, title: String?, rank: String,
                 done: Bool, inProgress: Bool, indent: Int, systemKey: String?, createdAt: Int64,
                 due: DueSpec? = nil, deadline: LocalDate? = nil, priority: String? = nil, labels: [String] = [],
@@ -769,13 +776,13 @@ public struct WorkspaceIndex: Sendable {
     }
 
     public func children(of parentId: String?) -> [Node] {
-        nodes.values.filter { $0.parentId == parentId }.sorted { $0.rank < $1.rank }
+        nodes.values.filter { $0.parentId == parentId }.sorted(by: Node.byRank)
     }
     /// Every list and smart list at any depth, top level or inside a group, by rank: `allLists` in
     /// `Daos.kt`. What `~` names and what a widget can be pointed at; `children(of: nil)` misses
     /// every list filed in a group.
     public var allLists: [Node] {
-        nodes.values.filter { $0.type == NodeType.list || $0.type == NodeType.smartList }.sorted { $0.rank < $1.rank }
+        nodes.values.filter { $0.type == NodeType.list || $0.type == NodeType.smartList }.sorted(by: Node.byRank)
     }
     /// The node wearing a system key. With several workspaces open each may have its own Inbox, and
     /// a dictionary has no order, so this answered with any of them: a private event or task could be
