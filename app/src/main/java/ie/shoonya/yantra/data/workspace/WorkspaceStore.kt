@@ -82,6 +82,29 @@ class WorkspaceStore(
         const val FORMAT_VERSION = 2
 
         /**
+         * Whether [id] may be used as a file name: not empty, no `/` (so no absolute path either)
+         * and no `..`.
+         *
+         * Every id that becomes a file here — a page's, a task's, an event's, a drawing's, a
+         * picture's, a smart list's — is read out of files that anybody sharing the repository can
+         * write. One that is a path (`../../<other workspace>/pages/<id>`) reached out of its
+         * directory: deleting the line or the page holding it deleted or blanked a file in another
+         * workspace on the same phone. An id that fails this names [NOWHERE] instead, where reads
+         * find nothing and writes and deletes do nothing.
+         *
+         * The same rule as iOS's `WorkspaceStore.isFileName`, pinned for both in
+         * `conformance/ids/file-names.json`.
+         */
+        fun isFileName(id: String): Boolean = id.isNotEmpty() && '/' !in id && ".." !in id
+
+        /**
+         * What an id that is not a file name resolves to: a path under a device file, so it can
+         * never exist, never be created and never be deleted. [writeBytesAtomically] refuses it by
+         * name rather than letting the write throw.
+         */
+        val NOWHERE = File("/dev/null/yantra-refused-id")
+
+        /**
          * What a workspace's `.gitignore` must say — see [ensureGitignore].
          *
          * One entry, and it is the suffix every atomic write uses on its way to the real name. The
@@ -153,6 +176,28 @@ class WorkspaceStore(
     private val smartDir get() = File(metaDir, "meta/smartlists")
 
     val exists: Boolean get() = manifestFile.exists()
+
+    /** Ids already reported as refused, so a page read on every rebuild is logged once. */
+    private val refusedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** `<dir>/<id>.<ext>`, or [NOWHERE] when [id] is not a file name — see [isFileName]. */
+    private fun named(dir: File, id: String, ext: String): File {
+        if (isFileName(id)) return File(dir, "$id.$ext")
+        if (refusedIds.add(id)) {
+            ie.shoonya.yantra.Trace.warn("workspace", "refusing id '$id' in workspace '${this.id}': it is not a file name")
+        }
+        return NOWHERE
+    }
+
+    /**
+     * A page as decoded from [f], answering to the file it came from when its own `id:` is a path.
+     * [writePage] writes to the file the id names, so a page claiming `id: ../../x` would otherwise
+     * be written there by the first edit to it. An empty id is left as the codec read it.
+     */
+    private fun decodePage(f: File): PageDoc {
+        val doc = PageCodec.decode(f.readText())
+        return if (doc.id.isEmpty() || isFileName(doc.id)) doc else doc.copy(id = f.name.removeSuffix(".md"))
+    }
 
     // ---- lifecycle ----
 
@@ -335,7 +380,7 @@ class WorkspaceStore(
 
     // ---- pages ----
 
-    fun pageFile(id: String): File = File(pagesDir, "$id.md")
+    fun pageFile(id: String): File = named(pagesDir, id, "md")
 
     /**
      * Every page, parsed.
@@ -363,7 +408,7 @@ class WorkspaceStore(
         return files.map { f ->
             val stamp = Stamp(f.lastModified(), f.length())
             pageCache[f.name]?.takeIf { it.stamp == stamp }?.value
-                ?: PageCodec.decode(f.readText()).also { pageCache[f.name] = Cached(stamp, it) }
+                ?: decodePage(f).also { pageCache[f.name] = Cached(stamp, it) }
         }
     }
 
@@ -373,7 +418,7 @@ class WorkspaceStore(
         if (!f.exists()) return null
         val stamp = Stamp(f.lastModified(), f.length())
         return pageCache[f.name]?.takeIf { it.stamp == stamp }?.value
-            ?: PageCodec.decode(f.readText()).also { pageCache[f.name] = Cached(stamp, it) }
+            ?: decodePage(f).also { pageCache[f.name] = Cached(stamp, it) }
     }
 
     fun writePage(doc: PageDoc) {
@@ -466,7 +511,7 @@ class WorkspaceStore(
 
     // ---- ink ----
 
-    fun inkFile(id: String): File = File(pagesDir, "$id.ink")
+    fun inkFile(id: String): File = named(pagesDir, id, "ink")
 
     /**
      * A block's strokes, exactly as the file holds them.
@@ -532,7 +577,7 @@ class WorkspaceStore(
      */
     private val archiveDir get() = File(root, ARCHIVE)
 
-    fun archiveFile(pageId: String): File = File(archiveDir, "$pageId.md")
+    fun archiveFile(pageId: String): File = named(archiveDir, pageId, "md")
 
     /** Pages that have anything archived beneath them. */
     fun archivedPageIds(): List<String> =
@@ -542,7 +587,7 @@ class WorkspaceStore(
             .sorted()
 
     /** An archived task's own page, if it had one. Kept apart so it is not indexed either. */
-    fun archivedPageFile(pageId: String): File = File(File(archiveDir, PAGES), "$pageId.md")
+    fun archivedPageFile(pageId: String): File = named(File(archiveDir, PAGES), pageId, "md")
 
     fun readArchivedLines(pageId: String): List<String> =
         archiveFile(pageId).takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }.orEmpty()
@@ -588,7 +633,7 @@ class WorkspaceStore(
      * several megabytes. The device that picked it may also hold the original; that is device-local
      * and never named in a file.
      */
-    fun imageFile(id: String): File = File(pagesDir, "$id.jpg")
+    fun imageFile(id: String): File = named(pagesDir, id, "jpg")
 
     fun writeImage(id: String, bytes: ByteArray) = imageFile(id).writeBytesAtomically(bytes)
 
@@ -699,13 +744,15 @@ class WorkspaceStore(
                 }
             }
 
+    fun smartListFile(nodeId: String): File = named(smartDir, nodeId, "json")
+
     fun writeSmartList(def: SmartListDef) =
-        File(smartDir, "${def.nodeId}.json")
+        smartListFile(def.nodeId)
             .write(FilterJson.encodeToString(SmartListDef.serializer(), def))
 
     fun deleteSmartList(nodeId: String) {
         if (refuseWhenAhead("deleteSmartList($nodeId)")) return
-        File(smartDir, "$nodeId.json").also { fileCache.remove(it.path) }.delete()
+        smartListFile(nodeId).also { fileCache.remove(it.path) }.delete()
     }
 
     // ---- io ----
@@ -740,6 +787,9 @@ class WorkspaceStore(
         // a design question about what to show someone, exactly like the one [App.report] declines
         // to answer on the spot. What is not tolerable is writing the wrong thing, and that this
         // does prevent.
+        // An id that is a path resolves here — see [isFileName]. Refused by name, because writing
+        // under a device file would throw, and a throw here is a crash on a keystroke.
+        if (this == NOWHERE) return
         if (isAhead) {
             android.util.Log.w(
                 "Yantra.workspace",
