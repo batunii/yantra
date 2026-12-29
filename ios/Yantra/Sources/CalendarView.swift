@@ -46,12 +46,14 @@ final class CalendarModel: ObservableObject {
         didSet {
             pendingSave?.cancel()
             let h = hourHeight
-            let work = DispatchWorkItem { CalendarModel.saveHourHeight(h) }
-            pendingSave = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+            pendingSave = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                guard !Task.isCancelled else { return }
+                CalendarModel.saveHourHeight(h)
+            }
         }
     }
-    private var pendingSave: DispatchWorkItem?
+    private var pendingSave: Task<Void, Never>?
 
     // MARK: a task being carried onto the day
 
@@ -118,10 +120,10 @@ final class CalendarModel: ObservableObject {
     /// The next turn is also what makes `AppModel.$index` safe to watch: `@Published` announces
     /// before it stores, so a rebuild run inside that announcement would read the old index.
     private var rebuildQueued = false
-    func requestRebuild(_ work: @escaping () -> Void) {
+    func requestRebuild(_ work: @escaping @MainActor () -> Void) {
         guard !rebuildQueued else { return }
         rebuildQueued = true
-        DispatchQueue.main.async { [weak self] in
+        Task { @MainActor [weak self] in
             self?.rebuildQueued = false
             work()
         }

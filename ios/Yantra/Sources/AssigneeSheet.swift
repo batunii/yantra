@@ -16,7 +16,8 @@ struct AssigneeSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var people = People.shared
+    // Observed, not owned: `People.shared` outlives every sheet that shows it.
+    @ObservedObject private var people = People.shared
     @State private var typed = ""
     @State private var inviting = false
 
@@ -25,6 +26,9 @@ struct AssigneeSheet: View {
     }
 
     var body: some View {
+        // The whole sheet scrolls. At the medium detent on an iPhone SE, four names pushed the
+        // action row — and "Take it off", the only way to unassign — below the fold.
+        ScrollView {
         VStack(alignment: .leading, spacing: 0) {
             Text("Who is it for").font(Face.display(22)).foregroundStyle(y.ink)
             Text(model.allStores.count > 1
@@ -32,8 +36,7 @@ struct AssigneeSheet: View {
                  : "Anyone who can push to this repository")
                 .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 3)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                     ForEach(candidates) { person in
                         Button { assign(person.login) } label: {
                             HStack(spacing: 10) {
@@ -53,9 +56,9 @@ struct AssigneeSheet: View {
                             }
                             .padding(.vertical, 11).contentShape(Rectangle())
                         }.buttonStyle(.plain)
+                        .accessibilityAddTraits(node.assignee?.caseInsensitiveCompare(person.login) == .orderedSame ? .isSelected : [])
                     }
-                }
-            }.frame(maxHeight: 220)
+            }
 
             SectionLabel(text: "Or type a login").padding(.top, 8)
             HStack(spacing: 8) {
@@ -85,9 +88,9 @@ struct AssigneeSheet: View {
                         .font(Face.text(12.5, .bold)).foregroundStyle(y.secondary)
                 }
             }.padding(.top, 12)
-            Spacer(minLength: 0)
         }
         .padding(22).padding(.top, 14)
+        }
         .background(y.cardBg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .sheet(isPresented: $inviting) {
@@ -123,7 +126,8 @@ struct PeoplePanel: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Environment(\.openURL) private var openURL
-    @StateObject private var people = People.shared
+    // Observed, not owned: `People.shared` outlives every sheet that shows it.
+    @ObservedObject private var people = People.shared
     @State private var typed = ""
     @State private var said: String?
 
@@ -162,12 +166,13 @@ struct PeoplePanel: View {
                         }
                     }.frame(width: 96)
                 }
-            } else if let repo = SyncSettings.repo(for: workspaceId) {
+            } else if people.canInvite[workspaceId] == false, let repo = SyncSettings.repo(for: workspaceId) {
+                // Only once GitHub has answered. Until then nothing is claimed about this sign-in.
                 Button { openURL(GitHubAuth.accessSettingsURL(repo.slug)) } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Add someone on GitHub").font(Face.text(14, .semibold)).foregroundStyle(y.ink)
-                            Text("This sign-in cannot add people — a GitHub App is never allowed to")
+                            Text("This sign-in cannot add people to this repository")
                                 .font(Face.text(11.5)).foregroundStyle(y.muted)
                         }
                         Spacer()

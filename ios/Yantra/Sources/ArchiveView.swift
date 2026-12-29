@@ -8,29 +8,52 @@ struct ArchiveView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Binding var path: NavigationPath
-    @State private var groups: [(pageId: String, title: String, tasks: [TaskRef])] = []
+    @State private var groups: [ArchivedGroup] = []
+
+    /// One list's archived tasks, and the workspace they are in — `ArchivedGroup` in `App.kt`.
+    /// The store travels with the group so a restore is written through *that* workspace's writer,
+    /// not one looked up through the index by a page id the index may have lost.
+    struct ArchivedGroup: Identifiable {
+        let store: WorkspaceStore
+        let pageId: String
+        let title: String
+        let tasks: [TaskRef]
+        var id: String { store.id + "/" + pageId }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 Text("Archive").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink).padding(.top, 18)
                 Text("Finished tasks that left your lists. They are still in the repository — putting one back returns it exactly where it was.")
                     .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 6).padding(.bottom, 20)
                 if groups.isEmpty { ComposedEmpty(line: "Nothing archived yet") }
-                ForEach(groups, id: \.pageId) { g in
+                ForEach(groups) { g in
                     SectionLabel(text: g.title).padding(.bottom, 8)
-                    ForEach(g.tasks, id: \.id) { t in
+                    // By position: two archived lines can carry one id (a line restored and swept
+                    // again on two phones), and a duplicate id in a ForEach is undefined.
+                    ForEach(Array(g.tasks.enumerated()), id: \.offset) { _, t in
+                        let title = inlinePlain(t.title).isEmpty ? "Untitled task" : inlinePlain(t.title)
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(inlinePlain(t.title).isEmpty ? "Untitled task" : inlinePlain(t.title)).font(Face.text(14, .semibold)).foregroundStyle(y.secondary).lineLimit(2)
-                                Text("Finished " + finishedLabel(t.doneAt)).font(Face.text(11.5)).foregroundStyle(y.dim)
+                                Text(title).font(Face.text(14, .semibold)).foregroundStyle(y.secondary).lineLimit(2)
+                                // The record a finished row carries everywhere: its list, and the
+                                // day it was done — `rowMetaParts` with `history`, as Android draws it.
+                                MetaLine(parts: rowMetaParts(RowMetaTask(list: g.title, workspaceId: g.store.id, done: true, doneOn: t.doneAt),
+                                                             RowMetaContext(today: .today(), history: true)))
                             }
+                            .accessibilityElement(children: .combine)
                             Spacer()
-                            NavCircle(mark: .undo, accent: true) {
-                                model.write { _ = try model.writerFor(g.pageId).restoreArchived(pageId: g.pageId, taskIds: [t.id]) }
+                            // Not the accent: putting a thing back is housekeeping (Android's C22).
+                            // Android's size too — it was squeezed to 34 inside a 38 circle.
+                            NavCircle(mark: .undo, label: "Put back \(title)") {
+                                model.write { _ = try model.writerIn(g.store.id).restoreArchived(pageId: g.pageId, taskIds: [t.id]) }
                                 load()
-                            }.frame(width: 34, height: 34)
+                            }
+                            // A workspace this version cannot write would refuse; say so by not offering.
+                            .disabled(g.store.isReadOnly)
+                            .opacity(g.store.isReadOnly ? 0.4 : 1)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 13)
                         .background(RoundedRectangle(cornerRadius: Layout.cardRadius).fill(y.cardBg)).padding(.bottom, 8)
@@ -49,21 +72,18 @@ struct ArchiveView: View {
     ///
     /// A task archived out of a shared list was archived from a repository, and looking for it in
     /// the one place it cannot be is how somebody concludes it is gone.
+    ///
+    /// Android's order: lists by name, and in each the most recently finished first.
     private func load() {
         groups = model.allStores.flatMap { store in
-            store.archivedPageIds().compactMap { pageId -> (String, String, [TaskRef])? in
+            store.archivedPageIds().compactMap { pageId -> ArchivedGroup? in
                 let tasks = store.readArchivedLines(pageId).compactMap { line -> TaskRef? in if case let .task(t) = PageCodec.decodeBlock(line) { return t }; return nil }
                 if tasks.isEmpty { return nil }
-                return (pageId, inlinePlain(model.index.nodes[pageId]?.title ?? "Untitled list"), tasks)
+                let name = inlinePlain(model.index.nodes[pageId]?.title ?? "")
+                return ArchivedGroup(store: store, pageId: pageId,
+                                     title: name.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled list" : name,
+                                     tasks: tasks.sorted { ($0.doneAt ?? LocalDate(year: 1, month: 1, day: 1)) > ($1.doneAt ?? LocalDate(year: 1, month: 1, day: 1)) })
             }
-        }
-    }
-
-    private func finishedLabel(_ d: LocalDate?) -> String {
-        guard let d else { return "some time ago" }
-        let days = d.days(until: .today())
-        if days <= 0 { return "today" }; if days == 1 { return "yesterday" }
-        if days < 30 { return "\(days) days ago" }; if days < 365 { return "\(days / 30) months ago" }
-        let f = DateFormatter(); f.dateFormat = "MMM yyyy"; return f.string(from: d.startOfDay())
+        }.sorted { $0.title < $1.title }
     }
 }

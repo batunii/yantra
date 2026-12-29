@@ -46,6 +46,8 @@ struct YantraCheckbox: View {
                 Circle().fill(y.accent).frame(width: size * 0.26, height: size * 0.26)
             }
         }
+        // One control, not three shapes.
+        .accessibilityElement(children: .ignore)
         .frame(width: size, height: size)
         .scaleEffect(pressed ? 0.88 : 1)
         // Generous above, below and toward the card's edge — never toward the words. An even 8 on
@@ -63,6 +65,9 @@ struct YantraCheckbox: View {
             onTap()
         }
         .accessibilityLabel(state == .done ? "Mark not done" : "Mark done")
+        // Started is drawn as a ring, which VoiceOver cannot see: it is said as a value.
+        .accessibilityValue(state == .inProgress ? "in progress" : "")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -139,6 +144,9 @@ struct BhupuraMark: View {
 struct SwipeToProgress: ViewModifier {
     @Binding var progress: CGFloat
     var enabled: Bool = true
+    /// Whether the task is already started, for the name of the action that does what the swipe
+    /// does. Nil where the caller has not said, and the action then names both ways.
+    var inProgress: Bool? = nil
     var onCommit: () -> Void
 
     /// How far the finger travels before the ring closes.
@@ -158,12 +166,35 @@ struct SwipeToProgress: ViewModifier {
     /// a list scroll cleanly and a row swipe reliably instead of the two fighting for every frame.
     @State private var claim: Claim = .undecided
     private enum Claim { case undecided, mine, theirs }
+    /// True while the iOS 17 drag is alive. A cancelled drag never calls `onEnded`, so `claim` and
+    /// the row's offset used to stay where the cancel left them — a row stuck aside, and one that
+    /// would not swipe again. A `@GestureState` resets however the gesture stops.
+    @GestureState private var dragging = false
+
+    /// "Start" or "Put down", the swipe's meaning as a named action, for VoiceOver, Switch Control
+    /// and Voice Control, which cannot swipe a row.
+    private var actionName: String {
+        switch inProgress {
+        case true?: return "Put down"
+        case false?: return "Start"
+        case nil: return "Start or put down"
+        }
+    }
 
     func body(content: Content) -> some View {
         content
             .offset(x: dx)
-            .modifier(RowSwipeAttachment(enabled: enabled, changed: changed, ended: ended, fallback: gesture))
+            .modifier(RowSwipeAttachment(enabled: enabled, changed: changed, ended: ended, cancelled: cancelled, fallback: gesture))
             .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.86), value: dx)
+            .onChange(of: dragging) { _, now in
+                guard !now else { return }
+                // After `onEnded` has had its turn: a drag that ended normally has already
+                // cleared the claim, and only one that was cancelled is still holding it.
+                DispatchQueue.main.async {
+                    if claim == .mine { cancelled() } else { claim = .undecided }
+                }
+            }
+            .accessibilityAction(named: actionName) { if enabled { onCommit() } }
     }
 
     /// The finger has moved `w` to the right of where it started, on a drag this row owns.
@@ -197,12 +228,26 @@ struct SwipeToProgress: ViewModifier {
         progress = 0
     }
 
+    /// The system took the touch — a call came in, the list began scrolling, a back swipe won. Past
+    /// the commit point or not, nothing is written: only a finger lifted on purpose commits.
+    private func cancelled() {
+        armed = false
+        claim = .undecided
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) { dx = 0 }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { progress = 0 }
+    }
+
     /// Before iOS 18, the SwiftUI drag — with the claim decided once, so a mostly-vertical drag is
     /// handed to the list for the rest of its life rather than contested.
+    ///
+    /// In window coordinates, so a drag that starts within 24 pt of the left edge — the back swipe's
+    /// ground — is handed away at once, as the iOS 18 recogniser already does.
     private var gesture: some Gesture {
-        DragGesture(minimumDistance: 8)
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .updating($dragging) { _, state, _ in state = true }
             .onChanged { g in
                 if claim == .undecided {
+                    if g.startLocation.x < 24 { claim = .theirs; return }
                     let w = g.translation.width, h = g.translation.height
                     guard max(abs(w), abs(h)) > 6 else { return }
                     claim = abs(w) > abs(h) * 1.2 && w > 0 ? .mine : .theirs
@@ -226,11 +271,12 @@ private struct RowSwipeAttachment<G: Gesture>: ViewModifier {
     let enabled: Bool
     let changed: (CGFloat) -> Void
     let ended: () -> Void
+    let cancelled: () -> Void
     let fallback: G
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.gesture(RowSwipeRecognizer(enabled: enabled, changed: changed, ended: ended))
+            content.gesture(RowSwipeRecognizer(enabled: enabled, changed: changed, ended: ended, cancelled: cancelled))
         } else {
             content.simultaneousGesture(enabled ? fallback : nil)
         }
@@ -242,6 +288,7 @@ private struct RowSwipeRecognizer: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let changed: (CGFloat) -> Void
     let ended: () -> Void
+    let cancelled: () -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let g = UIPanGestureRecognizer()
@@ -259,7 +306,9 @@ private struct RowSwipeRecognizer: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
         switch g.state {
         case .changed: changed(g.translation(in: g.view).x)
-        case .ended, .cancelled, .failed: ended()
+        case .ended: ended()
+        // A cancelled pan past the commit point used to toggle the task as if the finger had lifted.
+        case .cancelled, .failed: cancelled()
         default: break
         }
     }
@@ -280,8 +329,8 @@ private struct RowSwipeRecognizer: UIGestureRecognizerRepresentable {
 }
 
 extension View {
-    func swipeToProgress(_ progress: Binding<CGFloat>, enabled: Bool = true,
+    func swipeToProgress(_ progress: Binding<CGFloat>, enabled: Bool = true, inProgress: Bool? = nil,
                          onCommit: @escaping () -> Void) -> some View {
-        modifier(SwipeToProgress(progress: progress, enabled: enabled, onCommit: onCommit))
+        modifier(SwipeToProgress(progress: progress, enabled: enabled, inProgress: inProgress, onCommit: onCommit))
     }
 }
