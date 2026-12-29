@@ -31,6 +31,12 @@ struct WebSignIn: UIViewControllerRepresentable {
         return host
     }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
+    /// The sheet going away takes GitHub's page with it — including when the poll has the token
+    /// and the screen sets `approving = nil` itself, so nobody is left looking at a GitHub page for
+    /// a sign-in that has already finished.
+    static func dismantleUIViewController(_ controller: UIViewController, coordinator: Coordinator) {
+        coordinator.cancel()
+    }
 
     final class Coordinator: NSObject, ASWebAuthenticationPresentationContextProviding {
         private let owner: WebSignIn
@@ -49,6 +55,11 @@ struct WebSignIn: UIViewControllerRepresentable {
             session.prefersEphemeralWebBrowserSession = false
             self.session = session
             session.start()
+        }
+
+        func cancel() {
+            session?.cancel()
+            session = nil
         }
 
         func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {

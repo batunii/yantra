@@ -128,6 +128,7 @@ final class People: ObservableObject {
     /// yet contain them: an invitation is not a collaborator until it is accepted, and pretending
     /// otherwise would put a name in the picker that GitHub does not recognise.
     func invite(_ login: String, workspaceId: String) async -> String {
+        guard GitHubLogin.clean(login) != nil else { return GitHubLogin.refusal }
         guard let repo = SyncSettings.repo(for: workspaceId) else { return "This workspace has no repository." }
         guard let token = await SyncSettings.freshToken() else { return "Not signed in to GitHub." }
         fetching = true
@@ -150,6 +151,23 @@ final class People: ObservableObject {
         case let .failed(why):
             return why
         }
+    }
+
+    /// Forgets everything fetched with the account that just signed out: each workspace's roster
+    /// and whether it could invite. Both were answers *for that account* — another one signing in
+    /// next may see different people, or be no admin at all.
+    func forgetAccount(workspaceIds: [String]) {
+        for id in Set(workspaceIds + [""]) { AppGroup.defaults.removeObject(forKey: key(id)) }
+        canInvite = [:]
+        note = nil
+        version += 1
+    }
+
+    /// What GitHub knows about a login, so an invitation can name who it will reach.
+    func lookUp(_ login: String, workspaceId: String) async -> GitHubTransport.Account {
+        guard let repo = SyncSettings.repo(for: workspaceId) else { return .failed("This workspace has no repository.") }
+        guard let token = await SyncSettings.freshToken() else { return .failed("Not signed in to GitHub.") }
+        return await GitHubTransport(repo: repo, token: token).account(login)
     }
 
     /// Asks GitHub who can push to this workspace's repository, and remembers the answer.

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import YantraCore
 
 /// GitHub: the device flow, the install trip, and connecting a repository — `SignInScreen`.
@@ -36,6 +37,18 @@ struct SignInView: View {
     /// The repository already has tasks and this device has its own. Only the person can say which
     /// reading is true, so the screen asks rather than merging behind their back.
     @State private var forkInTheRoad: RepoRef?
+    /// What went wrong the last time the fork was answered, said inside the question so the
+    /// question can stay up and be answered again.
+    @State private var forkError: String?
+    /// The one poll for the code on screen. Held so leaving the screen or starting again stops it:
+    /// a loop left running could finish minutes later and overwrite the sign-in made since.
+    @State private var polling: Task<Void, Never>?
+    /// The repository list could not be had at all — a different sentence from "none came back".
+    @State private var reposFailed = false
+    /// A public repository about to be linked, waiting for the person to say they mean it.
+    @State private var publicAsk: RepoRef?
+    @State private var confirmSignOut = false
+    @State private var confirmRevoke = false
 
     var body: some View {
         ScrollView {
@@ -53,8 +66,86 @@ struct SignInView: View {
             // whether the approval landed, and it notices by itself.
             WebSignIn(url: url) { approving = nil }.ignoresSafeArea()
         }
-        .task { await loadRepos() }
+        .task { await recoverOrphanToken(); await loadRepos() }
         .onChange(of: login) { _, _ in Task { await loadRepos() } }
+        // Coming back from GitHub — "Choose repositories on GitHub", or making one there — is the
+        // moment the list may have changed, and this screen is the one that has to notice.
+        .onChange(of: phase) { _, p in if p == .active { Task { await loadRepos(force: true) } } }
+        .onDisappear { polling?.cancel(); polling = nil }
+        // The fork, asked where it cannot be missed. It used to be drawn at the bottom of a long
+        // scroll, so on a small phone a tap on a repository near the top seemed to do nothing.
+        .alert(forkInTheRoad.map { "\($0.slug) already has tasks" } ?? "",
+               isPresented: Binding(get: { forkInTheRoad != nil }, set: { if !$0 { forkInTheRoad = nil } }),
+               presenting: forkInTheRoad) { ref in
+            Button(localTasks == 0 ? "Use the repository" : "Replace \(localTasks) task\(localTasks == 1 ? "" : "s") here",
+                   role: localTasks == 0 ? nil : .destructive) { Task { await adopt(ref) } }
+            Button("Keep both") { Task { await keepBoth(ref) } }
+            // Nothing was recorded while the question was up, so there is nothing to take back.
+            Button("Not now", role: .cancel) { forkError = nil }
+        } message: { ref in
+            Text(forkMessage(ref))
+        }
+        .alert(publicAsk.map { "\($0.slug) is public" } ?? "",
+               isPresented: Binding(get: { publicAsk != nil }, set: { if !$0 { publicAsk = nil } }),
+               presenting: publicAsk) { ref in
+            Button("Use it anyway", role: .destructive) { Task { await connect(ref, publicOK: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { ref in
+            Text(PublicRepo.warning(ref.slug))
+        }
+        .alert("Sign out of GitHub?", isPresented: $confirmSignOut) {
+            Button("Sign out", role: .destructive) { deleteAccountCredential() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(signOutWords)
+        }
+        .alert("Revoke Yantra on GitHub?", isPresented: $confirmRevoke) {
+            Button("Sign out and open GitHub", role: .destructive) {
+                let method = SyncSettings.method
+                deleteAccountCredential()
+                openURL(GitHubAuth.revokeURL(method))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This signs you out on this phone, then opens GitHub. Yantra keeps its permission on your account — for every device — until you press Revoke on that page.")
+        }
+    }
+
+    /// A token with no login beside it — what earlier builds left when `/user` failed straight after
+    /// the poll. This screen hides Sign out without a login, so it could never be deleted. Asked
+    /// once: GitHub naming its owner puts Sign out back; GitHub refusing it deletes it; no answer
+    /// changes nothing.
+    private func recoverOrphanToken() async {
+        guard login == nil, let token = Keychain.accountToken else { return }
+        do {
+            if let who = try await GitHubTransport(repo: RepoRef(owner: "x", name: "x"), token: token.accessToken).viewer()?.login {
+                SyncSettings.login = who
+                login = who
+            } else {
+                Keychain.accountToken = nil
+            }
+        } catch {}
+    }
+
+    /// Tasks in this device's own workspace — what "Use the repository" would replace.
+    private var localTasks: Int {
+        model.index.nodes.values.filter { $0.workspaceId.isEmpty && $0.type == NodeType.task }.count
+    }
+
+    private func forkMessage(_ ref: RepoRef) -> String {
+        let body = localTasks == 0
+            ? "That repository already holds a Yantra list. There is nothing on this phone yet, so taking it costs nothing."
+            : "That repository already holds a Yantra list of its own. Using it replaces the \(localTasks) task\(localTasks == 1 ? "" : "s") on this phone — keep both instead and \(ref.slug) is added as a separate workspace."
+        return forkError.map { "Could not join: \($0)\n\n\(body)" } ?? body
+    }
+
+    private var signOutWords: String {
+        let synced = model.allStores.filter { SyncSettings.repo(for: $0.id) != nil }.count
+        switch synced {
+        case 0: return "Deletes the token from this phone. Nothing on this phone is syncing through it."
+        case 1: return "Deletes the token from this phone. One workspace syncs through this sign-in and will stop until you sign in again. Its files stay here."
+        default: return "Deletes the token from this phone. \(synced) workspaces sync through this sign-in and will stop until you sign in again. Their files stay here."
+        }
     }
 
     // MARK: signed out
@@ -88,8 +179,13 @@ struct SignInView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("signin.method.\(m.rawValue)")
             }
-            YantraButton(label: "Sign in with GitHub", tone: .soft, enabled: stage != .starting) { Task { await start() } }
-            Text("Asks to read and write files in your repositories — enough to keep task lists there, and nothing that can delete a repository or change who can see it. You approve it on GitHub.")
+            YantraButton(label: "Sign in with GitHub", tone: .soft, enabled: stage != .starting) { start() }
+            // What the grant really is, for the method chosen. It used to promise "nothing that can
+            // … change who can see it" for both, and `repo` carries admin on your own repositories —
+            // the People panel adds collaborators with exactly that grant.
+            Text(method == .full
+                 ? "Asks GitHub for the repo permission: read and write to every repository you own, code included, and adding people to them. Yantra only writes its own yantra-tasks branch and adds people only when you ask, but the permission itself is that wide. You approve it on GitHub."
+                 : "Yantra can read and write files only in the repositories you install it on, and cannot add people to them. You approve it on GitHub.")
                 .font(Face.text(12)).foregroundStyle(y.dim)
             if case let .failed(why) = stage { Note(text: why, bad: true) }
         case let .waiting(code):
@@ -97,6 +193,9 @@ struct SignInView: View {
             Button { copy(code) } label: {
                 HStack {
                     Text(code.userCode).font(Face.mono(30, bold: true)).kerning(4).foregroundStyle(y.ink)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .speechSpellsOutCharacters()
+                        .layoutPriority(1)
                     Spacer()
                     YantraIcon(mark: .copy, size: YantraIcons.medium, tint: y.secondary)
                     Text(copied ? "Copied" : "Tap to copy").font(Face.text(12)).foregroundStyle(y.muted)
@@ -115,10 +214,16 @@ struct SignInView: View {
             // shipped inside an app is not a secret. So the code stays, and the most that can be
             // done is to make sure it is always there to paste.
             YantraButton(label: "Copy and continue", tone: .soft) {
+                // GitHub's page in the system's own web-authentication sheet — see `WebSignIn`;
+                // never a web view this app controls, since this is where a password is typed. And
+                // only GitHub's page: anything else in the answer is refused rather than shown.
+                guard let url = GitHubAuth.verificationURL(code) else {
+                    cancelPolling()
+                    stage = .failed("GitHub's answer pointed somewhere that is not github.com. Start again.")
+                    return
+                }
                 copy(code)
-                // Inside the app, not out of it — see `WebSignIn` for why this is the device flow
-                // wearing a web sheet rather than a real OAuth redirect.
-                approving = URL(string: code.verificationUri)
+                approving = url
             }
             Text("The code is copied when the page opens, so it is there to paste. GitHub asks for it once and then remembers this phone.")
                 .font(Face.text(12)).foregroundStyle(y.dim)
@@ -126,56 +231,80 @@ struct SignInView: View {
                  ? "Come back here once you have approved it — this screen picks it up as soon as you do."
                  : "Having trouble reaching GitHub — still trying. Your code is still good.")
                 .font(Face.text(12.5)).foregroundStyle(struggling == nil ? y.muted : y.warning)
+            // A way out that is not leaving the screen: the wrong method, a code typed nowhere.
+            YantraButton(label: "Start over", tone: .quiet) {
+                cancelPolling()
+                approving = nil
+                stage = .idle
+            }.padding(.top, 6)
         }
     }
 
+    private func cancelPolling() {
+        polling?.cancel()
+        polling = nil
+        struggling = nil
+    }
+
+    /// On this phone only, and gone when the code is: a sign-in code on Universal Clipboard would
+    /// sit on every Mac and iPad on the account, and outlive its fifteen minutes there.
     private func copy(_ code: GitHubAuth.DeviceCode) {
-        UIPasteboard.general.string = code.userCode
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: code.userCode]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(TimeInterval(code.expiresIn))])
         copied = true
     }
 
-    private func start() async {
+    /// Asks for a code and waits for it to be approved — one run at a time.
+    ///
+    /// Starting again cancels the run before, and so does leaving the screen. The token is stored
+    /// only once GitHub has said whose it is (`DeviceSignIn`): stored first, a dropped connection
+    /// between the poll and `/user` left a live token on the phone with no login beside it — and
+    /// with no login this screen hides Sign out, so there was no way to delete it.
+    private func start() {
+        cancelPolling()
+        copied = false
         stage = .starting
-        struggling = nil
-        do {
-            let code = try await GitHubAuth.requestCode(method)
-            stage = .waiting(code)
+        let chosen = method
+        polling = Task {
+            let code: GitHubAuth.DeviceCode
+            do { code = try await GitHubAuth.requestCode(chosen) }
+            catch {
+                if !Task.isCancelled { stage = .failed("Cannot reach GitHub — \(error.localizedDescription)") }
+                return
+            }
+            if Task.isCancelled { return }
             // Deliberately **not** opened here. Throwing the browser up the instant the code
             // arrives puts GitHub's "enter the code" page in front of somebody who has not seen the
-            // code yet and has nothing on their clipboard to paste. The button below does both, in
-            // that order, when they are ready.
-            var interval = code.interval, offline = 0
-            let deadline = Date().addingTimeInterval(TimeInterval(code.expiresIn))
-            while Date() < deadline {
-                try? await Task.sleep(for: .seconds(interval))
-                switch await GitHubAuth.poll(code, method) {
-                case .pending: struggling = nil; offline = 0; continue
-                case let .slowDown(i): interval = i; struggling = nil; offline = 0
-                case .offline:
-                    offline += 1
-                    // Two misses before saying anything: a single dropped request stays silent, and
-                    // a network that is actually gone is named within about ten seconds rather than
-                    // leaving a screen that reads "waiting for you" while nothing is reaching
-                    // GitHub. Six before giving up — long enough to ride out a wifi handover.
-                    if offline >= 6 { stage = .failed("Cannot reach GitHub — check the connection and try again"); return }
-                    if offline >= 2 { struggling = "cannot reach GitHub" }
-                case .expired: stage = .failed("The code expired. Start again for a fresh one"); return
-                case .denied: stage = .failed("You declined on GitHub"); return
-                case let .failed(e): stage = .failed(e); return
-                case let .token(t):
-                    Keychain.accountToken = t
-                    // Stored before anything is done with it: the method decides which client id
-                    // renews this token and what it is allowed to do.
-                    SyncSettings.method = method
-                    if let who = try? await GitHubTransport(repo: RepoRef(owner: "x", name: "x"), token: t.accessToken).viewer() {
-                        SyncSettings.login = who.login; login = who.login
-                    } else { stage = .failed("GitHub gave us a token it then would not accept"); return }
-                    stage = .idle
-                    return
-                }
+            // code yet and has nothing on their clipboard to paste. The button does both, in that
+            // order, when they are ready.
+            stage = .waiting(code)
+            let outcome = await DeviceSignIn.run(
+                code: code,
+                poll: { await GitHubAuth.poll(code, chosen) },
+                viewer: { token in
+                    try await GitHubTransport(repo: RepoRef(owner: "x", name: "x"), token: token).viewer()?.login
+                },
+                struggling: { struggling = $0 ? "cannot reach GitHub" : nil })
+            // A run that was stopped says nothing, whatever GitHub answered meanwhile.
+            if Task.isCancelled { return }
+            switch outcome {
+            case .cancelled:
+                return
+            case let .failed(why):
+                approving = nil
+                stage = .failed(why)
+            case let .signedIn(token, who):
+                // The method first: it decides which client id renews this token.
+                SyncSettings.method = chosen
+                Keychain.accountToken = token
+                SyncSettings.login = who
+                login = who
+                approving = nil
+                stage = .idle
             }
-            stage = .failed("The code expired. Start again for a fresh one")
-        } catch { stage = .failed("Cannot reach GitHub — \(error.localizedDescription)") }
+            polling = nil
+        }
     }
 
     // MARK: signed in
@@ -202,17 +331,16 @@ struct SignInView: View {
         if let repo = SyncSettings.repo { connected(repo) } else { notConnected(login) }
 
         if let (text, bad) = note { Note(text: text, bad: bad) }
-        YantraButton(label: "Sign out", tone: .quiet) { deleteAccountCredential() }.padding(.top, 10)
-        Text("Signing out deletes the token from this device. Your workspace keeps its files.")
+        YantraButton(label: "Sign out", tone: .quiet) { confirmSignOut = true }.padding(.top, 10)
+        Text("Signing out deletes the token from this device. Your workspaces keep their files, and stop syncing until you sign in again.")
             .font(Face.text(12)).foregroundStyle(y.dim)
         // Yantra has no account of its own to delete — GitHub holds the authorisation, and this is
         // where it is withdrawn. Reachable from inside the app rather than described in a sentence,
         // because "go and find it on the website" is not a way to revoke anything.
-        YantraButton(label: "Revoke access on GitHub", tone: .quiet, mark: .openOut) {
-            deleteAccountCredential()
-            openURL(GitHubAuth.revokeURL(SyncSettings.method))
-        }.padding(.top, 8)
-        Text("Removes Yantra's permission on your account, for every device. Sign in again to undo it.")
+        YantraButton(label: "Revoke access on GitHub", tone: .quiet, mark: .openOut) { confirmRevoke = true }.padding(.top, 8)
+        // Said as what it does: GitHub cannot be told from here (revoking needs a client secret no
+        // app can hold), so this signs out here and opens the page where the person removes it.
+        Text("Signs out here and opens GitHub, where you remove Yantra's permission for every device.")
             .font(Face.text(12)).foregroundStyle(y.dim)
     }
 
@@ -270,7 +398,6 @@ struct SignInView: View {
         Text("Tasks are kept on a branch called yantra-tasks. Your code is never downloaded and never changed — the two never share a commit.")
             .font(Face.text(12)).foregroundStyle(y.dim).padding(.top, 4)
 
-        if let ref = forkInTheRoad { fork(ref) }
     }
 
     @ViewBuilder private var join: some View {
@@ -281,8 +408,13 @@ struct SignInView: View {
         SectionLabel(text: "Your repositories").padding(.top, 14)
         if loadingRepos {
             Text("Asking GitHub…").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.vertical, 8)
+        } else if reposFailed {
+            Text("Could not get the list from GitHub. Refresh, or type one below.").font(Face.text(12.5)).foregroundStyle(y.warning).padding(.vertical, 8)
         } else if mine.isEmpty {
-            Text("None came back. Type one below, or make a new one.").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.vertical, 8)
+            Text(SyncSettings.method.needsInstall
+                 ? "None yet — this sign-in sees only the repositories you install Yantra on. Choose some on GitHub, then refresh."
+                 : "None came back. Type one below, or make a new one.")
+                .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.vertical, 8)
         } else {
             if mine.count > 6 {
                 TextField("Search", text: $search).font(Face.text(14)).foregroundStyle(y.ink)
@@ -313,6 +445,8 @@ struct SignInView: View {
                 .buttonStyle(.plain).disabled(!r.canPush || busy).padding(.bottom, 6)
             }
         }
+        Button(loadingRepos ? "Asking GitHub…" : "Refresh the list") { Task { await loadRepos(force: true) } }
+            .font(Face.text(12.5, .bold)).foregroundStyle(y.accentText).disabled(loadingRepos)
 
         SectionLabel(text: "Or type one").padding(.top, 10)
         TextField("owner/name, or its address", text: $repoText).font(Face.mono(14)).foregroundStyle(y.ink)
@@ -359,31 +493,6 @@ struct SignInView: View {
         }
     }
 
-    /// The repository has tasks, and so has this device.
-    ///
-    /// Not a refusal — a fork in the road, and one only the person can take. The two readings are
-    /// indistinguishable from here and want opposite things: your own repository seen by a phone
-    /// that has been reinstalled, where taking the repository is obviously right; or two real sets
-    /// of work, where replacing one with the other would delete a task list. So it says what each
-    /// button does in full, and does nothing until one is pressed.
-    @ViewBuilder private func fork(_ ref: RepoRef) -> some View {
-        SectionLabel(text: "\(ref.slug) already has tasks").padding(.top, 20)
-        Text("There are tasks in that repository, and tasks on this phone, and they did not come from each other. Which of them is the real list?")
-            .font(Face.text(13.5)).foregroundStyle(y.secondary).padding(.bottom, 4)
-        YantraButton(label: busy ? "Joining…" : "Use the repository's tasks", tone: .soft, enabled: !busy) {
-            Task { await adopt(ref) }
-        }
-        Text("What is on this phone is replaced by what is in \(ref.slug). Do this when it is your own list and this device has simply lost it.")
-            .font(Face.text(12)).foregroundStyle(y.dim)
-        YantraButton(label: busy ? "Adding…" : "Keep both", tone: .quiet, enabled: !busy) {
-            Task { await keepBoth(ref) }
-        }.padding(.top, 8)
-        Text("\(ref.slug) is added as a separate workspace beside this one. Your tasks here are untouched, and stay on this phone.")
-            .font(Face.text(12)).foregroundStyle(y.dim)
-        // Nothing was recorded while the question was up, so there is nothing to take back.
-        YantraButton(label: "Not now", tone: .quiet, enabled: !busy) { forkInTheRoad = nil }.padding(.top, 8)
-    }
-
     /// Deletes the credential this device holds — the only thing Yantra stores about you.
     ///
     /// This is Yantra's account deletion, in the sense Guideline 5.1.1(v) asks about. The app
@@ -392,27 +501,42 @@ struct SignInView: View {
     /// deleting everything it holds is deleting that token. `GitHubAuth.revokeURL`, offered beside
     /// this, withdraws the authorisation itself at GitHub for every device — the half that is not
     /// ours to delete. See `docs/APP_STORE_SUBMISSION.md`.
+    ///
+    /// What the account left behind goes with it: the repository list it could see and every
+    /// roster it fetched. Which repository each workspace points at stays — as on Android, a
+    /// workspace keeps its marker, stops syncing, and carries on when somebody signs in again.
     private func deleteAccountCredential() {
+        cancelPolling()
         Keychain.accountToken = nil
         SyncSettings.login = nil
         login = nil
         mine = []
+        reposFailed = false
+        forkInTheRoad = nil
+        People.shared.forgetAccount(workspaceIds: model.allStores.map(\.id))
     }
 
-    /// Loads what this sign-in can see, once, when there is nothing connected to show instead.
-    private func loadRepos() async {
-        guard SyncSettings.repo == nil, mine.isEmpty, !loadingRepos, login != nil else { return }
-        guard let token = await SyncSettings.freshToken() else { return }
+    /// Loads what this sign-in can see when there is nothing connected to show instead — once on
+    /// arrival, and again on Refresh or on coming back to the app.
+    private func loadRepos(force: Bool = false) async {
+        guard SyncSettings.repo == nil, force || mine.isEmpty, !loadingRepos, login != nil else { return }
         loadingRepos = true
-        mine = await GitHubTransport.repositories(token: token)
-        loadingRepos = false
+        defer { loadingRepos = false }
+        guard let token = await SyncSettings.freshToken() else { return }
+        if let listed = await GitHubTransport.repositoryList(token: token) {
+            mine = listed; reposFailed = false
+        } else {
+            reposFailed = true
+        }
     }
 
     private func createRepo(_ login: String) async {
+        // Taken before the first wait, so a second tap cannot start a second run.
+        guard !busy else { return }
+        busy = true; defer { busy = false }
         guard let token = await SyncSettings.freshToken() else {
             note = ("Signed out — sign in again to make a repository", true); return
         }
-        busy = true; defer { busy = false }
         switch await GitHubTransport.createRepo(name: newName.trimmingCharacters(in: .whitespaces), token: token) {
         // Built on the reference GitHub sent back rather than on the name that was typed: GitHub
         // normalises names, and pointing the workspace at what somebody typed would push to a
@@ -420,7 +544,9 @@ struct SignInView: View {
         case let .ok(ref):
             repoText = ref.slug
             note = ("Made \(ref.slug). Putting your tasks in it…", false)
-            await connect()
+            busy = false
+            // Made private just now, so there is nothing public to ask about.
+            await connect(ref, publicOK: true)
         case .exists:
             note = ("You already have a repository called that — join it instead", true)
             joining = true; repoText = "\(login)/\(newName.trimmingCharacters(in: .whitespaces))"
@@ -441,13 +567,26 @@ struct SignInView: View {
     /// a repository that already had one kept both — two Inboxes, two Todays, both claiming the
     /// same system key, and the sync reporting it as "2 conflicts resolved".
     private func connect() async {
-        guard let ref = RepoRef.parse(repoText), let token = await SyncSettings.freshToken() else { return }
+        guard let ref = RepoRef.parse(repoText) else { return }
+        await connect(ref, publicOK: false)
+    }
+
+    /// `publicOK` once the person has said yes to a public repository — asked on every path,
+    /// typed or picked, because the list rows were the only place "public" was ever shown.
+    private func connect(_ ref: RepoRef, publicOK: Bool) async {
+        // Taken before the first wait: `busy` set after `freshToken` let a quick second tap start a
+        // second attach on the same store.
+        guard !busy else { return }
         busy = true; defer { busy = false }
+        guard let token = await SyncSettings.freshToken() else {
+            note = ("Signed out — sign in again to connect a repository", true); return
+        }
         switch await NetworkActivity.shared.during(NetworkActivity.Words.checking, {
             await GitHubTransport(repo: ref, token: token).check()
         }) {
-        case .ok(true): break
-        case .ok(false): note = ("\(ref.slug) exists but Yantra cannot push to it", true); return
+        case let .ok(canPush, isPublic):
+            guard canPush else { note = ("\(ref.slug) exists but Yantra cannot push to it", true); return }
+            if isPublic && !publicOK { publicAsk = ref; return }
         case .notFound: note = ("\(ref.slug) is not there, or Yantra has not been given access to it", true); return
         case .unauthorized: note = ("Yantra was not given access to \(ref.slug)", true); return
         case let .failed(e): note = ("Could not reach GitHub: \(e)", true); return
@@ -461,7 +600,8 @@ struct SignInView: View {
         model.wake()
         switch decision {
         case .ask:
-            // Nothing has been written and nothing recorded; the buttons below carry the reference.
+            // Nothing has been written and nothing recorded; the question carries the reference.
+            forkError = nil
             forkInTheRoad = ref
             note = nil
         case .adopt:
@@ -478,11 +618,24 @@ struct SignInView: View {
     }
 
     private func adopt(_ ref: RepoRef) async {
+        guard !busy else { return }
         busy = true; defer { busy = false }
+        note = ("Joining \(ref.slug)…", false)
         let r = await SyncSettings.adoptRepository(store: model.store, repo: ref)
         model.wake()
+        if let error = r.error {
+            // The question comes back with the reason in it: nothing was replaced, and the choice
+            // is still the person's to make.
+            note = ("Could not join: \(error)", true)
+            forkError = error
+            forkInTheRoad = ref
+            return
+        }
+        forkError = nil
         forkInTheRoad = nil
-        note = r.error.map { ("Could not join: \($0)", true) } ?? ("This device now shows the tasks in \(ref.slug)", false)
+        note = ("This device now shows the tasks in \(ref.slug)", false)
+        // The roster for the repository just joined, as `connect` asks for it on the other paths.
+        await People.shared.refresh(workspaceId: "")
     }
 
     /// Both lists, kept **apart** — Android's "Keep both": the repository becomes a workspace of its
@@ -492,12 +645,14 @@ struct SignInView: View {
     /// repository — a second page claiming `system_key: inbox` among them, so quick capture could
     /// land in either Inbox on every device that syncs it.
     private func keepBoth(_ ref: RepoRef) async {
-        guard let token = await SyncSettings.freshToken() else { note = ("Signed out — sign in again", true); return }
+        guard !busy else { return }
         busy = true; defer { busy = false }
+        guard let token = await SyncSettings.freshToken() else { note = ("Signed out — sign in again", true); return }
         let outcome = await NetworkActivity.shared.during(NetworkActivity.Words.linking) {
             await model.addWorkspace(ref, token: token)
         }
         forkInTheRoad = nil
+        forkError = nil
         switch outcome {
         case let .added(id, name, _):
             note = ("Added \(name). Your tasks here are untouched.", false)
@@ -508,6 +663,7 @@ struct SignInView: View {
     }
 
     private func syncNow() async {
+        guard !busy else { return }
         busy = true; defer { busy = false }
         _ = await SyncSettings.syncNow(store: model.store, message: "asked to sync")
         model.wake()
@@ -521,5 +677,21 @@ struct Note: View {
     var body: some View {
         Text(text).font(Face.text(12.5)).foregroundStyle(y.ink).padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 10).fill(bad ? y.overdue.opacity(0.14) : y.surfaceHigh))
+            // Not by colour alone, and not only for whoever scrolls down to it: a problem says it is
+            // one, and every note is read out when it appears or changes.
+            .accessibilityLabel(bad ? "Problem: \(text)" : text)
+            .onAppear { announce() }
+            .onChange(of: text) { _, _ in announce() }
+    }
+
+    private func announce() {
+        UIAccessibility.post(notification: .announcement, argument: bad ? "Problem: \(text)" : text)
+    }
+}
+
+/// The question asked before a public repository is linked, on every path that links one.
+enum PublicRepo {
+    static func warning(_ slug: String) -> String {
+        "Anyone can read \(slug). Every task and note Yantra puts there can be read by anyone, and git history keeps it even after you delete it."
     }
 }

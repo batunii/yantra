@@ -113,10 +113,13 @@ public final class SyncEngine {
     /// Only `.git` itself is skipped, not everything whose name begins with it. A prefix test on
     /// `".git"` also skipped `.gitignore`, so a pass read it as deleted here and pushed the deletion;
     /// the next pass pulled it back from Android's copy, and the one after deleted it again, forever.
-    public func localFiles() -> [String: Data] {
+    public func localFiles() -> [String: Data] { Self.files(under: store.root) }
+
+    static func files(under root: URL) -> [String: Data] {
+        let fm = FileManager.default
         var out: [String: Data] = [:]
-        guard let e = fm.enumerator(at: store.root, includingPropertiesForKeys: [.isRegularFileKey]) else { return out }
-        let rootPath = store.root.standardizedFileURL.path
+        guard let e = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]) else { return out }
+        let rootPath = root.standardizedFileURL.path
         for case let url as URL in e {
             let rel = String(url.standardizedFileURL.path.dropFirst(rootPath.count + 1))
             if rel.isEmpty || rel == ".git" || rel.hasPrefix(".git/") || rel.hasSuffix(".tmp") { continue }
