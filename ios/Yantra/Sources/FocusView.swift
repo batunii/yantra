@@ -20,7 +20,7 @@ struct FocusView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }.padding(.horizontal, Layout.pageMargin).padding(.top, 8)
+            HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }.padding(.horizontal, Layout.pageMargin).padding(.top, 8)
             if let s = live, s.isFinished {
                 done(s)
             } else if let s = live, requestedNodeId == nil || s.nodeId == requestedNodeId {
@@ -62,7 +62,7 @@ struct FocusView: View {
             Text("\((s.isOpen ? s.elapsedSecs : s.plannedSecs) / 60) min on \(s.nodeTitle.isEmpty ? "your task" : s.nodeTitle)").font(Face.text(13.5)).foregroundStyle(y.muted).multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 YantraButton(label: "Start another", tone: .quiet) { model.timer.dismissFinished() }
-                YantraButton(label: "Done", tone: .soft) { model.timer.dismissFinished(); path.removeLast() }
+                YantraButton(label: "Done", tone: .soft) { model.timer.dismissFinished(); if !path.isEmpty { path.removeLast() } }
             }
             Spacer()
         }.padding(.horizontal, 30)

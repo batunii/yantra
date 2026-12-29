@@ -57,6 +57,16 @@ struct HomeView: View {
     }
     @State private var presented: Presented?
     @State private var folded: Set<String> = FoldedGroups.load()
+    /// A list, smart list or group being renamed, and the name being typed — Android's `RenameDialog`.
+    @State private var renaming: Node?
+    @State private var newName = ""
+    /// One being deleted, waiting on the question — Android's `ConfirmDialog`, its words.
+    @State private var deleting: Node?
+    /// The time Home is drawn for. The date, the greeting and "next" were read once and went stale:
+    /// left open overnight, Home said yesterday. Moved on each minute, at midnight and on a change
+    /// of zone, and on coming back to the app — once a minute redraws Home alone, nothing more.
+    @State private var now = Date()
+    @Environment(\.scenePhase) private var phase
     /// The list whose appearance is being chosen, if any.
 
     /// Every list and smart list, wherever it is filed.
@@ -84,7 +94,7 @@ struct HomeView: View {
     /// Pinned is a choice, not a type. A pinned list keeps its place in its repository: pinning
     /// moves it to the top, it does not put a copy there — so it is left out of its section and its
     /// group below, or the same list shows twice on a screen this short.
-    private var pinned: [Node] { allLists.filter { $0.pinned && !viewIds.contains($0.id) } }
+    private var pinned: [Node] { let viewIds = viewIds; return allLists.filter { $0.pinned && !viewIds.contains($0.id) } }
 
     /// One section per open repository, in registry order with the local one first — or a single
     /// "Lists" when there is only one and the split would say nothing. A nil id means everything.
@@ -98,14 +108,17 @@ struct HomeView: View {
     /// sibling of a top-level list, and taking them apart threw away the order they were dragged
     /// into.
     private func entries(in workspace: String?) -> [Node] {
-        model.index.children(of: nil).filter {
+        // Once, not once per node: `viewIds` sorts every list in the workspace to answer.
+        let viewIds = viewIds
+        return model.index.children(of: nil).filter {
             ($0.type == NodeType.list || $0.type == NodeType.group || $0.type == NodeType.smartList)
                 && !viewIds.contains($0.id) && !$0.pinned
                 && (workspace == nil || $0.workspaceId == workspace)
         }
     }
     private func listsIn(_ group: Node) -> [Node] {
-        model.index.children(of: group.id).filter {
+        let viewIds = viewIds
+        return model.index.children(of: group.id).filter {
             ($0.type == NodeType.list || $0.type == NodeType.smartList) && !viewIds.contains($0.id) && !$0.pinned
         }
     }
@@ -118,14 +131,14 @@ struct HomeView: View {
 
     /// Today's events as the calendar buckets them — repeats expanded, sittings included.
     private var todayEvents: [DayItem.EventItem] {
-        let today = LocalDate.today()
+        let today = LocalDate.of(now)
         let days = CalendarBucketer.bucket(nodes: Array(model.index.nodes.values), from: today,
                                            toExclusive: today.adding(days: 1))
         return (days[today] ?? []).compactMap { if case let .event(e) = $0 { return e }; return nil }
     }
 
     private var greeting: String {
-        let h = Calendar.current.component(.hour, from: Date())
+        let h = Calendar.current.component(.hour, from: now)
         switch h { case 5...11: return "Morning"; case 12...16: return "Afternoon"; case 17...21: return "Evening"; default: return "Late one" }
     }
 
@@ -148,14 +161,14 @@ struct HomeView: View {
 
     var body: some View {
         let events = todayEvents
-        let booked = HomeDay.bookedMinutes(events, today: LocalDate.today())
-        let next = HomeDay.next(events, now: Date())
+        let booked = HomeDay.bookedMinutes(events, today: LocalDate.of(now))
+        let next = HomeDay.next(events, now: now)
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(Self.dateLine.string(from: Date())).font(Face.text(12.5, .medium)).foregroundStyle(y.muted)
+                            Text(Self.dateLine.string(from: now)).font(Face.text(12.5, .medium)).foregroundStyle(y.muted)
                             Text(greeting).font(Face.display(24)).tracking(-0.3).foregroundStyle(y.ink)
                                 .padding(.top, 3)
                                 .accessibilityIdentifier("home.greeting")
@@ -177,9 +190,10 @@ struct HomeView: View {
                         .accessibilityIdentifier("home.week")
 
                     ForEach(views) { n in
-                        ViewRow(node: n, open: openIn(n)) {
+                        ViewRow(node: n, open: openIn(n), action: {
                             path.append(n.type == NodeType.smartList ? Route.smart(n.id) : Route.node(n.id))
-                        } onLook: { presented = .look($0) }
+                        }, onLook: { presented = .look($0) },
+                        onRename: { startRename($0) }, onDelete: { deleting = $0 })
                     }
 
                     // NEXT — under the views, not over them. It sat between the greeting and Inbox,
@@ -190,7 +204,7 @@ struct HomeView: View {
                         HomeSection(text: "Next")
                         // Neutral while a session runs: two accented things at opposite ends of the
                         // screen signal two kinds of urgency at once, and the one you are *in* wins.
-                        NextRow(event: next, accented: model.timer.state == nil) {
+                        NextRow(event: next, accented: model.timer.state == nil, now: now) {
                             // The task, not the sitting: a sitting has no page worth opening.
                             path.append(Route.node(next.forTaskId ?? next.nodeId))
                         }
@@ -207,7 +221,8 @@ struct HomeView: View {
                         ForEach(pinned) { n in row(n) }
                     }
 
-                    ForEach(sections, id: \.name) { section in
+                    // By workspace id: two repositories can both be called "notes".
+                    ForEach(sections, id: \.id) { section in
                         let rows = entries(in: section.id)
                         if !rows.isEmpty {
                             // The heading is the legend the spine is read against: said once here,
@@ -216,12 +231,12 @@ struct HomeView: View {
                                         ink: section.id.flatMap { LabelPalette.swatchColor(model.workspaceColorName($0), dark: y.dark) })
                             ForEach(rows) { n in
                                 if n.type == NodeType.group {
-                                    GroupBanner(group: n, count: listsIn(n).count, folded: folded.contains(n.id)) {
+                                    GroupBanner(group: n, count: listsIn(n).count, folded: folded.contains(n.id), onFold: {
                                         // Device-local, not in the file: the format has no `collapsed`,
                                         // and folding is a thing about this screen on this phone.
                                         if folded.contains(n.id) { folded.remove(n.id) } else { folded.insert(n.id) }
                                         FoldedGroups.save(folded)
-                                    }
+                                    }, onRename: { startRename($0) }, onDelete: { deleting = $0 })
                                     if !folded.contains(n.id) {
                                         ForEach(listsIn(n)) { kid in
                                             row(kid).padding(.leading, 14)
@@ -263,7 +278,61 @@ struct HomeView: View {
                 ListLookSheet(nodeId: n.id, title: inlinePlain(n.title ?? ""), smart: n.type == NodeType.smartList)
             }
         }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in now = Date() }
+        .onChange(of: phase) { _, p in if p == .active { now = Date() } }
+        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+               presenting: renaming) { n in
+            TextField("Name", text: $newName)
+            Button("Rename") { rename(n) }
+            Button("Cancel", role: .cancel) {}
+        }
+        // On a view of its own, not beside the rename: one alert per view.
+        .background(Color.clear.alert(deleting.map { "Delete \u{201C}\(inlinePlain($0.title ?? ""))\u{201D}?" } ?? "",
+                                      isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                                      presenting: deleting) { n in
+            Button(n.type == NodeType.group ? "Delete group" : "Delete", role: .destructive) { delete(n) }
+            Button("Keep it", role: .cancel) {}
+        } message: { n in
+            Text(Self.deleteWords(n))
+        })
     }
+
+    /// Android's three bodies, word for word.
+    static func deleteWords(_ n: Node) -> String {
+        switch n.type {
+        case NodeType.smartList: return "The smart list view is removed. Tasks it shows live elsewhere and aren't deleted."
+        case NodeType.group: return "The group is removed. Its lists move back to the top level — nothing is deleted."
+        default: return "The list and everything inside it will be deleted."
+        }
+    }
+
+    private func startRename(_ n: Node) {
+        newName = n.title ?? ""
+        renaming = n
+    }
+
+    private func rename(_ n: Node) {
+        let t = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        renaming = nil
+        // Inbox and Today keep their names, as on Android; an empty name is no rename.
+        guard SystemKeys.editable(n), !t.isEmpty, t != n.title else { return }
+        model.write { try model.writerFor(n.id).renamePage(n.id, t) }
+    }
+
+    private func delete(_ n: Node) {
+        deleting = nil
+        guard SystemKeys.editable(n) else { return }
+        model.write {
+            let w = model.writerFor(n.id)
+            if n.type == NodeType.group { try w.deleteGroup(n.id) } else { try w.deletePage(n.id) }
+        }
+    }
+}
+
+/// Inbox and Today are not renamed or deleted — `SystemKey.isProtected`.
+enum SystemKeys {
+    static func editable(_ n: Node) -> Bool { n.systemKey != SystemKey.inbox && n.systemKey != SystemKey.today }
 }
 
 
@@ -271,7 +340,7 @@ extension HomeView {
     fileprivate func row(_ n: Node) -> some View {
         let smart = n.type == NodeType.smartList
         return HomeRow(node: n, isSmart: smart, open: { path.append(smart ? Route.smart(n.id) : Route.node(n.id)) },
-                       onLook: { presented = .look($0) })
+                       onLook: { presented = .look($0) }, onRename: { startRename($0) }, onDelete: { deleting = $0 })
     }
 
     /// Open work, the one number a view is looked at for.
@@ -300,6 +369,8 @@ struct ViewRow: View {
     let open: Int
     let action: () -> Void
     var onLook: (Node) -> Void
+    var onRename: (Node) -> Void = { _ in }
+    var onDelete: (Node) -> Void = { _ in }
 
     private var mark: YantraMark {
         switch node.systemKey {
@@ -328,7 +399,13 @@ struct ViewRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home.view.\(inlinePlain(node.title ?? ""))")
-        .contextMenu { Button("Colour…") { onLook(node) } }
+        .contextMenu {
+            Button("Colour…") { onLook(node) }
+            if SystemKeys.editable(node) {
+                Button("Rename…") { onRename(node) }
+                Button("Delete…", role: .destructive) { onDelete(node) }
+            }
+        }
     }
 }
 
@@ -338,6 +415,8 @@ struct NextRow: View {
     @Environment(\.y) private var y
     let event: DayItem.EventItem
     let accented: Bool
+    /// The time the caption is read against, from Home, so "in 20 min" moves with it.
+    let now: Date
     let action: () -> Void
 
     var body: some View {
@@ -351,7 +430,7 @@ struct NextRow: View {
                     // A sitting borrows its task's words.
                     Text(inlinePlain(event.displayTitle).isEmpty ? "Untitled" : inlinePlain(event.displayTitle))
                         .font(Face.display(15, .medium)).foregroundStyle(y.ink).lineLimit(1)
-                    Text(HomeDay.nextCaption(event, now: Date())).font(Face.mono(11))
+                    Text(HomeDay.nextCaption(event, now: now)).font(Face.mono(11))
                         .foregroundStyle(accented ? y.accent : y.muted)
                 }
                 Spacer(minLength: 0)
@@ -370,6 +449,8 @@ struct HomeRow: View {
     let isSmart: Bool
     let open: () -> Void
     var onLook: (Node) -> Void
+    var onRename: (Node) -> Void = { _ in }
+    var onDelete: (Node) -> Void = { _ in }
 
     private var counts: (done: Int, total: Int) {
         let kids = isSmart ? model.smartListRows(node) + model.completedRows(node) : model.index.children(of: node.id).filter { $0.type == NodeType.task }
@@ -412,6 +493,11 @@ struct HomeRow: View {
                 model.write { try model.writerFor(node.id).setPinned(node.id, !node.pinned) }
             }
             Button("Icon & colour…") { onLook(node) }
+            // Android's row menu: Rename, Delete (Move to group is still to come, H5).
+            if SystemKeys.editable(node) {
+                Button("Rename…") { onRename(node) }
+                Button("Delete…", role: .destructive) { onDelete(node) }
+            }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(y.hairline).frame(height: 1) }
     }
@@ -514,7 +600,7 @@ struct CreateSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             TextField(kind == 0 ? "New task" : kind == 1 ? "New list" : "New group", text: $text)
-                .font(Face.display(24)).foregroundStyle(y.ink).focused($focused).submitLabel(.done).onSubmit(create)
+                .font(Face.display(24)).foregroundStyle(y.ink).focused($focused).submitLabel(.done).onSubmit(submit)
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { i in SelectChip(label: kinds[i], selected: kind == i, stretch: true) { kind = i } }
             }
@@ -537,9 +623,7 @@ struct CreateSheet: View {
                     }
                 }.tint(y.accent)
             }
-            YantraButton(label: kind == 0 ? "Create task" : kind == 1 ? (smart ? "Continue" : "Create list") : "Create group", tone: .soft, enabled: !text.trimmingCharacters(in: .whitespaces).isEmpty) {
-                if kind == 1, smart { builder = true } else { create() }
-            }
+            YantraButton(label: kind == 0 ? "Create task" : kind == 1 ? (smart ? "Continue" : "Create list") : "Create group", tone: .soft, enabled: !text.trimmingCharacters(in: .whitespaces).isEmpty, action: submit)
             Spacer()
         }
         .padding(22).padding(.top, 12)
@@ -549,19 +633,27 @@ struct CreateSheet: View {
         .sheet(isPresented: $builder, onDismiss: { dismiss() }) { SmartListBuilder(path: $path, initialName: text) }
     }
 
+    /// The key and the keyboard's Done both come here: Done used to make a plain list with the
+    /// smart toggle on.
+    private func submit() {
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        if kind == 1, smart { builder = true } else { create() }
+    }
+
     private func create() {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
+        // The sheet closes once the thing is made. Refused, it stays, with the words still in it.
         switch kind {
         case 0:
-            model.capture(t, into: into.flatMap { model.index.nodes[$0] })
+            guard model.capture(t, into: into.flatMap { model.index.nodes[$0] }) != nil else { return }
             if let home = into ?? model.index.node(systemKey: SystemKey.inbox)?.id { path.append(Route.node(home)) }
         case 1:
             var id = ""
-            model.write { id = try model.writerIn(workspace).createTopLevel(type: NodeType.list, title: t) }
+            guard model.write({ id = try model.writerIn(workspace).createTopLevel(type: NodeType.list, title: t) }) else { return }
             if !id.isEmpty { path.append(Route.node(id)) }
         default:
-            model.write { _ = try model.writerIn(workspace).createTopLevel(type: NodeType.group, title: t) }
+            guard model.write({ _ = try model.writerIn(workspace).createTopLevel(type: NodeType.group, title: t) }) else { return }
         }
         dismiss()
     }
@@ -577,6 +669,8 @@ struct GroupBanner: View {
     let count: Int
     let folded: Bool
     var onFold: () -> Void
+    var onRename: (Node) -> Void = { _ in }
+    var onDelete: (Node) -> Void = { _ in }
     @Environment(\.y) private var y
 
     var body: some View {
@@ -598,6 +692,11 @@ struct GroupBanner: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("home.group.\(inlinePlain(group.title ?? ""))")
         .accessibilityValue(folded ? "folded" : "open")
+        // Tap folds, long press is the menu — Android's `GroupBanner`.
+        .contextMenu {
+            Button("Rename…") { onRename(group) }
+            Button("Delete group", role: .destructive) { onDelete(group) }
+        }
     }
 }
 

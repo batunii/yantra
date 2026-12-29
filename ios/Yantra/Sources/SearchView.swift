@@ -35,6 +35,15 @@ struct SearchView: View {
                         recents
                     } else if let results {
                         found(results)
+                    } else if corpus == nil {
+                        // The first gathering of a large workspace takes a moment; a blank screen
+                        // under a typed word read as "nothing found".
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Reading your workspaces…").font(Face.text(13)).foregroundStyle(y.muted)
+                        }
+                        .padding(.top, 18)
+                        .accessibilityElement(children: .combine)
                     }
                 }
                 .padding(.horizontal, Layout.pageMargin).readableColumn()
@@ -89,13 +98,15 @@ struct SearchView: View {
         HStack(spacing: 8) {
             TextField("Tasks, lists and notes", text: $query)
                 .font(Face.text(15)).foregroundStyle(y.ink).focused($typing).submitLabel(.search)
+                // Results come as you type; the Search key puts the keyboard away to read them.
+                .onSubmit { typing = false }
                 .autocorrectionDisabled()
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .background(RoundedRectangle(cornerRadius: Layout.barRadius).fill(y.cardBg))
                 .overlay(RoundedRectangle(cornerRadius: Layout.barRadius).stroke(y.tileBorder, lineWidth: 1))
                 .accessibilityIdentifier("search.field")
             if !query.isEmpty {
-                NavCircle(mark: .close) { query = "" }.accessibilityLabel("Clear")
+                NavCircle(mark: .close, label: "Clear") { query = "" }
             }
         }
         .padding(.horizontal, Layout.pageMargin).padding(.top, 8).padding(.bottom, 12)

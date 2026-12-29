@@ -13,7 +13,7 @@ struct ArchiveView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 Text("Archive").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink).padding(.top, 18)
                 Text("Finished tasks that left your lists. They are still in the repository — putting one back returns it exactly where it was.")
                     .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 6).padding(.bottom, 20)

@@ -22,13 +22,25 @@ struct TaskPageView: View {
     /// Deleting takes the page and everything inside it, and none of it comes back. The title is
     /// read back in the question because that is the one thing that stops the wrong page going.
     @State private var confirmingDelete = false
-    @State private var movingIt = false
-    /// The time editor, for an event of your own.
-    @State private var editingTime = false
+    /// One sheet, chosen by what was asked for: two `.sheet` modifiers on one view is one sheet
+    /// (see `PropertyPills`).
+    private enum PageSheet: Identifiable {
+        case move, time
+        var id: Int { self == .move ? 0 : 1 }
+    }
+    @State private var sheet: PageSheet?
+    /// The open line is a task with things on its page, and Delete would take them.
+    @State private var confirmingLineDelete = false
     @FocusState private var focus: Int?
+    /// The page as last read. Reading and parsing the file in `body` did it on every keystroke; it
+    /// is read on arrival and again whenever the index changes, which every write and sync does.
+    @State private var page: PageDoc?
+    /// Whether the node has been seen, so its going can be told from a page still loading.
+    @State private var seen = false
+    /// On screen, rather than under a page pushed on top of it.
+    @State private var shown = false
 
     private var node: Node? { model.index.nodes[nodeId] }
-    private var page: PageDoc? { model.storeFor(nodeId).readPage(nodeId) }
     private var crumbs: [Node] { model.index.ancestors(of: nodeId) }
 
     var body: some View {
@@ -50,17 +62,43 @@ struct TaskPageView: View {
         } message: {
             Text("This page and everything inside it will be deleted.")
         }
-        .sheet(isPresented: $movingIt) { MoveToListSheet(nodeId: nodeId) }
-        .sheet(isPresented: $editingTime) {
-            if let n = node, n.event != nil { EventSheet(target: .editing(n.id), cal: CalendarModel()) {} }
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .move: MoveToListSheet(nodeId: nodeId)
+            case .time:
+                // The model is made when the sheet is, not on every redraw of the page.
+                if let n = node, n.event != nil { EventSheet(target: .editing(n.id), cal: CalendarModel()) {} }
+            }
         }
-        .onAppear { titleDraft = node?.title ?? ""; titleWas = titleDraft }
+        .onAppear {
+            // Marked first: `leave` only pops a page that is showing. Coming back to a page whose
+            // node went while another was on top of it closes it then.
+            shown = true
+            page = model.storeFor(nodeId).readPage(nodeId)
+            if node != nil { seen = true } else if seen { leave(); return }
+            titleDraft = node?.title ?? ""; titleWas = titleDraft
+        }
         // Leaving with a line or the title open saves it: Back, a tap on a notification, a child page.
         .onDisappear {
+            shown = false
             if let e = editing { commit(e) }
             if titleDraft != titleWas { commitTitle() }
         }
-        .onReceive(model.$index) { _ in follow() }
+        // `$index` publishes before the new value is stored, so the new value is the one handed in.
+        .onReceive(model.$index) { ix in
+            page = model.storeFor(nodeId).readPage(nodeId)
+            if ix.nodes[nodeId] != nil { seen = true; follow() } else if seen, shown { leave() }
+        }
+    }
+
+    /// The task or event has gone — deleted from its own sheet, or by a sync — so the page closes.
+    /// Nothing open on it is saved: there is nowhere left to save it to.
+    private func leave() {
+        // Once: a second index change before the pop lands must not pop the page under this one.
+        guard shown else { return }
+        shown = false
+        editing = nil; line = nil; focus = nil; titleWas = titleDraft
+        DispatchQueue.main.async { if !path.isEmpty { path.removeLast() } }
     }
 
     private var document: some View {
@@ -138,13 +176,17 @@ struct TaskPageView: View {
                     }
                 }
                 Menu {
-                    Button("Move to…") { movingIt = true }
+                    Button("Move to…") { sheet = .move }
                     Button("Delete…", role: .destructive) { confirmingDelete = true }
                 } label: {
                     YantraIcon(mark: .more, size: YantraIcons.medium, tint: y.secondary).frame(width: 38, height: 38).background(Circle().fill(y.ink.opacity(0.05)))
                 }
+                .accessibilityLabel("More")
             }
-            if !crumbs.isEmpty {
+            // With a line open the band folds to its title, one line of it: on a small phone the
+            // full band, the type bar and the keyboard left no room for the line being typed.
+            let compact = editing != nil
+            if !crumbs.isEmpty, !compact {
                 Text(crumbs.map { inlinePlain($0.title ?? "Untitled") }.joined(separator: "  /  ")).font(Face.text(12)).foregroundStyle(y.muted).lineLimit(1)
             }
             HStack(alignment: .top, spacing: 12) {
@@ -152,14 +194,14 @@ struct TaskPageView: View {
                     YantraCheckbox(state: n.done ? .done : n.inProgress ? .inProgress : .open, size: 30) { model.toggleDone(n) }.padding(.top, 6)
                 }
                 TextField("Untitled", text: $titleDraft, axis: .vertical)
-                    .font(Face.display(32)).foregroundStyle(y.ink).lineLimit(3)
+                    .font(Face.display(compact ? 22 : 32)).foregroundStyle(y.ink).lineLimit(compact ? 1 : 3)
                     .onSubmit(commitTitle)
                     .onChange(of: titleDraft) { _, v in if v.contains("\n") { titleDraft = v.replacingOccurrences(of: "\n", with: ""); commitTitle() } }
             }
-            if let n = node, n.type == NodeType.task { PropertyPills(node: n) }
+            if !compact, let n = node, n.type == NodeType.task { PropertyPills(node: n) }
             // Who added it and who is on it, when a newer Android build recorded that on the line —
             // in its words: "Added by @sai" or "Added by you", and "On it: @sai".
-            if let n = node, n.addedBy != nil || !n.onIt.isEmpty {
+            if !compact, let n = node, n.addedBy != nil || !n.onIt.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     if let who = n.addedBy {
                         Text("Added by \(name(who))").accessibilityIdentifier("task.addedBy")
@@ -173,8 +215,8 @@ struct TaskPageView: View {
             // An event is a node like any other, and what makes it an event — when it is, where it
             // is, whose calendar it came from — belongs at the top of its page rather than in a card
             // you have to dismiss before you can write anything under it.
-            if let n = node, n.type == NodeType.event {
-                MeetingHeader(node: n, onEdit: { editingTime = true })
+            if !compact, let n = node, n.type == NodeType.event {
+                MeetingHeader(node: n, onEdit: { sheet = .time })
             }
         }
         .padding(.horizontal, Layout.pageMargin).padding(.top, 8).padding(.bottom, 16)
@@ -219,7 +261,7 @@ struct TaskPageView: View {
                 }
                 if editing != nil {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
-                    Button { removeOpenLine() } label: {
+                    Button { askToRemoveOpenLine() } label: {
                         Text("Delete").font(Face.text(13, .bold)).foregroundStyle(y.overdue).padding(.horizontal, 14).padding(.vertical, 9)
                             .background(RoundedRectangle(cornerRadius: Layout.chipRadius).fill(y.overdue.opacity(0.14)))
                     }.buttonStyle(.plain)
@@ -227,6 +269,14 @@ struct TaskPageView: View {
             }.padding(.horizontal, Layout.pageMargin).padding(.vertical, 10)
         }
         .background(y.page)
+        // On the bar, not beside the page's own delete question: one alert per view is the rule
+        // `.sheet` taught (see `PropertyPills`).
+        .alert("Delete this task and its page?", isPresented: $confirmingLineDelete) {
+            Button("Delete", role: .destructive) { removeOpenLine() }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("Everything written under it, its subtasks too, will be deleted.")
+        }
     }
 
     // MARK: actions
@@ -242,7 +292,8 @@ struct TaskPageView: View {
         let tapped = LineRef(b, at: i)
         if let e = editing, e != i { commit(e) }
         // Saving the other line may have put a note above this one.
-        let at = tapped.find(in: page?.blocks ?? []) ?? i
+        // From the file: the index, and `page` with it, catch up a turn later.
+        let at = tapped.find(in: model.storeFor(nodeId).readPage(nodeId)?.blocks ?? []) ?? i
         line = LineRef(b, at: at); editing = at; draft = b.text ?? ""; focus = at
         caret = draft.utf16.count
     }
@@ -271,6 +322,18 @@ struct TaskPageView: View {
     private func indent(_ delta: Int) {
         guard let held = line else { return }
         model.write { try model.writerFor(nodeId).indentBlock(pageId: nodeId, line: held, by: delta) }
+    }
+
+    /// One tap, as on Android, for a line that takes nothing with it. A task whose page holds notes
+    /// or subtasks would take them all, and none of it comes back, so that one is asked about first.
+    private func askToRemoveOpenLine() {
+        guard let held = line else { return }
+        if held.type == NodeType.task, !held.id.isEmpty,
+           model.storeFor(nodeId).readPage(held.id)?.blocks.isEmpty == false {
+            confirmingLineDelete = true
+        } else {
+            removeOpenLine()
+        }
     }
 
     private func removeOpenLine() {
@@ -304,33 +367,45 @@ struct TaskPageView: View {
             guard let item else { return }
             Task {
                 defer { picked = nil }
-                guard let raw = try? await item.loadTransferable(type: Data.self),
-                      let bytes = ImageImport.prepare(raw) else { return }
-                await MainActor.run { addImage(bytes) }
+                // Shrunk off the main thread: a full-size photo held the page still while it ran.
+                let raw = try? await item.loadTransferable(type: Data.self)
+                let bytes = await Task.detached(priority: .userInitiated) { raw.flatMap(ImageImport.prepare) }.value
+                guard let bytes else {
+                    // Said, not dropped: the key was tapped and nothing appeared.
+                    model.refusal = "Could not add that picture"
+                    return
+                }
+                addImage(bytes)
             }
         }
     }
 
     /// Writes the photo beside the page and puts a line in for it.
     private func addImage(_ bytes: Data) {
+        // Under the open line: read before saving it, which closes it.
+        let after = editing
         if let e = editing { commit(e) }
         let name = UUID().uuidString.lowercased() + ".jpg"
         model.write {
             model.storeFor(nodeId).writeImage(String(name.dropLast(4)), bytes)
-            _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: NodeType.image, text: name, afterIndex: editing)
+            _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: NodeType.image, text: name, afterIndex: after)
         }
     }
 
     private func addBlock(_ type: String) {
+        // Under the open line: read before saving it, which closes it.
+        let after = editing
         if let e = editing { commit(e) }
         var newIndex = (page?.blocks.count ?? 0)
         model.write {
-            _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: type, text: "", afterIndex: editing)
-            newIndex = editing.map { $0 + 1 } ?? newIndex
+            _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: type, text: "", afterIndex: after)
+            newIndex = after.map { $0 + 1 } ?? newIndex
         }
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
         if type == NodeType.ink {
-            if let inkId = model.storeFor(nodeId).readPage(nodeId)?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
-        } else if let b = page?.blocks[safe: newIndex] {
+            if let inkId = fresh?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
+        } else if let b = fresh?.blocks[safe: newIndex] {
             line = LineRef(b, at: newIndex); editing = newIndex; draft = ""; caret = 0; focus = newIndex
         }
     }
@@ -350,11 +425,13 @@ struct TaskPageView: View {
         guard let n = node else { return }
         // Nothing on a page being deleted is saved on the way out.
         editing = nil; line = nil; titleWas = titleDraft
-        model.write {
+        let gone = model.write {
             let w = model.writerFor(n.id)
             if let (home, i) = w.locate(taskId: n.id) { try w.removeBlock(pageId: home, index: i) } else { try w.deletePage(n.id) }
         }
-        if !path.isEmpty { path.removeLast() }
+        // Refused (read-only), the page stays where it is, under the reason.
+        // `shown` off first, so the index change the delete causes does not pop a second time.
+        if gone, !path.isEmpty { shown = false; path.removeLast() }
     }
 }
 
@@ -378,7 +455,8 @@ struct BlockRow: View {
     let onBegin: () -> Void
     let onCommit: () -> Void
     let onOpen: (String) -> Void
-    /// An event row goes to the calendar on its own day, not to a page: an event has no page.
+    /// Where an event line with no id of its own goes: the calendar, on its day. One with an id opens
+    /// its own page, as it does from a list and as Android's `EventBlockRow` does on a page.
     let onOpenCalendar: (LocalDate) -> Void
 
     var body: some View {
@@ -386,7 +464,8 @@ struct BlockRow: View {
             Spacer().frame(width: CGFloat(block.indent) * 20)
             switch block {
             case let .task(t):
-                let n = model.index.nodes[t.id]
+                // A line written by hand has no id; the index knows it by its place.
+                let n = model.index.nodes[t.id.isEmpty ? WorkspaceIndex.blockId(pageId: pageId, index: index) : t.id]
                 YantraCheckbox(state: t.status == .done ? .done : t.status == .inProgress ? .inProgress : .open, size: 23) {
                     if let n { model.toggleDone(n) }
                 }.padding(.top, 10)
@@ -399,6 +478,7 @@ struct BlockRow: View {
                             YantraIcon(mark: .forward, size: YantraIcons.small, tint: y.dim)
                         }.padding(.top, 12)
                     }.buttonStyle(.plain)
+                    .accessibilityLabel("Open task")
                 }
             case .heading:
                 field(placeholder: "Heading", font: Face.text(16, .heavy), color: y.ink, padding: 14)
@@ -418,9 +498,9 @@ struct BlockRow: View {
                 ImageBlock(uri: uri).padding(.vertical, 6)
             case let .event(e):
                 // An event has no box to tick — it is not finished, it simply passes — so the row
-                // leads with when rather than with a checkbox, and opens the calendar rather than a
-                // page of its own.
-                Button { onOpenCalendar(e.time.start.date) } label: {
+                // leads with when rather than with a checkbox. It opens its own page, where its
+                // notes are, as it does in a list.
+                Button { if e.id.isEmpty { onOpenCalendar(e.time.start.date) } else { onOpen(e.id) } } label: {
                     HStack(alignment: .top, spacing: 10) {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(LabelPalette.swatchColor(e.color, dark: y.dark) ?? y.accent)
@@ -475,7 +555,20 @@ struct BlockRow: View {
                 caret = settled.1
             }
         }
-        if next.hasSuffix("\n") { draft = String(next.dropLast()); onCommit() }
+        // A line is one line of the file. Return — wherever the caret is — closes it, as Return at
+        // the end always has; a pasted break becomes a space. (Android splits the line at the caret,
+        // P1 in docs/IOS_PARITY.md, still to come.)
+        if OneLine.hasBreak(next) {
+            let breaks = next.unicodeScalars.filter { OneLine.hasBreak(String($0)) }.count
+            let typedReturn = !OneLine.hasBreak(old) && breaks == 1
+                && (next.hasSuffix("\n") || next.utf16.count == old.utf16.count + 1)
+            if typedReturn {
+                draft = String(String.UnicodeScalarView(next.unicodeScalars.filter { !OneLine.hasBreak(String($0)) }))
+                onCommit()
+            } else {
+                draft = OneLine.spaces(next)
+            }
+        }
     }
 
     /// The text of a bullet or numbered line: a line that is exactly one picture embed shows the
@@ -553,6 +646,7 @@ struct PropertyPills: View {
                         model.write { try model.writerFor(node.id).editTask(node.id) { t in var x = t; x.labels.removeAll { $0 == l }; return x } }
                     }
                     .accessibilityValue(colourName(l))
+                    .accessibilityHint("Removes the label from this task")
                     .contextMenu { recolourMenu(l) }
                 }
                 if let who = node.assignee {
@@ -605,7 +699,8 @@ struct PropertyPills: View {
 
     private func cyclePriority() {
         let order: [String?] = ["High", "Medium", "Low", nil]
-        let i = order.firstIndex(of: node.priority) ?? 3
+        // A priority written by hand as "low" is Low: it was not found and the tap jumped to High.
+        let i = order.firstIndex { $0?.lowercased() == node.priority?.lowercased() } ?? 3
         model.write { try model.writerFor(node.id).setPriority(node.id, order[(i + 1) % order.count]) }
     }
     private func pill(_ text: String, color: Color, ghost: Bool, id: String? = nil,
@@ -615,6 +710,10 @@ struct PropertyPills: View {
                 .background(RoundedRectangle(cornerRadius: 5).fill(ghost ? .clear : color.opacity(0.14)))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(color.opacity(ghost ? 0.55 : 0), style: StrokeStyle(lineWidth: 1, dash: ghost ? [6, 4] : [])))
                 .opacity(ghost ? 0.7 : 1)
+                // The pill is drawn 24 pt tall; the place a finger can land is 44, so a tap aimed at
+                // the row of pills lands on the one under it rather than the gap.
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id ?? "")
@@ -872,19 +971,33 @@ struct ImageBlock: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
 
-    private var image: UIImage? {
+    /// Read and decoded once, off the main thread — as ink is (`InkBlockPreview`). Doing it in
+    /// `body` read and decoded a full JPEG, asking every workspace, on every keystroke on the page.
+    @State private var image: UIImage?
+    @State private var looked = false
+
+    private func load() async {
         // The line names a file; the bytes sit next to the page under the same stem.
         let stem = uri.hasSuffix(".jpg") ? String(uri.dropLast(4)) : uri
         // The block knows its file's name and not which workspace it is in, so the workspaces are
         // asked in turn. The stem is a uuid, so the first one holding it is the one that wrote it.
-        return model.allStores.lazy
-            .compactMap { try? Data(contentsOf: $0.imageFile(stem)) }
-            .first
-            .flatMap(UIImage.init(data:))
+        let files = model.allStores.map { $0.imageFile(stem) }
+        let decoded = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            for f in files { if let d = try? Data(contentsOf: f), let i = UIImage(data: d) { return i.preparingForDisplay() ?? i } }
+            return nil
+        }.value
+        image = decoded
+        looked = true
     }
 
     var body: some View {
-        if let image {
+        content.task(id: uri) { await load() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if !looked {
+            Color.clear.frame(height: 96)
+        } else if let image {
             Image(uiImage: image)
                 .resizable().scaledToFit()
                 .frame(maxWidth: .infinity)

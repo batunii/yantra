@@ -335,7 +335,7 @@ struct CalendarView: View {
 
     private var header: some View {
         HStack {
-            Button { path.removeLast() } label: {
+            Button { if !path.isEmpty { path.removeLast() } } label: {
                 YantraIcon(mark: .back, size: YantraIcons.medium, tint: y.secondary)
                     .frame(width: 38, height: 38)
             }.buttonStyle(.plain)
