@@ -91,6 +91,7 @@ public final class WorkspaceWriter {
                          due: DueSpec? = nil, priority: String? = nil, labels: [String] = [],
                          deadline: LocalDate? = nil, assignee: String? = nil) throws -> String {
         try guardWritable()
+        let text = OneLine.spaces(text)
         var id = ""
         let block: Block
         switch type {
@@ -136,7 +137,7 @@ public final class WorkspaceWriter {
                          labels: [String] = [], attendees: [String] = [], priority: String? = nil) throws -> String {
         try guardWritable()
         let id = newId()
-        let block = Block.event(EventRef(id: id, title: title, time: time, rrule: rrule, forTaskId: forTaskId,
+        let block = Block.event(EventRef(id: id, title: OneLine.spaces(title), time: time, rrule: rrule, forTaskId: forTaskId,
                                          external: external, color: color, location: location,
                                          reminderMin: reminderMin, labels: labels, attendees: attendees,
                                          priority: priority, indent: indent))
@@ -177,7 +178,7 @@ public final class WorkspaceWriter {
     }
 
     public func setEventTitle(_ eventId: String, _ title: String) throws {
-        try editEvent(eventId) { var x = $0; x.title = title; return x }
+        try editEvent(eventId) { var x = $0; x.title = OneLine.spaces(title); return x }
     }
 
     /// Removes an event line. A sitting is only ever time set aside, so deleting it leaves the task
@@ -252,19 +253,30 @@ public final class WorkspaceWriter {
     }
 
     /// Which page holds a task's line, and the line's index.
+    ///
+    /// A task line written by hand has no `^id`, and the index knows it by its place instead
+    /// (`WorkspaceIndex.blockId`, `<page>~<line>`). That name is found here too, as long as the line
+    /// there is still a task with no id: its checkbox was drawn and did nothing when tapped.
     public func locate(taskId: String) -> (String, Int)? {
+        guard !taskId.isEmpty else { return nil }
         for p in store.readPages() {
             if let i = p.blocks.firstIndex(where: { if case let .task(t) = $0 { return t.id == taskId }; return false }) { return (p.id, i) }
+        }
+        if let cut = taskId.lastIndex(of: "~"), let i = Int(taskId[taskId.index(after: cut)...]) {
+            let pageId = String(taskId[..<cut])
+            if let blocks = store.readPage(pageId)?.blocks, blocks.indices.contains(i),
+               case let .task(t) = blocks[i], t.id.isEmpty { return (pageId, i) }
         }
         return nil
     }
 
     public func editTask(_ taskId: String, _ transform: (TaskRef) -> TaskRef) throws {
-        guard let (home, _) = locate(taskId: taskId) else { throw NotHere(what: "task", id: taskId) }
+        guard let (home, at) = locate(taskId: taskId) else { throw NotHere(what: "task", id: taskId) }
         try editPage(home) { page in
             var p = page
-            p.blocks = p.blocks.map { b in
-                if case let .task(t) = b, t.id == taskId { return .task(transform(t)) }
+            p.blocks = p.blocks.enumerated().map { i, b in
+                // An id-less line only by its place, and only while it is still id-less there.
+                if case let .task(t) = b, t.id == taskId || (t.id.isEmpty && i == at) { return .task(transform(t)) }
                 return b
             }
             return p
@@ -308,7 +320,7 @@ public final class WorkspaceWriter {
     }
 
     public func setTitle(_ taskId: String, _ title: String) throws {
-        try editTask(taskId) { t in var x = t; x.title = title; return x }
+        try editTask(taskId) { t in var x = t; x.title = OneLine.spaces(title); return x }
     }
 
     public func setDue(_ taskId: String, _ due: DueSpec?) throws {
@@ -408,6 +420,7 @@ public final class WorkspaceWriter {
     /// Words left as they were write nothing, so a title changed elsewhere meanwhile stays.
     @discardableResult
     public func editBlockText(pageId: String, line: LineRef, text: String) throws -> Bool {
+        let text = OneLine.spaces(text)
         var found = false
         try editPage(pageId) { page in
             var p = page
@@ -422,6 +435,7 @@ public final class WorkspaceWriter {
     /// Closes an open line. When it has been changed or taken away meanwhile, what was typed is kept
     /// as a note where it was: neither written over another line nor lost. False in that case.
     public func commitLine(pageId: String, line: LineRef, text: String) throws -> Bool {
+        let text = OneLine.spaces(text)
         if try editBlockText(pageId: pageId, line: line, text: text) { return true }
         // A page that has gone is not made again for it.
         if text != line.text, !KText.isBlank(text), store.readPage(pageId) != nil {
@@ -447,6 +461,7 @@ public final class WorkspaceWriter {
 
     /// Edits a non-task block's text by its line on a page.
     public func editBlockText(pageId: String, index: Int, text: String) throws {
+        let text = OneLine.spaces(text)
         try editPage(pageId) { page in
             var p = page
             guard index < p.blocks.count else { return p }
@@ -1159,6 +1174,17 @@ public final class WorkspaceWriter {
     public func archivedCount() -> Int { store.archivedPageIds().reduce(0) { $0 + store.readArchivedLines($1).count } }
 
     public func renamePage(_ id: String, _ title: String) throws {
-        try editPage(id) { var p = $0; p.title = title; return p }
+        try editPage(id) { var p = $0; p.title = OneLine.spaces(title); return p }
+    }
+
+    /// Removes a group and keeps what was filed in it: its lists go back to the top level, nothing
+    /// inside them is deleted — `NodeRepository.deleteGroup`.
+    public func deleteGroup(_ id: String) throws {
+        try guardWritable()
+        guard store.readPage(id)?.type == NodeType.group else { return }
+        for child in store.readPages() where child.parent == id {
+            try editPage(child.id, change: .structural) { var p = $0; p.parent = nil; return p }
+        }
+        try deletePage(id)
     }
 }

@@ -769,7 +769,16 @@ public struct WorkspaceIndex: Sendable {
     public func children(of parentId: String?) -> [Node] {
         nodes.values.filter { $0.parentId == parentId }.sorted { $0.rank < $1.rank }
     }
-    public func node(systemKey: String) -> Node? { nodes.values.first { $0.systemKey == systemKey } }
+    /// The node wearing a system key. With several workspaces open each may have its own Inbox, and
+    /// a dictionary has no order, so this answered with any of them: a private event or task could be
+    /// written into a shared repository's Inbox and pushed to other people. The local workspace's
+    /// comes first — the one Home shows as the Inbox — then the rest in a fixed order.
+    public func node(systemKey: String) -> Node? {
+        nodes.values.filter { $0.systemKey == systemKey }.min { a, b in
+            if a.workspaceId.isEmpty != b.workspaceId.isEmpty { return a.workspaceId.isEmpty }
+            return (a.workspaceId, a.id) < (b.workspaceId, b.id)
+        }
+    }
     public func title(of id: String) -> String? { nodes[id]?.title }
     /// Root to parent, like Android's `ancestors`.
     public func ancestors(of id: String) -> [Node] {
