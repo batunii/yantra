@@ -62,12 +62,13 @@ final class ExtensionLogicTests: XCTestCase {
         XCTAssertEqual(YantraLink.open("fixture-today")?.absoluteString, "yantra://open/fixture-today")
         XCTAssertEqual(YantraLink.quickAdd("abc")?.absoluteString, "yantra://quickadd/abc")
         // An id read from a hand-edited file can hold anything; it still comes back whole, as the
-        // app's `follow` reads it (`pathComponents`).
+        // app's `follow` reads it (`YantraLink.id`; `pathComponents` cut `a/b` at the slash on a Mac).
         for id in ["a b", "a/b", "ü?#", "x|y"] {
             let url = try? XCTUnwrap(YantraLink.open(id))
             XCTAssertEqual(url?.host, "open")
-            XCTAssertEqual(url?.pathComponents.dropFirst().first, id, id)
+            XCTAssertEqual(url.flatMap(YantraLink.id(of:)), id, id)
         }
+        XCTAssertNil(YantraLink.id(of: URL(string: "yantra://quickadd")!))
     }
 
     // MARK: F16 — rows that fit

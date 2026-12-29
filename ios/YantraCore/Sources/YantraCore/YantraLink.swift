@@ -14,4 +14,14 @@ public enum YantraLink {
         guard let escaped = id.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
         return URL(string: "yantra://\(host)/\(escaped)")
     }
+
+    /// The id a link names: its first path segment, decoded only after the path is split.
+    ///
+    /// Not `pathComponents`: Apple's Foundation decodes `%2F` before splitting, so an id holding a
+    /// slash came back cut at it on the Mac (`a/b` read as `a`) while Linux kept it whole.
+    public static func id(of url: URL) -> String? {
+        guard let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return nil }
+        guard let segment = path.split(separator: "/", omittingEmptySubsequences: true).first else { return nil }
+        return String(segment).removingPercentEncoding
+    }
 }

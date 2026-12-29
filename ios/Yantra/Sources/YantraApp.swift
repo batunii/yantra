@@ -59,7 +59,7 @@ struct RootView: View {
     /// which is the same thing the app icon does.
     private func follow(_ url: URL) {
         guard url.scheme == "yantra" else { return }
-        let first = url.pathComponents.dropFirst().first
+        let first = YantraLink.id(of: url)
         // Which route arrived, never the id: a link nobody sees followed is otherwise silent.
         Diagnostics.log("link", ["host": url.host ?? "", "phase": "\(phase)"])
         switch url.host {
