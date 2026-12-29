@@ -94,7 +94,9 @@ jobs:
           print(pick["udid"]); print(pick["name"], file=sys.stderr)')
           echo "UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
-      - run: brew install xcodegen
+      # Once a brew install failed on one shard ("Homebrew's files could not be checked inside the
+      # macOS sandbox") and cost the whole run; a second try is cheap.
+      - run: brew install xcodegen || { sleep 30; brew install xcodegen; }
       - run: xcodegen generate
         working-directory: ios
       # Ad-hoc signed as project.yml says (no CODE_SIGNING_ALLOWED=NO): the entitlements are what
