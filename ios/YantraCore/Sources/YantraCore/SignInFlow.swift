@@ -96,12 +96,15 @@ public enum DeviceSignIn {
     ///     again), and returns nil when GitHub answered and would not accept the token (not asked again).
     ///   - sleep: waits that many seconds; throwing (a cancelled task) ends the run as `.cancelled`.
     ///   - struggling: true once polls have missed twice in a row, false once one gets through.
+    ///   - isolation: the caller's actor. The loop and every closure run there, so a screen on the
+    ///     main actor can pass closures that touch its own state.
     public static func run(code: GitHubAuth.DeviceCode,
                            poll: () async -> GitHubAuth.Poll,
                            viewer: (String) async throws -> String?,
                            sleep: (Int) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64(max($0, 0)) * 1_000_000_000) },
                            now: () -> Date = Date.init,
-                           struggling: (Bool) -> Void = { _ in }) async -> Outcome {
+                           struggling: (Bool) -> Void = { _ in },
+                           isolation: isolated (any Actor)? = #isolation) async -> Outcome {
         var interval = code.interval, offline = 0
         // Real elapsed time, as Android counts it: the app is suspended while the person is on
         // GitHub's page, so a count of intervals would think far less time had passed than had.

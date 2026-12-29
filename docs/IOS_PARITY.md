@@ -455,6 +455,48 @@ sleep races the three edits) and passes alone. A move still trusts a destination
 (a full disk), as every write in `WorkspaceStore` does. A cross-workspace move still leaves event pages
 nested inside a moved task behind (noted under batch 3).
 
+## A review of sign-in, workspaces and sharing (29 December)
+
+From `reviews/yantra/fable-ios-rest.md` (Fable, NOT READY), the part about the GitHub screen, adding and removing
+workspaces, people and invites. Each finding was checked against the code and the Kotlin. Branch
+`ios/signin-fixes`. Logic moved to YantraCore has tests in `SignInFlowTests.swift`; the screens have UI tests in
+`ios/UITests/SignInAndWorkspaceUITests.swift` (`-uitest-shared` adds an unsynced second workspace). **The app files
+(`SignInView`, `AddWorkspaceView`, `AssigneeSheet`, `People`, `WebSignIn`, `AppModel`, `Shared/AppGroup.swift`)
+have only been parsed on Linux, not compiled, and the UI tests have not run.**
+
+| # | Finding | Outcome |
+|---|---|---|
+| B-01 | Remove deletes a workspace's files without asking whether they reached GitHub | Fixed, **stricter than Android** (below) |
+| H-01 | Token stored before `/user`; a dropped call left a token with no login and no Sign out | Fixed. `DeviceSignIn` hands a token back only with its login, asks `/user` three times on network errors; an orphan token from older builds is resolved or deleted when the screen opens |
+| H-02 | Consent and invite texts understated the `repo` grant and push access | Fixed. The text follows the chosen method; invites say "everything in this repository, its code too" |
+| H-03 | Only list rows said "public"; typed paths and Add a workspace linked public repositories silently | Fixed, **stricter than Android** (below) |
+| H-08 | `busy` set after the first `await`; slugs compared case-sensitively | Fixed |
+| M-01 | Repository list loaded once; "failed" read as "none" | Fixed. Reloads on returning to the app, has Refresh, says which |
+| M-02 | The fork question sat at the bottom of the scroll; one tap replaced the phone's tasks | Fixed. An alert, with the task count on a destructive button (Android's dialog); comes back with the reason if joining fails; refreshes the roster |
+| M-03 | The poll loop was never cancelled; no way to start over; GitHub's page stayed up | Fixed. One held task, cancelled on leaving and restarting; Start over; the sheet closes and cancels the session |
+| M-04 | Sign out left per-account caches; Revoke signed out and only opened a page while saying it removed access | Fixed. Both confirmed; Revoke says GitHub keeps access until removed there; rosters and the repository list go. Repository links stay, as on Android |
+| M-05 | GitHub's page might be in a web view; its address unchecked | **Half does not hold**: `WebSignIn` is `ASWebAuthenticationSession`, never a web view. The address is now checked (`https://github.com/...` only) |
+| M-06 | A typed assignee was only trimmed | Fixed. `GitHubLogin.clean`, Android's capture rule |
+| M-07 | One tap invited a typed login | Fixed. GitHub is asked who it is, and the name is confirmed |
+| M-16 | Tapping a meeting copies it into a repository that may be shared | **Holds; not changed here** — `CalendarView.openMeeting` and the Settings calendar text belong to other work |
+| M-22 | "Make it on GitHub" left a bare name in the field | Fixed: login prefixed |
+| L-13 | The sign-in code went to the general pasteboard | Fixed: this device only, expires with the code |
+| L-14, L-17, L-19 | Silent return with no token; ten rows, no search; wrong reason before the check | Fixed |
+| L-16 | Notes marked by colour only, not announced | Fixed: "Problem:" label, announced. Still drawn where they were |
+| L-15 | Status colour by `hasPrefix("Not")` | Holds, not changed: one source writes it |
+
+### Where iOS is deliberately safer than Android
+
+- **Removing a workspace.** Android's `forgetWorkspace` deletes the directory and says "Its tasks stay in the
+  repository", which is false for anything written since the last push (airplane mode, a lapsed sign-in, a refused
+  push). iOS compares the files with the sync base (`WorkspaceRemoval`, disk only), and if anything differs says
+  how many changes exist only on this phone, offers "Sync, then remove" (removes only if the sync leaves nothing
+  behind), and names the loss on the other button. Removal waits for a running pass (`SyncGate`).
+- **Public repositories.** Android's `check` reads only push rights. iOS reads `private` too, and every path that
+  links a repository (list, typed, Add a workspace) asks before linking a public one.
+- **Sign-in code on the clipboard.** Android puts it on the clipboard plainly; iOS keeps it off Universal
+  Clipboard and lets it expire with the code.
+
 ## Missing, by area
 
 Ordered by what it costs a person using both apps side by side.

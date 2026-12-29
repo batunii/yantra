@@ -45,6 +45,7 @@ public enum AppGroup {
     public static func openWorkspace() -> (WorkspaceStore, WorkspaceWriter) {
         resetIfAsked()
         connectIfAsked()
+        sharedIfAsked()
         calendarsIfAsked()
         let store = WorkspaceStore(root: workspaceRoot, id: "")
         // `Workspaces.open`: scaffold a new directory (and seed it, because this device just made
@@ -127,6 +128,27 @@ public enum AppGroup {
         // apart is the whole point of the exercise.
         let named = i + 3 < args.count && !args[i + 3].hasPrefix("-") ? args[i + 3] : "tester"
         SyncSettings.login = named
+        #endif
+    }
+
+    /// `-uitest-shared` adds a second workspace, "Team", pointed at `tester/team`, holding one task
+    /// that has never been synced — what removing a workspace with work only on this phone looks
+    /// like. Debug builds only, like `-uitest-connect`: it writes a repository link.
+    private static func sharedIfAsked() {
+        #if DEBUG
+        guard CommandLine.arguments.contains("-uitest-shared") else { return }
+        let id = "fixture-shared"
+        let registry = registry
+        guard registry.entry(id) == nil else { return }
+        let store = WorkspaceStore(root: registry.dir(for: id), id: id)
+        let now = Date()
+        _ = store.open(name: "Team", now: Int64(now.timeIntervalSince1970 * 1000))
+        store.writePage(PageDoc(id: "fixture-shared-list", type: NodeType.list, parent: nil, title: "Team jobs",
+                                modifiedAt: now, device: "uitest", blocks: [
+            .task(TaskRef(id: "fixture-shared-task", title: "Unsynced thing")),
+        ]))
+        SyncSettings.setRepo(RepoRef(owner: "tester", name: "team"), for: id)
+        registry.add(WorkspaceEntry(id: id, name: "Team", slug: "tester/team"))
         #endif
     }
 

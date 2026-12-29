@@ -774,11 +774,27 @@ final class AppModel: ObservableObject {
         return (2...).lazy.map { "\(name) \($0)" }.first { !taken.contains($0) }!
     }
 
+    /// Whether removing a workspace would lose anything — changes that have not reached its
+    /// repository. Disk only, so it answers offline and signed out. See `WorkspaceRemoval`.
+    func removalVerdict(_ id: String) -> WorkspaceRemoval.Verdict {
+        let root = stores[id]?.root ?? registry.dir(for: id)
+        let state = AppGroup.container.appendingPathComponent("sync/\(id.isEmpty ? "local" : id)", isDirectory: true)
+        return WorkspaceRemoval.assess(unpushed: WorkspaceRemoval.unpushedPaths(root: root, stateDir: state),
+                                       connected: SyncSettings.repo(for: id) != nil)
+    }
+
+    /// `forgetWorkspace`, once any sync pass on that workspace has finished — so a pass that is
+    /// halfway through cannot write its base or a pulled file back into what was just deleted.
+    func forgetWorkspaceAfterSync(_ id: String) async {
+        await SyncGate.shared.run(id) { await self.forgetWorkspace(id) }
+    }
+
     /// Forgets a workspace: its files, its registration and which repository it pointed at.
     ///
-    /// **Nothing on GitHub is touched.** The repository, and every task in it, stays exactly where
-    /// it is — this removes a copy from this device, and another device or a fresh join brings it
-    /// all back. Deleting a repository is done on GitHub, by somebody who means it.
+    /// **Nothing on GitHub is touched.** The repository, and everything that synced to it, stays
+    /// where it is — this removes a copy from this device, and another device or a fresh join
+    /// brings it back. What had *not* synced is only here, which is why the screen asks
+    /// `removalVerdict` first. Deleting a repository is done on GitHub, by somebody who means it.
     func forgetWorkspace(_ id: String) {
         guard !id.isEmpty else { return }
         Diagnostics.log("workspace.forgotten", ["workspace": id])     // the local workspace is not optional
