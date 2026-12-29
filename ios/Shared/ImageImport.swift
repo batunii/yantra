@@ -44,6 +44,27 @@ enum ImageImport {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               image.width > 0, image.height > 0 else { return nil }
-        return UIImage(cgImage: image).jpegData(compressionQuality: quality)
+        return UIImage(cgImage: flattened(image)).jpegData(compressionQuality: quality)
+    }
+
+    /// The picture on white, when it has transparency to lose.
+    ///
+    /// A JPEG has no alpha. Handed one with transparent pixels, the encoder keeps their colour,
+    /// which is black — so a PNG logo or a sticker arrived as a black square with a shape in it.
+    /// White is what the page it sits on looks like. An opaque photo is passed through untouched.
+    static func flattened(_ image: CGImage) -> CGImage {
+        switch image.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast: return image
+        default: break
+        }
+        let w = max(1, image.width), h = max(1, image.height)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return image }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage() ?? image
     }
 }

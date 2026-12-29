@@ -192,6 +192,9 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      # Compiled into the test bundle too, so its privacy promises (no GPS, upright, never a full
+      # decode) are checked as plain XCTest in the runner — it needs UIKit, so not in YantraCore.
+      - path: Shared/ImageImport.swift
     dependencies:
       - target: Yantra
     settings:
