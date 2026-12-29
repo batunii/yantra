@@ -16,14 +16,39 @@ struct ListEntity: AppEntity {
 
 struct ListQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [ListEntity] { all().filter { identifiers.contains($0.id) } }
-    func entities(matching string: String) async throws -> [ListEntity] { all().filter { $0.title.localizedCaseInsensitiveContains(string) } }
-    func suggestedEntities() async throws -> [ListEntity] { all().filter { $0.kind != NodeType.task } }
-    func all() -> [ListEntity] {
+    /// `searchBindable` in `Daos.kt`: lists, smart lists and tasks at any depth, so a list filed in a
+    /// group can be found. Smart lists, then lists, then tasks; a match at the start first; open
+    /// before done; shorter titles first.
+    func entities(matching string: String) async throws -> [ListEntity] {
+        let q = string.trimmingCharacters(in: .whitespaces)
+        let lower = q.lowercased()
+        func key(_ c: Candidate) -> (Int, Int, Int, Int) {
+            let kind: Int = c.entity.kind == NodeType.smartList ? 0 : (c.entity.kind == NodeType.list ? 1 : 2)
+            let start: Int = c.title.lowercased().hasPrefix(lower) ? 0 : 1
+            return (kind, start, c.done ? 1 : 0, c.title.count)
+        }
+        let found = all(AppGroup.readIndex()).filter { $0.named && (q.isEmpty || $0.title.localizedCaseInsensitiveContains(q)) }
+        let ordered = found.sorted { a, b in
+            let ka = key(a), kb = key(b)
+            if ka != kb { return ka < kb }
+            return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+        }
+        return ordered.prefix(40).map(\.entity)
+    }
+    /// What is offered before anything is typed: the top-level lists and smart lists, as Android's
+    /// picker browses them. Lists inside groups are found by searching.
+    func suggestedEntities() async throws -> [ListEntity] {
         let ix = AppGroup.readIndex()
-        return ix.nodes.values
-            .filter { [NodeType.list, NodeType.smartList].contains($0.type) && $0.parentId == nil || $0.type == NodeType.task }
-            .sorted { ($0.type == NodeType.task ? 1 : 0, $0.title ?? "") < ($1.type == NodeType.task ? 1 : 0, $1.title ?? "") }
-            .map { ListEntity(id: $0.id, title: inlinePlain($0.title ?? "").isEmpty ? "Untitled" : inlinePlain($0.title ?? ""), kind: $0.type) }
+        return all(ix).filter { $0.entity.kind != NodeType.task && ix.nodes[$0.entity.id]?.parentId == nil }.map(\.entity)
+    }
+    func all() -> [ListEntity] { all(AppGroup.readIndex()).map(\.entity) }
+
+    private struct Candidate { let entity: ListEntity; let named: Bool; let done: Bool; var title: String { entity.title } }
+    private func all(_ ix: WorkspaceIndex) -> [Candidate] {
+        (ix.allLists + ix.nodes.values.filter { $0.type == NodeType.task }.sorted { $0.rank < $1.rank }).map { n in
+            let plain = inlinePlain(n.title ?? "")
+            return Candidate(entity: ListEntity(id: n.id, title: plain.isEmpty ? "Untitled" : plain, kind: n.type), named: !plain.isEmpty, done: n.done)
+        }
     }
 }
 
@@ -109,7 +134,11 @@ struct ListEntry: TimelineEntry { let date: Date; let snap: ListSnapshot; let op
 struct ListProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ListEntry { ListEntry(date: Date(), snap: ListSnapshot(title: "Yantra list", summary: "", sections: [], targetId: nil, isSmart: false), opacity: 0.94) }
     func snapshot(for c: ListWidgetIntent, in context: Context) async -> ListEntry { entry(c) }
-    func timeline(for c: ListWidgetIntent, in context: Context) async -> Timeline<ListEntry> { Timeline(entries: [entry(c)], policy: .after(Date().addingTimeInterval(1800))) }
+    func timeline(for c: ListWidgetIntent, in context: Context) async -> Timeline<ListEntry> {
+        // Also at midnight, when "Today" and "Tomorrow" on the rows change meaning and tasks fall overdue.
+        let midnight = LocalDate.today().adding(days: 1).startOfDay()
+        return Timeline(entries: [entry(c)], policy: .after(min(midnight, Date().addingTimeInterval(1800))))
+    }
     func entry(_ c: ListWidgetIntent) -> ListEntry { ListEntry(date: Date(), snap: WidgetData.snapshot(targetId: c.target?.id, forceToday: false, hideTodayDue: false), opacity: Double(c.opacity) / 100) }
 }
 
@@ -154,8 +183,9 @@ struct TodayBody: View {
             let rows = entry.snap.sections.flatMap(\.rows).filter { !$0.done }.prefix(3)
             VStack(alignment: .leading, spacing: 1) {
                 Text("TODAY · \(entry.snap.sections.flatMap(\.rows).filter { !$0.done }.count)").font(.system(size: 10, weight: .bold, design: .monospaced))
-                ForEach(Array(rows)) { r in Text(r.title.isEmpty ? "Untitled" : r.title).font(.system(size: 12, weight: .medium)).lineLimit(1) }
-            }.containerBackground(for: .widget) { Color.clear }.widgetURL(URL(string: "yantra://open/\(entry.snap.targetId ?? "")"))
+                // Task titles on the lock screen are redacted while the phone is locked.
+                ForEach(Array(rows)) { r in Text(r.title.isEmpty ? "Untitled" : r.title).font(.system(size: 12, weight: .medium)).lineLimit(1).privacySensitive() }
+            }.containerBackground(for: .widget) { Color.clear }.widgetURL(YantraLink.open(entry.snap.targetId))
         } else {
             ListPanel(entry: entry).containerBackground(SharedPalette().surface.opacity(entry.opacity), for: .widget)
         }
@@ -171,15 +201,15 @@ struct ListPanel: View {
         let rowTitle: CGFloat = compact ? 13 : 15, meta: CGFloat = compact ? 11 : 12, box: CGFloat = compact ? 19 : 23
         VStack(alignment: .leading, spacing: compact ? 3 : 7) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Link(destination: URL(string: "yantra://open/\(entry.snap.targetId ?? "")")!) {
-                    Text(entry.snap.title).font(SharedFace.text(compact ? 15 : 19, bold: true)).foregroundStyle(p.ink).lineLimit(1)
-                }
+                let heading = Text(entry.snap.title).font(SharedFace.text(compact ? 15 : 19, bold: true)).foregroundStyle(p.ink).lineLimit(1)
+                if let open = YantraLink.open(entry.snap.targetId) { Link(destination: open) { heading } } else { heading }
                 Text(entry.snap.summary).font(SharedFace.text(compact ? 11 : 12.5)).foregroundStyle(p.dim)
                 Spacer()
-                if let t = entry.snap.targetId {
-                    Link(destination: URL(string: "yantra://quickadd/\(t)")!) {
+                if let add = YantraLink.quickAdd(entry.snap.targetId) {
+                    Link(destination: add) {
                         ZStack { bhupuraPath(26).fill(p.accent.opacity(0.16)); MarkIcon(mark: .add, size: YantraIcons.small, color: p.accent) }.frame(width: 26, height: 26)
                     }
+                    .accessibilityLabel("Add task")
                 }
             }
             let allRows = entry.snap.sections
@@ -191,29 +221,32 @@ struct ListPanel: View {
                 }.frame(maxWidth: .infinity)
                 Spacer()
             } else {
-                let limit = compact ? 3 : 8
-                var shown = 0
+                // Worked out before the view, in plain code: what fits, header and rows together.
+                let fit = WidgetRows.fit(allRows.map { WidgetRows.Section(rows: $0.rows.count, headed: $0.header != nil) },
+                                         budget: compact ? WidgetRows.medium : WidgetRows.large)
                 ForEach(Array(allRows.enumerated()), id: \.offset) { i, s in
-                    if shown < limit {
+                    if fit[i] > 0 {
                         if let h = s.header {
                             if i > 0 { Rectangle().fill(p.ink.opacity(0.09)).frame(height: 1) }
                             Text(h).font(SharedFace.text(compact ? 10 : 11, bold: true)).foregroundStyle(s.urgent ? p.overdue : p.dim)
                         }
-                        ForEach(s.rows.prefix(max(0, limit - shown))) { r in
-                            let _ = { shown += 1 }()
-                            RowView(row: r, titleSize: rowTitle, metaSize: meta, box: box)
+                        ForEach(s.rows.prefix(fit[i])) { r in
+                            RowView(row: r, titleSize: rowTitle, metaSize: meta, box: box, titleLines: compact ? 1 : 2)
                         }
                     }
                 }
                 Spacer(minLength: 0)
             }
         }
+        // Anything that still does not fit is cut at the bottom, never the title at the top.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
 struct RowView: View {
     let row: WidgetRow
     let titleSize: CGFloat, metaSize: CGFloat, box: CGFloat
+    var titleLines = 2
     var body: some View {
         let p = SharedPalette()
         HStack(alignment: .top, spacing: 8) {
@@ -224,21 +257,25 @@ struct RowView: View {
                     if row.done { Circle().fill(p.accent).frame(width: box * 0.26) }
                 }.frame(width: box, height: box)
             }.buttonStyle(.plain)
-            Link(destination: URL(string: "yantra://open/\(row.id)")!) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.title.isEmpty ? "Untitled" : row.title).font(SharedFace.text(titleSize, bold: !row.done)).foregroundStyle(row.done ? p.dim : p.ink).strikethrough(row.done, color: p.accent).lineLimit(2)
-                    if !row.done {
-                        let parts = [row.due].compactMap { $0 } + row.labels.prefix(2).map { "#\($0)" } + [row.origin].compactMap { $0 }
-                        if !parts.isEmpty {
-                            HStack(spacing: 4) {
-                                if row.reminder { MarkIcon(mark: .alarm, size: metaSize, color: p.dim) }
-                                Text(parts.joined(separator: " · ")).font(SharedFace.mono(metaSize)).foregroundStyle(row.overdue ? p.overdue : p.dim).lineLimit(1)
-                            }
-                        }
+            .accessibilityLabel(row.done ? "Mark not done" : "Mark done")
+            if let open = YantraLink.open(row.id) { Link(destination: open) { words } } else { words }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var words: some View {
+        let p = SharedPalette()
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(row.title.isEmpty ? "Untitled" : row.title).font(SharedFace.text(titleSize, bold: !row.done)).foregroundStyle(row.done ? p.dim : p.ink).strikethrough(row.done, color: p.accent).lineLimit(titleLines)
+            if !row.done {
+                let parts = [row.due].compactMap { $0 } + row.labels.prefix(2).map { "#\($0)" } + [row.origin].compactMap { $0 }
+                if !parts.isEmpty {
+                    HStack(spacing: 4) {
+                        if row.reminder { MarkIcon(mark: .alarm, size: metaSize, color: p.dim) }
+                        Text(parts.joined(separator: " · ")).font(SharedFace.mono(metaSize)).foregroundStyle(row.overdue ? p.overdue : p.dim).lineLimit(1)
                     }
                 }
             }
-            Spacer(minLength: 0)
         }
     }
 }

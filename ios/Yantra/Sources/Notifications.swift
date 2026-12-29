@@ -68,6 +68,8 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     /// The last plan under way. Each waits for the one before, so an older one cannot finish last.
     private var planning: Task<Void, Never>?
+    /// The reminders the last plan held; nil until this run has planned once.
+    private var plannedReminders: Set<String>?
 
     func syncReminders(_ index: WorkspaceIndex) {
         let before = planning
@@ -87,8 +89,20 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         let center = UNUserNotificationCenter.current()
         let settings = Self.settings
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        let requests = NotificationPlanner.upcoming(index, settings: settings, now: now).map(Self.request)
+        let notices = NotificationPlanner.upcoming(index, settings: settings, now: now)
+        let requests = notices.map(Self.request)
         let wanted = Set(requests.map(\.identifier))
+
+        // A reminder just turned on, from any screen (the event sheet, a captured "at 6pm", the due
+        // sheet): the moment it is honest to ask, as Android's due sheet does. Only while the app is
+        // in front, and only if never asked — a background sync bringing one in asks nobody.
+        let reminders = NotificationPlanner.reminderKeys(notices)
+        let added = NotificationPlanner.reminderAdded(before: plannedReminders, after: reminders)
+        plannedReminders = reminders
+        if added, UIApplication.shared.applicationState == .active,
+           await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = await requestPermission()
+        }
 
         var gone: [String] = []
         for pending in await center.pendingNotificationRequests() {
@@ -129,7 +143,13 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         if let focus = n.focus { info["focus"] = focus }
         content.userInfo = info
         let fire = Date(timeIntervalSince1970: Double(n.at) / 1000)
-        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fire)
+        // A time on the local clock, unless the notice is pinned to its instant: a meeting at 15:00
+        // in Dublin rings at 15:00 Dublin time after a flight to New York, not at 15:00 there. An
+        // all-day one and the morning note follow the clock, as Android's re-arm on a zone change
+        // makes them.
+        var fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        if n.pinned { fields.insert(.timeZone) }
+        let parts = Calendar.current.dateComponents(fields, from: fire)
         return UNNotificationRequest(identifier: NotificationPlanner.requestId(n), content: content,
                                      trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
     }
@@ -153,10 +173,11 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: what comes back
 
-    // Foreground delivery still shows the banner.
+    // Foreground delivery still shows the banner, and stays in Notification Centre afterwards, as
+    // one that arrives with the app closed does.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound])
+        completionHandler([.banner, .list, .sound])
     }
 
     // The completion-handler form, so the system's handler is called on the main thread: the `async`
@@ -177,8 +198,8 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             if action == Self.markDone {
                 SessionCommands.done()
                 WidgetCenter.shared.reloadAllTimelines()
-            } else if let nodeId {
-                link = URL(string: "yantra://open/\(nodeId)")
+            } else if let url = YantraLink.open(nodeId) {
+                link = url
             }
             return
         }
@@ -196,14 +217,15 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             if let focus = info["focus"] as? String { link = URL(string: "yantra://focus/\(focus)") }
         default:
             // A tap, or "Open". The morning note has nothing to open and goes Home.
-            link = URL(string: (info["opens"] as? String).map { "yantra://open/\($0)" } ?? "yantra://home")
+            link = YantraLink.open(info["opens"] as? String) ?? URL(string: "yantra://home")
         }
     }
 
     /// "Done": the task, and every notification it has on screen.
     private func finish(_ taskId: String) async {
         // An old notification for a task finished since only goes away: the day it was done stays.
-        if !NotificationPlanner.doneApplies(AppGroup.readIndex(), tag: taskId) {
+        let open = NotificationPlanner.doneApplies(AppGroup.readIndex(), tag: taskId)
+        if !open {
             // Nothing to write.
         } else if let onMarkDone {
             onMarkDone(taskId)
@@ -211,6 +233,12 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             try? AppGroup.owning(taskId).1.setDone(taskId, true)
         }
         WidgetCenter.shared.reloadAllTimelines()
+        // A write that did not land (a read-only workspace, a failed save) leaves the notification
+        // up: taking it down would lose the reminder while the task stays open.
+        if open, NotificationPlanner.doneApplies(AppGroup.readIndex(), tag: taskId) {
+            await replan(AppGroup.readIndex())
+            return
+        }
         let center = UNUserNotificationCenter.current()
         let mine = await center.deliveredNotifications().filter { $0.request.content.userInfo["tag"] as? String == taskId }
         center.removeDeliveredNotifications(withIdentifiers: mine.map(\.request.identifier))

@@ -357,7 +357,8 @@ final class AppModel: ObservableObject {
             write { added = try writerFor(home).add(made) }
             return added
         }
-        let listNames = index.children(of: nil).filter { $0.type == NodeType.list }
+        // Every list, those filed in groups too: `allListsOnce` in `Repos.quickCapture`.
+        let listNames = index.allLists.filter { $0.type == NodeType.list }
         // `people:` is what makes `@name` an assignment rather than a word. A login outside the set
         // is left in the title, which is what stops "email me @ 5" and "meet @ the office" being
         // read as handing work to somebody called 5.

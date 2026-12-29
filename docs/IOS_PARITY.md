@@ -455,6 +455,33 @@ sleep races the three edits) and passes alone. A move still trusts a destination
 (a full disk), as every write in `WorkspaceStore` does. A cross-workspace move still leaves event pages
 nested inside a moved task behind (noted under batch 3).
 
+## The screens review: share sheet, widgets, notifications (29 December)
+
+From `fable-ios-screens.md`; app side compiles only in CI, not run. Core: `SharedCapture`, `YantraLink`,
+`WidgetRows`, `WorkspaceIndex.allLists`, `Notice.pinned`, `NotificationPlanner.reminderAdded`
+(`ExtensionLogicTests`); UI: `ListsInGroupsUITests`.
+
+- **Share sheet** says "Adding to Inbox…" until the task is on disk, then "Added to …" and the 3.2 s clock; a
+  failure is said and the sheet stays. No timed close under VoiceOver or Switch Control. The picker scrolls
+  (280 pt, as Android's) and has Back; a move that fails stays on the picker. The first of each attachment
+  kind is kept; a file URL is loaded as a picture, never written as a path. One `ImageImport` (now in
+  `Shared/`) for app and extension: ImageIO thumbnail at 2048 px, scale 1, no full decode. The picker offers
+  top-level lists only, as Android's `ShareTargetActivity` (`nodes.topLevel()`).
+- **Widgets**: rows are fitted before the view (a header costs half a row; medium holds 3 rows, large 7),
+  medium titles one line, overflow cut at the bottom. The List widget's search finds lists in groups
+  (`searchBindable`'s order); browsing stays top-level, as Android's picker. Links have no force-unwrap and
+  none is drawn without a target. Lock-screen Today titles are `privacySensitive`. The List widget also
+  refreshes at midnight.
+- **Notifications**: a task due at a time, or an event kept in a zone, keeps its instant across a zone change;
+  all-day ones and the morning note follow the clock. Foreground delivery stays in Notification Centre
+  (`.list`). Permission is asked when a plan gains a reminder while the app is in front (event sheet, a
+  captured time), not at launch. "Done" leaves the notification up if the write did not land.
+- **`~list`** in capture and the week resolves lists inside groups (`allListsOnce`). `ListView`'s
+  `QuickAddBar.lists` still offers top-level ones only: change it to `model.index.allLists`.
+- Privacy manifests: UserDefaults gives 1C8F.1 (app group) and CA92.1; file metadata C617.1 for the
+  diagnostics log size. The `ie.shoonya.yantra.task` drag type is declared in `UTExportedTypeDeclarations`.
+  The bell's `.timeSensitive` still has no entitlement (needs the paid team), so it rings as active.
+
 ## Missing, by area
 
 Ordered by what it costs a person using both apps side by side.

@@ -770,6 +770,12 @@ public struct WorkspaceIndex: Sendable {
         nodes.values.filter { $0.parentId == parentId }.sorted { $0.rank < $1.rank }
     }
     public func node(systemKey: String) -> Node? { nodes.values.first { $0.systemKey == systemKey } }
+    /// Every list and smart list at any depth, top level or inside a group, by rank: `allLists` in
+    /// `Daos.kt`. What `~` names and what a widget can be pointed at; `children(of: nil)` misses
+    /// every list filed in a group.
+    public var allLists: [Node] {
+        nodes.values.filter { $0.type == NodeType.list || $0.type == NodeType.smartList }.sorted { $0.rank < $1.rank }
+    }
     public func title(of id: String) -> String? { nodes[id]?.title }
     /// Root to parent, like Android's `ancestors`.
     public func ancestors(of id: String) -> [Node] {

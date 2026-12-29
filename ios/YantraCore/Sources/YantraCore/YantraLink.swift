@@ -1,0 +1,17 @@
+import Foundation
+
+/// The app's own links, built for widgets and notifications: `yantra://open/<id>`,
+/// `yantra://quickadd/<list>`. Nil when there is nothing to name, so a caller draws no link rather
+/// than one to `yantra://open/` — and never a force-unwrap over an id read from a hand-edited file.
+public enum YantraLink {
+    public static func open(_ id: String?) -> URL? { link("open", id) }
+    public static func quickAdd(_ listId: String?) -> URL? { link("quickadd", listId) }
+
+    private static func link(_ host: String, _ id: String?) -> URL? {
+        guard let id, !id.isEmpty else { return nil }
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove("/")
+        guard let escaped = id.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "yantra://\(host)/\(escaped)")
+    }
+}

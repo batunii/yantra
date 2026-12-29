@@ -21,16 +21,30 @@
     <array>
         <dict>
             <!--
-              UserDefaults, in the app group shared by the app, the widgets and the share sheet.
-              CA92.1 is the app-group reason and is the accurate one: the theme, the calendar
-              choice and the live session are read by extensions of this same app, and by nothing
-              else.
+              UserDefaults, in the app group shared by the app, the widgets and the share sheet:
+              the theme, the calendar choice, the live session, notification settings, folds and
+              recent searches. 1C8F.1 is the app-group reason. CA92.1 (this app only) covers the
+              standard defaults `AppGroup.defaults` falls back to when the group is missing, as it
+              is under free signing.
             -->
             <key>NSPrivacyAccessedAPIType</key>
             <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
             <key>NSPrivacyAccessedAPITypeReasons</key>
             <array>
+                <string>1C8F.1</string>
                 <string>CA92.1</string>
+            </array>
+        </dict>
+        <dict>
+            <!--
+              File metadata: `Diagnostics` reads the size of its own log in the app group container
+              to keep it short. C617.1 is metadata of files inside the app or app group container.
+            -->
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>C617.1</string>
             </array>
         </dict>
     </array>
