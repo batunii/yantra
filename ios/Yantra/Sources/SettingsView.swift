@@ -225,7 +225,9 @@ struct CalendarSetting: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionLabel(text: "Your calendars").padding(.top, 28)
-            Text("Meetings from this device, drawn beside your tasks. Yantra only ever reads them — nothing is added to or changed in your calendars.")
+            // Says what opening one does, as well as what is never done: a meeting's page is a copy
+            // of its title, time and place in your Inbox, and the Inbox syncs (M-16).
+            Text("Meetings from this device, drawn beside your tasks. Nothing is added to or changed in your calendars. Opening a meeting makes a page for it in your Inbox — its title, time and place — which syncs like any other page, after asking you first.")
                 .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 10)
 
             Toggle(isOn: Binding(get: { on }, set: { want in

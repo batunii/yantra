@@ -187,6 +187,10 @@ struct CalendarView: View {
     /// each time the screen comes back from a page pushed over it, and re-applying them threw away
     /// wherever the person had paged to.
     @State private var startApplied = false
+    /// Somebody else's meeting waiting for a yes before a page is made for it — see `openMeeting`.
+    @State private var askingMeeting: DayItem.DeviceItem?
+    /// Set once the person has agreed to a meeting page in a workspace nobody else reads.
+    private static let meetingCopyKey = "calendar_meeting_page_agreed"
     /// Whether the default above has been applied yet.
     ///
     /// The default can only be chosen once the window has been measured, so it has to happen in
@@ -328,6 +332,18 @@ struct CalendarView: View {
         // Two `.sheet` modifiers on the *same* view do not give you two sheets: SwiftUI honours one
         // and silently drops the other, with no error anywhere. That is what made the Tasks key a
         // button that flipped its own state and opened nothing.
+        .alert("Make a page for this meeting?",
+               isPresented: Binding(get: { askingMeeting != nil }, set: { if !$0 { askingMeeting = nil } }),
+               presenting: askingMeeting) { item in
+            Button("Make the page") {
+                if meetingWorkspace.isEmpty { AppGroup.defaults.set(true, forKey: CalendarView.meetingCopyKey) }
+                askingMeeting = nil
+                makeMeetingPage(item)
+            }
+            Button("Cancel", role: .cancel) { askingMeeting = nil }
+        } message: { item in
+            Text(meetingWords(item))
+        }
         .sheet(item: $presented) { what in
             switch what {
             case let .event(target):
@@ -353,7 +369,40 @@ struct CalendarView: View {
     /// subtasks in it, a focus session against it. Android settled this — an event is a node like
     /// any other, and the details of whose meeting it is belong at the top of that page rather than
     /// in a card you have to dismiss to write anything.
+    ///
+    /// **Asked first.** Making the page writes the meeting's title, time and place into the Inbox,
+    /// and the Inbox syncs to a repository. Somebody else's meeting going into a file other people
+    /// can read is not something one tap should do unannounced — so the first page asks, and every
+    /// one asks while the Inbox is in a shared workspace. A meeting that already has a page opens
+    /// straight away: nothing new is written. (Android makes the page without asking.)
     private func openMeeting(_ item: DayItem.DeviceItem) {
+        if item.noteId == nil, meetingNeedsAsking {
+            askingMeeting = item
+            return
+        }
+        makeMeetingPage(item)
+    }
+
+    /// The workspace a new meeting page lands in: the Inbox's.
+    private var meetingWorkspace: String { model.index.node(systemKey: SystemKey.inbox)?.workspaceId ?? "" }
+
+    private var meetingNeedsAsking: Bool {
+        !meetingWorkspace.isEmpty || !AppGroup.defaults.bool(forKey: CalendarView.meetingCopyKey)
+    }
+
+    /// What the question says: what is copied, where to, and who can read it there.
+    private func meetingWords(_ item: DayItem.DeviceItem) -> String {
+        let ws = meetingWorkspace
+        let place = "your Inbox in \(model.workspaceName(ws))"
+        let what = "Its title, time\(item.location == nil ? "" : " and place") are written to \(place)"
+        guard let repo = SyncSettings.repo(for: ws) else {
+            return what + ". Your calendar itself is not changed."
+        }
+        let who = ws.isEmpty ? "anyone with access to that repository" : "everyone who shares this workspace"
+        return what + ", which syncs to \(repo.slug) on GitHub, where \(who) can read it. Your calendar itself is not changed."
+    }
+
+    private func makeMeetingPage(_ item: DayItem.DeviceItem) {
         guard let id = model.openMeetingLocally(item) else {
             // The one outcome a tap must never have: nothing, with no reason given.
             model.refusal = "There is no Inbox to put this meeting in"
