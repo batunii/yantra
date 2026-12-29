@@ -229,10 +229,17 @@ struct RootView: View {
 /// The `-route <value>` launch argument, read in one place so a screen that needs to act on it can
 /// ask the same question the root asked rather than being handed the answer through view state.
 enum LaunchRoute {
+    ///
+    /// Debug builds only. A launch argument that opens screens, starts clocks (`start:`) or shows the
+    /// mark sheet is for tests and demos; a shipped binary does not carry it.
     static var value: String? {
+        #if !DEBUG
+        return nil
+        #else
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "-route"), i + 1 < args.count else { return nil }
         return args[i + 1]
+        #endif
     }
 
     /// The smart list whose builder the launch asked to have open, if any.

@@ -9,11 +9,17 @@ struct SettingsView: View {
     @Environment(\.y) private var y
     @Binding var path: NavigationPath
     @State private var archiveNote: String?
+    /// Read on appear and after the actions that change them, not on every redraw: the archive
+    /// count opens every archive file of every workspace, and the log summary reads the log.
+    /// `SyncSettings.login` is a static nothing publishes, so returning from sign-in re-reads it.
+    @State private var archivedCount = 0
+    @State private var logSummary: (lines: Int, bytes: Int) = (0, 0)
+    @State private var login: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 Text("Settings").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink).padding(.top, 18).padding(.bottom, 26)
 
                 SectionLabel(text: "Theme").padding(.bottom, 10)
@@ -21,8 +27,8 @@ struct SettingsView: View {
 
                 SectionLabel(text: "GitHub").padding(.top, 28).padding(.bottom, 10)
                 Button { path.append(Route.github) } label: {
-                    row(title: SyncSettings.login ?? "Not signed in",
-                        subtitle: SyncSettings.login != nil ? "Signed in — tap to manage" : "Sync across devices, and share a list with other people", chevron: true)
+                    row(title: login ?? "Not signed in",
+                        subtitle: login != nil ? "Signed in — tap to manage" : "Sync across devices, and share a list with other people", chevron: true)
                 }.buttonStyle(.plain)
 
                 SectionLabel(text: "Workspaces").padding(.top, 28)
@@ -65,17 +71,17 @@ struct SettingsView: View {
                 if days > 0 {
                     YantraButton(label: archiveNote ?? "Archive finished tasks now", tone: .quiet) {
                         let n = model.sweepArchive(); archiveNote = n == 0 ? "Nothing was old enough yet" : "\(n) moved out of your lists"
+                        readCounts()
                     }.padding(.top, 8)
                 }
-                let archived = model.allStores.reduce(0) { total, store in total + store.archivedPageIds().reduce(0) { n, page in n + store.readArchivedLines(page).count } }
-                if archived > 0 {
-                    Button { path.append(Route.archive) } label: { row(title: "\(archived) archived", subtitle: "See what left, and put any of it back", chevron: true) }.buttonStyle(.plain).padding(.top, 8)
+                if archivedCount > 0 {
+                    Button { path.append(Route.archive) } label: { row(title: "\(archivedCount) archived", subtitle: "See what left, and put any of it back", chevron: true) }.buttonStyle(.plain).padding(.top, 8)
                 }
 
                 // While the app is being lived with rather than tested: a week of use leaves a
                 // record here, and this is how it gets off the phone. See `Diagnostics`.
                 SectionLabel(text: "Diagnostics").padding(.top, 28)
-                let log = Diagnostics.summary()
+                let log = logSummary
                 Text("What the app has done — syncs, sign-ins, writes it refused. No task words are in it, only shapes: ids, counts and what GitHub said.")
                     .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 10)
                 if log.lines > 0 {
@@ -83,7 +89,7 @@ struct SettingsView: View {
                         row(title: "\(log.lines) entries · \(log.bytes / 1024) KB",
                             subtitle: "Send the log", chevron: true)
                     }.buttonStyle(.plain)
-                    YantraButton(label: "Clear the log", tone: .quiet) { Diagnostics.clear() }
+                    YantraButton(label: "Clear the log", tone: .quiet) { Diagnostics.clear(); readCounts() }
                 } else {
                     row(title: "Nothing recorded yet", subtitle: "It fills as the app is used", chevron: false)
                 }
@@ -107,13 +113,26 @@ struct SettingsView: View {
                 HStack(spacing: 14) {
                     ForEach(Accent.allCases, id: \.self) { a in
                         Button {
+                            let was = theme.accent
                             theme.accentRaw = a.rawValue
-                            // The launcher icon follows the accent, as Android's activity-alias trick does.
-                            UIApplication.shared.setAlternateIconName(a == .coral ? nil : "AppIcon-\(a.rawValue)")
+                            // The launcher icon follows the accent, as Android's activity-alias trick
+                            // does. Only when it changes, and only where alternate icons exist: the
+                            // system says so with an alert each time, even for the icon already set.
+                            let icon = a == .coral ? nil : "AppIcon-\(a.rawValue)"
+                            if was != a, UIApplication.shared.supportsAlternateIcons,
+                               UIApplication.shared.alternateIconName != icon {
+                                UIApplication.shared.setAlternateIconName(icon) { error in
+                                    if let error { Diagnostics.log("settings.iconRefused", ["error": "\(error)"]) }
+                                }
+                            }
                         } label: {
                             Circle().fill(a.ink(dark: y.dark)).frame(width: 44, height: 44)
                                 .overlay(Circle().stroke(theme.accent == a ? y.ink : .clear, lineWidth: 2).padding(-4))
-                        }.buttonStyle(.plain)
+                        }
+                        .buttonStyle(.plain)
+                        // A colour alone says nothing to VoiceOver, and the ring alone is the selection.
+                        .accessibilityLabel(a.rawValue)
+                        .accessibilityAddTraits(theme.accent == a ? .isSelected : [])
                     }
                 }
 
@@ -136,6 +155,18 @@ struct SettingsView: View {
         }
         .background(y.page.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        // Again on every return: from sign-in (the login), the archive (what was put back), and a
+        // sync that brought archive files with it.
+        .onAppear(perform: readCounts)
+    }
+
+    private func readCounts() {
+        archivedCount = model.allStores.reduce(0) { total, store in
+            total + store.archivedPageIds().reduce(0) { n, page in n + store.readArchivedLines(page).count }
+        }
+        let summary = Diagnostics.summary()
+        logSummary = (summary.lines, summary.bytes)
+        login = SyncSettings.login
     }
 
     private func row(dot: Color? = nil, title: String, subtitle: String, chevron: Bool) -> some View {
@@ -181,14 +212,22 @@ struct GlyphSample: View {
 struct CalendarSetting: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
-    @StateObject private var calendars = DeviceCalendars.shared
+    // Observed, not owned: it is the app's one instance, made long before this view.
+    @ObservedObject private var calendars = DeviceCalendars.shared
+    @Environment(\.scenePhase) private var phase
     @State private var on = CalendarChoice.enabled
     @State private var denied = false
+    /// The stored choice, held here so a tick redraws. `CalendarChoice.chosen` is a static backed
+    /// by defaults, which nothing publishes: writing it alone left the tick where it was, and a
+    /// second tap silently put the calendar back.
+    @State private var chosen: Set<String>? = CalendarChoice.chosen
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionLabel(text: "Your calendars").padding(.top, 28)
-            Text("Meetings from this device, drawn beside your tasks. Yantra only ever reads them — nothing is added to or changed in your calendars.")
+            // Says what opening one does, as well as what is never done: a meeting's page is a copy
+            // of its title, time and place in your Inbox, and the Inbox syncs (M-16).
+            Text("Meetings from this device, drawn beside your tasks. Nothing is added to or changed in your calendars. Opening a meeting makes a page for it in your Inbox — its title, time and place — which syncs like any other page, after asking you first.")
                 .font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 10)
 
             Toggle(isOn: Binding(get: { on }, set: { want in
@@ -208,21 +247,24 @@ struct CalendarSetting: View {
             .tint(y.accent)
 
             if denied {
-                Text("Yantra was not given access. You can turn it on in Settings › Privacy › Calendars.")
+                Text("Yantra was not given access. You can turn it on in Settings › Privacy & Security › Calendars.")
                     .font(Face.text(12)).foregroundStyle(y.warning).padding(.top, 8)
+                YantraButton(label: "Open Settings", tone: .quiet) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }.padding(.top, 8)
             }
 
             if on, let available = calendars.available, !available.isEmpty {
                 Text("Which ones").font(Face.text(12.5, .bold)).foregroundStyle(y.secondary).padding(.top, 14).padding(.bottom, 6)
                 // No stored choice is not the same as choosing none: until somebody ticks something,
                 // everything the owning app shows is what "my calendar" means.
-                let chosen = CalendarChoice.chosen
                 ForEach(available) { c in
                     let picked = chosen?.contains(c.id) ?? true
                     Button {
                         var next = chosen ?? Set(available.map(\.id))
                         if picked { next.remove(c.id) } else { next.insert(c.id) }
                         CalendarChoice.chosen = next
+                        chosen = next
                     } label: {
                         HStack(spacing: 10) {
                             Circle().fill(deviceColor(c.color, y: y)).frame(width: 10, height: 10)
@@ -237,16 +279,23 @@ struct CalendarSetting: View {
                                        tint: picked ? y.accent : y.dim)
                         }
                         .padding(.vertical, 9)
-                    }.buttonStyle(.plain)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                    .accessibilityIdentifier("settings.calendar.\(c.id)")
                 }
             }
         }
-        .task {
+        // Again on resume: coming back from the Settings app is how access is given or taken.
+        .task(id: phase) {
             calendars.refreshAuthorization()
+            chosen = CalendarChoice.chosen
             if CalendarChoice.enabled { calendars.loadCalendars() }
             // A permission revoked in Settings has to be noticed here, or the switch would claim
             // something the app can no longer do.
             if CalendarChoice.enabled, !calendars.authorized { on = false; CalendarChoice.enabled = false }
+            if calendars.authorized { denied = false }
         }
     }
 }

@@ -263,8 +263,10 @@ public final class WorkspaceStore: @unchecked Sendable {
     // pages
     /// An id is a file name, and it comes from files anybody sharing the repository can write. One that
     /// is a path (`../../other/pages/x`) would reach outside its directory, so it names nothing:
-    /// reads find no file there, and writes and deletes do nothing. Android does not check this.
-    static func isFileName(_ id: String) -> Bool { !id.contains("/") && !id.contains("..") }
+    /// reads find no file there, and writes and deletes do nothing. An empty id would name the
+    /// hidden file `.md` and is refused too. Android's `WorkspaceStore.isFileName` applies the same
+    /// rule (branch fix/android-paths-and-moves, fixture `conformance/ids/file-names.json`).
+    static func isFileName(_ id: String) -> Bool { !id.isEmpty && !id.contains("/") && !id.contains("..") }
     private static let nowhere = URL(fileURLWithPath: "/dev/null/yantra-refused-id")
     private func file(_ dir: URL, _ id: String, _ ext: String) -> URL {
         Self.isFileName(id) ? dir.appendingPathComponent("\(id).\(ext)") : Self.nowhere
@@ -769,7 +771,22 @@ public struct WorkspaceIndex: Sendable {
     public func children(of parentId: String?) -> [Node] {
         nodes.values.filter { $0.parentId == parentId }.sorted { $0.rank < $1.rank }
     }
-    public func node(systemKey: String) -> Node? { nodes.values.first { $0.systemKey == systemKey } }
+    /// Every list and smart list at any depth, top level or inside a group, by rank: `allLists` in
+    /// `Daos.kt`. What `~` names and what a widget can be pointed at; `children(of: nil)` misses
+    /// every list filed in a group.
+    public var allLists: [Node] {
+        nodes.values.filter { $0.type == NodeType.list || $0.type == NodeType.smartList }.sorted { $0.rank < $1.rank }
+    }
+    /// The node wearing a system key. With several workspaces open each may have its own Inbox, and
+    /// a dictionary has no order, so this answered with any of them: a private event or task could be
+    /// written into a shared repository's Inbox and pushed to other people. The local workspace's
+    /// comes first — the one Home shows as the Inbox — then the rest in a fixed order.
+    public func node(systemKey: String) -> Node? {
+        nodes.values.filter { $0.systemKey == systemKey }.min { a, b in
+            if a.workspaceId.isEmpty != b.workspaceId.isEmpty { return a.workspaceId.isEmpty }
+            return (a.workspaceId, a.id) < (b.workspaceId, b.id)
+        }
+    }
     public func title(of id: String) -> String? { nodes[id]?.title }
     /// Root to parent, like Android's `ancestors`.
     public func ancestors(of id: String) -> [Node] {

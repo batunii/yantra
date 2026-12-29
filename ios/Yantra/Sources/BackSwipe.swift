@@ -34,8 +34,10 @@ struct BackSwipeEnabler: UIViewControllerRepresentable {
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             // The root screen has nothing behind it, and letting the gesture start there leaves the
-            // stack wedged in a transition it can never finish.
-            (nav?.viewControllers.count ?? 0) > 1
+            // stack wedged in a transition it can never finish. Nor while a push or pop is still
+            // animating: an edge swipe that lands mid-transition is the other known way to wedge it.
+            guard let nav else { return false }
+            return nav.viewControllers.count > 1 && nav.transitionCoordinator == nil
         }
 
         /// Never alongside another recognizer. A row's swipe-to-mark and an edge swipe both start

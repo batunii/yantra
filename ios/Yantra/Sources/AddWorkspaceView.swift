@@ -28,16 +28,23 @@ struct AddWorkspaceView: View {
     @State private var added: String?
     @State private var mine: [GitHubTransport.Listed] = []
     @State private var loading = false
+    @State private var loadFailed = false
+    @State private var search = ""
+    /// A public repository about to be added, waiting for the person to say they mean it.
+    @State private var publicAsk: RepoRef?
+    @Environment(\.scenePhase) private var phase
 
     private var signedIn: Bool { SyncSettings.login != nil }
+    /// Lowercased: GitHub's owner and repository names are case-insensitive, so `Sai/Tasks` is the
+    /// repository `sai/tasks` already links, and a second workspace syncing it is the same bug.
     private var alreadyLinked: Set<String> {
-        Set(model.allStores.compactMap { SyncSettings.repo(for: $0.id)?.slug })
+        Set(model.allStores.compactMap { SyncSettings.repo(for: $0.id)?.slug.lowercased() })
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 Text("Add a workspace").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink)
                     .padding(.top, 18).padding(.bottom, 4)
 
@@ -68,7 +75,7 @@ struct AddWorkspaceView: View {
                                 YantraIcon(mark: .openOut, size: YantraIcons.small, tint: y.accentText)
                             }.padding(14).background(RoundedRectangle(cornerRadius: 12).fill(y.accentFill))
                         }.buttonStyle(.plain)
-                        YantraButton(label: "Done", tone: .quiet) { path.removeLast() }
+                        YantraButton(label: "Done", tone: .quiet) { if !path.isEmpty { path.removeLast() } }
                     }
                 }
                 Spacer().frame(height: 40)
@@ -77,21 +84,44 @@ struct AddWorkspaceView: View {
         .background(y.page.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+        // Back from GitHub — Yantra installed on another repository, or one just made there.
+        .onChange(of: phase) { _, p in if p == .active { Task { await load(force: true) } } }
+        .alert(publicAsk.map { "\($0.slug) is public" } ?? "",
+               isPresented: Binding(get: { publicAsk != nil }, set: { if !$0 { publicAsk = nil } }),
+               presenting: publicAsk) { ref in
+            Button("Add it anyway", role: .destructive) { Task { await add(ref, publicOK: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { ref in
+            Text(PublicRepo.warning(ref.slug))
+        }
     }
 
     @ViewBuilder private var join: some View {
         SectionLabel(text: "Your repositories").padding(.top, 12)
+        let open = mine.filter { !alreadyLinked.contains($0.slug.lowercased()) }
         if loading {
             Text("Asking GitHub…").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.vertical, 6)
+        } else if loadFailed {
+            Text("Could not get the list from GitHub. Refresh, or type one below.").font(Face.text(12.5)).foregroundStyle(y.warning)
         } else if mine.isEmpty {
-            Text("None came back. Type one below, or make a new one.").font(Face.text(12.5)).foregroundStyle(y.muted)
+            Text(SyncSettings.method.needsInstall
+                 ? "None yet — this sign-in sees only the repositories you install Yantra on. Install it on one, then refresh."
+                 : "None came back. Type one below, or make a new one.")
+                .font(Face.text(12.5)).foregroundStyle(y.muted)
+        } else if open.isEmpty {
+            Text("Every repository this sign-in can see is already a workspace here.").font(Face.text(12.5)).foregroundStyle(y.muted)
         } else {
-            ForEach(mine.filter { !alreadyLinked.contains($0.slug) }.prefix(10)) { r in
+            if open.count > 6 {
+                field($search, "Search")
+                    .padding(.bottom, 6)
+            }
+            ForEach(open.filter { search.isEmpty || $0.slug.localizedCaseInsensitiveContains(search) }.prefix(12)) { r in
                 Button { repoText = r.slug; Task { await add() } } label: {
                     HStack(spacing: 10) {
                         YantraIcon(mark: .list, size: YantraIcons.small, tint: y.secondary)
                         Text(r.slug).font(Face.mono(13)).foregroundStyle(r.canPush ? y.ink : y.dim).lineLimit(1)
                         Spacer(minLength: 6)
+                        if !r.isPrivate { Text("public").font(Face.text(11)).foregroundStyle(y.warning) }
                         if !r.canPush { Text("read only").font(Face.text(11)).foregroundStyle(y.dim) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 11)
@@ -99,6 +129,8 @@ struct AddWorkspaceView: View {
                 }.buttonStyle(.plain).disabled(!r.canPush || busy).padding(.bottom, 6)
             }
         }
+        Button(loading ? "Asking GitHub…" : "Refresh the list") { Task { await load(force: true) } }
+            .font(Face.text(12.5, .bold)).foregroundStyle(y.accentText).disabled(loading)
         SectionLabel(text: "Or type one").padding(.top, 8)
         Text("Paste the address, or type owner/name").font(Face.text(12.5)).foregroundStyle(y.muted)
         field($repoText, "github.com/you/project")
@@ -133,7 +165,10 @@ struct AddWorkspaceView: View {
                          enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
                 openURL(GitHubAuth.newRepoURL(name: name.trimmingCharacters(in: .whitespaces)))
                 joining = true
-                repoText = name.trimmingCharacters(in: .whitespaces)
+                // With its owner, as the GitHub screen does: a bare name is "no repository in that"
+                // and leaves Add switched off.
+                let bare = name.trimmingCharacters(in: .whitespaces)
+                repoText = SyncSettings.login.map { "\($0)/\(bare)" } ?? bare
             }
         }
     }
@@ -145,16 +180,23 @@ struct AddWorkspaceView: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(y.tileBorder, lineWidth: 1))
     }
 
-    private func load() async {
-        guard signedIn, mine.isEmpty, !loading, let token = await SyncSettings.freshToken() else { return }
+    private func load(force: Bool = false) async {
+        guard signedIn, force || mine.isEmpty, !loading else { return }
         loading = true
-        mine = await GitHubTransport.repositories(token: token)
-        loading = false
+        defer { loading = false }
+        guard let token = await SyncSettings.freshToken() else { return }
+        if let listed = await GitHubTransport.repositoryList(token: token) {
+            mine = listed; loadFailed = false
+        } else {
+            loadFailed = true
+        }
     }
 
     private func create() async {
-        guard let token = await SyncSettings.freshToken() else { note = ("Signed out — sign in again", true); return }
+        // Taken before the first wait, so a second tap cannot start a second run.
+        guard !busy else { return }
         busy = true
+        guard let token = await SyncSettings.freshToken() else { busy = false; note = ("Signed out — sign in again", true); return }
         switch await GitHubTransport.createRepo(name: name.trimmingCharacters(in: .whitespaces), token: token) {
         case let .ok(ref):
             busy = false
@@ -162,7 +204,8 @@ struct AddWorkspaceView: View {
             // normalises names, and a workspace pointed at what somebody typed would push to a
             // repository that is not there.
             repoText = ref.slug
-            await add()
+            // Made private just now, so there is nothing public to ask about.
+            await add(ref, publicOK: true)
         case .exists:
             busy = false
             note = ("You already have a repository called that — add it as an existing repo instead", true)
@@ -184,15 +227,25 @@ struct AddWorkspaceView: View {
     /// and only starts a workspace when the answer is "nothing".
     private func add() async {
         guard let ref = RepoRef.parse(repoText) else { return }
-        guard !alreadyLinked.contains(ref.slug) else {
+        await add(ref, publicOK: false)
+    }
+
+    /// `publicOK` once the person has said yes to a public repository — asked here as on the
+    /// GitHub screen, because nothing on this one ever said a repository was public.
+    private func add(_ ref: RepoRef, publicOK: Bool) async {
+        // Taken before the first wait: set after `freshToken`, a double-tap on a row ran two
+        // `addWorkspace`s for one repository — two workspaces syncing it.
+        guard !busy else { return }
+        guard !alreadyLinked.contains(ref.slug.lowercased()) else {
             note = ("\(ref.slug) is already one of your workspaces", true); return
         }
-        guard let token = await SyncSettings.freshToken() else { note = ("Signed out — sign in again", true); return }
         busy = true; defer { busy = false }
+        guard let token = await SyncSettings.freshToken() else { note = ("Signed out — sign in again", true); return }
 
         switch await GitHubTransport(repo: ref, token: token).check() {
-        case .ok(true): break
-        case .ok(false): note = ("You can read \(ref.slug) but cannot push to it", true); return
+        case let .ok(canPush, isPublic):
+            guard canPush else { note = ("You can read \(ref.slug) but cannot push to it", true); return }
+            if isPublic && !publicOK { publicAsk = ref; return }
         case .notFound: note = ("\(ref.slug) is not there, or Yantra has not been given access to it", true); return
         case .unauthorized: note = ("Yantra was not given access to \(ref.slug)", true); return
         case let .failed(e): note = ("Could not reach GitHub: \(e)", true); return
@@ -221,6 +274,10 @@ struct WorkspaceView: View {
     @Binding var path: NavigationPath
     let workspaceId: String
     @State private var confirming = false
+    /// Whether removing would lose anything, worked out when Remove is pressed.
+    @State private var removal: WorkspaceRemoval.Verdict = .safe
+    @State private var syncingFirst = false
+    @State private var removeNote: String?
 
     var body: some View {
         let entry = model.registry.entry(workspaceId)
@@ -230,7 +287,7 @@ struct WorkspaceView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 HStack(spacing: 10) {
                     Circle().fill(LabelPalette.swatchColor(model.workspaceColorName(workspaceId), dark: y.dark) ?? y.dim)
                         .frame(width: 12, height: 12)
@@ -255,6 +312,7 @@ struct WorkspaceView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(swatch.name)
+                        .accessibilityAddTraits(chosen == swatch.name ? [.isSelected] : [])
                     }
                 }.padding(.top, 8)
 
@@ -282,21 +340,60 @@ struct WorkspaceView: View {
                 SectionLabel(text: "Remove").padding(.top, 24)
                 // Said in full, because the word "remove" next to a repository reads as deleting it
                 // and this does nothing of the kind.
-                Text("Takes this workspace off this device. The repository and every task in it stay exactly where they are — adding it again brings all of it back. Deleting a repository is done on GitHub, by somebody who means it.")
+                Text("Takes this workspace off this device. The repository and everything that has synced to it stay where they are — adding it again brings it back. Deleting a repository is done on GitHub, by somebody who means it.")
                     .font(Face.text(12.5)).foregroundStyle(y.muted)
                 if confirming {
-                    YantraButton(label: "Remove \(entry?.name ?? "this workspace") from this device", tone: .quiet) {
-                        model.forgetWorkspace(workspaceId)
-                        path.removeLast()
+                    // Stricter than Android, on purpose — see `WorkspaceRemoval`. Changes that have
+                    // not reached the repository exist only in the directory this deletes.
+                    if case let .onlyHere(changes, _) = removal,
+                       let warning = WorkspaceRemoval.warning(removal, slug: repo?.slug) {
+                        Note(text: warning, bad: true)
+                        if repo != nil && SyncSettings.login != nil {
+                            YantraButton(label: syncingFirst ? "Syncing…" : "Sync, then remove", tone: .soft, enabled: !syncingFirst) {
+                                Task { await syncThenRemove() }
+                            }
+                        }
+                        YantraButton(label: "Remove anyway and lose \(changes) change\(changes == 1 ? "" : "s")", tone: .quiet, enabled: !syncingFirst) {
+                            Task { await remove() }
+                        }
+                    } else {
+                        YantraButton(label: "Remove \(entry?.name ?? "this workspace") from this device", tone: .quiet) {
+                            Task { await remove() }
+                        }
                     }
-                    YantraButton(label: "Keep it", tone: .soft) { confirming = false }
+                    if let removeNote { Note(text: removeNote, bad: true) }
+                    YantraButton(label: "Keep it", tone: .soft, enabled: !syncingFirst) { confirming = false; removeNote = nil }
                 } else {
-                    YantraButton(label: "Remove from this device", tone: .quiet) { confirming = true }
+                    YantraButton(label: "Remove from this device", tone: .quiet) {
+                        removal = model.removalVerdict(workspaceId)
+                        removeNote = nil
+                        confirming = true
+                    }
                 }
                 Spacer().frame(height: 40)
             }.padding(.horizontal, Layout.pageMargin).padding(.top, 8).readableColumn()
         }
         .background(y.page.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func remove() async {
+        await model.forgetWorkspaceAfterSync(workspaceId)
+        if !path.isEmpty { path.removeLast() }
+    }
+
+    /// Pushes what is only here, and removes the workspace only if nothing is left behind.
+    private func syncThenRemove() async {
+        guard !syncingFirst, let store = model.stores[workspaceId] else { return }
+        syncingFirst = true
+        defer { syncingFirst = false }
+        let result = await SyncSettings.syncNow(store: store, message: "before removing")
+        model.wake()
+        removal = model.removalVerdict(workspaceId)
+        if removal == .safe {
+            await remove()
+        } else {
+            removeNote = "Could not sync: \(result.error ?? "something changed while it ran"). Nothing was removed."
+        }
     }
 }

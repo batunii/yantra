@@ -455,6 +455,106 @@ sleep races the three edits) and passes alone. A move still trusts a destination
 (a full disk), as every write in `WorkspaceStore` does. A cross-workspace move still leaves event pages
 nested inside a moved task behind (noted under batch 3).
 
+## The screens review: share sheet, widgets, notifications (29 December)
+
+From `fable-ios-screens.md`; app side compiles only in CI, not run. Core: `SharedCapture`, `YantraLink`,
+`WidgetRows`, `WorkspaceIndex.allLists`, `Notice.pinned`, `NotificationPlanner.reminderAdded`
+(`ExtensionLogicTests`); UI: `ListsInGroupsUITests`.
+
+- **Share sheet** says "Adding to Inbox…" until the task is on disk, then "Added to …" and the 3.2 s clock; a
+  failure is said and the sheet stays. No timed close under VoiceOver or Switch Control. The picker scrolls
+  (280 pt, as Android's) and has Back; a move that fails stays on the picker. The first of each attachment
+  kind is kept; a file URL is loaded as a picture, never written as a path. One `ImageImport` (now in
+  `Shared/`) for app and extension: ImageIO thumbnail at 2048 px, scale 1, no full decode. The picker offers
+  top-level lists only, as Android's `ShareTargetActivity` (`nodes.topLevel()`).
+- **Widgets**: rows are fitted before the view (a header costs half a row; medium holds 3 rows, large 7),
+  medium titles one line, overflow cut at the bottom. The List widget's search finds lists in groups
+  (`searchBindable`'s order); browsing stays top-level, as Android's picker. Links have no force-unwrap and
+  none is drawn without a target. Lock-screen Today titles are `privacySensitive`. The List widget also
+  refreshes at midnight.
+- **Notifications**: a task due at a time, or an event kept in a zone, keeps its instant across a zone change;
+  all-day ones and the morning note follow the clock. Foreground delivery stays in Notification Centre
+  (`.list`). Permission is asked when a plan gains a reminder while the app is in front (event sheet, a
+  captured time), not at launch. "Done" leaves the notification up if the write did not land.
+- **`~list`** in capture and the week resolves lists inside groups (`allListsOnce`). `ListView`'s
+  `QuickAddBar.lists` still offers top-level ones only: change it to `model.index.allLists`.
+- Privacy manifests: UserDefaults gives 1C8F.1 (app group) and CA92.1; file metadata C617.1 for the
+  diagnostics log size. The `ie.shoonya.yantra.task` drag type is declared in `UTExportedTypeDeclarations`.
+  The bell's `.timeSensitive` still has no entitlement (needs the paid team), so it rings as active.
+
+## A review of the iPhone screens (29 December)
+
+A Fable review read the screens (`reviews/yantra/fable-ios-screens.md`, 45 findings). These are the in-app
+screen findings; the share extension, widgets and notifications were fixed on their own branch. Each was
+checked against the code and, where it turns on behaviour, against the Kotlin. Core changes are tested in
+`ScreenFixTests.swift`; screen behaviour has UI tests in `ScreenFixUITests.swift`, **not yet run** (the
+simulator job on GitHub is their first run). The app files have only been parsed on Linux.
+
+| # | Finding | Outcome |
+|---|---|---|
+| F3 | The capture field replaced its text on every key, breaking CJK composition | Fixed: nothing is written while text is marked; attributes change on the text storage |
+| F4 | Type-bar Delete, convert and event Delete took a page with one tap | Fixed for Delete: one tap as Android, but a task whose page holds something, or an event with notes, is asked about. **Convert does not hold**: the core already keeps a task that has anything on its page |
+| F5 | Back on an empty path trapped | Fixed on the list and every other Back key |
+| F6 | Round keys, "more", the chevron, send, swatches, the capture field had no names | Fixed (the widget's tick is the widgets branch's) |
+| F7 | The task page band never shrank | Fixed: with a line open it folds to one line of title. The list page's part does not hold: its field sits above the keyboard |
+| F8 | New events and tasks could land in a shared repository's Inbox | Fixed in the core: `node(systemKey:)` prefers the local workspace |
+| F9 | Line breaks inside one-line records | Fixed: Return anywhere closes the line, a paste's breaks become spaces, and the writer turns any break into a space (`OneLine`). Android splits at the caret (P1), still to come |
+| F10 | Ink and Image landed at the bottom | Fixed |
+| F11 | A hand-written task line could not be ticked | Fixed in the core: a positional id finds an id-less line |
+| F12 | A page stayed open on a node that had gone | Fixed: it closes |
+| F13 | Sheets closed whether or not the write worked | Fixed for the event and create sheets and page delete |
+| F14 | Done made a plain list with the smart toggle on | Fixed |
+| F22, F23 | Newly added tasks jumped to Done; Home sections keyed by name | Fixed |
+| F24 | Reads and decodes in `body` | Partly: the page is cached, pictures decode off the main thread, the list's query runs once a pass, Home's view ids once. Home's per-row smart counts and non-lazy stacks are left, unmeasured |
+| F25 | No non-visual route for start, label removal, what capture understood | Fixed |
+| F26 | 24 pt pills | Hit area is 44 pt. No undo for a detached label: Android has none |
+| F27 | Fixed capture font, no scroll at the cap | Fixed |
+| F29 | Numbering stops at an indented line | **Does not hold**: Android counts the same way on screen and in the file |
+| F30 | No rename or delete for lists, smart lists, groups | Fixed with Android's words; Move to group (H5) still owed |
+| F31–F35, F37, F38, F42–F45 | Lows | Fixed. F33: the repeat rule was never at risk (it is on the event); a zone was, and is kept when the time is unchanged. F44: `-route` is debug-only |
+
+## A review of sign-in, workspaces and sharing (29 December)
+
+From `reviews/yantra/fable-ios-rest.md` (Fable, NOT READY), the part about the GitHub screen, adding and removing
+workspaces, people and invites. Each finding was checked against the code and the Kotlin. Branch
+`ios/signin-fixes`. Logic moved to YantraCore has tests in `SignInFlowTests.swift`; the screens have UI tests in
+`ios/UITests/SignInAndWorkspaceUITests.swift` (`-uitest-shared` adds an unsynced second workspace). **The app files
+(`SignInView`, `AddWorkspaceView`, `AssigneeSheet`, `People`, `WebSignIn`, `AppModel`, `Shared/AppGroup.swift`)
+have only been parsed on Linux, not compiled, and the UI tests have not run.**
+
+| # | Finding | Outcome |
+|---|---|---|
+| B-01 | Remove deletes a workspace's files without asking whether they reached GitHub | Fixed, **stricter than Android** (below) |
+| H-01 | Token stored before `/user`; a dropped call left a token with no login and no Sign out | Fixed. `DeviceSignIn` hands a token back only with its login, asks `/user` three times on network errors; an orphan token from older builds is resolved or deleted when the screen opens |
+| H-02 | Consent and invite texts understated the `repo` grant and push access | Fixed. The text follows the chosen method; invites say "everything in this repository, its code too" |
+| H-03 | Only list rows said "public"; typed paths and Add a workspace linked public repositories silently | Fixed, **stricter than Android** (below) |
+| H-08 | `busy` set after the first `await`; slugs compared case-sensitively | Fixed |
+| M-01 | Repository list loaded once; "failed" read as "none" | Fixed. Reloads on returning to the app, has Refresh, says which |
+| M-02 | The fork question sat at the bottom of the scroll; one tap replaced the phone's tasks | Fixed. An alert, with the task count on a destructive button (Android's dialog); comes back with the reason if joining fails; refreshes the roster |
+| M-03 | The poll loop was never cancelled; no way to start over; GitHub's page stayed up | Fixed. One held task, cancelled on leaving and restarting; Start over; the sheet closes and cancels the session |
+| M-04 | Sign out left per-account caches; Revoke signed out and only opened a page while saying it removed access | Fixed. Both confirmed; Revoke says GitHub keeps access until removed there; rosters and the repository list go. Repository links stay, as on Android |
+| M-05 | GitHub's page might be in a web view; its address unchecked | **Half does not hold**: `WebSignIn` is `ASWebAuthenticationSession`, never a web view. The address is now checked (`https://github.com/...` only) |
+| M-06 | A typed assignee was only trimmed | Fixed. `GitHubLogin.clean`, Android's capture rule |
+| M-07 | One tap invited a typed login | Fixed. GitHub is asked who it is, and the name is confirmed |
+| M-16 | Tapping a meeting copies it into a repository that may be shared | **Holds; not changed here** — `CalendarView.openMeeting` and the Settings calendar text belong to other work |
+| M-22 | "Make it on GitHub" left a bare name in the field | Fixed: login prefixed |
+| L-13 | The sign-in code went to the general pasteboard | Fixed: this device only, expires with the code |
+| L-14, L-17, L-19 | Silent return with no token; ten rows, no search; wrong reason before the check | Fixed |
+| L-16 | Notes marked by colour only, not announced | Fixed: "Problem:" label, announced. Still drawn where they were |
+| L-15 | Status colour by `hasPrefix("Not")` | Holds, not changed: one source writes it |
+
+### Where iOS is deliberately safer than Android
+
+- **Removing a workspace.** Android's `forgetWorkspace` deletes the directory and says "Its tasks stay in the
+  repository", which is false for anything written since the last push (airplane mode, a lapsed sign-in, a refused
+  push). iOS compares the files with the sync base (`WorkspaceRemoval`, disk only), and if anything differs says
+  how many changes exist only on this phone, offers "Sync, then remove" (removes only if the sync leaves nothing
+  behind), and names the loss on the other button. Removal waits for a running pass (`SyncGate`).
+- **Public repositories.** Android's `check` reads only push rights. iOS reads `private` too, and every path that
+  links a repository (list, typed, Add a workspace) asks before linking a public one.
+- **Sign-in code on the clipboard.** Android puts it on the clipboard plainly; iOS keeps it off Universal
+  Clipboard and lets it expire with the code.
+
 ## Missing, by area
 
 Ordered by what it costs a person using both apps side by side.

@@ -254,7 +254,8 @@ struct WeekView: View {
     }
 
     private var listNames: [String] {
-        model.index.children(of: nil).filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
+        // Every list, those in groups too: `knownLists` in `CalendarViewModel.kt`.
+        model.index.allLists.filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
     }
 
     /// Done on an empty line puts it away; otherwise the line is written and another waits.
@@ -300,6 +301,6 @@ private struct WeekTaskLine: View {
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
-        .swipeToProgress($swipe, enabled: !node.done) { model.toggleInProgress(node) }
+        .swipeToProgress($swipe, enabled: !node.done, inProgress: node.inProgress) { model.toggleInProgress(node) }
     }
 }

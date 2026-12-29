@@ -322,12 +322,15 @@ final class AppModel: ObservableObject {
 
     @Published var refusal: String?
 
-    func write(_ op: () throws -> Void) {
+    /// True when the write went through, so a screen closes, or a field clears, only then — and
+    /// otherwise stays, with what was typed still in it, under the refusal.
+    @discardableResult
+    func write(_ op: () throws -> Void) -> Bool {
         // Successful writes are counted, not just the failed ones. A week of "nothing happened" is
         // otherwise indistinguishable from a week of "nothing was attempted", and the difference is
         // the whole question: an app that refused every save and an app nobody opened leave the
         // same silence. The count only, never what was written.
-        do { try op(); Diagnostics.tick("write.ok") } catch let e as WorkspaceWriter.ReadOnly {
+        do { try op(); Diagnostics.tick("write.ok"); return true } catch let e as WorkspaceWriter.ReadOnly {
             refusal = "Read-only: this workspace needs a newer Yantra (format \(e.formatVersion))"
             Diagnostics.log("write.readOnly", ["format": e.formatVersion])
         } catch {
@@ -336,6 +339,7 @@ final class AppModel: ObservableObject {
             // report this exists to answer, and it leaves no other trace.
             Diagnostics.log("write.failed", ["error": "\(error)"])
         }
+        return false
     }
 
     func toggleDone(_ n: Node) { write { try writerFor(n.id).setDone(n.id, !n.done) } }
@@ -357,7 +361,8 @@ final class AppModel: ObservableObject {
             write { added = try writerFor(home).add(made) }
             return added
         }
-        let listNames = index.children(of: nil).filter { $0.type == NodeType.list }
+        // Every list, those filed in groups too: `allListsOnce` in `Repos.quickCapture`.
+        let listNames = index.allLists.filter { $0.type == NodeType.list }
         // `people:` is what makes `@name` an assignment rather than a word. A login outside the set
         // is left in the title, which is what stops "email me @ 5" and "meet @ the office" being
         // read as handing work to somebody called 5.
@@ -539,7 +544,10 @@ final class AppModel: ObservableObject {
     /// The block carries no title of its own: its words *are* the task's, which is why there is only
     /// ever one place to rename from. It lives on the page the task's own line lives on, so the
     /// claim and the thing claimed stay together in one file.
-    func schedule(taskId: String, from: LocalDateTime, to: LocalDateTime) {
+    ///
+    /// True when the sitting was written, so the calendar only puts the task down on success.
+    @discardableResult
+    func schedule(taskId: String, from: LocalDateTime, to: LocalDateTime) -> Bool {
         // A task whose line has no page is not something to fail quietly about: the block the person
         // just dropped would simply not appear, with nothing anywhere to say why.
         guard let page = index.nodes[taskId]?.homePageId else {
@@ -549,12 +557,15 @@ final class AppModel: ObservableObject {
                 "why": index.nodes[taskId] == nil ? "no such node" : "the node has no home page",
             ])
             refusal = "That task has nowhere to keep the time"
-            return
+            return false
         }
+        var written = false
         write {
             _ = try writerFor(taskId).addEvent(to: page, title: "", time: EventTime(start: from, end: to),
                                                forTaskId: taskId)
+            written = true
         }
+        return written
     }
 
     /// The sittings covering this moment, read through the same bucketer the calendar uses so a
@@ -774,11 +785,27 @@ final class AppModel: ObservableObject {
         return (2...).lazy.map { "\(name) \($0)" }.first { !taken.contains($0) }!
     }
 
+    /// Whether removing a workspace would lose anything — changes that have not reached its
+    /// repository. Disk only, so it answers offline and signed out. See `WorkspaceRemoval`.
+    func removalVerdict(_ id: String) -> WorkspaceRemoval.Verdict {
+        let root = stores[id]?.root ?? registry.dir(for: id)
+        let state = AppGroup.container.appendingPathComponent("sync/\(id.isEmpty ? "local" : id)", isDirectory: true)
+        return WorkspaceRemoval.assess(unpushed: WorkspaceRemoval.unpushedPaths(root: root, stateDir: state),
+                                       connected: SyncSettings.repo(for: id) != nil)
+    }
+
+    /// `forgetWorkspace`, once any sync pass on that workspace has finished — so a pass that is
+    /// halfway through cannot write its base or a pulled file back into what was just deleted.
+    func forgetWorkspaceAfterSync(_ id: String) async {
+        await SyncGate.shared.run(id) { await self.forgetWorkspace(id) }
+    }
+
     /// Forgets a workspace: its files, its registration and which repository it pointed at.
     ///
-    /// **Nothing on GitHub is touched.** The repository, and every task in it, stays exactly where
-    /// it is — this removes a copy from this device, and another device or a fresh join brings it
-    /// all back. Deleting a repository is done on GitHub, by somebody who means it.
+    /// **Nothing on GitHub is touched.** The repository, and everything that synced to it, stays
+    /// where it is — this removes a copy from this device, and another device or a fresh join
+    /// brings it back. What had *not* synced is only here, which is why the screen asks
+    /// `removalVerdict` first. Deleting a repository is done on GitHub, by somebody who means it.
     func forgetWorkspace(_ id: String) {
         guard !id.isEmpty else { return }
         Diagnostics.log("workspace.forgotten", ["workspace": id])     // the local workspace is not optional

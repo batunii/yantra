@@ -69,6 +69,12 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: ie.shoonya.yantra
             CFBundleURLSchemes: [yantra]
+        # The drag type `TaskDrag` exports (`UTType(exportedAs:)`): an exported type has to be
+        # declared here, or the system does not know it.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: ie.shoonya.yantra.task
+            UTTypeDescription: Yantra task
+            UTTypeConformsTo: [public.data]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ie.shoonya.yantra
@@ -186,6 +192,9 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      # Compiled into the test bundle too, so its privacy promises (no GPS, upright, never a full
+      # decode) are checked as plain XCTest in the runner — it needs UIKit, so not in YantraCore.
+      - path: Shared/ImageImport.swift
     dependencies:
       - target: Yantra
     settings:

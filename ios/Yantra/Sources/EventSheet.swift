@@ -36,6 +36,8 @@ struct EventSheet: View {
     @State private var color: String?
     @State private var reminder: Int?
     @State private var loaded = false
+    /// An event with notes on its page is asked about before it goes: they go with it.
+    @State private var confirmingDelete = false
 
     private var editingId: String? { if case let .editing(id) = target { return id }; return nil }
     /// The task this is time for, when it is a sitting. A sitting has no title of its own by design —
@@ -83,6 +85,16 @@ struct EventSheet: View {
                                        displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
                                 .font(Face.text(14))
                         }
+                        // Moving the start past the end carries the end along, keeping how long it
+                        // was: the picker's range only drew the end clamped, and the save wrote a
+                        // zero-length event.
+                        .onChange(of: start) { old, new in
+                            // Strictly past: an event that is a moment (start equal to end) is
+                            // loaded as one, and must not grow an hour on opening.
+                            guard end < new else { return }
+                            let length = end.timeIntervalSince(old)
+                            end = new.addingTimeInterval(length > 0 ? length : (allDay ? 0 : 3600))
+                        }
                     }
 
                     if !sitting {
@@ -102,18 +114,27 @@ struct EventSheet: View {
                     }
 
                     field("Remind") {
-                        HStack(spacing: 6) {
-                            ForEach([nil, 0, 5, 15, 60] as [Int?], id: \.self) { m in
-                                SelectChip(label: m == nil ? "Never" : m == 0 ? "At time" : "\(m!)m",
-                                           selected: reminder == m) { reminder = m }
+                        // Five chips are wider than a 375 pt phone, and wider still at a large text
+                        // size: the row scrolls rather than squeezing or running off the edge.
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach([nil, 0, 5, 15, 60] as [Int?], id: \.self) { m in
+                                    SelectChip(label: m == nil ? "Never" : m == 0 ? "At time" : "\(m!)m",
+                                               selected: reminder == m) { reminder = m }
+                                }
                             }
                         }
                     }
 
                     if let id = editingId {
                         Button(role: .destructive) {
-                            model.write { try model.writerFor(id).deleteEvent(id) }
-                            onDone(); dismiss()
+                            // A sitting is only time set aside, and an event with nothing written
+                            // under it takes nothing with it: one tap, as on Android. Notes are asked about.
+                            if !sitting, model.storeFor(id).readPage(id)?.blocks.isEmpty == false {
+                                confirmingDelete = true
+                            } else {
+                                deleteEvent(id)
+                            }
                         } label: {
                             // Removing a sitting gives the time back; it does not touch the task. A
                             // bare "Delete" over somebody's work is a sentence read the wrong way.
@@ -121,6 +142,12 @@ struct EventSheet: View {
                                 .frame(maxWidth: .infinity).padding(.vertical, 13)
                                 .background(RoundedRectangle(cornerRadius: Layout.buttonRadius).stroke(y.crimson.opacity(0.4), lineWidth: 1))
                         }.buttonStyle(.plain)
+                        .alert("Delete this event and its notes?", isPresented: $confirmingDelete) {
+                            Button("Delete", role: .destructive) { deleteEvent(id) }
+                            Button("Keep it", role: .cancel) {}
+                        } message: {
+                            Text("What is written on its page will be deleted with it.")
+                        }
                     }
                     Spacer().frame(height: 30)
                 }
@@ -160,6 +187,15 @@ struct EventSheet: View {
                 .frame(width: 22, height: 22)
                 .overlay(Circle().stroke(color == name ? y.ink : .clear, lineWidth: 2))
         }.buttonStyle(.plain)
+        // The ring is the only sign of which is chosen; say it, and say the colour.
+        .accessibilityLabel(name ?? "No colour")
+        .accessibilityAddTraits(color == name ? [.isSelected] : [])
+    }
+
+    /// Closes only once the event is gone; refused, the sheet stays under the reason.
+    private func deleteEvent(_ id: String) {
+        guard model.write({ try model.writerFor(id).deleteEvent(id) }) else { return }
+        onDone(); dismiss()
     }
 
     private func load() {
@@ -197,11 +233,18 @@ struct EventSheet: View {
                              end: max(e, allDay ? LocalDateTime(date: s.date).adding(days: 1) : s),
                              allDay: allDay)
         let loc = location.trimmingCharacters(in: .whitespaces)
-        model.write {
+        var filed = true
+        let wrote = model.write {
             if let id = editingId {
                 try model.writerFor(id).editEvent(id) { old in
                     var x = old
-                    x.title = t; x.time = time
+                    x.title = t
+                    // A time left as it was keeps its zone: the sheet reads and writes the phone's
+                    // clock, and rebuilding the time dropped a zone the line carried. The repeat
+                    // rule lives on the event, not the time, and is kept either way.
+                    if old.time.start != time.start || old.time.end != time.end || old.time.allDay != time.allDay {
+                        x.time = time
+                    }
                     x.location = loc.isEmpty ? nil : loc
                     x.color = color; x.reminderMin = reminder
                     return x
@@ -210,12 +253,16 @@ struct EventSheet: View {
                 // An event belongs on a page like everything else. Inbox is where a thing with no
                 // home goes, which is the same answer capture gives.
                 guard let home = model.index.node(systemKey: SystemKey.inbox)?.id
-                        ?? model.index.children(of: nil).first(where: { $0.type == NodeType.list })?.id else { return }
+                        ?? model.index.children(of: nil).first(where: { $0.type == NodeType.list })?.id else { filed = false; return }
                 _ = try model.writerFor(home).addEvent(to: home, title: t, time: time,
                                               location: loc.isEmpty ? nil : loc,
                                               color: color, reminderMin: reminder)
             }
         }
+        // Closed only once it is written. Refused — a read-only workspace, nowhere to put it — the
+        // sheet stays, with what was typed still in it, under the reason.
+        guard wrote else { return }
+        guard filed else { model.refusal = "There is no list to put the event on"; return }
         onDone()
         dismiss()
     }

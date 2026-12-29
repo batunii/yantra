@@ -75,6 +75,10 @@ public struct Notice: Equatable, Sendable {
     public var opens: String?
     /// What "Start focus" times.
     public var focus: String?
+    /// Fires at its instant wherever the phone is: a task due at a time, or an event kept in a zone.
+    /// The rest (an all-day due, a floating event, a deadline, the morning note) mean a time on the
+    /// local clock, which is what Android's re-arm after a zone change gives them.
+    public var pinned: Bool = false
 }
 
 public enum NotificationPlanner {
@@ -224,9 +228,12 @@ public enum NotificationPlanner {
         }
         var actions: [NoticeAction] = [focus != nil ? .startFocus : .open, .snooze]
         if event == nil || forTask != nil { actions.append(.done) }
+        var pinned = false
+        if let e = event { pinned = !e.time.allDay && e.time.zone != nil }
+        else if case .at = node.due?.value { pinned = true }
         return Notice(kind: .remind, nodeId: a.nodeId, offsetMin: a.offsetMin, key: a.key, at: a.atMillis,
                       title: title(forTask ?? node, or: "Reminder"), body: text, lines: [], actions: actions,
-                      tag: forTask?.id ?? a.nodeId, opens: forTask?.id ?? a.nodeId, focus: focus)
+                      tag: forTask?.id ?? a.nodeId, opens: forTask?.id ?? a.nodeId, focus: focus, pinned: pinned)
     }
 
     private static func deadline(_ a: Alarm, _ index: WorkspaceIndex) -> Notice? {
@@ -333,6 +340,19 @@ public enum NotificationPlanner {
 // MARK: - naming them on a device that writes them ahead
 
 extension NotificationPlanner {
+    /// The reminders in a plan, by alarm key — what is compared to see that one was just turned on.
+    public static func reminderKeys(_ notices: [Notice]) -> Set<String> {
+        Set(notices.filter { $0.kind == .remind }.map(\.key))
+    }
+
+    /// Whether this plan holds a reminder the last one did not: the moment it is honest to ask for
+    /// permission, from whichever screen set it (Android asks from the due sheet). The first plan
+    /// of a run has nothing to compare with and never asks; a launch is not a choice.
+    public static func reminderAdded(before: Set<String>?, after: Set<String>) -> Bool {
+        guard let before else { return false }
+        return !after.subtracting(before).isEmpty
+    }
+
     /// Every set of buttons `upcoming` puts under a notification: iOS has to be told them all first.
     public static let actionSets: [[NoticeAction]] = [[.startFocus, .snooze, .done], [.open, .snooze], [.startFocus, .done]]
 

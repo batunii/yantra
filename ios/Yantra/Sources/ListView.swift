@@ -48,17 +48,21 @@ struct ListView: View {
             $0.type == NodeType.task || ($0.type == NodeType.event && $0.event?.forTaskId == nil)
         }
     }
-    private var openRows: [Node] {
-        allRows.filter { !$0.done || standing.contains($0.id) }
+    private func openOf(_ all: [Node]) -> [Node] {
+        all.filter { !$0.done || standing.contains($0.id) }
             .sorted { a, b in a.inProgress != b.inProgress ? a.inProgress : a.rank < b.rank }
     }
-    private var doneRows: [Node] {
-        allRows.filter { $0.done && !standing.contains($0.id) }
+    private func doneOf(_ all: [Node]) -> [Node] {
+        all.filter { $0.done && !standing.contains($0.id) }
     }
 
     var body: some View {
+        // Gathered once a pass: a smart list's query ran about six times for every redraw.
+        let rows = allRows
+        let openRows = openOf(rows)
+        let doneRows = doneOf(rows)
         VStack(spacing: 0) {
-            header
+            header(rows)
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     if openRows.isEmpty && doneRows.isEmpty {
@@ -94,6 +98,8 @@ struct ListView: View {
                 if !isSmart || model.index.smartLists[nodeId]?.captureHome != nil {
                     QuickAddBar(text: $capture, placeholder: "Add a task…",
                                 workspaceId: node?.workspaceId ?? "") {
+                        // Send or Return on an empty field writes nothing.
+                        guard !capture.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
                         model.capture(capture, into: node); capture = ""
                     }
                 }
@@ -116,6 +122,9 @@ struct ListView: View {
             standing = Set(allRows.filter { !$0.done }.map(\.id))
             if LaunchRoute.rulesFor == nodeId { editingRules = true }
         }
+        // A task that turns up while the list is open — added in the bar, synced in — is held in
+        // place too, or ticking what you just added threw it straight into Done.
+        .onChange(of: rows.filter { !$0.done }.map(\.id)) { _, open in standing.formUnion(open) }
         .sheet(isPresented: $editingRules) { if let n = node { SmartListBuilder(editing: n, path: $path) } }
     }
 
@@ -124,10 +133,12 @@ struct ListView: View {
                 onOpen: { path.append(Route.node(row.id)) })
     }
 
-    private var header: some View {
+    private func header(_ allRows: [Node]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                NavCircle(mark: .back) { path.removeLast() }.accessibilityIdentifier("nav.back")
+                // Guarded: a second tap landing during the pop, or a link that reset the path, would
+                // otherwise trap on an empty path.
+                NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
                 Spacer()
                 // No focus control here. A session is time given to **one thing**, and the file it
                 // is written to names a task — `NodePageScreen` gates the same control on
@@ -138,6 +149,7 @@ struct ListView: View {
                     Menu { Button("Edit rules") { editingRules = true } } label: {
                         YantraIcon(mark: .more, size: YantraIcons.medium, tint: y.secondary).frame(width: 38, height: 38).background(Circle().fill(y.ink.opacity(0.05)))
                     }
+                    .accessibilityLabel("More")
                 }
             }
             if isSmart {
@@ -212,7 +224,7 @@ struct TaskRow: View {
                         Text(inlinePlain(node.title ?? "").isEmpty ? "Untitled" : inlinePlain(node.title ?? ""))
                             .font(Face.text(15, .medium)).foregroundStyle(node.done ? y.dim : y.ink)
                             .lineLimit(node.done ? 1 : 2).multilineTextAlignment(.leading)
-                            .overlay(alignment: .leading) { if node.done { InkStrike(seed: node.id.hashValue).allowsHitTesting(false) } }
+                            .overlay(alignment: .leading) { if node.done { InkStrike(id: node.id).allowsHitTesting(false) } }
                         Spacer(minLength: 4)
                         let kids = model.index.openChildCount(node.id)
                         if kids > 0 { Text("\(kids)").font(Face.mono(11)).foregroundStyle(y.dim) }
@@ -232,6 +244,10 @@ struct TaskRow: View {
             .accessibilityIdentifier("task.row.\(inlinePlain(node.title ?? ""))")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onOpen() }
+            // The swipe that starts a task, for anybody who cannot swipe.
+            .accessibilityAction(named: Text(verbatim: node.inProgress ? "Put down" : "Start")) {
+                if !node.done { model.toggleInProgress(node) }
+            }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 16).fill(node.inProgress ? y.startedWash : y.cardBg))
@@ -240,7 +256,7 @@ struct TaskRow: View {
         .onTapGesture(perform: onOpen)
         // The drag used to track a distance nothing drew, so a swipe looked like nothing at all
         // until it committed — and a task already finished still ran the gesture to no effect.
-        .swipeToProgress($swipe, enabled: !node.done) { model.toggleInProgress(node) }
+        .swipeToProgress($swipe, enabled: !node.done, inProgress: node.inProgress) { model.toggleInProgress(node) }
     }
 
     /// The row's grammar, defaulting to a list page's when nobody has said otherwise.
@@ -323,9 +339,12 @@ struct QuickAddBar: View {
     @State private var caret = 0
     /// What the field says it needs, so the bar is one line until the words need two.
     @State private var captureHeight: CGFloat = 22
+    /// One line and the most it grows to, scaled with the reader's text size like the field's words.
+    @ScaledMetric(relativeTo: .body) private var oneLine: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var tallest: CGFloat = 88
 
     private var lists: [String] {
-        model.index.children(of: nil).filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
+        model.index.allLists.filter { $0.type == NodeType.list }.map { inlinePlain($0.title ?? "") }
     }
     private var people: [String] { People.shared.logins(workspaceId: workspaceId, index: model.index) }
 
@@ -350,13 +369,14 @@ struct QuickAddBar: View {
                                         link: UIColor(y.accentText), assignee: UIColor(y.secondary)))
                 // The height of one line, growing only as far as a few — the bar was a slab before
                 // this, because a non-scrolling text view takes whatever it is offered.
-                .frame(height: max(22, min(captureHeight, 88)))
+                .frame(height: max(oneLine, min(captureHeight, tallest)))
             Button(action: submit) {
                 YantraIcon(mark: .send, size: YantraIcons.medium, tint: y.onAccent)
                     .foregroundStyle(text.isEmpty ? y.dim : y.accent).frame(width: 40, height: 40)
                     .background(RoundedRectangle(cornerRadius: 12).fill(text.isEmpty ? y.surfaceHigh : y.accentFill))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(text.isEmpty ? y.tileBorder : y.accentBorder, lineWidth: 1))
             }.buttonStyle(.plain)
+            .accessibilityLabel("Add")
         }
         .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: Layout.barRadius).fill(y.cardBg))
