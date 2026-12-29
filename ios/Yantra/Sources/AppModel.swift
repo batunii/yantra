@@ -322,12 +322,15 @@ final class AppModel: ObservableObject {
 
     @Published var refusal: String?
 
-    func write(_ op: () throws -> Void) {
+    /// True when the write went through, so a screen closes, or a field clears, only then — and
+    /// otherwise stays, with what was typed still in it, under the refusal.
+    @discardableResult
+    func write(_ op: () throws -> Void) -> Bool {
         // Successful writes are counted, not just the failed ones. A week of "nothing happened" is
         // otherwise indistinguishable from a week of "nothing was attempted", and the difference is
         // the whole question: an app that refused every save and an app nobody opened leave the
         // same silence. The count only, never what was written.
-        do { try op(); Diagnostics.tick("write.ok") } catch let e as WorkspaceWriter.ReadOnly {
+        do { try op(); Diagnostics.tick("write.ok"); return true } catch let e as WorkspaceWriter.ReadOnly {
             refusal = "Read-only: this workspace needs a newer Yantra (format \(e.formatVersion))"
             Diagnostics.log("write.readOnly", ["format": e.formatVersion])
         } catch {
@@ -336,6 +339,7 @@ final class AppModel: ObservableObject {
             // report this exists to answer, and it leaves no other trace.
             Diagnostics.log("write.failed", ["error": "\(error)"])
         }
+        return false
     }
 
     func toggleDone(_ n: Node) { write { try writerFor(n.id).setDone(n.id, !n.done) } }

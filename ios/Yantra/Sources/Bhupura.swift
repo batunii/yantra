@@ -63,6 +63,8 @@ struct YantraCheckbox: View {
             onTap()
         }
         .accessibilityLabel(state == .done ? "Mark not done" : "Mark done")
+        // A tap gesture, not a Button, so it says what it is.
+        .accessibilityAddTraits(.isButton)
     }
 }
 

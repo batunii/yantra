@@ -51,8 +51,12 @@ struct CaptureField: UIViewRepresentable {
         view.backgroundColor = .clear
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
-        view.font = UIFont.systemFont(ofSize: 15.5, weight: .medium)
+        // Scaled with the reader's text size, as every `Face` is; a fixed point size ignored it.
+        view.font = Self.face(.medium)
+        view.adjustsFontForContentSizeCategory = true
         view.isScrollEnabled = false
+        // Its placeholder is a subview, which VoiceOver does not read as the field's name.
+        view.accessibilityLabel = placeholder
         view.autocorrectionType = .no
         view.returnKeyType = .done
         // Capture is one line of intent. A return key that inserted a newline would make a task
@@ -69,8 +73,20 @@ struct CaptureField: UIViewRepresentable {
         return view
     }
 
+    /// The field's face at a weight, scaled for Dynamic Type.
+    static func face(_ weight: UIFont.Weight) -> UIFont {
+        UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 15.5, weight: weight))
+    }
+
+    /// The tallest the field grows before it scrolls, scaled like its text.
+    static var cap: CGFloat { UIFontMetrics(forTextStyle: .body).scaledValue(for: 88) }
+
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.owner = self
+        // Mid-composition (Japanese, Chinese, Korean, dictation) the view holds marked text the
+        // binding does not know about yet. Writing the text or its attributes now would end the
+        // composition on every key; it is picked up when the composition commits.
+        if view.markedTextRange != nil { return }
         if view.text != text {
             // The text changed from *outside* — a suggestion was picked — so the caret goes where
             // the binding says, which is the end of what was just inserted. Restoring the old
@@ -103,24 +119,42 @@ struct CaptureField: UIViewRepresentable {
             placeholder = label
         }
 
-        /// Applies the parse to what is on screen, keeping the selection exactly where it was.
+        /// Applies the parse to what is on screen. The attributes are changed on the text storage
+        /// in place: replacing `attributedText` reset the selection, the undo stack and any
+        /// composition in progress on every keystroke.
         func restyle(_ view: UITextView) {
             placeholder?.isHidden = !view.text.isEmpty
+            guard view.markedTextRange == nil else { return }
             let parsed = CaptureParse.parse(view.text, lists: owner.lists, people: owner.people)
-            let attributed = NSMutableAttributedString(string: view.text, attributes: [
-                .font: view.font ?? UIFont.systemFont(ofSize: 15.5),
-                .foregroundColor: owner.palette.ink,
-            ])
+            let base: [NSAttributedString.Key: Any] = [.font: CaptureField.face(.medium), .foregroundColor: owner.palette.ink]
+            let storage = view.textStorage
+            storage.beginEditing()
+            storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
+            var heard: [String] = []
+            let ns = view.text as NSString
             for span in parsed.spans {
-                guard span.range.location + span.range.length <= attributed.length else { continue }
-                attributed.addAttribute(.foregroundColor, value: colour(for: span, in: view.text), range: span.range)
-                attributed.addAttribute(.font,
-                                        value: UIFont.systemFont(ofSize: 15.5, weight: .semibold),
-                                        range: span.range)
+                guard span.range.location + span.range.length <= storage.length else { continue }
+                storage.addAttribute(.foregroundColor, value: colour(for: span, in: view.text), range: span.range)
+                storage.addAttribute(.font, value: CaptureField.face(.semibold), range: span.range)
+                heard.append("\(word(for: span.kind)) \(ns.substring(with: span.range))")
             }
-            let selected = view.selectedRange
-            view.attributedText = attributed
-            view.selectedRange = selected
+            storage.endEditing()
+            view.typingAttributes = base
+            // Colour is the only sign on screen that a word will leave the title; this says it to
+            // VoiceOver too.
+            view.accessibilityHint = heard.isEmpty ? nil : "Understood: " + heard.joined(separator: ", ")
+        }
+
+        private func word(for kind: Captured.Kind) -> String {
+            switch kind {
+            case .date: return "date"
+            case .time: return "time"
+            case .priority: return "priority"
+            case .list: return "list"
+            case .link: return "link"
+            case .assignee: return "assigned to"
+            case .label: return "label"
+            }
         }
 
         private func colour(for span: Captured.Span, in text: String) -> UIColor {
@@ -139,6 +173,13 @@ struct CaptureField: UIViewRepresentable {
         }
 
         func textViewDidChange(_ view: UITextView) {
+            // A pasted paragraph or a dictated line break would put a break in a one-line task.
+            // Each becomes a space, one for one, so the caret stays where it was.
+            if view.markedTextRange == nil, OneLine.hasBreak(view.text) {
+                let selected = view.selectedRange
+                view.text = OneLine.spaces(view.text)
+                view.selectedRange = selected
+            }
             owner.text = view.text
             owner.caret = view.selectedRange.location
             restyle(view)
@@ -147,6 +188,11 @@ struct CaptureField: UIViewRepresentable {
 
         func reportHeight(_ view: UITextView) {
             let fits = view.sizeThatFits(CGSize(width: view.bounds.width, height: .greatestFiniteMagnitude))
+            // Past the cap the words scroll, and the caret is kept in sight: a pasted paragraph
+            // used to leave it below the bottom of the bar.
+            let over = fits.height > CaptureField.cap
+            if view.isScrollEnabled != over { view.isScrollEnabled = over }
+            if over { view.scrollRangeToVisible(view.selectedRange) }
             owner.onHeight?(max(22, fits.height))
         }
 

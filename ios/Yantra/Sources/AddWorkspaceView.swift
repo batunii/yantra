@@ -37,7 +37,7 @@ struct AddWorkspaceView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 Text("Add a workspace").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink)
                     .padding(.top, 18).padding(.bottom, 4)
 
@@ -68,7 +68,7 @@ struct AddWorkspaceView: View {
                                 YantraIcon(mark: .openOut, size: YantraIcons.small, tint: y.accentText)
                             }.padding(14).background(RoundedRectangle(cornerRadius: 12).fill(y.accentFill))
                         }.buttonStyle(.plain)
-                        YantraButton(label: "Done", tone: .quiet) { path.removeLast() }
+                        YantraButton(label: "Done", tone: .quiet) { if !path.isEmpty { path.removeLast() } }
                     }
                 }
                 Spacer().frame(height: 40)
@@ -230,7 +230,7 @@ struct WorkspaceView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 HStack(spacing: 10) {
                     Circle().fill(LabelPalette.swatchColor(model.workspaceColorName(workspaceId), dark: y.dark) ?? y.dim)
                         .frame(width: 12, height: 12)
@@ -287,7 +287,7 @@ struct WorkspaceView: View {
                 if confirming {
                     YantraButton(label: "Remove \(entry?.name ?? "this workspace") from this device", tone: .quiet) {
                         model.forgetWorkspace(workspaceId)
-                        path.removeLast()
+                        if !path.isEmpty { path.removeLast() }
                     }
                     YantraButton(label: "Keep it", tone: .soft) { confirming = false }
                 } else {

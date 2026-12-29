@@ -40,7 +40,7 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { NavCircle(mark: .back) { path.removeLast() }; Spacer() }
+                HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }
                 Text("GitHub").font(Face.display(32)).tracking(-0.6).foregroundStyle(y.ink).padding(.top, 18).padding(.bottom, 8)
                 if let login { signedIn(login) } else { signedOut }
                 Spacer().frame(height: 40)

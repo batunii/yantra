@@ -372,6 +372,9 @@ struct SelectChip: View {
 struct NavCircle: View {
     let mark: YantraMark
     var accent: Bool = false
+    /// What VoiceOver calls it. A drawn mark has no name of its own, so without this every one of
+    /// these read "button"; the common marks name themselves.
+    var label: String? = nil
     let action: () -> Void
     @Environment(\.y) private var y
     var body: some View {
@@ -380,6 +383,18 @@ struct NavCircle: View {
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(accent ? y.accentFill : y.ink.opacity(0.05)))
         }.buttonStyle(.plain)
+        .accessibilityLabel(label ?? Self.name(of: mark))
+    }
+
+    static func name(of mark: YantraMark) -> String {
+        switch mark {
+        case .back: return "Back"
+        case .close: return "Close"
+        case .settings: return "Settings"
+        case .focus: return "Focus"
+        case .undo: return "Undo"
+        default: return mark.rawValue
+        }
     }
 }
 

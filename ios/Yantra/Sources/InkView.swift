@@ -56,7 +56,7 @@ struct InkView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                NavCircle(mark: .back) { save(); path.removeLast() }.accessibilityIdentifier("nav.back")
+                NavCircle(mark: .back) { save(); if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
                 Spacer()
                 Text(sketchTitle)
                     .font(Face.text(17, .bold)).foregroundStyle(y.ink).lineLimit(1)
