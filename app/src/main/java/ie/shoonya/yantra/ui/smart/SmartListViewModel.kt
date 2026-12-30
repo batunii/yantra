@@ -15,6 +15,7 @@ import ie.shoonya.yantra.data.db.SmartListDefEntity
 import ie.shoonya.yantra.data.filter.Filter
 import ie.shoonya.yantra.data.filter.inPlaces
 import ie.shoonya.yantra.data.filter.summary
+import ie.shoonya.yantra.data.filter.toSets
 import ie.shoonya.yantra.data.filter.FilterJson
 import ie.shoonya.yantra.data.filter.Op
 import ie.shoonya.yantra.ui.components.ChipData
@@ -297,21 +298,19 @@ class SmartListViewModel(
 
     private suspend fun briefOf(d: SmartListDefEntity?, defs: List<PropertyDefEntity>, labelById: Map<String, LabelEntity>): String {
         if (d == null) return ""
-        val parts = mutableListOf<String>()
         val filter = ie.shoonya.yantra.data.filter.parseFilter(d.filterJson)
             .inPlaces(container.openWorkspaces().map { ie.shoonya.yantra.data.filter.Place(it.id, it.slug) })
         val listNames = nodes.allListsOnce().associate { it.id to it.title.orEmpty().ifBlank { "Untitled" } }
-        collectParts(filter, defs.associateBy { it.id }, labelById, emptyMap(), listNames, parts)
-        return parts.asSequence()
-            .filterNot { it.startsWith("from ") }
-            .map {
-                when {
-                    it.startsWith("labelled ") -> "#" + it.removePrefix("labelled ")
-                    it.startsWith("in ") -> "~" + it.removePrefix("in ")
-                    else -> it
-                }
-            }
-            .distinct().take(3).joinToString(" · ")
+        val priorities = defs.firstOrNull { it.id == ie.shoonya.yantra.data.db.BuiltIns.PRIORITY_DEF_ID }
+            ?.let { ie.shoonya.yantra.ui.components.selectConfig(it).options.map { o -> o.name } }
+            ?.ifEmpty { null } ?: ie.shoonya.yantra.data.filter.RuleForm.DEFAULT_PRIORITIES
+        val names = object : ie.shoonya.yantra.data.filter.RuleNames {
+            override fun label(id: String) = labelById[id]?.name
+            override fun list(id: String) = listNames[id]
+        }
+        // The chips' own words (RuleSets.ruleBrief): the line over the name reads as the builder does.
+        val form = ie.shoonya.yantra.data.filter.RuleForm.from(filter, priorities)
+        return ie.shoonya.yantra.data.filter.ruleBrief(form.show, form.toSets(), names)
     }
 
     /**
