@@ -139,7 +139,11 @@ android {
      */
     splits {
         abi {
-            isEnable = true
+            // Off for a bundle build. AGP refuses to make an App Bundle while ABI splits are on
+            // ("Please disable building multiple APKs when building an Android app bundle",
+            // issuetracker 402800800), and a bundle has no use for them: Play splits it per device
+            // itself. So `bundleRelease` must run in its own Gradle invocation — CI does.
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false
