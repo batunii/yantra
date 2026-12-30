@@ -1,9 +1,11 @@
 # First hour on a Mac
 
 Branch `ios/parity-2026-12`. Written and tested on Linux (Swift 6.4.4). GitHub's Mac (Xcode 16.4) builds the
-branch: the core tests pass and the app compiles for the simulator. **It has never been run or looked at**,
-and that includes every screen listed in section 4. The item codes (S1, L1 ...) are those of
-`docs/IOS_PARITY.md`, whose "Waiting for a Mac" section says more about each.
+branch: the core tests pass and the app compiles for the simulator. **Since 30 December it has also been launched
+on GitHub's iPhone simulator (iOS 26.2), and the UI tests run there** (section 1a). Nobody has held it: the screens
+have been seen only in screenshots and test recordings, never touched by a hand, and never on a phone. The item codes
+(S1, L1 ...) are those of `docs/IOS_PARITY.md`, whose "What the simulator proved" and "Waiting for a Mac" sections say
+more about each.
 
 ## 1. Get the branch
 
@@ -20,6 +22,25 @@ clone on the Linux machine until somebody pushes or merges it. No Apple compiler
 Pushes to this branch do not start CI on their own (the workflow runs for `main`, `feature/**`, `fix/**`,
 `release/**`, pull requests and manual runs). To have GitHub's Mac build it: Actions, "iOS", "Run workflow",
 choose this branch; or `gh workflow run ios.yml --ref ios/parity-2026-12`.
+
+## 1a. The simulator on GitHub, without a Mac
+
+```bash
+gh workflow run ios.yml --ref ios/parity-2026-12      # the sim job runs on manual runs only
+gh run watch <run id>
+gh run download <run id> -n sim-a                     # shots/, logs, the app's diagnostics; sim-b the rest
+```
+
+Two machines, one iPhone 16 simulator each, about 35 minutes. Shard `a` launches the app with
+`-uitest-reset -uitest` on 16 routes and screenshots each (`scripts/ios-sim-shots.sh`, which runs as well on a
+Mac with a booted simulator), then runs `YantraUITests.swift` and `WalkthroughUITests.swift`; shard `b` runs the
+other files, less `SyncLiveTests` and `TwoDeviceSyncTests` (they need a token and a person). Each uploads its
+`.xcresult`; failure recordings and hierarchies are inside it.
+
+**What it proves:** the app starts and stays up on every main screen, and that 112 UI tests in 19 files pass on iOS 26.2 ([run 52647519721](https://github.com/batunii/yantra/actions/runs/52647519721), 30 December). **What it cannot:**
+anything a hand, a phone or GitHub is needed for. The list is at the end of "What the simulator proved" in
+`docs/IOS_PARITY.md`; the short version is gestures by hand, sync, notifications and background work, widgets
+and the share sheet on a home screen, free signing on a device, and a widget's link when the app is not running.
 
 ## 2. Core tests
 
@@ -85,8 +106,8 @@ arrives should be found, what was deleted should drop out.
 
 ### Then each screen
 
-Run the UI tests first, one destination at a time. CI never compiles or runs them, and the ones touching row
-and stats wording were edited blind.
+GitHub's simulator job runs the UI tests now (section 1a); on a Mac, run them again, one destination at a time,
+and on an iPad too, which CI does not.
 
 ```bash
 xcodebuild ... build-for-testing
