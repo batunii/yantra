@@ -153,7 +153,8 @@ the latest change is dropped (a count of edits), so it cannot land on keys typed
 from Android: while you keep typing, the finished word stays in the field until you pause or press Return. Android
 takes it out on the space. `LabelsAndCaptureUITests` types the whole line in one go again, as it did before
 98e15c9's three-goes workaround, and adds two tests: two finished tags plus `!High` typed quickly in one go, and a
-tag that leaves the field when typing stops. Not yet tried on a phone.
+tag that leaves the field when typing stops. Two simulator runs on 16be65a, 52653371282 and 52657532944, each
+passed 114 UI tests with 0 failures, including all three. Not yet tried on a phone.
 
 **Proven on the simulator now:** the app starts and stays up on Home, a list, a smart view, a task page, the week,
 search, the calendar, Focus, the Focus page, Settings, GitHub, Archive, the marks sheet, a drawing and a running clock;
