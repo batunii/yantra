@@ -11,6 +11,7 @@ import {
   DEFAULT_BRANCH, applyAppearance, mergeWorkspaces, readWorkspaces, writeAppearance, writeWorkspaces,
 } from './prefs'
 import type { WorkspaceRef } from './prefs'
+import { Landing } from './ui/Landing'
 import { Pair } from './ui/Pair'
 import { FocusHost } from './ui/Focus'
 import { Shell } from './ui/Shell'
@@ -49,6 +50,23 @@ type Auth =
 export function App() {
   const [auth, setAuth] = useState<Auth>({ kind: 'loading' })
   const [workspaces, setWorkspaces] = useState<WorkspaceRef[]>(() => readWorkspaces())
+  /**
+   * `#sign-in`: the pairing screen instead of the landing page. A hash, so the landing page's links
+   * are plain links, a shared URL can open sign-in directly, and the browser's back goes back.
+   */
+  const [signingIn, setSigningIn] = useState(() => location.hash === '#sign-in')
+  useEffect(() => {
+    const read = () => setSigningIn(location.hash === '#sign-in')
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+  /** Drops `#sign-in` (or a signed-out page route) from the URL: the hash is the workspace's router. */
+  const clearHash = useCallback((push: boolean) => {
+    const bare = location.pathname + location.search
+    if (push) history.pushState(null, '', bare)
+    else history.replaceState(null, '', bare)
+    setSigningIn(false)
+  }, [])
 
   /** One keeper for the tab, so every request shares one renewal in flight (see auth/renewal.ts). */
   const keeper = useMemo(() => new TokenKeeper(
@@ -103,6 +121,8 @@ export function App() {
 
   const signedIn = useCallback(async (c: Credential, bundle: PairBundle | null) => {
     await saveCredential(c)
+    // `#sign-in` would otherwise be read as a page called "sign-in" by the workspace's router.
+    clearHash(false)
     if (bundle) {
       const incoming = bundle.workspaces.map((w) => ({ slug: w.slug, name: w.name, branch: w.branch, ...(w.color ? { color: w.color } : {}) }))
       const next = mergeWorkspaces(readWorkspaces(), incoming)
@@ -111,14 +131,15 @@ export function App() {
       if (bundle.settings) writeAppearance(bundle.settings)
     }
     await check()
-  }, [check])
+  }, [check, clearHash])
 
   const signOut = useCallback(async () => {
     await clearCredential()
     // The cached pages are this person's; they go with the sign-in.
     await clearBlobs()
+    clearHash(false)
     setAuth({ kind: 'signedOut', notice: null })
-  }, [])
+  }, [clearHash])
 
   const addRepo = useCallback((slug: string) => {
     setWorkspaces((prev) => {
@@ -187,7 +208,16 @@ export function App() {
   if (auth.kind === 'loading') return <main className="app" aria-busy="true" />
 
   if (auth.kind === 'signedOut') {
-    return <Pair relay={RELAY_URL} onSignedIn={(c, b) => { void signedIn(c, b) }} notice={auth.notice} />
+    // Somebody whose sign-in just ended came to work, not to read about the app: straight to pairing.
+    if (!signingIn && !auth.notice) return <Landing />
+    return (
+      <Pair
+        relay={RELAY_URL}
+        onSignedIn={(c, b) => { void signedIn(c, b) }}
+        notice={auth.notice}
+        onBack={() => { clearHash(true); setAuth({ kind: 'signedOut', notice: null }) }}
+      />
+    )
   }
 
   return (

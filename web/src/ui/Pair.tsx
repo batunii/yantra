@@ -37,10 +37,12 @@ interface Session {
   confirm: string
 }
 
-export function Pair({ relay, onSignedIn, notice }: {
+export function Pair({ relay, onSignedIn, notice, onBack }: {
   relay: string | null
   onSignedIn: (c: Credential, bundle: PairBundle | null) => void
   notice?: string | null
+  /** Back to the landing page, when this was reached from it. */
+  onBack?: () => void
 }) {
   const [method, setMethod] = useState<Method>(DEFAULT_METHOD)
   const [attempt, setAttempt] = useState(0)
@@ -142,10 +144,22 @@ export function Pair({ relay, onSignedIn, notice }: {
     <main className="pair">
       <div className="pair-grid">
         <section className="pair-words rises">
-          <div className="pair-brand">
-            <span className="pair-mark"><YantraMark size={24} /></span>
-            <span className="pair-wordmark">Yantra</span>
-          </div>
+          {onBack
+            ? (
+              <button className="pair-brand pair-back" onClick={onBack} title="About Yantra">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden focusable="false">
+                  <path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="pair-mark"><YantraMark size={24} /></span>
+                <span className="pair-wordmark">Yantra</span>
+              </button>
+            )
+            : (
+              <div className="pair-brand">
+                <span className="pair-mark"><YantraMark size={24} /></span>
+                <span className="pair-wordmark">Yantra</span>
+              </div>
+            )}
           <h1 className="hero">Your tasks, on this laptop</h1>
           <p className="body">
             Scan the code with Yantra on your phone. It sends your workspaces, sealed so only this

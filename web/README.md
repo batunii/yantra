@@ -23,6 +23,17 @@ Two layers of test hold that line:
   The unit suite pins the behaviour this port was *written* to have; this pins the behaviour it must
   actually have. It currently passes on all 17 pages of a real two-workspace install.
 
+## The front page
+
+A visitor who is not signed in sees what Yantra is first (`src/ui/Landing.tsx`): what it does, the
+Android download, and **Sign in**, which is `#sign-in` — the pairing screen below, with a way back.
+A browser that is already signed in goes straight to its workspaces. The picture on it is the web
+app's own `?demo` workspace, so it holds nobody's real tasks.
+
+`/privacy/` is `docs/PRIVACY.md`, written into a static page at build time
+(`src/site/privacyPage.ts`), so the app, the Play listing and the site link to one text. When the
+app is listed on Play, set `PLAY_URL` in `src/config.ts` and the download key becomes the store's.
+
 ## Signing in: pairing with the phone
 
 A browser can read and write repositories directly (`api.github.com` sends

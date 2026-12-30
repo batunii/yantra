@@ -51,6 +51,18 @@ You can open your workspaces in Yantra on a laptop by scanning a QR code it show
   relay because the two devices cannot reach each other directly. The relay cannot read it, and
   discards it after three minutes or once the laptop has collected it.
 
+## Yantra on the web
+
+The website (batunii.github.io/yantra) describes the app and lets you open your workspaces in a
+browser. It is served by GitHub Pages, so GitHub handles the request as it does for any website.
+The site has no cookies, no analytics and no third-party scripts.
+
+- When you sign in on a laptop, the browser gets **its own** GitHub sign-in, kept in that browser's
+  storage on that computer. It is renewed every few hours and goes only to GitHub.
+- Your list of workspaces, theme and a running focus timer are kept in the same browser storage.
+- Your tasks are read from and written to your repository directly, browser to GitHub.
+- **Sign out** removes the sign-in from that browser. Clearing the site's data removes everything.
+
 ## The diagnostics log
 
 To help fix problems, Yantra keeps a short log on your device of what the app did: which screens

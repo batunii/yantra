@@ -40,7 +40,7 @@ create a track, add testers by email or a Google Group, upload the bundle there 
 | Short description (≤80) | Tasks, calendar and focus timer — plain Markdown files in a GitHub repo you own. |
 | Category | Productivity |
 | Contact email | sai@napkin.ie |
-| Privacy policy | https://github.com/batunii/yantra/blob/main/docs/PRIVACY.md |
+| Privacy policy | https://batunii.github.io/yantra/privacy/ (built from `docs/PRIVACY.md`; live once `main` deploys) |
 | App icon (512×512) | `docs/play/icon-512.png` |
 | Feature graphic (1024×500) | `docs/play/feature-1024x500.png` |
 | Phone screenshots (2–8) | To take on the phone — see below |
