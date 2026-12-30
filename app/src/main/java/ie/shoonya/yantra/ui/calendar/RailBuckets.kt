@@ -77,11 +77,26 @@ fun railShelves(
     zone: ZoneId,
     /** The day on screen. Another day than today adds its own shelf, [RailBucket.DAY], first. */
     planning: LocalDate? = null,
+    /** The device's task order; "As written" keeps the shelf's own soonest-first. */
+    order: ie.shoonya.yantra.data.filter.TaskOrder = ie.shoonya.yantra.data.filter.TaskOrder.AS_WRITTEN,
 ): Map<RailBucket, List<RailTask>> {
+    val byOrder = ie.shoonya.yantra.data.filter.TaskOrdering.comparator(order)
     val byBucket = tasks.groupBy { bucketOf(it, today, zone, planning) }
     val shown = RailBucket.entries.filter { it != RailBucket.DAY || (planning != null && planning != today) }
     return shown.associateWith { bucket ->
-        byBucket[bucket].orEmpty().sortedWith(
+        val rows = byBucket[bucket].orEmpty()
+        if (byOrder != null) {
+            // The order every list follows, the deadline standing in for a due where there is none;
+            // title last, so the shelf is stable between openings.
+            rows.sortedWith(
+                Comparator<RailTask> { a, b ->
+                    byOrder.compare(
+                        ie.shoonya.yantra.data.filter.OrderKey(a.inProgress, a.priority, a.dueMillis ?: a.deadlineMillis),
+                        ie.shoonya.yantra.data.filter.OrderKey(b.inProgress, b.priority, b.dueMillis ?: b.deadlineMillis),
+                    )
+                }.thenBy { it.title.orEmpty().lowercase() }
+            )
+        } else rows.sortedWith(
             // Soonest first where there is a date to sort by, then alphabetically, so the order is
             // stable between openings rather than following whatever was last edited.
             compareBy(

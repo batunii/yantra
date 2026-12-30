@@ -585,8 +585,21 @@ open class YantraListWidget : GlanceAppWidget() {
                     val parentColors = if (!isSmart) emptyMap() else lists.mapNotNull { l ->
                         LabelPalette.byName(l.color)?.let { l.id to it.light }
                     }.toMap()
+                    // A plain list in the device's task order, like the list page it opens; a smart
+                    // list's query has already applied it (SmartListRepository).
+                    val ordered = if (isSmart) tasks else {
+                        val byNode = values.groupBy { it.nodeId }
+                        ie.shoonya.yantra.data.filter.TaskOrdering.sort(tasks, container.taskOrder.current) { t ->
+                            val vs = byNode[t.id].orEmpty()
+                            ie.shoonya.yantra.data.filter.OrderKey(
+                                started = t.inProgress,
+                                priority = vs.firstOrNull { it.defId == defIds.priority }?.vText,
+                                due = vs.firstOrNull { it.defId == defIds.due }?.vDate,
+                            )
+                        }
+                    }
                     val rows = buildRows(
-                        tasks, values, defIds.due, defIds.deadline, defIds.priority,
+                        ordered, values, defIds.due, defIds.deadline, defIds.priority,
                         priorityColors, parentTitles,
                         // Filter-driven rather than keyed off which widget class you are: a
                         // hand-made list of today's tasks hid nothing, and the Today widget was
@@ -674,6 +687,7 @@ private fun todayHappenings(context: Context, container: AppContainer): Flow<Lis
     emitAll(
         combine(events, due, theirs) { e, t, d ->
             CalendarBucketer.bucket(
+                order = container.taskOrder.current,
                 events = e,
                 tasks = t,
                 titles = e.mapNotNull { row -> row.displayTitle?.let { row.event.nodeId to it } }.toMap(),

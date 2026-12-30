@@ -227,6 +227,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
                     }
                 }
                 CalendarBucketer.bucket(
+                    order = container.taskOrder.current,
                     // The repository as a hue, by the same rule the smart lists and the widget
                     // already follow — including the part where a single open repository gets none,
                     // because then it distinguishes nothing and would only tint the whole app.
@@ -504,7 +505,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
             // day on screen is another day, a shelf of its own first. Its tasks without an hour
             // used to be repeated in a strip above the hours; that strip now holds all-day events
             // only, so this is where a day's tasks without an hour are said.
-            .combine(_selected) { tasks, day -> railShelves(tasks, LocalDate.now(), zone, planning = day) }
+            .combine(_selected) { tasks, day -> railShelves(tasks, LocalDate.now(), zone, planning = day, order = container.taskOrder.current) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** [railReady] with "not read yet" read as empty, for readers that do not draw an empty state. */

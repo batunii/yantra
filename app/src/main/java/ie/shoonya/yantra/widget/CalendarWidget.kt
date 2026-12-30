@@ -252,6 +252,7 @@ class YantraCalendarWidget : GlanceAppWidget() {
         emitAll(
             combine(events, tasks, theirs, origins) { e, t, d, listTints ->
                 val days = CalendarBucketer.bucket(
+                    order = container.taskOrder.current,
                     workspaceTints = workspaceTints,
                     listTints = listTints,
                     events = e,

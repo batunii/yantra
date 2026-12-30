@@ -118,6 +118,8 @@ sealed interface DayItem {
         /** Minutes blocked out for it, or null for a moment. What makes it drawable to scale. */
         val durationMin: Int? = null,
         override val sortKey: Long,
+        /** What the day's untimed tasks are ordered by among themselves — see [CalendarBucketer.bucket]. */
+        val orderKey: ie.shoonya.yantra.data.filter.OrderKey? = null,
     ) : DayItem
 }
 
@@ -206,6 +208,8 @@ object CalendarBucketer {
     fun bucket(
         events: List<ie.shoonya.yantra.data.db.EventWithTitle>,
         tasks: List<DueRow>,
+        /** How tasks at the same hour are ordered among themselves — the device's TaskOrder. */
+        order: ie.shoonya.yantra.data.filter.TaskOrder = ie.shoonya.yantra.data.filter.TaskOrder.AS_WRITTEN,
         /**
          * Titles by node id. [EventEntity] holds the times and the rule; the words live on the node
          * row beside it, which the calendar reads separately. Passed in rather than looked up, so
@@ -408,11 +412,25 @@ object CalendarBucketer {
                 // An undated-within-the-day task sorts after everything timed, because "today" is
                 // weaker than "today at three" and a list that mixes them reads as if it were not.
                 sortKey = if (t.hasTime) at.toLocalTime().toNanoOfDay() else Long.MAX_VALUE,
+                orderKey = ie.shoonya.yantra.data.filter.OrderKey(t.inProgress, t.priority, t.dueMillis),
             )
         }
 
+        // The hour first — a day is read by the clock — and among things at the same hour (the
+        // untimed tasks, mostly) the device's task order, the same one every list follows. Title
+        // only for what the order leaves equal, and for "As written", which has no file order to
+        // keep across the many lists a day gathers from.
+        val byOrder = ie.shoonya.yantra.data.filter.TaskOrdering.comparator(order)
         return out.mapValues { (_, items) ->
-            items.sortedWith(compareBy({ it.sortKey }, { it.title }))
+            items.sortedWith(
+                compareBy<DayItem> { it.sortKey }
+                    .then { a, b ->
+                        val ka = (a as? DayItem.Task)?.orderKey
+                        val kb = (b as? DayItem.Task)?.orderKey
+                        if (byOrder == null || ka == null || kb == null) 0 else byOrder.compare(ka, kb)
+                    }
+                    .thenBy { it.title }
+            )
         }
     }
 

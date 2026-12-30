@@ -240,6 +240,8 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     // the ordinals, the drag geometry, the write line. A block's indentation is its own property,
     // so laying the page out never means walking a tree.
     val allBlocks by vm.blocks.collectAsStateWithLifecycle()
+    val taskOrder by vm.taskOrder.collectAsStateWithLifecycle()
+    val orderKeys by vm.orderKeys.collectAsStateWithLifecycle()
     val chips by vm.chips.collectAsStateWithLifecycle()
     val pageEvents by vm.events.collectAsStateWithLifecycle()
     val author by vm.author.collectAsStateWithLifecycle()
@@ -492,6 +494,27 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         else allBlocks.filter {
             it.type == NodeType.TASK ||
                 (it.type == NodeType.EVENT && pageEvents[it.id]?.event?.forNodeId == null)
+        }
+    }
+
+    // **A list reads in the device's task order** — priority, then date, unless the person chose
+    // otherwise (TaskOrder). A document never: its blocks are prose in the order they were written.
+    // `blocks` stays in file order, because everything that writes — a drag, a split, a merge —
+    // works out neighbours from the file; this is only how the rows are laid out.
+    //
+    // Nothing is drawn until the order can be known. Sorting before the priorities had arrived and
+    // again once they had is a list rearranging itself as it opens, which is the bug the order was
+    // asked for alongside (yantra-tasks, "reordering everytime").
+    val sortsRows = !isDocument && taskOrder != ie.shoonya.yantra.data.filter.TaskOrder.AS_WRITTEN
+    val displayBlocks = remember(blocks, orderKeys, taskOrder, isDocument) {
+        val keys = orderKeys
+        when {
+            !sortsRows -> blocks
+            keys == null -> emptyList()
+            else -> ie.shoonya.yantra.data.filter.TaskOrdering.sort(blocks, taskOrder) { n ->
+                if (n.type != NodeType.TASK) null
+                else (keys[n.id] ?: ie.shoonya.yantra.data.filter.OrderKey(false, null, null)).copy(started = n.inProgress)
+            }
         }
     }
 
@@ -800,7 +823,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         // *is* the block's space, the carried row keeps a slot near the finger and so is never
         // recycled, and the drop is "stop here" rather than a second calculation that has to agree
         // with the first.
-        val shown = dragOrder ?: blocks
+        val shown = dragOrder ?: displayBlocks
+        val liveDisplay by rememberUpdatedState(displayBlocks)
+        val liveSorts by rememberUpdatedState(sortsRows)
         // A page opening on its blocks is not every block arriving: until the first real contents
         // have been drawn, rows take their place without a fade, so they do not dissolve in one by
         // one while the screen itself is still coming in. Added afterwards, a row fades in as ever.
@@ -1005,17 +1030,29 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 // only, so a long-press could reach the Delete chip they had no caret to reach it
                 // by; a long-press that lets go without moving is now selection (heldInPlace),
                 // which carries Delete for any block, and the half-measure went with it.
-                dragOrder = liveBlocks
+                dragOrder = if (liveSorts) liveDisplay else liveBlocks
                 drag.start(child.id, pointerY, grabOffset)
                 haptics?.tick()
             }
             // The finger's own position, accumulated in viewport coordinates. Not compensated for
             // scrolling, deliberately: a scroll moves the page under the finger, not the finger.
             override fun dragMove(dy: Float) {
+                // A sorted list is arranged by its order, not by hand: the row lifts (so a hold
+                // still selects) but does not travel. "As written" is where arranging lives.
+                if (liveSorts) return
                 drag.moveTo(drag.pointerY + dy)
                 settleTarget()
             }
-            override fun dragEnd() { commitDrag() }
+            override fun dragEnd() {
+                if (!liveSorts) { commitDrag(); return }
+                drag.stop()
+                dragOrder = null
+                android.widget.Toast.makeText(
+                    context,
+                    "Sorted by ${taskOrder.label.lowercase()} — choose “As written” in Settings to arrange by hand",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
             override fun dragCancel() {
                 drag.stop()
                 dragOrder = null

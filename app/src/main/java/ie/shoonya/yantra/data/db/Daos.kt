@@ -79,6 +79,9 @@ data class RailTask(
     val deadlineMillis: Long?,
     /** How many sittings it already has, so a row can say it is planned twice. */
     val sittings: Int,
+    /** Its priority option, for the shelf's order (TaskOrder). */
+    val priority: String? = null,
+    val inProgress: Boolean = false,
 )
 
 /**
@@ -113,6 +116,10 @@ data class DueRow(
     /** The meeting this task is about, when it is about one — CALENDAR_PLAN.md §22. */
     val extUid: String? = null,
     val extStart: String? = null,
+    /** The task's priority option, for ordering the day's untimed tasks (TaskOrder). */
+    val priority: String? = null,
+    /** Started but not finished — leads the day's untimed tasks, as on every list. */
+    val inProgress: Boolean = false,
 )
 
 @Dao
@@ -547,7 +554,10 @@ interface PropertyDao {
         SELECT pv.node_id AS nodeId, n.title AS title, n.done AS done,
                pv.v_date AS dueMillis, COALESCE(pv.v_bool, 0) AS hasTime,
                pv.v_duration_min AS durationMin,
-               n.ext_uid AS extUid, n.ext_start AS extStart
+               n.ext_uid AS extUid, n.ext_start AS extStart,
+               (SELECT pp.v_text FROM property_value pp
+                 WHERE pp.node_id = n.id AND pp.def_id = 'builtin-priority') AS priority,
+               n.in_progress AS inProgress
           FROM property_value pv JOIN node n ON n.id = pv.node_id
          WHERE pv.def_id = :defId AND pv.v_date IS NOT NULL
            AND pv.v_date >= :fromUtc AND pv.v_date < :toUtc
@@ -569,7 +579,10 @@ interface PropertyDao {
         SELECT pv.node_id AS nodeId, n.title AS title, n.done AS done,
                pv.v_date AS dueMillis, COALESCE(pv.v_bool, 0) AS hasTime,
                pv.v_duration_min AS durationMin,
-               n.ext_uid AS extUid, n.ext_start AS extStart
+               n.ext_uid AS extUid, n.ext_start AS extStart,
+               (SELECT pp.v_text FROM property_value pp
+                 WHERE pp.node_id = n.id AND pp.def_id = 'builtin-priority') AS priority,
+               n.in_progress AS inProgress
           FROM property_value pv JOIN node n ON n.id = pv.node_id
          WHERE pv.def_id = :defId AND pv.v_date IS NOT NULL
            AND pv.v_date >= :fromUtc AND pv.v_date < :toUtc
@@ -590,7 +603,10 @@ interface PropertyDao {
         SELECT n.id AS nodeId, n.title AS title,
                d.v_date AS dueMillis,
                l.v_date AS deadlineMillis,
-               (SELECT COUNT(*) FROM event e WHERE e.for_node_id = n.id) AS sittings
+               (SELECT COUNT(*) FROM event e WHERE e.for_node_id = n.id) AS sittings,
+               (SELECT pp.v_text FROM property_value pp
+                 WHERE pp.node_id = n.id AND pp.def_id = 'builtin-priority') AS priority,
+               n.in_progress AS inProgress
           FROM node n
           LEFT JOIN property_value d ON d.node_id = n.id AND d.def_id = :dueDefId
           LEFT JOIN property_value l ON l.node_id = n.id AND l.def_id = :deadlineDefId
