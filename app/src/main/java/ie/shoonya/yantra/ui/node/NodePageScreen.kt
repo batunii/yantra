@@ -3578,13 +3578,17 @@ private fun ImageBlockRow(
         original?.takeIf { !originalUnreadable } ?: inRepo ?: imageId.takeIf { it.startsWith("content://") }
     }
 
+    // A tap opens it to be looked at (the Yantra list: "tapping on a picture should open it"); a
+    // long-press still selects it, which is where Delete lives.
+    var viewing by remember(imageId) { mutableStateOf(false) }
+    if (viewing) ie.shoonya.yantra.ui.components.PictureViewer(model, onDismiss = { viewing = false })
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 6.dp)) {
         // The raised surface at the surface corner, not Material's Surface (design-system C30).
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(YantraRadius.surface))
                 .background(Yantra.colors.tileWarm)
-                .clickable(onClick = { onActivate() }),
+                .clickable(onClickLabel = "Open picture", onClick = { onActivate(); viewing = true }),
         ) {
             AsyncImage(
                 model = model,
@@ -3622,11 +3626,13 @@ private fun ListImageRow(
             modifier = Modifier.width(22.dp).padding(top = 1.dp),
         )
         Spacer(Modifier.width(10.dp))
+        var viewing by remember(name) { mutableStateOf(false) }
+        if (viewing) ie.shoonya.yantra.ui.components.PictureViewer(file, onDismiss = { viewing = false })
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(YantraRadius.surface))
                 .background(y.tileWarm)
-                .clickable(onClick = { onActivate() }),
+                .clickable(onClickLabel = "Open picture", onClick = { onActivate(); viewing = true }),
         ) {
             AsyncImage(
                 model = file,
