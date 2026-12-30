@@ -5,6 +5,23 @@ import XCTest
 /// job on GitHub is their first run.
 final class ScreenFixUITests: YantraUITestCase {
 
+    /// The type bar's Delete, brought into reach. It is the bar's last key, past the right edge of
+    /// a phone (x 860 on a 393-point screen in the first run), so it is scrolled to as a thumb
+    /// would: a drag along the bar, away from the screen's edge so it is not a back swipe.
+    private func deleteKey() -> XCUIElement {
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete on the type bar with a line open")
+        var drags = 0
+        while !delete.isHittable, drags < 4 {
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: app.frame.width * 0.8, dy: delete.frame.midY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.6, dy: 0)))
+            drags += 1
+        }
+        XCTAssertTrue(delete.isHittable, "Delete could not be scrolled into reach on the type bar")
+        return delete
+    }
+
     /// F6: the round keys and the "more" menu said only "button".
     func testTheTaskPageKeysHaveNames() {
         _ = launch(route: "open:\(Fixture.plainTaskId)")
@@ -21,9 +38,7 @@ final class ScreenFixUITests: YantraUITestCase {
         let line = shelf(Fixture.subtask)
         XCTAssertTrue(line.waitForExistence(timeout: 8), "no subtask on the page")
         line.tap()
-        let delete = app.buttons["Delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete on the type bar with a line open")
-        delete.tap()
+        deleteKey().tap()
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "a line with an empty page was asked about")
         XCTAssertTrue(shelf(Fixture.subtask).waitForNonExistence(timeout: 5), "the line was not deleted")
     }
@@ -44,7 +59,7 @@ final class ScreenFixUITests: YantraUITestCase {
         let line = shelf(Fixture.subtask)
         XCTAssertTrue(line.waitForExistence(timeout: 8), "back on the page, no subtask")
         line.tap()
-        app.buttons["Delete"].tap()
+        deleteKey().tap()
         let ask = app.alerts["Delete this task and its page?"]
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "a task with a page was deleted without asking")
         ask.buttons["Keep it"].tap()

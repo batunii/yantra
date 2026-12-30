@@ -32,9 +32,12 @@ struct RootView: View {
     @EnvironmentObject var theme: ThemeController
     @Environment(\.colorScheme) private var scheme
     @State private var path = NavigationPath()
-    @State private var quickAdd = false
-    /// Where a quick add lands: the list a widget's "+" was on, when it still names one.
-    @State private var quickAddInto: String?
+    /// A quick add asked for by a link, and the list it files into (nil: the Inbox).
+    ///
+    /// One value presented with `.sheet(item:)`, not a Bool beside the list id: with
+    /// `.sheet(isPresented:)` the sheet was built from the id as it was before the link set it, so
+    /// a list widget's "+" filed into the Inbox (seen on the simulator, WidgetQuickAddUITests).
+    @State private var quickAdd: QuickAddRequest?
     @Environment(\.scenePhase) private var phase
 
     /// Opens a node, if it is one.
@@ -75,8 +78,9 @@ struct RootView: View {
             // `yantra://quickadd/<list>` from a list widget. The id was ignored, so every task
             // added from a list's own widget went to the Inbox instead. An id that names no list
             // is dropped rather than trusted: this link can come from any app.
-            quickAddInto = first.flatMap { model.index.nodes[$0] }.flatMap { $0.type == NodeType.list ? $0.id : nil }
-            quickAdd = true
+            let into = first.flatMap { model.index.nodes[$0] }.flatMap { $0.type == NodeType.list ? $0.id : nil }
+            Diagnostics.log("quickadd", ["named": first != nil, "list": into != nil])
+            quickAdd = QuickAddRequest(into: into)
         default:
             break
         }
@@ -151,7 +155,7 @@ struct RootView: View {
             Notifications.shared.link = nil
             follow(url)
         }
-        .sheet(isPresented: $quickAdd) { CreateSheet(path: $path, into: quickAddInto) }
+        .sheet(item: $quickAdd) { request in CreateSheet(path: $path, into: request.into) }
         // Your clock is running on another device — `RunningElsewhereHost`. One place for every
         // start, whichever screen asked.
         .alert(model.timer.elsewhere?.heading ?? "", isPresented: elsewhereShown, presenting: model.timer.elsewhere) { e in
@@ -226,6 +230,12 @@ struct RootView: View {
             // out of it, every time.
         }
     }
+}
+
+/// `yantra://quickadd[/<list>]`: the sheet to show, and where its task goes.
+struct QuickAddRequest: Identifiable {
+    let id = UUID()
+    let into: String?
 }
 
 /// The `-route <value>` launch argument, read in one place so a screen that needs to act on it can
