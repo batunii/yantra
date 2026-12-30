@@ -22,6 +22,16 @@ import ie.shoonya.yantra.MainActivity
  * delivered as an ordinary launch.
  */
 object WidgetIntents {
+    /**
+     * Whether [appWidgetId] is one of this app's own widgets. The configure and settings screens
+     * are exported, because the launcher must open them, so they can be sent any id by any app;
+     * the system's own record of the widget's provider is the only thing that says it is ours.
+     */
+    fun isOurs(context: Context, appWidgetId: Int): Boolean =
+        appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && runCatching {
+            AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider?.packageName == context.packageName
+        }.getOrDefault(false)
+
     const val EXTRA_OPEN_NODE = "ie.shoonya.yantra.OPEN_NODE"
     const val EXTRA_OPEN_SMART = "ie.shoonya.yantra.OPEN_SMART"
     const val EXTRA_OPEN_FOCUS = "ie.shoonya.yantra.OPEN_FOCUS"

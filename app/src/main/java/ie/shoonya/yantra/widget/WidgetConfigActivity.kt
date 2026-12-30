@@ -49,7 +49,9 @@ class WidgetConfigActivity : ComponentActivity() {
         val appWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        // Exported (the launcher must reach it), so any app can send any id: only one of our own
+        // widgets is configured here, or another app could rebind a widget it doesn't own.
+        if (!WidgetIntents.isOurs(this, appWidgetId)) {
             finish()
             return
         }
