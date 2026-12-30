@@ -11,14 +11,16 @@ final class ScreenFixUITests: YantraUITestCase {
     private func deleteKey() -> XCUIElement {
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete on the type bar with a line open")
+        // By its frame: asking `isHittable` of a key off the screen fails the test outright.
+        func inReach() -> Bool { delete.frame.minX >= 0 && delete.frame.maxX <= app.frame.maxX }
         var drags = 0
-        while !delete.isHittable, drags < 4 {
+        while !inReach(), drags < 4 {
             let start = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: app.frame.width * 0.8, dy: delete.frame.midY))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -app.frame.width * 0.6, dy: 0)))
             drags += 1
         }
-        XCTAssertTrue(delete.isHittable, "Delete could not be scrolled into reach on the type bar")
+        XCTAssertTrue(inReach(), "Delete could not be scrolled into reach on the type bar: \(delete.frame)")
         return delete
     }
 

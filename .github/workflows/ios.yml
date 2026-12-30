@@ -110,7 +110,10 @@ jobs:
         run: |
           xcrun simctl bootstatus "$UDID" -b
           # The keyboard's one-time "slide to type" card sits over whatever is being typed into.
-          xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true || true
+          for domain in com.apple.Preferences com.apple.keyboard.preferences; do
+            xcrun simctl spawn "$UDID" defaults write "$domain" DidShowContinuousPathIntroduction -bool true || true
+            xcrun simctl spawn "$UDID" defaults write "$domain" DidShowGestureKeyboardIntroduction -bool true || true
+          done
           products=ios/build/Build/Products/Debug-iphonesimulator
           xcrun simctl install "$UDID" "$products/Yantra.app"
           xcrun simctl install "$UDID" "$products/YantraUITests-Runner.app"
