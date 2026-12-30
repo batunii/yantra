@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -378,7 +382,7 @@ fun LabelChipsRow(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LabelChip(label: LabelEntity, onClick: () -> Unit, onRecolour: () -> Unit = {}) {
+private fun LabelChip(label: LabelEntity, onClick: () -> Unit, onRecolour: (() -> Unit)? = null) {
     val s = chipStyleFor(label.color?.let { Color(it) })
 
     Row(
@@ -386,11 +390,18 @@ private fun LabelChip(label: LabelEntity, onClick: () -> Unit, onRecolour: () ->
         modifier = Modifier
             .background(s.bg, RoundedCornerShape(YantraRadius.key))
             .combinedClickable(onClick = onClick, onLongClick = onRecolour)
+            .semantics { contentDescription = label.name }
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
-        YantraIcon(YantraMark.Label, size = YantraIcons.Small, tint = s.dot, contentDescription = null)
-        Spacer(Modifier.width(6.dp))
-        Text(label.name, fontSize = YantraType.caption, fontWeight = FontWeight.W600, color = s.text)
+        // `#bug`, as the rows and the capture box write it — the hash in the label's own colour where
+        // the label mark used to be, so a label looks like one thing wherever it appears.
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                withStyle(androidx.compose.ui.text.SpanStyle(color = s.dot)) { append("#") }
+                append(label.name.removePrefix("#"))
+            },
+            fontSize = YantraType.caption, fontWeight = FontWeight.W600, color = s.text,
+        )
     }
 
 }
@@ -407,6 +418,7 @@ private fun LabelChip(label: LabelEntity, onClick: () -> Unit, onRecolour: () ->
  * "a picker is open" went with it. Attaching an existing label worked, because that needs no
  * keyboard; creating a new one was impossible, because it needs nothing else.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LabelPickerDialog(
     allLabels: List<LabelEntity>,
@@ -447,24 +459,30 @@ internal fun LabelPickerDialog(
     YantraDialog(onDismiss = onDismiss, title = "Add label") {
         YantraField(value = query, onValue = { query = it }, placeholder = "Search or create…")
         Column {
-            matches.forEach { label ->
-                Line(
-                    title = label.name,
-                    onClick = { onPick(label) },
-                    inset = 0.dp,
-                    leadWidth = 22.dp,
-                    lead = {
-                        Box(
-                            Modifier
-                                .size(10.dp)
-                                .background(chipStyleFor(label.color?.let { Color(it) }).dot, CircleShape)
+            // The labels as the chips they become on the task — one look for a label everywhere —
+            // wrapping, and scrolling inside a bounded height. They were a column of plain lines,
+            // a dot and a bare name, and a workspace's dozen labels ran the list off the bottom of
+            // the dialog, taking Cancel and the delete hint with them (yantra-tasks, 2026-12-22).
+            if (matches.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    matches.forEach { label ->
+                        // Hold to delete, not a cross on every chip. A row of crosses read as the
+                        // labels already on the task, waiting to be taken off — and made "delete
+                        // this label everywhere" a near-miss of "use it". The delete still asks.
+                        LabelChip(
+                            label = label,
+                            onClick = { onPick(label) },
+                            onRecolour = onDelete?.let { delete -> { delete(label) } },
                         )
-                    },
-                    // Hold to delete, not a cross on every row. A column of crosses read as the
-                    // labels already on the task, waiting to be taken off — and made "delete this
-                    // label everywhere" a near-miss of "use it". The delete still asks first.
-                    onLongClick = onDelete?.let { delete -> { delete(label) } },
-                )
+                    }
+                }
             }
             if (onDelete != null && matches.isNotEmpty() && query.isEmpty()) {
                 Note(
@@ -479,7 +497,10 @@ internal fun LabelPickerDialog(
                 )
             }
             if (word.isNotEmpty() && !exactMatch) {
-                val colour = if (pinned) picked else LabelPalette.defaultFor(word)
+                // What creating would give it unasked (Repos.getOrCreate): the colour fewest labels wear.
+                val colour = if (pinned) picked else remember(word, allLabels) {
+                    LabelPalette.freshFor(word, LabelCanon.distinct(allLabels).map { it.color })
+                }
                 LabelSwatchRow(
                     selected = colour,
                     onPick = { picked = it; pinned = true },

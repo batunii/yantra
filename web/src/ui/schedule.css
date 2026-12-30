@@ -194,7 +194,7 @@
   background: light-dark(color-mix(in srgb, var(--hue-l) 14%, transparent), color-mix(in srgb, var(--hue-d) 20%, transparent));
   color: light-dark(color-mix(in srgb, var(--hue-l) 65%, #000), color-mix(in srgb, var(--hue-d) 55%, #fff));
 }
-.pill.tone-label .mark { color: light-dark(var(--hue-l), var(--hue-d)); }
+.pill.tone-label .mark, .pill.tone-label .pill-hash { color: light-dark(var(--hue-l), var(--hue-d)); }
 .pill.tone-label:hover { background: light-dark(color-mix(in srgb, var(--hue-l) 22%, transparent), color-mix(in srgb, var(--hue-d) 28%, transparent)); }
 
 /* The label picker */

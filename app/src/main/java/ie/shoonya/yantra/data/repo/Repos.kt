@@ -862,7 +862,12 @@ class LabelRepository(private val db: AppDatabase, private val ws: Workspaces) {
         // the index is a moment behind a write that has not been rebuilt, and "not there yet" is
         // how one name came to be registered twice. See [WorkspaceWriter.labelNamed].
         val store = ws.primaryStore()
-        val def = ws.primary().labelNamed(trimmed, color ?: LabelPalette.defaultFor(trimmed))
+        val def = ws.primary().labelNamed(
+            trimmed,
+            // The least-worn colour, not only the name's hash: five hashed colours put two and three
+            // of a dozen labels in the same one (yantra-tasks, 2026-12-22).
+            color ?: LabelPalette.freshFor(trimmed, LabelCanon.distinct(dao.allOnce()).map { it.color }),
+        )
         return dao.byName(def.name)
             ?: LabelEntity(def.id, store.id, def.name, def.color, now(), now())
     }

@@ -403,11 +403,11 @@ internal fun groupToday(
  */
 open class YantraListWidget : GlanceAppWidget() {
 
-    // Exact: the rows are fitted to the widget's real height (`rowsThatFit`), so the height has to
-    // be the real one. Responsive handed over the bucket it fell in — 300x240 for anything bigger —
-    // and a 4x3 widget a third taller counted rows as "1 more" over empty space, today's meeting
-    // among them. There are still only two type ramps ([WidgetMetrics]); Exact only costs a
-    // composition per size the launcher reports (portrait and landscape), which is cheap.
+    // Exact: each row's title is measured to the widget's real width (two lines or one) and its
+    // meta line painted to fit it, so the size has to be the real one. Responsive handed over the
+    // bucket it fell in — 300x240 for anything bigger. There are still only two type ramps
+    // ([WidgetMetrics]); Exact only costs a composition per size the launcher reports (portrait and
+    // landscape), which is cheap.
     override val sizeMode: SizeMode = SizeMode.Exact
 
     protected open val forceToday: Boolean = false
@@ -712,20 +712,6 @@ private object RowGeo {
     const val FOOTER = 36f
 }
 
-/**
- * Pure: how many rows fit in [available] dp, given each row's height, leaving room for the footer
- * line whenever anything is left out. Never a row cut by the widget's edge — what does not fit is
- * counted ("+N more") instead.
- */
-internal fun rowsThatFit(heights: List<Float>, available: Float, footer: Float): Int {
-    val n = heights.size
-    for (k in n downTo 0) {
-        val need = heights.take(k).sum() + if (k < n) footer else 0f
-        if (need <= available) return k
-    }
-    return 0
-}
-
 /** The footer's words: what was left out, then what is done. Empty when there is nothing to say. */
 internal fun footerText(hidden: Int, done: Int): String = listOfNotNull(
     if (hidden > 0) "$hidden more" else null,
@@ -819,14 +805,15 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
                 maxOf(RowGeo.GLYPH, RowGeo.TITLE_LINE * lines + (if (meta != null) RowGeo.META_GAP + RowGeo.META_LINE else 0f))
             Prepared.ToDo(row, meta, lines) to h
         }
-        val headH = (if (compact) WidgetType.title.value else WidgetType.hero.value) * 1.3f + WidgetSpace.s.value
-        val available = size.height.value - m.pad.value * 2 - headH
-        // The footer (the add key, the counts) is always drawn, so the rows get what is left of it.
-        val fit = rowsThatFit(prepared.map { it.second }, available - RowGeo.FOOTER, 0f)
+        // The rows scroll (asked for on the phone, 2026-12-22): what does not fit is a flick away
+        // rather than a count. Up to WIDGET_SCROLL_ROWS of them — each row's meta line is a bitmap,
+        // and the whole list travels to the launcher in one parcel, so a long list has to stop
+        // somewhere; past it, the footer counts the rest and opens the list.
+        val fit = minOf(prepared.size, WIDGET_SCROLL_ROWS)
         Spacer(GlanceModifier.height(WidgetSpace.s))
-        Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
-            prepared.take(fit).forEach { (p, _) ->
-                when (p) {
+        LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
+            items(prepared.take(fit).size) { i ->
+                when (val p = prepared[i].first) {
                     is Prepared.ToDo -> TaskRow(p.row, p.meta, p.lines, palette, m, textW)
                     is Prepared.Happening -> EventRow(p.event, p.time, palette, m, textW)
                 }
@@ -863,6 +850,9 @@ private fun ListContent(data: WidgetData, opacity: Int, widgetId: Int, isToday: 
         }
     }
 }
+
+/** The most rows the list widget scrolls through; see ListContent. */
+private const val WIDGET_SCROLL_ROWS = 20
 
 /** A line measured and ready to draw. */
 private sealed interface Prepared {
