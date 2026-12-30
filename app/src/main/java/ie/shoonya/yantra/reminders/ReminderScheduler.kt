@@ -9,19 +9,18 @@ import androidx.core.app.NotificationManagerCompat
 
 /**
  * Thin AlarmManager wrapper. Exact delivery matters for reminders, so this prefers
- * [AlarmManager.setExactAndAllowWhileIdle]; on API 31/32 the user can revoke
- * SCHEDULE_EXACT_ALARM, in which case a 10-minute [AlarmManager.setWindow] keeps reminders
- * merely approximate instead of silently dropping them (API 33+ uses USE_EXACT_ALARM,
- * auto-granted for reminder apps). Doze rate-limits while-idle alarms (~1/9min per app) —
+ * [AlarmManager.setExactAndAllowWhileIdle]. That needs SCHEDULE_EXACT_ALARM, which the person
+ * grants (from Android 14 it starts off) and can take away; without it a 10-minute
+ * [AlarmManager.setWindow] keeps reminders merely approximate instead of silently dropping them.
+ * USE_EXACT_ALARM would need no grant, but Play allows it only to alarm-clock and calendar apps. Doze rate-limits while-idle alarms (~1/9min per app) —
  * fine for user reminders; aggressive OEM battery managers can still delay delivery.
  */
 class ReminderScheduler(private val context: Context) {
     private val am = context.getSystemService(AlarmManager::class.java)
 
     /**
-     * On 31 and 32 this is the user-revocable SCHEDULE_EXACT_ALARM; from 33 it is USE_EXACT_ALARM,
-     * auto-granted to alarm apps and never withdrawn. Asking either way costs nothing and keeps
-     * one answer to "may this fire on time".
+     * Whether SCHEDULE_EXACT_ALARM is granted right now. It can change at any time from Settings,
+     * so this is asked at each arm, never remembered.
      */
     fun canExact(): Boolean = am.canScheduleExactAlarms()
 

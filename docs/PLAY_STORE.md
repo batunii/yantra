@@ -111,12 +111,13 @@ Data types, each **Collected · not shared · optional · purpose: App functiona
 Also check Google's data disclosure for the ML Kit / Play services code scanner (used for laptop
 pairing) and add what it lists.
 
-## 6. Open question: exact alarms
+## 6. Exact alarms (decided)
 
-The manifest declares `USE_EXACT_ALARM` (auto-granted, no prompt). Play only allows it for apps
-whose *core* function is an alarm clock or a calendar that notifies about events, and reviews it at
-submission. Yantra has a calendar, but reviewers may see a task app and reject the release.
+The app declares `SCHEDULE_EXACT_ALARM`, not `USE_EXACT_ALARM`. Play allows `USE_EXACT_ALARM` only
+for alarm-clock and calendar apps; `SCHEDULE_EXACT_ALARM` needs no declaration form.
 
-The safer alternative is `SCHEDULE_EXACT_ALARM` on every API level: the user grants it once from the
-due sheet (the prompt already exists), and reminders fall back to a few-minutes window when it is
-not granted (also already in `ReminderScheduler`). Decide before submitting.
+- From Android 14 the grant starts off. The first time someone sets a reminder, Yantra says why and
+  opens the system's "Alarms & reminders" page, once. After that the ask is a quiet note in
+  Settings › Notifications.
+- Without the grant a reminder still fires, within ten minutes (`ReminderScheduler`'s window).
+- Granting or revoking it re-arms every reminder (`BootReceiver`).

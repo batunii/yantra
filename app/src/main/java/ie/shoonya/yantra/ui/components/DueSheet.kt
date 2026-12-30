@@ -6,7 +6,6 @@ import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -267,8 +266,10 @@ fun DueSheet(
 
 /**
  * Contextual permission nudges, invoked when a reminder is confirmed: the notification
- * permission on 33+, and the exact-alarm settings screen on 31/32 if the user revoked it
- * (33+ ships USE_EXACT_ALARM, auto-granted). Denial is non-fatal — the alarm is still set.
+ * permission on 33+, and, the first time only, the exact-alarm settings screen when exact alarms
+ * are not allowed (from Android 14 they start off). Once, because that screen is a whole page in
+ * Settings, and opening it on every reminder would be a nag; after that the ask lives in Settings ›
+ * Notifications. Denial is non-fatal — the alarm is still set, within ten minutes.
  */
 @Composable
 fun rememberReminderPermissionRequest(): () -> Unit {
@@ -278,12 +279,18 @@ fun rememberReminderPermissionRequest(): () -> Unit {
     val notifications = rememberNotificationPermissionRequest()
     return {
         notifications()
-        if (Build.VERSION.SDK_INT in 31..32 &&
+        val asked = context.getSharedPreferences(EXACT_ASK_PREFS, android.content.Context.MODE_PRIVATE)
+        if (!asked.getBoolean(EXACT_ASKED, false) &&
             !context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         ) {
-            context.startActivity(
-                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
-            )
+            asked.edit().putBoolean(EXACT_ASKED, true).apply()
+            // Said before the page opens, so a Settings screen does not appear out of nowhere.
+            android.widget.Toast.makeText(context, "Allow exact alarms so reminders ring on the minute", android.widget.Toast.LENGTH_LONG).show()
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                )
+            }
         }
     }
 }
@@ -300,3 +307,6 @@ private fun notificationSettings(context: android.content.Context): Intent =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+private const val EXACT_ASK_PREFS = "yantra_exact_alarm"
+private const val EXACT_ASKED = "asked"
