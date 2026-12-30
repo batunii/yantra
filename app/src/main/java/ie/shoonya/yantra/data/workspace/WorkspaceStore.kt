@@ -809,8 +809,8 @@ class WorkspaceStore(
         // under a device file would throw, and a throw here is a crash on a keystroke.
         if (this == NOWHERE) return
         if (isAhead) {
-            android.util.Log.w(
-                "Yantra.workspace",
+            ie.shoonya.yantra.Trace.warn(
+                "workspace",
                 "refusing to write $name: workspace '$id' is format $formatVersion, this build reads $FORMAT_VERSION",
             )
             return

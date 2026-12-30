@@ -32,13 +32,13 @@ object Trace {
 
     /** One thing that happened, in the area it happened in. */
     fun log(area: String, message: String) {
-        Log.i(TAG, "$area: $message")
+        logcat { Log.i(TAG, "$area: $message") }
         Diagnostics.record('I', area, message)
     }
 
     /** Something that went wrong but did not stop the app — the interesting kind. */
     fun warn(area: String, message: String) {
-        Log.w(TAG, "$area: $message")
+        logcat { Log.w(TAG, "$area: $message") }
         Diagnostics.record('W', area, message)
     }
 
@@ -52,8 +52,18 @@ object Trace {
      * failure was diagnosed from one, after two wrong guesses made without it.
      */
     fun error(area: String, message: String, error: Throwable? = null) {
-        if (error != null) Log.w(TAG, "$area: $message", error) else Log.w(TAG, "$area: $message")
+        logcat { if (error != null) Log.w(TAG, "$area: $message", error) else Log.w(TAG, "$area: $message") }
         Diagnostics.record('E', area, message, error)
+    }
+
+    /**
+     * Logcat, where there is one. On a plain JVM (the unit tests) `android.util.Log` is a stub that
+     * throws "not mocked", so a refusal the code handles — an id that is not a file name, a move to a
+     * workspace that cannot take it — would fail the test that checks it is handled. Logging must
+     * never be the thing that breaks; the line still goes to [Diagnostics].
+     */
+    private inline fun logcat(write: () -> Unit) {
+        try { write() } catch (_: RuntimeException) {}
     }
 
     /** An id, shortened to something a person can compare at a glance without being a UUID. */
