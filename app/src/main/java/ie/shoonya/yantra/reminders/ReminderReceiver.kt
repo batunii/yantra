@@ -258,7 +258,14 @@ class ReminderReceiver : BroadcastReceiver() {
             ie.shoonya.yantra.Trace.warn("reminder", "fired for ${ie.shoonya.yantra.Trace.id(tag)} and could not be shown: $reach")
             return
         }
-        NotificationManagerCompat.from(context).notify(tag, id, n)
+        // ReminderReach has just said notifications are allowed, but the permission can be taken
+        // away between that check and this line. A receiver that throws is a crash the person
+        // never sees the cause of, so a refusal here is logged like the one above.
+        try {
+            NotificationManagerCompat.from(context).notify(tag, id, n)
+        } catch (e: SecurityException) {
+            ie.shoonya.yantra.Trace.warn("reminder", "fired for ${ie.shoonya.yantra.Trace.id(tag)} and was refused: ${e.message}")
+        }
     }
 
     /** A launch of MainActivity — the same contract as a widget tap; it resolves the extras. */

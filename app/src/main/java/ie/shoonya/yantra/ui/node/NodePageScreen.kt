@@ -3434,7 +3434,7 @@ private fun InkBlockRow(
     val y = Yantra.colors
     // Page-native: the sketch renders straight onto the page background at (near-)true scale.
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
-        BoxWithConstraints(
+        Box(
             Modifier
                 .weight(1f)
                 .clickable(onClick = onOpen),

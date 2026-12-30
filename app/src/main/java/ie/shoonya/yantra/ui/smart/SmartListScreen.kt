@@ -164,8 +164,11 @@ fun SmartListScreen(nav: NavHostController, nodeId: String) {
                 val own = node?.icon?.takeIf { node?.systemKey == null }
                 // At a row's size, and the mark in the quiet ink: what kind of page this is is
                 // context, not the person's effort (design-system C8, C18, C22).
-                if (own != null) Text(own, fontSize = YantraType.row) else
-                YantraIcon(YantraMark.SmartList, size = YantraIcons.Small, tint = y.textMuted, contentDescription = null)
+                if (own != null) {
+                    Text(own, fontSize = YantraType.row)
+                } else {
+                    YantraIcon(YantraMark.SmartList, size = YantraIcons.Small, tint = y.textMuted, contentDescription = null)
+                }
                 Spacer(Modifier.width(7.dp))
                 // The rule in a few words, where "SMART VIEW" used to say only what kind of page
                 // this is — the mark beside it already says that. The whole rule is on the rules
