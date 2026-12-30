@@ -139,14 +139,21 @@ the type bar), `WidgetQuickAddUITests` (the link opened through the system as a 
 relaunched the app and the link never arrived). CI grants calendar access to the app and the test runner
 (`MeetingUITests` had timed out on the system alert).
 
-**Open, found by the simulator:** a key typed while a finished `#tag` is being taken out of a line can be lost.
-The space that finishes `#pets` attaches the label (a write to disk) and then sets the field's text; at XCUITest's
-pace, about forty keys a second, the `!High` typed straight after was overwritten once (run 52642720402; the same
-one-go typing passed in 52637623092). It is not the F9 change: Return closing the line only committed what was left,
-and Return at the end of a line committed before F9 too. It is the label path's `draft = next` arriving after newer
-keys. Not seen at a hand's pace and not tried on a phone. The test now types the tag, the space and the rest in three
-goes, so it no longer checks this race; a fix belongs in `BlockRow.typed` (take the word out of the field as it is
-after the write, not as it was before it), confirmed on a device.
+**Fixed after the simulator found it: a key typed while a finished `#tag` was being taken out of a line was lost.**
+The space that finishes `#pets` attached the label (a write to disk) and then set the field's text from the same
+change handler. In run 52642720402, typing `Call the vet tomorrow #pets !High` and Return in one go left the field
+showing "Call the vet tomorrow " (the test's screenshot): `!High` *and the Return* were gone, so the line was never
+saved. The keys were queued below SwiftUI, where the handler cannot see them, and the text it set replaced them. That
+means working the text out again from `draft` at the moment of writing would not have helped: inside the handler
+`draft` is already the newest text SwiftUI knows. The fix is to stop setting the text while keys can still be
+arriving. The label is still attached on the keystroke. The word waits in `ClosedLabelWords` (YantraCore,
+`ClosedLabelWordsTests`) and leaves the text *as it is at that moment* when either (a) the line is saved (Return,
+another line, the type bar, leaving the page), or (b) the field has been still for 0.6 s. A removal asked for before
+the latest change is dropped (a count of edits), so it cannot land on keys typed after it. The visible difference
+from Android: while you keep typing, the finished word stays in the field until you pause or press Return. Android
+takes it out on the space. `LabelsAndCaptureUITests` types the whole line in one go again, as it did before
+98e15c9's three-goes workaround, and adds two tests: two finished tags plus `!High` typed quickly in one go, and a
+tag that leaves the field when typing stops. Not yet tried on a phone.
 
 **Proven on the simulator now:** the app starts and stays up on Home, a list, a smart view, a task page, the week,
 search, the calendar, Focus, the Focus page, Settings, GitHub, Archive, the marks sheet, a drawing and a running clock;

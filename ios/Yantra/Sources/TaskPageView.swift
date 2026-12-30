@@ -16,6 +16,8 @@ struct TaskPageView: View {
     @State private var draft = ""
     /// Where the typing is in `draft`, in UTF-16 units — read from each edit, for `#`.
     @State private var caret = 0
+    /// `#words` the open line has made labels of, still in `draft` until it is quiet or saved.
+    @State private var closedWords = ClosedLabelWords()
     @State private var titleDraft = ""
     /// The title as the field was filled with it: only a title somebody changed is saved on leaving.
     @State private var titleWas = ""
@@ -114,7 +116,7 @@ struct TaskPageView: View {
                     }
                     ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
                         BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, editing: $editing, line: $line, draft: $draft, caret: $caret,
-                                 focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onOpen: { id in path.append(Route.node(id)) },
+                                 closedWords: $closedWords, focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onOpen: { id in path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
                     Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture { addBlock(NodeType.paragraph) }
@@ -295,12 +297,13 @@ struct TaskPageView: View {
         // From the file: the index, and `page` with it, catch up a turn later.
         let at = tapped.find(in: model.storeFor(nodeId).readPage(nodeId)?.blocks ?? []) ?? i
         line = LineRef(b, at: at); editing = at; draft = b.text ?? ""; focus = at
-        caret = draft.utf16.count
+        caret = draft.utf16.count; closedWords.reset()
     }
 
     private func commit(_ i: Int) {
         guard editing == i, let held = line else { return }
-        let text = draft
+        // The words of labels already attached leave the text as it is now.
+        let text = closedWords.take(from: draft, caret: caret).text
         editing = nil; line = nil; focus = nil
         model.write {
             if try !model.writerFor(nodeId).commitLine(pageId: nodeId, line: held, text: text), text != held.text {
@@ -406,7 +409,7 @@ struct TaskPageView: View {
         if type == NodeType.ink {
             if let inkId = fresh?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
         } else if let b = fresh?.blocks[safe: newIndex] {
-            line = LineRef(b, at: newIndex); editing = newIndex; draft = ""; caret = 0; focus = newIndex
+            line = LineRef(b, at: newIndex); editing = newIndex; draft = ""; caret = 0; closedWords.reset(); focus = newIndex
         }
     }
 
@@ -414,6 +417,9 @@ struct TaskPageView: View {
     /// when it stops being one.
     private func convert(_ i: Int, to type: String) {
         guard editing == i, let held = line else { return }
+        // A tap on the type bar, not typing: the field can take the attached words out now.
+        let settled = closedWords.take(from: draft, caret: caret)
+        if settled.text != draft { draft = settled.text; caret = settled.caret }
         let text = draft
         model.write {
             guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: type, text: text) else { return }
@@ -451,6 +457,7 @@ struct BlockRow: View {
     @Binding var line: LineRef?
     @Binding var draft: String
     @Binding var caret: Int
+    @Binding var closedWords: ClosedLabelWords
     var focus: FocusState<Int?>.Binding
     let onBegin: () -> Void
     let onCommit: () -> Void
@@ -521,9 +528,16 @@ struct BlockRow: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(isEditing ? y.accent.opacity(0.05) : .clear))
     }
 
+    /// How long the field must be still before a finished `#word` leaves it (`ClosedLabelWords`).
+    /// Long enough that a burst of typing is never cut into; Return or leaving the line takes the
+    /// words at once.
+    static let quietBeforeWordsLeave: TimeInterval = 0.6
+
     /// What a keystroke meant besides its letter: a marker that changes the line's kind
     /// (`BlockMarkdown`), a space or Enter that finishes a `#label` on a task, or Enter alone.
     private func typed(_ old: String, _ new: String) {
+        // Every change counts, this line's or not: a quiet-moment removal asked for before it is stale.
+        closedWords.edited()
         // `draft` is shared by every line: a change that is another line being loaded into it is not
         // typing here, and must not turn this line into something else.
         guard editing == index, let held = line else { return }
@@ -540,20 +554,16 @@ struct BlockRow: View {
             DispatchQueue.main.async { focus.wrappedValue = index }
             return
         }
-        var next = new
+        // A finished `#word` becomes a label now; the word itself is not taken out of the field
+        // here. Setting the text from this handler replaced keys typed after it (run 52642720402:
+        // ` !High` and Return lost behind `#pets `), so it waits in `closedWords` and leaves the
+        // text as it is when the field goes quiet or the line is saved.
         if held.type == NodeType.task, !held.id.isEmpty,
            let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
             var attached = false
             model.write { try model.writerFor(pageId).attachLabel(held.id, name, known: model.index); attached = true }
             // The word leaves the title only once the label is on the task.
-            if attached {
-                // On Enter the newline goes first; the word is just before it.
-                let kept = new.hasSuffix("\n") ? String(new.dropLast()) : new
-                let settled = CaptureParse.withoutToken(kept, span)
-                next = new.hasSuffix("\n") ? settled.0 + "\n" : settled.0
-                draft = next
-                caret = settled.1
-            }
+            if attached { closedWords.closed(name, near: span.location) }
         } else if held.type == NodeType.task, !held.id.isEmpty,
                   let closed = CaptureParse.labelsClosedByInsertion(before: old, after: new) {
             // Several keystrokes in one change: see `labelsClosedByInsertion`.
@@ -563,21 +573,35 @@ struct BlockRow: View {
                 for name in closed.names { try writer.attachLabel(held.id, name, known: model.index) }
                 attached = true
             }
-            if attached { next = closed.text; draft = next; caret = closed.caret }
+            if attached { for name in closed.names { closedWords.closed(name, near: at) } }
         }
+        if !closedWords.isEmpty { takeWordsWhenQuiet(held) }
         // A line is one line of the file. Return — wherever the caret is — closes it, as Return at
         // the end always has; a pasted break becomes a space. (Android splits the line at the caret,
         // P1 in docs/IOS_PARITY.md, still to come.)
-        if OneLine.hasBreak(next) {
-            let breaks = next.unicodeScalars.filter { OneLine.hasBreak(String($0)) }.count
+        if OneLine.hasBreak(new) {
+            let breaks = new.unicodeScalars.filter { OneLine.hasBreak(String($0)) }.count
             let typedReturn = !OneLine.hasBreak(old) && breaks == 1
-                && (next.hasSuffix("\n") || next.utf16.count == old.utf16.count + 1)
+                && (new.hasSuffix("\n") || new.utf16.count == old.utf16.count + 1)
             if typedReturn {
-                draft = String(String.UnicodeScalarView(next.unicodeScalars.filter { !OneLine.hasBreak(String($0)) }))
+                draft = String(String.UnicodeScalarView(new.unicodeScalars.filter { !OneLine.hasBreak(String($0)) }))
                 onCommit()
             } else {
-                draft = OneLine.spaces(next)
+                draft = OneLine.spaces(new)
             }
+        }
+    }
+
+    /// Takes the finished words out once nothing has been typed for a moment, from the text as it
+    /// is then. Any change after this was asked for makes it stale (`ClosedLabelWords.settle`).
+    private func takeWordsWhenQuiet(_ held: LineRef) {
+        let mark = closedWords.edits
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.quietBeforeWordsLeave) {
+            guard editing == index, line?.id == held.id,
+                  let settled = closedWords.settle(draft, caret: caret, ifStill: mark),
+                  settled.text != draft else { return }
+            draft = settled.text
+            caret = settled.caret
         }
     }
 
