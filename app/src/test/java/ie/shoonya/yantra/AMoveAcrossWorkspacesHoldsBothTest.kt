@@ -372,21 +372,20 @@ class AMoveAcrossWorkspacesHoldsBothTest {
     }
 
     @Test fun `a shared page calling itself another workspace's page does not write over it`() = runBlocking {
-        for (many in listOf(false, true)) {
-            val from = wa.createTopLevel(NodeType.LIST, "From")
-            val to = wb.createTopLevel(NodeType.LIST, "To")
-            val mine = wb.createTopLevel(NodeType.LIST, "Mine")
-            wb.addBlock(mine, NodeType.TASK, "private")
-            val task = wa.addBlock(from, NodeType.TASK, "task")
-            // The file is the task's; the id written in it is not.
-            File(a.root, "pages/$task.md").writeText("---\nid: $mine\ntype: task\n---\n- [ ] theirs ^t1$many\n")
-            val before = b.pageFile(mine).readText()
+        val from = wa.createTopLevel(NodeType.LIST, "From")
+        val to = wb.createTopLevel(NodeType.LIST, "To")
+        val mine = wb.createTopLevel(NodeType.LIST, "Mine")
+        wb.addBlock(mine, NodeType.TASK, "private")
+        val task = wa.addBlock(from, NodeType.TASK, "task")
+        // The file is the task's; the id written in it is not.
+        File(a.root, "pages/$task.md").writeText("---\nid: $mine\ntype: task\n---\n- [ ] theirs ^t1\n")
+        val inB = bytes(b)
 
-            if (many) wa.moveLinesTo(wb, listOf(task), to) else wa.moveLineTo(wb, task, to)
+        val why = refusals(task, to)
 
-            assertEquals(before, b.pageFile(mine).readText())
-            assertEquals("the line is in one place", listOf("task"), words(a, from) + words(b, to))
-        }
+        assertEquals("$why", 2, why.count { "already has a different" in it })
+        assertEquals("nor is there a second file claiming to be it", inB, bytes(b))
+        assertEquals(listOf("task"), words(a, from))
     }
 
     // ---- a target that cannot take the line ----
