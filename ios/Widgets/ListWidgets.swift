@@ -318,8 +318,10 @@ struct EventRow: View {
                 .frame(width: box, height: box)
             if let time = event.time {
                 Text(YantraCore.Clock.format(time)).font(SharedFace.text(metaSize, bold: true)).foregroundStyle(p.dim).lineLimit(1).fixedSize()
+                    .privacySensitive()
             }
             Text(event.title).font(SharedFace.text(titleSize)).foregroundStyle(event.ours ? p.ink : p.secondary).lineLimit(1)
+                .privacySensitive()
             Spacer(minLength: 0)
         }
     }
@@ -349,6 +351,8 @@ struct RowView: View {
         let p = SharedPalette()
         return VStack(alignment: .leading, spacing: 1) {
             Text(row.title.isEmpty ? "Untitled" : row.title).font(SharedFace.text(titleSize, bold: !row.done)).foregroundStyle(row.done ? p.dim : p.ink).strikethrough(row.done, color: p.accent).lineLimit(titleLines)
+                // Redacted on a locked phone, in StandBy and beside the lock screen; as it is otherwise.
+                .privacySensitive()
             if !row.done {
                 let parts = [row.due].compactMap { $0 } + row.labels.prefix(2).map { "#\($0)" } + [row.origin].compactMap { $0 }
                 if !parts.isEmpty {
@@ -356,6 +360,7 @@ struct RowView: View {
                         if row.reminder { MarkIcon(mark: .alarm, size: metaSize, color: p.dim) }
                         Text(parts.joined(separator: " · ")).font(SharedFace.mono(metaSize)).foregroundStyle(row.overdue ? p.overdue : p.dim).lineLimit(1)
                     }
+                    .privacySensitive()
                 }
             }
         }

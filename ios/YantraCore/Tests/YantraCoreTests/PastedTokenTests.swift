@@ -64,4 +64,61 @@ final class PastedTokenTests: XCTestCase {
     func testItIsNeitherOfTheTwoSignIns() {
         XCTAssertNil(GitHubAuth.Method(rawValue: PastedToken.marker))
     }
+
+    // MARK: a token with no login beside it
+
+    /// Asks about `old` while `during` happens, and says what came of it.
+    @MainActor private func settle(_ code: Int, _ body: String = "{}", signedIn: @escaping () -> Bool = { false },
+                                   during: @escaping @Sendable () -> Void = {}, token: @escaping () -> GitHubAuth.Token?) async -> OrphanToken.Outcome {
+        await OrphanToken.settle(token: token, signedIn: signedIn, http: { req in
+            during()
+            return (Data(body.utf8), HTTPURLResponse(url: req.url!, statusCode: code, httpVersion: nil, headerFields: nil)!)
+        })
+    }
+
+    private final class Kept: @unchecked Sendable { var token: GitHubAuth.Token?; init(_ t: String) { token = .init(accessToken: t) } }
+
+    /// The answer about the old one comes after a good one was stored. It is not about the good one.
+    @MainActor func testAnAnswerThatComesLateIsNotAboutTheTokenStoredMeanwhile() async {
+        let kept = Kept("old")
+        let refused = await settle(401, during: { kept.token = .init(accessToken: "new") }, token: { kept.token })
+        XCTAssertEqual(refused, .leave)
+        kept.token = .init(accessToken: "old")
+        let named = await settle(200, #"{"login":"before"}"#, during: { kept.token = .init(accessToken: "new") }, token: { kept.token })
+        XCTAssertEqual(named, .leave, "nor is its owner")
+        final class Flag: @unchecked Sendable { var on = false }
+        let signed = Flag()
+        kept.token = .init(accessToken: "old")
+        let late = await settle(401, signedIn: { signed.on }, during: { signed.on = true }, token: { kept.token })
+        XCTAssertEqual(late, .leave, "signed in meanwhile")
+    }
+
+    @MainActor func testOnlyARefusalRemovesIt() async {
+        let kept = Kept("old")
+        let refused = await settle(401, token: { kept.token })
+        XCTAssertEqual(refused, .remove)
+        let named = await settle(200, #"{"login":"tester"}"#, token: { kept.token })
+        XCTAssertEqual(named, .belongs(to: "tester"))
+        for code in [403, 500, 503] {
+            let unclear = await settle(code, token: { kept.token })
+            XCTAssertEqual(unclear, .leave, "\(code) says nothing about the token")
+        }
+        let nothing = await settle(401, token: { nil })
+        XCTAssertEqual(nothing, .leave)
+    }
+
+    /// The same of a renewal: one that ends after the person signed in again, or out, changes nothing.
+    func testARenewalThatEndsLateDoesNotReplaceTheTokenStoredMeanwhile() async {
+        for after in [GitHubAuth.Token(accessToken: "pasted"), nil] {
+            let kept = Kept("old")
+            kept.token?.refreshToken = "r"
+            let keeper = TokenKeeper(load: { kept.token }, save: { kept.token = $0 }, refresh: { _ in
+                kept.token = after
+                return .renewed(GitHubAuth.Token(accessToken: "renewed", refreshToken: "r2"))
+            })
+            let got = await keeper.credential()
+            XCTAssertEqual(kept.token, after)
+            XCTAssertEqual(got, after.map { .ok($0.accessToken) } ?? .needsSignIn("Sign in to sync"))
+        }
+    }
 }

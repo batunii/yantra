@@ -63,6 +63,42 @@ final class SmallerGapsUITests: YantraUITestCase {
         XCTAssertTrue(el("home.group.Errands").waitForExistence(timeout: 5), "the group is not on Home")
     }
 
+    /// A group asked for from a list of another workspace is made there, so the list can go in it.
+    func testANewGroupIsMadeInTheListsOwnWorkspace() {
+        launch(route: "home", extra: ["-uitest-shared"])
+        hold(app.staticTexts["Team jobs"], "the second workspace's list is not on Home")
+        app.buttons["Move to group…"].tap()
+        let new = app.buttons["New group…"]
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "the sheet offers no new group")
+        new.tap()
+        let ask = app.alerts["New group"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "nothing asked for the group's name")
+        ask.textFields.firstMatch.typeText("Errands")
+        ask.buttons["Create"].tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 5))
+
+        hold(app.staticTexts["Team jobs"], "the list is not on Home any more")
+        app.buttons["Move to group…"].tap()
+        XCTAssertTrue(app.buttons["Errands"].waitForExistence(timeout: 5), "the group is not one this list can go in")
+    }
+
+    // MARK: S4
+
+    /// A view that leaves out a workspace this phone does not have says so, above its tasks.
+    func testAViewSaysWhichWorkspaceIsNotHere() {
+        launch(route: "open:fixture-today", extra: ["-uitest-absent-workspace"])
+        let note = el("smart.absent")
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "tasks are left out and nothing says so")
+        XCTAssertEqual(note.label, "someone/else isn't on this device — tasks from it aren't shown here.")
+    }
+
+    /// And one that reads only what is here says nothing.
+    func testAViewWithNothingMissingSaysNothing() {
+        launch(route: "open:fixture-today")
+        XCTAssertTrue(app.staticTexts[Fixture.smartList].waitForExistence(timeout: 10))
+        XCTAssertFalse(el("smart.absent").exists)
+    }
+
     // MARK: L3
 
     /// The four colours by name, Neel chosen, and choosing another marks that one. The system says the

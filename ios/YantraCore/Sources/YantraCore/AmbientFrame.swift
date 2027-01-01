@@ -18,6 +18,10 @@ public struct AmbientFrame: Equatable, Sendable {
     /// Whole minutes given. The shift against burn-in takes a step when it changes.
     public var minute: Int
 
+    /// How long the view may keep the phone awake over this frame, in seconds. A clock that is stopped has
+    /// no end of its own, so a paused session left on a table would light it all night.
+    public var patience: Int? { caption == Self.paused ? 5 * 60 : nil }
+
     /// Nil with nothing left to watch, which is the view's cue to step aside.
     public init?(nodeId: String, title: String, plannedSecs: Int, remainingSecs: Int, elapsedSecs: Int, isRunning: Bool, isFinished: Bool) {
         if isFinished { return nil }
@@ -55,6 +59,13 @@ public enum BurnIn {
     }
 }
 
+/// How a screen is set: how bright, and whether it is kept from sleeping.
+public struct ScreenState: Equatable, Sendable {
+    public var brightness: Double
+    public var awake: Bool
+    public init(brightness: Double, awake: Bool) { self.brightness = brightness; self.awake = awake }
+}
+
 /// The screen while the always-on view has it: awake, and no brighter than `dim`.
 ///
 /// On Android both belong to that view's window and go with it. On an iPhone they are the phone's, and stay
@@ -63,20 +74,20 @@ public struct ScreenHold: Equatable, Sendable {
     /// Android's `AMBIENT_BRIGHTNESS`.
     public static let dim = 0.3
 
-    private var before: Double?
+    private var before: ScreenState?
     public init() {}
     public var isHeld: Bool { before != nil }
 
-    /// The brightness to set now. Nil when the screen is held already, so the dimmed value is never taken
-    /// for the person's own.
-    public mutating func take(brightness: Double) -> Double? {
+    /// What to set now. Nil when the screen is held already, so the dimmed value is never taken for the
+    /// person's own.
+    public mutating func take(_ now: ScreenState) -> ScreenState? {
         guard before == nil else { return nil }
-        before = brightness
-        return min(brightness, Self.dim)
+        before = now
+        return ScreenState(brightness: min(now.brightness, Self.dim), awake: true)
     }
 
-    /// The brightness to put back. Nil when there is nothing to give back.
-    public mutating func release() -> Double? {
+    /// What to put back. Nil when there is nothing to give back.
+    public mutating func release() -> ScreenState? {
         defer { before = nil }
         return before
     }

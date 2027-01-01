@@ -60,6 +60,12 @@ struct AmbientFocusView: View {
             var random = SystemRandomNumberGenerator()
             shift = BurnIn.step(from: shift, using: &random)
         }
+        // Paused and forgotten: the focus screen comes back, and the phone sleeps as it always does.
+        .task(id: frame?.patience) {
+            guard let patience = frame?.patience else { return }
+            do { try await Task.sleep(for: .seconds(patience)) } catch { return }
+            leave()
+        }
         .onAppear { if frame != nil { screen.take() } }
         .onDisappear { screen.release() }
         // A call, the control centre, the app switcher: the phone has its own screen back at once.
@@ -117,14 +123,16 @@ private final class AmbientScreen: ObservableObject {
     private var hold = ScreenHold()
 
     func take() {
-        guard let dimmed = hold.take(brightness: Double(UIScreen.main.brightness)) else { return }
-        UIApplication.shared.isIdleTimerDisabled = true
-        UIScreen.main.brightness = CGFloat(dimmed)
+        let now = ScreenState(brightness: Double(UIScreen.main.brightness), awake: UIApplication.shared.isIdleTimerDisabled)
+        if let dimmed = hold.take(now) { set(dimmed) }
     }
 
     func release() {
-        guard let before = hold.release() else { return }
-        UIApplication.shared.isIdleTimerDisabled = false
-        UIScreen.main.brightness = CGFloat(before)
+        if let before = hold.release() { set(before) }
+    }
+
+    private func set(_ screen: ScreenState) {
+        UIApplication.shared.isIdleTimerDisabled = screen.awake
+        UIScreen.main.brightness = CGFloat(screen.brightness)
     }
 }

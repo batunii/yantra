@@ -3,6 +3,7 @@ package oracle
 import ie.shoonya.yantra.data.filter.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import ie.shoonya.yantra.data.db.*
 import ie.shoonya.yantra.domain.FocusTimer
 import ie.shoonya.yantra.domain.ambientFrame
 import ie.shoonya.yantra.ui.calendar.DayItem
@@ -51,10 +52,18 @@ fun absentCases(n: Int): List<AbsentCase> {
     val items: List<String>,
 )
 
-/** Days of both kinds of event, tasks with every sort of date, and what the widget makes of them. */
+/**
+ * Days of both kinds of event, some of them begun the evening before, tasks with every sort of date, and
+ * what the widget makes of them.
+ *
+ * `buildRows` asks the clock what day it is, so the tasks it is given are moved to the day this runs on.
+ * Nothing that is written down says which day that was.
+ */
 fun todayCases(n: Int): List<TodayCase> {
     val r = Random(20270102)
     val today = LocalDate.of(2026, 3, 4)
+    val moved = java.time.temporal.ChronoUnit.DAYS.between(today, LocalDate.now())
+    fun millis(at: LocalDateTime) = at.plusDays(moved).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     return List(n) {
         val rows = List(r.nextInt(6)) { i ->
             val due = if (r.nextInt(4) == 0) null else today.plusDays(r.nextInt(-2, 2).toLong())
@@ -65,9 +74,10 @@ fun todayCases(n: Int): List<TodayCase> {
         val tasks = rows.map { it.id } + listOf("elsewhere")
         val day = List(r.nextInt(7)) { i ->
             val allDay = r.nextInt(4) == 0
-            val start = if (allDay) today.atStartOfDay() else today.atTime(r.nextInt(8, 12), r.nextInt(2) * 30)
+            val overnight = !allDay && r.nextInt(8) == 0
+            val start = if (allDay) today.atStartOfDay() else if (overnight) today.minusDays(1).atTime(22, 0) else today.atTime(r.nextInt(8, 12), r.nextInt(2) * 30)
             val kind = listOf("event", "event", "device", "task").random(r)
-            TodayDayItem(kind, "$kind-$i", listOf("Demo", "", "  ", "Lunch").random(r), start.toString(), start.plusHours(if (allDay) 24 else 1).toString(), allDay,
+            TodayDayItem(kind, "$kind-$i", listOf("Demo", "", "  ", "Lunch").random(r), start.toString(), start.plusHours(if (allDay) 24 else if (overnight) 4 else 1).toString(), allDay,
                 if (kind != "task" && r.nextInt(3) == 0) tasks.random(r) else null)
         }
         val done = List(r.nextInt(3)) { i -> "d$i" }
@@ -80,15 +90,16 @@ fun todayCases(n: Int): List<TodayCase> {
                 else -> DayItem.Task(d.id, d.title, start, !d.allDay, false, sortKey = key(d))
             }
         }
-        // `buildRows`, the part of it these rules read.
-        val widget = rows.map { t ->
-            val at = t.due?.let { if (t.timed) LocalDateTime.parse(it) else LocalDate.parse(it).atStartOfDay() }
-            val deadline = t.deadline?.let(LocalDate::parse)
-            WidgetRow(t.id, at?.let { if (t.timed) it.toString() else it.toLocalDate().toString() }?.takeUnless { it == today.toString() },
-                at != null && at < today.atStartOfDay(), deadline != null && deadline < today, at?.toLocalDate(), at?.toLocalTime()?.takeIf { t.timed })
+        fun nodes(ids: List<String>, done: Boolean) = ids.map { NodeEntity(id = it, parentId = null, type = NodeType.TASK, title = it, rank = "i", done = done, createdAt = 0, updatedAt = 0) }
+        val values = rows.flatMap { t ->
+            listOfNotNull(
+                t.due?.let { PropertyValueEntity(t.id, BuiltIns.DUE_DEF_ID, vDate = millis(if (t.timed) LocalDateTime.parse(it) else LocalDate.parse(it).atStartOfDay()), vBool = t.timed, updatedAt = 0) },
+                t.deadline?.let { PropertyValueEntity(t.id, BuiltIns.DEADLINE_DEF_ID, vDate = millis(LocalDate.parse(it).atStartOfDay()), updatedAt = 0) },
+            )
         }
+        fun made(nodes: List<NodeEntity>) = buildRows(nodes, values, BuiltIns.DUE_DEF_ID, BuiltIns.DEADLINE_DEF_ID, BuiltIns.PRIORITY_DEF_ID, emptyMap(), hideTodayDue = true)
         val shown = rows.mapTo(HashSet()) { it.id }
-        val said = groupToday(widget, done.map { WidgetRow(it, null, false, false, null, null) }, widgetEvents(items, shown), today, sittingTimes(items, shown))
+        val said = groupToday(made(nodes(rows.map { it.id }, false)), made(nodes(done, true)), widgetEvents(items, shown), LocalDate.now(), sittingTimes(items, shown))
         TodayCase(today.toString(), day, rows, done, said.map {
             when (it) {
                 is WidgetItem.Header -> (if (it.urgent) "! " else "# ") + it.label

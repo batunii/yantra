@@ -124,16 +124,17 @@ struct SignInView: View {
     /// once: GitHub naming its owner puts Sign out back; GitHub refusing it deletes it; no answer
     /// changes nothing.
     private func recoverOrphanToken() async {
-        guard login == nil, let token = Keychain.accountToken else { return }
-        do {
-            if let who = try await GitHubTransport(repo: RepoRef(owner: "x", name: "x"), token: token.accessToken).viewer()?.login {
-                SyncSettings.login = who
-                login = who
-            } else {
-                Keychain.accountToken = nil
-            }
-        } catch {}
+        let outcome: OrphanToken.Outcome = await OrphanToken.settle(token: { Keychain.accountToken }, signedIn: { login != nil || SyncSettings.login != nil })
+        switch outcome {
+        case .leave: break
+        case let .belongs(who):
+            SyncSettings.login = who
+            login = who
+        case .remove: Keychain.accountToken = nil
+        }
     }
+
+    private static let notKept = "The Keychain on this phone did not take the token. Nothing was changed — try again."
 
     /// Tasks in this device's own workspace — what "Use the repository" would replace.
     private var localTasks: Int {
@@ -295,13 +296,19 @@ struct SignInView: View {
             case .cancelled: break
             case let .failed(why): pasteFailed = why
             case let .signedIn(good, who):
-                SyncSettings.paste(good, login: who)
-                token = ""
-                pasting = false
+                guard SyncSettings.signIn(good, login: who, with: nil) else { pasteFailed = Self.notKept; break }
+                forgetTyped()
                 login = who
             }
             polling = nil
         }
+    }
+
+    /// The field closes and what was typed in it goes: signed in, by either way, or signed out.
+    private func forgetTyped() {
+        token = ""
+        pasting = false
+        pasteFailed = nil
     }
 
     private func cancelPolling() {
@@ -360,13 +367,11 @@ struct SignInView: View {
                 approving = nil
                 stage = .failed(why)
             case let .signedIn(token, who):
-                // The method first: it decides which client id renews this token.
-                SyncSettings.method = chosen
-                Keychain.accountToken = token
-                SyncSettings.login = who
-                login = who
                 approving = nil
+                guard SyncSettings.signIn(token, login: who, with: chosen) else { stage = .failed(Self.notKept); break }
+                login = who
                 stage = .idle
+                forgetTyped()
             }
             polling = nil
         }
@@ -576,6 +581,7 @@ struct SignInView: View {
     /// workspace keeps its marker, stops syncing, and carries on when somebody signs in again.
     private func deleteAccountCredential() {
         cancelPolling()
+        forgetTyped()
         Keychain.accountToken = nil
         SyncSettings.login = nil
         login = nil

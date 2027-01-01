@@ -71,6 +71,8 @@ struct HomeView: View {
     /// things presented by one view at one moment is one thing presented.
     @State private var wantsGroup = false
     @State private var namingGroup = false
+    /// Where it is made: the workspace of the list whose sheet asked for it.
+    @State private var groupWorkspace = ""
     /// One being deleted, waiting on the question — Android's `ConfirmDialog`, its words.
     @State private var deleting: Node?
     /// The time Home is drawn for. The date, the greeting and "next" were read once and went stale:
@@ -286,7 +288,7 @@ struct HomeView: View {
             case .create: CreateSheet(path: $path)
             case let .look(n):
                 ListLookSheet(nodeId: n.id, title: inlinePlain(n.title ?? ""), smart: n.type == NodeType.smartList)
-            case let .move(n): MoveToGroupSheet(node: n) { wantsGroup = true }
+            case let .move(n): MoveToGroupSheet(node: n) { groupWorkspace = n.workspaceId; wantsGroup = true }
             }
         }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
@@ -336,12 +338,12 @@ struct HomeView: View {
         if wantsGroup { wantsGroup = false; namingGroup = true }
     }
 
-    /// In this phone's own workspace, as on Android: no picker here, and the create sheet has one. The
-    /// list that was being moved stays where it is.
+    /// In the list's own workspace, so that its sheet then offers it: Android makes it in this phone's own,
+    /// where that list can never go. The list stays where it is, as there.
     private func makeGroup(_ name: String) {
         let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        model.write { _ = try model.writerIn("").createTopLevel(type: NodeType.group, title: t) }
+        model.write { _ = try model.writerIn(groupWorkspace).createTopLevel(type: NodeType.group, title: t) }
     }
 
     private func delete(_ n: Node) {

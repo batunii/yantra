@@ -216,12 +216,19 @@ RECEIVER="$REM/ReminderReceiver.kt"
   echo 'return listOf(text) + summary.first.map { line(it) } }'
 } > "$GEN/Notify.kt"
 
-# The Today widget: its rules are compiled whole, the sections cut out of a Glance file. A row is cut
-# down to the fields those rules ask of one.
+# The Today widget: its rules are compiled whole; the rows, what makes one of a task, and the sections are
+# cut out of a Glance file.
 LIST="$SRC/../widget/ListWidget.kt"
 { echo "package ie.shoonya.yantra.widget"
-  echo "data class WidgetRow(val id: String, val dueLabel: String?, val dueOverdue: Boolean, val deadlinePast: Boolean,"
-  echo "  val dueDate: java.time.LocalDate?, val dueTime: java.time.LocalTime?)"
+  echo "import ie.shoonya.yantra.data.db.*"
+  echo "import ie.shoonya.yantra.data.format.Links"
+  echo "import ie.shoonya.yantra.data.time.todayMidnight"
+  echo "import ie.shoonya.yantra.ui.format.Dates"
+  grep -E '^fun (dateLabel|dateTimeLabel|deadlineLabel)[(]epochMillis: Long[)]: String = ' "$SRC/../ui/components/Common.kt"
+  grep -E '^private const val DAY_MS = ' "$LIST"
+  cut_out "$LIST" '^data class WidgetRow[(]' '^[)]$'
+  cut_out "$LIST" '^data class WidgetLabel[(]' '^[)]$'
+  cut_out "$LIST" '^internal fun buildRows[(]' '^}'
   cut_out "$LIST" '^sealed interface WidgetItem' '^}'
   cut_out "$LIST" '^internal fun groupToday[(]' '^}'
 } > "$GEN/Today.kt"

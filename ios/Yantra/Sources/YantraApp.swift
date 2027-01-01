@@ -186,6 +186,7 @@ struct RootView: View {
                 // `.background` again, so flushing only on the way out loses its last counts.
                 Diagnostics.flushCounts()
                 model.wake(); model.syncInBackground("opened")
+                AppIconChoice.replaceRetired(theme)
             }
             if p == .background {
                 Diagnostics.flushCountsNow()

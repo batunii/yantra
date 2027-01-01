@@ -114,6 +114,8 @@ struct CalendarWidgetBody: View {
                 // The empty day's one useful line: not "nothing on", but when that stops being true.
                 Text("\(n.label) · \(n.title)")
                     .font(.system(size: 10.5, weight: .medium)).foregroundStyle(y.dim).lineLimit(1)
+                    // Not on a locked phone, as in the list widgets.
+                    .privacySensitive()
             } else if d.ready, d.columns.allSatisfy(\.rows.isEmpty), family != .systemLarge {
                 Text("Nothing on").font(.system(size: 10.5)).foregroundStyle(y.dim)
             }
@@ -187,8 +189,9 @@ struct AgendaColumn: View {
                         Text(r.title).font(.system(size: 11, weight: .medium))
                             .strikethrough(r.done, color: y.dim)
                             .foregroundStyle(r.done ? y.dim : y.ink).lineLimit(1)
+                            .privacySensitive()
                         if let t = r.time {
-                            Text(t).font(.system(size: 9, design: .monospaced)).foregroundStyle(y.dim)
+                            Text(t).font(.system(size: 9, design: .monospaced)).foregroundStyle(y.dim).privacySensitive()
                         }
                     }
                 }

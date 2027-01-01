@@ -27,7 +27,8 @@ struct FocusView: View {
             HStack {
                 NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }
                 Spacer()
-                // Only while a session is counting, and only on its own page; never entered by itself.
+                // Only while there is a session, running or paused, and only on its own page; never entered
+                // by itself. Left on a paused one, it gives the screen back after five minutes.
                 if let s = live, !s.isFinished, requestedNodeId == nil || s.nodeId == requestedNodeId {
                     NavCircle(mark: .ambient, label: "Always-on view") {
                         ambientDays = dayCounts(model.sessions(for: s.nodeId))

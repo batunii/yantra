@@ -85,4 +85,22 @@ final class AccentInkTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(contrast(rgb(a.glow), rgb(IconStyle.nightTile)), 3, a.label)
         }
     }
+
+    /// An update took four icons away. The one to wear instead is put on once, and only for somebody who
+    /// wore one of them.
+    func testAnIconThatIsGoneIsReplacedOnce() {
+        func repair(_ worn: String?, _ stored: String?, _ style: IconStyle = .day, tried: Bool = false) -> IconStyle.Repair {
+            IconStyle.repair(worn: worn, storedAccent: stored, style: style, tried: tried)
+        }
+        XCTAssertEqual(repair("AppIcon-Jade", "Jade"), .wear("AppIcon-Panna-Day"))
+        XCTAssertEqual(repair(nil, "Orchid"), .wear("AppIcon-Rani-Day"), "the phone may say nothing of an icon that is gone")
+        XCTAssertEqual(repair("AppIcon-Azure", "Azure"), .wear(nil), "Neel by day is the app's own")
+        XCTAssertEqual(repair("AppIcon-Jade", "Jade", tried: true), .leave)
+        XCTAssertEqual(repair(nil, "Indigo"), .leave, "it shows the right one already")
+        XCTAssertEqual(repair(nil, "Coral"), .leave)
+        XCTAssertEqual(repair(nil, nil), .leave)
+        // One that is here was chosen, or refused, by the person. It is not this rule's to correct.
+        XCTAssertEqual(repair("AppIcon-Rani-Night", "EMERALD"), .leave)
+        XCTAssertEqual(repair(nil, "RANI"), .leave)
+    }
 }

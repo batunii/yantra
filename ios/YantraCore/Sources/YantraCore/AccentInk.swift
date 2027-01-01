@@ -68,14 +68,14 @@ public enum AccentInk: String, CaseIterable, Sendable {
     /// In any case, because this app stored the word it showed ("Jade") where Android stores "JADE".
     public static func from(_ name: String?) -> AccentInk {
         guard let key = name?.uppercased() else { return standard }
-        if let now = AccentInk(rawValue: key) { return now }
-        switch key {
-        case "JADE": return .emerald
-        case "AZURE", "INDIGO": return .cobalt
-        case "ORCHID": return .rani
-        default: return standard      // CORAL and JAMUN among them: neither has a neighbour here
-        }
+        // CORAL and JAMUN are the standard: neither has a neighbour here.
+        return AccentInk(rawValue: key) ?? successors[key] ?? standard
     }
+
+    /// The accents that are no longer offered and had an icon here, and what each is now.
+    private static let successors: [String: AccentInk] = ["JADE": .emerald, "AZURE": .cobalt, "INDIGO": .cobalt, "ORCHID": .rani]
+
+    static func isRetired(_ name: String?) -> Bool { name.map { successors[$0.uppercased()] != nil } ?? false }
 }
 
 /// Which of its two icons the app wears: a colour tile, or a black one (`IconStyle`). Chosen against a
@@ -95,5 +95,23 @@ public enum IconStyle: String, CaseIterable, Sendable {
     /// The name this icon has in the asset catalogue, or nil for the one the app is installed with.
     public static func asset(_ accent: AccentInk, _ style: IconStyle) -> String? {
         accent == .standard && style == .standard ? nil : "AppIcon-\(accent.label)-\(style.label)"
+    }
+
+    public enum Repair: Equatable, Sendable {
+        case leave
+        /// The icon to put on, nil being the one the app is installed with.
+        case wear(String?)
+    }
+
+    /// Whether the icon on the home screen has to be changed at launch, unasked.
+    ///
+    /// Only when it is one this app no longer has: an update took Jade, Azure, Indigo and Orchid away. What
+    /// the phone then answers is not written down, so both are met: the old name, and no name beside an
+    /// accent that had an icon. Never a second time (`tried`), because the phone says so with an alert.
+    public static func repair(worn: String?, storedAccent: String?, style: IconStyle, tried: Bool) -> Repair {
+        let ours = AccentInk.allCases.flatMap { a in IconStyle.allCases.compactMap { asset(a, $0) } }
+        let gone = worn.map { !ours.contains($0) } ?? AccentInk.isRetired(storedAccent)
+        let wanted = asset(AccentInk.from(storedAccent), style)
+        return !tried && gone && wanted != worn ? .wear(wanted) : .leave
     }
 }
