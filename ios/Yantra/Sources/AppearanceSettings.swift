@@ -29,7 +29,7 @@ struct AppearanceSettings: View {
     private func iconChoice(_ style: IconStyle) -> some View {
         let on: Bool = theme.iconStyle == style
         let shape = RoundedRectangle(cornerRadius: Layout.cardRadius)
-        return Button { theme.iconRaw = style.rawValue; wearIcon() } label: {
+        return Button { theme.iconRaw = style.rawValue; AppIconChoice.wear(theme) } label: {
             VStack(spacing: 0) {
                 AppIconMark(accent: theme.accent, style: style, side: 60).padding(.bottom, 10)
                 Text(style.label).font(Face.text(15, .bold)).foregroundStyle(y.ink)
@@ -47,7 +47,7 @@ struct AppearanceSettings: View {
 
     private func colourChoice(_ accent: Accent) -> some View {
         let on: Bool = theme.accent == accent
-        return Button { theme.accentRaw = accent.rawValue; wearIcon() } label: {
+        return Button { theme.accentRaw = accent.rawValue; AppIconChoice.wear(theme) } label: {
             VStack(spacing: 8) {
                 // The ring stands off the disc by a gap, so it reads as a ring around the colour.
                 Circle().fill(Color(argb: accent.tile)).padding(4)
@@ -63,14 +63,41 @@ struct AppearanceSettings: View {
         .accessibilityAddTraits(on ? [.isSelected] : [])
     }
 
-    /// Puts the chosen icon on the home screen. Only when it is not the one there: the system says so
-    /// with an alert each time.
-    private func wearIcon() {
-        let icon: String? = IconStyle.asset(theme.accent, theme.iconStyle)
+}
+
+/// The icon on the home screen.
+@MainActor
+enum AppIconChoice {
+    /// Puts the chosen one there. Only when it is not there already: the system says so with an alert
+    /// each time.
+    static func wear(_ theme: ThemeController) {
+        set(IconStyle.asset(theme.accent, theme.iconStyle))
+    }
+
+    /// Called whenever the app comes to the front: an icon that an update took away is replaced, once.
+    static func replaceRetired(_ theme: ThemeController) {
+        let tried = "icon_replaced"
+        guard !asking else { return }
+        let repair = IconStyle.repair(worn: UIApplication.shared.alternateIconName, storedAccent: theme.accentRaw, style: theme.iconStyle,
+                                      tried: AppGroup.defaults.bool(forKey: tried))
+        guard case let .wear(icon) = repair, UIApplication.shared.supportsAlternateIcons else { return }
+        asking = true
+        set(icon) { done in
+            // Once it has worked, never again, whatever name the phone then gives. A refusal shows no
+            // alert, and iOS can refuse an app that has only just come to the front.
+            if done { AppGroup.defaults.set(true, forKey: tried) }
+            Task { @MainActor in asking = false }
+        }
+    }
+
+    private static var asking = false
+
+    private static func set(_ icon: String?, then: @escaping @Sendable (Bool) -> Void = { _ in }) {
         let app = UIApplication.shared
-        guard app.supportsAlternateIcons, app.alternateIconName != icon else { return }
+        guard app.supportsAlternateIcons, app.alternateIconName != icon else { return then(false) }
         app.setAlternateIconName(icon) { error in
             if let error { Diagnostics.log("settings.iconRefused", ["error": "\(error)"]) }
+            then(error == nil)
         }
     }
 }
