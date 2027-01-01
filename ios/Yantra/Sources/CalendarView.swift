@@ -587,9 +587,8 @@ struct MonthGrid: View {
     private func place(on day: LocalDate, taskId: String? = nil) -> Bool {
         guard let id = taskId ?? cal.placing?.id else { return false }
         let start = LocalDateTime(date: day, hour: 9)
-        let total = 9 * 60 + TimelineLayout.defaultSittingMinutes
         let ok = model.schedule(taskId: id, from: start,
-                                to: LocalDateTime(date: day, hour: min(total / 60, 23), minute: total % 60))
+                                to: start.adding(seconds: TimelineLayout.defaultSittingMinutes * 60))
         guard ok else {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             return false

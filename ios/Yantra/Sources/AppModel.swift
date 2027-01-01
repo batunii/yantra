@@ -571,11 +571,17 @@ final class AppModel: ObservableObject {
         }
         var written = false
         write {
-            _ = try writerFor(taskId).addEvent(to: page, title: "", time: EventTime(start: from, end: to),
-                                               forTaskId: taskId)
+            try writerFor(taskId).addSitting(for: taskId, on: page, from: from, to: to)
             written = true
         }
         return written
+    }
+
+    /// A block on the calendar now runs from here to here: dragged, or pulled at either end. True
+    /// when it was written, so the calendar puts the block back when it was not.
+    @discardableResult
+    func setSpan(_ nodeId: String, from: LocalDateTime, to: LocalDateTime) -> Bool {
+        write { try writerFor(nodeId).setSpan(nodeId, from: from, to: to) }
     }
 
     /// The sittings covering this moment, read through the same bucketer the calendar uses so a

@@ -7,7 +7,7 @@ import XCTest
 /// not it ends up doing anything, and sequencing it behind a `LongPressGesture` does not hand it
 /// back. So the only way to move the timeline was to find the narrow strip of hour labels, which is
 /// not a thing anybody should have to know. Marking a range is a `UILongPressGestureRecognizer` now
-/// — see `RangeMarkSurface`.
+/// — see `HoursTouch`.
 final class CalendarScrollUITests: YantraUITestCase {
 
     /// The day, not the month strip above it.

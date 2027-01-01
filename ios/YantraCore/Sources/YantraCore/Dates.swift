@@ -86,4 +86,9 @@ public enum Clock {
         f.locale = locale
         return "\(hour % 12 == 0 ? 12 : hour % 12):\(mm) \(hour < 12 ? f.amSymbol ?? "AM" : f.pmSymbol ?? "PM")"
     }
+
+    /// "09:00 – 10:30", or "9:00 AM – 10:30 AM".
+    public static func range(_ from: Int, _ to: Int, is24: Bool = Clock.phone24, locale: Locale = .current) -> String {
+        format(from, is24: is24, locale: locale) + " – " + format(to, is24: is24, locale: locale)
+    }
 }

@@ -11,7 +11,7 @@ import UIKit
 ///
 /// ## Why this is UIKit and not `.gesture(DragGesture())`
 ///
-/// The day is not SwiftUI all the way down. `RangeMarkSurface` is a `UIViewRepresentable`, and a
+/// The day is not SwiftUI all the way down. `HoursTouch` is a `UIViewRepresentable`, and a
 /// SwiftUI gesture on an ancestor of a representable never fires — the touch lands on a real
 /// `UIView` and SwiftUI's own hit-testing never offers it upward. That trap has already cost this
 /// codebase the tap that places a task on the calendar. A `UIPanGestureRecognizer` does not have the
