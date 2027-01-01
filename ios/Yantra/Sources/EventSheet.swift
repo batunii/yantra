@@ -128,9 +128,9 @@ struct EventSheet: View {
 
                     if let id = editingId {
                         Button(role: .destructive) {
-                            // A sitting is only time set aside, and an event with nothing written
-                            // under it takes nothing with it: one tap, as on Android. Notes are asked about.
-                            if !sitting, model.storeFor(id).readPage(id)?.blocks.isEmpty == false {
+                            // An event with nothing written under it takes nothing with it: one tap, as on
+                            // Android. Notes are asked about, those of time set aside for a task too.
+                            if model.storeFor(id).readPage(id)?.blocks.isEmpty == false {
                                 confirmingDelete = true
                             } else {
                                 deleteEvent(id)
