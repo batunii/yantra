@@ -58,20 +58,36 @@ public enum AtomicFile {
     /// sync exactly as Android's `*.tmp` gitignore line excludes its own.
     ///
     /// A unique name rather than `<file>.tmp`, because the writer uses that one: two processes
-    /// writing the same page at once must not write into each other's temporary file.
+    /// writing the same page at once must not write into each other's temporary file. Without the
+    /// file's own name in it, which may already be as long as a name can be.
     public static func write(_ data: Data, to url: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let tmp = url.deletingLastPathComponent()
-            .appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString.prefix(8)).tmp")
+            .appendingPathComponent(".\(UUID().uuidString).tmp")
         do {
             try data.write(to: tmp)
-            guard rename(tmp.path, url.path) == 0 else {
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: url.path])
-            }
+            try rename(tmp, to: url)
         } catch {
             try? fm.removeItem(at: tmp)
             throw error
         }
+    }
+
+    /// `rename(2)`: `to` is replaced in one step, or is left as it was and this throws.
+    static func rename(_ from: URL, to: URL) throws {
+        if Foundation.rename(from.path, to.path) != 0 { throw posixError(to) }
+    }
+
+    /// Returns once `url` is on the disk and not only in memory. For a directory, the names in it.
+    static func settle(_ url: URL) throws {
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC)
+        if fd < 0 { throw posixError(url) }
+        defer { close(fd) }
+        if fsync(fd) != 0 { throw posixError(url) }
+    }
+
+    private static func posixError(_ url: URL) -> Error {
+        NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: url.path])
     }
 }

@@ -217,8 +217,8 @@ struct InkView: View {
         let (blobs, next) = ledger.blobs(for: drawing, canvasWidth: canvasWidth)
         // Opening a drawing and leaving it is not an edit, and must not look like one to sync.
         guard blobs != ledger.original else { ledger = next; return }
-        model.write { try model.writerFor(inkId).writeInk(inkId, blobs) }
-        ledger = next
+        // Kept as unsaved when it was not, so the next stroke or leaving the page tries again.
+        if model.write({ try model.writerFor(inkId).writeInk(inkId, blobs) }) { ledger = next }
     }
 }
 

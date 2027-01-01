@@ -151,7 +151,7 @@ struct ShareSheet: View {
             if let picture {
                 // `![[image:<id>]]` and `pages/<id>.jpg`, Android's form, as the app writes it.
                 let imageId = UUID().uuidString.lowercased()
-                store.writeImage(imageId, picture)
+                try store.saveImage(imageId, picture)
                 _ = try writer.addBlock(to: id, type: NodeType.image, text: imageId)
             }
             WidgetCenter.shared.reloadAllTimelines()

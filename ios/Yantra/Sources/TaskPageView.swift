@@ -425,7 +425,7 @@ struct TaskPageView: View {
         if let e = editing { commit(e) }
         let name = UUID().uuidString.lowercased() + ".jpg"
         model.write {
-            model.storeFor(nodeId).writeImage(String(name.dropLast(4)), bytes)
+            try model.storeFor(nodeId).saveImage(String(name.dropLast(4)), bytes)
             _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: NodeType.image, text: name, afterIndex: after)
         }
     }
@@ -442,7 +442,7 @@ struct TaskPageView: View {
             let id = UUID().uuidString.lowercased()
             var next: Int?
             model.write {
-                model.storeFor(nodeId).writeImage(id, bytes)
+                try model.storeFor(nodeId).saveImage(id, bytes)
                 next = try model.writerFor(nodeId).pastePicture(id, on: nodeId, at: at)
             }
             let fresh = model.storeFor(nodeId).readPage(nodeId)

@@ -254,7 +254,7 @@ public final class WorkspaceStore: @unchecked Sendable {
         guard let d = try? Data(contentsOf: manifestFile) else { return nil }
         return try? JSONDecoder().decode(Manifest.self, from: d)
     }
-    public func writeManifest(_ m: Manifest) { write(manifestFile, Data(m.compact().utf8)) }
+    public func writeManifest(_ m: Manifest) { try? write(manifestFile, Data(m.compact().utf8)) }
     /// True when the files were written by a newer build than this one — `isAhead`. An unreadable or
     /// absent manifest is the current version, not version zero: a workspace we cannot identify is
     /// not a workspace from the future.
@@ -264,9 +264,20 @@ public final class WorkspaceStore: @unchecked Sendable {
     /// An id is a file name, and it comes from files anybody sharing the repository can write. One that
     /// is a path (`../../other/pages/x`) would reach outside its directory, so it names nothing:
     /// reads find no file there, and writes and deletes do nothing. An empty id would name the
-    /// hidden file `.md` and is refused too. Android's `WorkspaceStore.isFileName` applies the same
-    /// rule (branch fix/android-paths-and-moves, fixture `conformance/ids/file-names.json`).
-    static func isFileName(_ id: String) -> Bool { !id.isEmpty && !id.contains("/") && !id.contains("..") }
+    /// hidden file `.md` and is refused too, and so are a control character and a name too long to
+    /// be a file. Android's `WorkspaceStore.isFileName` applies the same rule, and both answer
+    /// `conformance/ids/file-names.json` alike.
+    ///
+    /// Asked of the scalars, as a path is read: to `contains("/")` a slash with an accent on it is
+    /// another character.
+    static func isFileName(_ id: String) -> Bool {
+        let scalars = Array(id.unicodeScalars)
+        return !scalars.isEmpty && id.utf8.count <= longestId
+            && !scalars.contains { $0 == "/" || $0.properties.generalCategory == .control }
+            && !zip(scalars, scalars.dropFirst()).contains { $0 == "." && $1 == "." }
+    }
+    /// A file name may be 255 bytes, and the longest thing added to an id is `.json.tmp`.
+    private static let longestId = 240
     private static let nowhere = URL(fileURLWithPath: "/dev/null/yantra-refused-id")
     private func file(_ dir: URL, _ id: String, _ ext: String) -> URL {
         Self.isFileName(id) ? dir.appendingPathComponent("\(id).\(ext)") : Self.nowhere
@@ -295,7 +306,8 @@ public final class WorkspaceStore: @unchecked Sendable {
         }.sorted { Array($0.utf16).lexicographicallyPrecedes(Array($1.utf16)) }
         return names.compactMap { readPage(String($0.dropLast(3))) }
     }
-    public func writePage(_ page: PageDoc) { write(pageFile(page.id), Data(PageCodec.encode(page).utf8)) }
+    public func savePage(_ page: PageDoc) throws { try write(pageFile(page.id), Data(PageCodec.encode(page).utf8)) }
+    public func writePage(_ page: PageDoc) { try? savePage(page) }
 
     /// Removes a page, the sidecars its blocks own, every task page beneath it, and — if it was a
     /// smart list — its definition.
@@ -337,12 +349,13 @@ public final class WorkspaceStore: @unchecked Sendable {
     public func deleteUnnamedPictures(_ uris: [String]) {
         if isReadOnly { return }
         // An id is a file name. One with a path in it came from a page nobody here wrote.
+        // A page that is there and cannot be read may name any of them, so then none goes.
         let ids = uris.map(pictureId).filter { !$0.contains("/") && fm.fileExists(atPath: imageFile($0).path) }
         if ids.isEmpty { return }
         var named = Set<String>()
         for dir in [pagesDir, archiveDir, archiveDir.appendingPathComponent("pages")] {
             for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name.hasSuffix(".md") {
-                guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { continue }
+                guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return }
                 let text = Self.decodeText(data)
                 for id in ids where KText.contains(text, ImageEmbed.of(id)) || KText.contains(text, ImageEmbed.of("\(id).jpg")) { named.insert(id) }
             }
@@ -356,12 +369,14 @@ public final class WorkspaceStore: @unchecked Sendable {
         guard let d = try? Data(contentsOf: inkFile(id)) else { return [] }
         return (try? InkSidecar.decode(d)) ?? []
     }
-    public func writeInk(_ id: String, _ strokes: [Data]) {
+    public func saveInk(_ id: String, _ strokes: [Data]) throws {
         if isReadOnly { return }
-        if strokes.isEmpty { try? fm.removeItem(at: inkFile(id)) } else { write(inkFile(id), InkSidecar.encode(strokes)) }
+        if strokes.isEmpty { try? fm.removeItem(at: inkFile(id)) } else { try write(inkFile(id), InkSidecar.encode(strokes)) }
     }
+    public func writeInk(_ id: String, _ strokes: [Data]) { try? saveInk(id, strokes) }
     public func imageFile(_ id: String) -> URL { file(pagesDir, id, "jpg") }
-    public func writeImage(_ id: String, _ bytes: Data) { write(imageFile(id), bytes) }
+    public func saveImage(_ id: String, _ bytes: Data) throws { try write(imageFile(id), bytes) }
+    public func writeImage(_ id: String, _ bytes: Data) { try? saveImage(id, bytes) }
 
     /// The picture id a line means. `![[image:<id>]]` names `pages/<id>.jpg`, the whole of what is
     /// after the colon being the id (`ImageRef`, `WorkspaceStore.imageFile`). iOS once wrote
@@ -373,20 +388,33 @@ public final class WorkspaceStore: @unchecked Sendable {
         return fm.fileExists(atPath: imageFile(stem).path) ? stem : uri
     }
 
+    /// A picture line iOS wrote with `.jpg` in it is one Android cannot show. Put right while the page
+    /// is being written anyway, never as a write of its own.
+    func tidied(_ page: PageDoc) -> PageDoc {
+        var page = page
+        page.blocks = page.blocks.map { block in
+            guard case let .image(uri, indent, _) = block, pictureId(uri) != uri else { return block }
+            return .image(uri: pictureId(uri), indent: indent)
+        }
+        return page
+    }
+
     /// Where the bytes of the picture a line names are.
     public func pictureFile(_ uri: String) -> URL { imageFile(pictureId(uri)) }
 
     // meta
     public func readLabels() -> [LabelDef] { readList(labelsFile) }
-    public func writeLabels(_ l: [LabelDef]) { write(labelsFile, Data(FilterJSON.encode(l).utf8)) }
+    public func saveLabels(_ l: [LabelDef]) throws { try write(labelsFile, Data(FilterJSON.encode(l).utf8)) }
+    public func writeLabels(_ l: [LabelDef]) { try? saveLabels(l) }
     public func readProperties() -> [PropertyDef] { readList(propsFile) }
-    public func writeProperties(_ p: [PropertyDef]) { write(propsFile, Data(FilterJSON.encode(p).utf8)) }
+    public func writeProperties(_ p: [PropertyDef]) { try? write(propsFile, Data(FilterJSON.encode(p).utf8)) }
     public func readSmartLists() -> [SmartListDef] {
         let names = ((try? fm.contentsOfDirectory(atPath: smartDir.path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
         return names.compactMap { n in (try? Data(contentsOf: smartDir.appendingPathComponent(n))).flatMap { try? JSONDecoder().decode(SmartListDef.self, from: $0) } }
     }
     public func smartListFile(_ nodeId: String) -> URL { file(smartDir, nodeId, "json") }
-    public func writeSmartList(_ def: SmartListDef) { write(smartListFile(def.nodeId), Data(FilterJSON.encode(def).utf8)) }
+    public func saveSmartList(_ def: SmartListDef) throws { try write(smartListFile(def.nodeId), Data(FilterJSON.encode(def).utf8)) }
+    public func writeSmartList(_ def: SmartListDef) { try? saveSmartList(def) }
     public func deleteSmartList(_ nodeId: String) {
         if isReadOnly { return }
         try? fm.removeItem(at: smartListFile(nodeId))
@@ -400,25 +428,29 @@ public final class WorkspaceStore: @unchecked Sendable {
         ((try? fm.contentsOfDirectory(atPath: archiveDir.path)) ?? []).filter { $0.hasSuffix(".md") }.map { String($0.dropLast(3)) }.sorted()
     }
     /// `readLines().filter { it.isNotBlank() }`.
-    public func readArchivedLines(_ pageId: String) -> [String] {
-        guard let d = try? Data(contentsOf: archiveFile(pageId)) else { return [] }
+    public func readArchivedLines(_ pageId: String) -> [String] { (try? archivedLines(pageId)) ?? [] }
+    /// The same for whoever is about to write them back: a file that is there and cannot be read is
+    /// not an empty one.
+    func archivedLines(_ pageId: String) throws -> [String] {
+        guard let d = try contents(of: archiveFile(pageId)) else { return [] }
         return KText.readLines(Self.decodeText(d)).filter { !KText.isBlank($0) }
     }
-    public func writeArchivedLines(_ pageId: String, _ lines: [String]) {
+    public func saveArchivedLines(_ pageId: String, _ lines: [String]) throws {
         if isReadOnly { return }
         if lines.isEmpty { try? fm.removeItem(at: archiveFile(pageId)); return }
-        write(archiveFile(pageId), Data((lines.joined(separator: "\n") + "\n").utf8))
+        try write(archiveFile(pageId), Data((lines.joined(separator: "\n") + "\n").utf8))
     }
-    public func moveToArchive(_ pageId: String) {
-        if isReadOnly { return }
-        let from = pageFile(pageId); guard fm.fileExists(atPath: from.path) else { return }
-        try? fm.createDirectory(at: archiveDir.appendingPathComponent("pages"), withIntermediateDirectories: true)
-        try? fm.removeItem(at: archivedPageFile(pageId)); try? fm.moveItem(at: from, to: archivedPageFile(pageId))
+    public func writeArchivedLines(_ pageId: String, _ lines: [String]) { try? saveArchivedLines(pageId, lines) }
+    public func moveToArchive(_ pageId: String) throws {
+        if isReadOnly || !fm.fileExists(atPath: pageFile(pageId).path) { return }
+        try fm.createDirectory(at: archiveDir.appendingPathComponent("pages"), withIntermediateDirectories: true)
+        try AtomicFile.rename(pageFile(pageId), to: archivedPageFile(pageId))
     }
-    public func restoreFromArchive(_ pageId: String) {
-        if isReadOnly { return }
-        let from = archivedPageFile(pageId); guard fm.fileExists(atPath: from.path) else { return }
-        try? fm.removeItem(at: pageFile(pageId)); try? fm.moveItem(at: from, to: pageFile(pageId))
+    /// A page that is live, because another device wrote on it after it was archived here, is the
+    /// newer one and stays; the archived one then stays where it is too. Android replaces it.
+    public func restoreFromArchive(_ pageId: String) throws {
+        if isReadOnly || !fm.fileExists(atPath: archivedPageFile(pageId).path) || fm.fileExists(atPath: pageFile(pageId).path) { return }
+        try AtomicFile.rename(archivedPageFile(pageId), to: pageFile(pageId))
     }
 
     // focus log
@@ -426,16 +458,16 @@ public final class WorkspaceStore: @unchecked Sendable {
     /// One line, appended in place — the one write that is not temp-and-rename, because two
     /// devices appending offline produce two tails git takes both of. Refused on a workspace from a
     /// newer build, and it moves a legacy `pomodoro/` first, as Android's `appendFocus` does.
-    public func appendFocus(_ line: String, month: String) {
+    public func appendFocus(_ line: String, month: String) { try? logFocus(line, month: month) }
+    public func logFocus(_ line: String, month: String) throws {
         if isReadOnly { return }
         migrateLegacyFocusDir()
         let dir = root.appendingPathComponent(Self.focusDir)
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let f = dir.appendingPathComponent("\(month).log")
         // `line.trimEnd('\n') + "\n"`: exactly one newline, whatever the caller handed in.
         var body = line
         while body.unicodeScalars.last == "\n" { body.unicodeScalars.removeLast() }
-        append(Data((body + "\n").utf8), to: f)
+        try append(Data((body + "\n").utf8), to: f)
     }
 
     /// Both directories, because a repository is shared and not every device renames at once — and
@@ -461,7 +493,8 @@ public final class WorkspaceStore: @unchecked Sendable {
 
     /// Moves `pomodoro/` to `focus/`: each log appended to the same-named file there if one exists,
     /// copied if not, then deleted; the directory goes once it is empty — and only then, so anything
-    /// unexpected in it is left alone. Run on every reindex, like Android's.
+    /// unexpected in it is left alone. Run on every reindex, like Android's. A log that could not be
+    /// copied stays, and is still read from where it is.
     public func migrateLegacyFocusDir() {
         let legacy = root.appendingPathComponent(Self.legacyFocusDir)
         var isDir: ObjCBool = false
@@ -470,8 +503,7 @@ public final class WorkspaceStore: @unchecked Sendable {
         for n in ((try? fm.contentsOfDirectory(atPath: legacy.path)) ?? []) where n.hasSuffix(".log") {
             let old = legacy.appendingPathComponent(n), dest = focus.appendingPathComponent(n)
             guard let bytes = try? Data(contentsOf: old) else { continue }
-            try? fm.createDirectory(at: focus, withIntermediateDirectories: true)
-            if fm.fileExists(atPath: dest.path) { append(bytes, to: dest) } else { try? bytes.write(to: dest) }
+            do { try append(bytes, to: dest) } catch { continue }
             try? fm.removeItem(at: old)
         }
         if ((try? fm.contentsOfDirectory(atPath: legacy.path)) ?? ["?"]).isEmpty { try? fm.removeItem(at: legacy) }
@@ -483,39 +515,56 @@ public final class WorkspaceStore: @unchecked Sendable {
         return (try? JSONDecoder().decode([T].self, from: d)) ?? []
     }
 
-    private func append(_ data: Data, to f: URL) {
-        if let h = try? FileHandle(forWritingTo: f) {
+    /// The bytes at `f`, or nil when there is no such file. One that is there and cannot be read
+    /// throws: taking it for no file is how it comes to be left out of a copy and then deleted.
+    func contents(of f: URL) throws -> Data? {
+        guard fm.fileExists(atPath: f.path) else { return nil }
+        do { return try Data(contentsOf: f) } catch { throw NotSaved(cause: error) }
+    }
+
+    /// Adds `data` to the end of `f`, all of it or none: what a full disk let through is taken back,
+    /// or the next line would be joined to half of this one.
+    private func append(_ data: Data, to f: URL) throws {
+        do {
+            try fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+            guard fm.fileExists(atPath: f.path) else { return try AtomicFile.write(data, to: f) }
+            let h = try FileHandle(forWritingTo: f)
             defer { try? h.close() }
-            _ = try? h.seekToEnd()
-            try? h.write(contentsOf: data)
-        } else {
-            try? data.write(to: f)
-        }
+            let end = try h.seekToEnd()
+            do { try h.write(contentsOf: data) } catch { try? h.truncate(atOffset: end); throw error }
+        } catch { throw NotSaved(cause: error) }
     }
 
     /// Write to `<name>.tmp` beside the target and rename it over the target, so a reader sees the
-    /// old file or the new one and never half of one. `rename(2)` replaces atomically; if it cannot
-    /// (it can fail across volumes, which a sibling never is), the fallback copies and then removes
-    /// the temporary file rather than leaving it behind — the old fallback wrote the target in place
-    /// and left the `.tmp` for the next sync to find.
+    /// old file or the new one and never half of one.
+    ///
+    /// **Throws when it did not**, and then the old file is as it was. This used to say nothing, and
+    /// whoever was about to delete an original went on to. It also had a fallback for a rename that
+    /// failed, which removed the target and then copied over it: on a full disk, neither was left.
     ///
     /// Refused on a workspace from a newer build, as `writeBytesAtomically` is: writing the previous
     /// meaning of the format into files this build does not fully understand is the one thing worse
     /// than declining.
-    private func write(_ f: URL, _ data: Data) {
-        if isReadOnly { return }
-        try? fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+    func write(_ f: URL, _ data: Data) throws {
+        if let m = readManifest(), !m.readable { throw WorkspaceWriter.ReadOnly(formatVersion: m.formatVersion) }
         let tmp = f.deletingLastPathComponent().appendingPathComponent(f.lastPathComponent + ".tmp")
         do {
+            try fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: tmp)
-            if Foundation.rename(tmp.path, f.path) != 0 {
-                try? fm.removeItem(at: f)
-                try fm.copyItem(at: tmp, to: f)
-                try? fm.removeItem(at: tmp)
-            }
+            try AtomicFile.rename(tmp, to: f)
         } catch {
             try? fm.removeItem(at: tmp)
+            throw NotSaved(cause: error)
         }
+    }
+}
+
+/// A file that could not be written or read. Nothing was changed by the attempt.
+public struct NotSaved: Error, CustomStringConvertible {
+    public let cause: Error
+    public var description: String {
+        let why = SyncEngine.readable(cause)
+        return "Not saved: \(why == SyncEngine.Words.noSpace ? "the phone is out of storage" : why)"
     }
 }
 
