@@ -22,7 +22,9 @@ struct TaskPageView: View {
     @State private var closedWords = ClosedLabelWords()
     /// Task lines made on this page in this sitting, by id: read like capture when they are left
     /// (`NodePageViewModel.written`).
-    @State private var written: Set<String> = []
+    @State private var written = WrittenLines()
+    /// What this phone keeps the open line's words as, while they could not be saved (`UnsavedLines`).
+    @State private var keptAs: String?
     @State private var titleDraft = ""
     /// The title as the field was filled with it: only a title somebody changed is saved on leaving.
     @State private var titleWas = ""
@@ -99,7 +101,7 @@ struct TaskPageView: View {
             if titleDraft != titleWas { commitTitle() }
             if let e = editing, case .refused = commit(e) {
                 keepWords()
-                editing = nil; line = nil
+                editing = nil; line = nil; keptAs = nil
                 // Its line stays where it is, however empty the page has it: the words go back there.
                 return
             }
@@ -113,7 +115,16 @@ struct TaskPageView: View {
         // `$index` publishes before the new value is stored, so the new value is the one handed in.
         .onReceive(model.$index) { ix in
             page = model.storeFor(nodeId).readPage(nodeId)
-            if ix.nodes[nodeId] != nil { seen = true; follow() } else if seen, shown { leave() }
+            guard ix.nodes[nodeId] != nil else {
+                if seen, shown { leave() }
+                return
+            }
+            let arrived = !seen
+            seen = true
+            follow()
+            // Opened before the index was read: there was no page then to put kept words on. Next turn,
+            // when the index is the new one.
+            if arrived { DispatchQueue.main.async { bringBack() } }
         }
     }
 
@@ -124,10 +135,11 @@ struct TaskPageView: View {
         guard shown else { return }
         shown = false
         if editing != nil, let held = line {
+            settle()
             let text = closedWords.taken(from: draft, caret: caret).text
             if text != held.text, !text.trimmingCharacters(in: .whitespaces).isEmpty { model.refusal = "This page is gone, and the line you were writing with it" }
         }
-        editing = nil; line = nil; titleWas = titleDraft
+        editing = nil; line = nil; keptAs = nil; titleWas = titleDraft
         DispatchQueue.main.async { if !path.isEmpty { path.removeLast() } }
     }
 
@@ -147,7 +159,7 @@ struct TaskPageView: View {
                         BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
                                  draft: draft, caret: caret, closedWords: closedWords, field: field, said: said,
                                  onBegin: { begin(i, b) }, onTyped: { typed($0, $1, caret: $2, pasted: $3) },
-                                 onComposing: { draft = $0 }, onBackspace: mergeBack,
+                                 onComposing: { draft = $0; caret = $1 }, onBackspace: mergeBack,
                             onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in opening = id; path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
@@ -197,7 +209,10 @@ struct TaskPageView: View {
     }
 
     /// The word leaves the title as the label lands on the task.
-    private func settleLabel(_ taskId: String, _ span: NSRange, _ name: String) {
+    private func settleLabel(_ taskId: String, _ drawn: NSRange, _ name: String) {
+        settle()
+        // The word may be longer than when the strip was drawn.
+        let span: NSRange = CaptureParse.labelDraft(draft, caret: caret)?.0 ?? drawn
         var attached = false
         model.write { try model.writerFor(nodeId).attachLabel(taskId, name, known: model.index); attached = true }
         // Refused (read-only, or the task has gone): the word stays in the title.
@@ -212,6 +227,16 @@ struct TaskPageView: View {
     private func show(_ text: String, caret at: Int) {
         draft = text; caret = at
         field.show(text, caret: at)
+    }
+
+    /// Takes a word still being composed as it is. First of all in whatever saves the open line or works
+    /// on its text: until then neither the caret nor `closedWords` has moved for it (`OpenLine.settle`).
+    private func settle() {
+        guard case let .typed(from, to, at) = field.settle() else { return }
+        draft = to; caret = at
+        let now: TimeInterval = ProcessInfo.processInfo.systemUptime
+        closedWords.edited(from: from, to: to, at: now)
+        closedWords.handled(at: now)
     }
 
     private var band: some View {
@@ -363,18 +388,21 @@ struct TaskPageView: View {
     }
 
     private func begin(_ i: Int, _ b: Block) {
-        let tapped = LineRef(b, at: i)
         if let e = editing, e != i, case .refused = commit(e) { return }
         // Saving the other line may have put a note above this one.
         // From the file: the index, and `page` with it, catch up a turn later, and the row that opens
         // must be drawn as the line it is.
         let fresh = model.storeFor(nodeId).readPage(nodeId)
         page = fresh
-        startTyping(on: b, at: tapped.find(in: fresh?.blocks ?? []) ?? i)
+        // Not `b`, which is the line as the page was drawn: a title changed since would be written over
+        // with the old one. Gone, the page is drawn again without it and nothing opens.
+        guard let now = PageLines.asItIsNow(b, at: i, in: fresh?.blocks ?? []) else { return }
+        startTyping(on: now.block, at: now.index)
     }
 
     /// A tap under the last line: the empty line there, or a new one.
     private func writeBelow() {
+        settle()
         let blocks = page?.blocks ?? []
         // The open line is asked by its field: it is on the page as it was when it was opened.
         if let e = editing, e == blocks.count - 1, draft.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -403,6 +431,7 @@ struct TaskPageView: View {
     @discardableResult
     private func commit(_ i: Int) -> Left {
         guard editing == i, let held = line else { return .gone }
+        settle()
         // The words of labels already attached leave the text as it is now.
         let text = closedWords.taken(from: draft, caret: caret).text
         let said: Captured? = reading(held, text)
@@ -414,16 +443,21 @@ struct TaskPageView: View {
         }
         guard saved else { editing = i; line = held; return .refused }
         if case .kept = closed { model.refusal = "That line changed elsewhere. What you typed is kept as a note." }
-        written.remove(held.id)
+        written.left(held)
         closedWords.reset()
-        Unsaved.forget(nodeId)
-        guard let at = closed.at else { return .gone }
+        guard let at = closed.at else {
+            // Nothing was written. Words kept from before stay kept, unless they were given up.
+            if let id = keptAs { Unsaved.keep(text, of: held, on: nodeId, as: id) }
+            keptAs = nil
+            return .gone
+        }
+        forgetKept()
         return .at(at)
     }
 
     /// What a task line written in this sitting says besides its words. Nil for any other line.
     private func reading(_ held: LineRef, _ text: String) -> Captured? {
-        guard held.type == NodeType.task, written.contains(held.id) else { return nil }
+        guard held.type == NodeType.task, written.holds(held) else { return nil }
         let typed = closedWords.typedPart(of: draft, caret: caret)
         return model.index.reading(text, typed: typed, people: logins)
     }
@@ -436,7 +470,7 @@ struct TaskPageView: View {
     /// The parts of the open field that leaving the line will read: they wear the accent while it is
     /// written, as in the add field.
     private func said(in text: String) -> [NSRange] {
-        guard let held = line, held.type == NodeType.task, written.contains(held.id) else { return [] }
+        guard let held = line, held.type == NodeType.task, written.holds(held) else { return [] }
         let seen = closedWords.hidingPasted(in: text)
         let links: [String: String] = model.index.linkIds(for: seen)
         let read: Captured = CaptureParse.parse(seen, people: logins, links: links)
@@ -448,6 +482,7 @@ struct TaskPageView: View {
     private func saveOpenLine() {
         if titleDraft != titleWas { commitTitle() }
         guard let e = editing, let held = line else { return }
+        settle()
         let text = closedWords.taken(from: draft, caret: caret).text
         guard text != held.text else { return }
         var now: LineRef?
@@ -455,37 +490,63 @@ struct TaskPageView: View {
         let wrote = model.write { now = try model.writerFor(nodeId).saveOpenLine(pageId: nodeId, line: held, text: text) }
         editing = e; line = now ?? held
         // Refused, or the line has gone: closing it says which, when there is somebody to tell.
-        if wrote, now != nil { Unsaved.forget(nodeId) } else { keepWords() }
+        if wrote, now != nil { forgetKept() } else { keepWords() }
     }
 
     /// The open line cannot be saved and is about to be lost sight of: this phone keeps its words until
     /// the page is next opened.
     private func keepWords() {
         guard let held = line else { return }
+        settle()
         let text = closedWords.taken(from: draft, caret: caret).text
-        if Unsaved.keep(text, of: held, on: nodeId) {
+        keptAs = Unsaved.keep(text, of: held, on: nodeId, as: keptAs)
+        if keptAs != nil {
             model.refusal = "Not saved. This phone keeps what you typed until you open this page again."
         }
     }
 
+    /// The open line's words are saved, or given up with the line: what was kept of it goes, and nothing
+    /// kept of any other.
+    private func forgetKept() {
+        if let id = keptAs { Unsaved.forget(id) }
+        keptAs = nil
+    }
+
     /// Words this phone kept because they could not be saved: put on the page, or, refused again, back
-    /// in the field of their line.
+    /// in the field of their line. That is one line; any others stay kept for the next time.
     private func bringBack() {
-        guard editing == nil, let kept = Unsaved.line(on: nodeId) else { return }
-        let back = model.write { _ = try model.writerFor(nodeId).saveUnsaved(kept) }
-        let blocks = model.storeFor(nodeId).readPage(nodeId)?.blocks ?? []
-        if back {
-            Unsaved.forget(nodeId)
-            page = model.storeFor(nodeId).readPage(nodeId)
-            model.refusal = "What you typed here last time is saved now"
-        } else if let i = kept.line.find(in: blocks), blocks[i].text == kept.line.text {
+        guard shown, editing == nil, node != nil else { return }
+        let all: [UnsavedLines.Line] = Unsaved.lines(on: nodeId)
+        guard !all.isEmpty else { return }
+        var saved = false
+        var refused: [UnsavedLines.Line] = []
+        for kept in all {
+            var closed = WorkspaceWriter.Closed.gone
+            let wrote = model.write { closed = try model.writerFor(nodeId).saveUnsaved(kept) }
+            if !wrote {
+                refused.append(kept)
+            } else if closed.at != nil {
+                Unsaved.forget(kept.id)
+                saved = true
+            }
+        }
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        // Not over the reason the others were refused.
+        if saved, refused.isEmpty { model.refusal = "What you typed here last time is saved now" }
+        let blocks = fresh?.blocks ?? []
+        for kept in refused {
+            guard let i = kept.line.find(in: blocks), blocks[i].text == kept.line.text else { continue }
             startTyping(on: blocks[i], at: i)
             show(kept.words, caret: kept.words.utf16.count)
+            keptAs = kept.id
+            return
         }
     }
 
     /// Return: this line is saved with the words before it, and those after it, or none, open on a new
-    /// line of this kind below, at the same depth (`NodePageViewModel.splitBlock`).
+    /// line of this kind below, at the same depth (`NodePageViewModel.splitBlock`). The caret is in
+    /// front of them, where Return left it. Android puts it after them (`claimCaret`).
     ///
     /// False when either was refused. The line is open then, for the caller to put the words back.
     private func split(_ i: Int, _ after: String, into kind: String) -> Bool {
@@ -499,7 +560,7 @@ struct TaskPageView: View {
         // From the file, for the reason in `begin`.
         let above: Block? = under.flatMap { model.storeFor(nodeId).readPage(nodeId)?.blocks[safe: $0] }
         // Gone, and nothing was typed on it: they go where it was.
-        if addBlock(kind, text: after, under: under ?? held.index - 1, indent: above?.indent ?? 0) { return true }
+        if addBlock(kind, text: after, under: under ?? held.index - 1, indent: above?.indent ?? 0, caret: 0) { return true }
         if let under, let above { startTyping(on: above, at: under) } else { editing = i; line = held }
         return false
     }
@@ -510,6 +571,7 @@ struct TaskPageView: View {
         model.write {
             guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: NodeType.paragraph, text: "") else { return }
             line = now
+            forgetKept()
         }
     }
 
@@ -525,6 +587,7 @@ struct TaskPageView: View {
         var gone = false
         model.write { gone = try writer.removeBlock(pageId: nodeId, line: held) }
         guard gone else { editing = e; line = held; return }
+        forgetKept()
         page = model.storeFor(nodeId).readPage(nodeId)
         startTyping(on: blocks[above], at: above)
     }
@@ -576,7 +639,7 @@ struct TaskPageView: View {
         editing = nil; line = nil
         let gone = model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, line: held) }
         // Refused, it is still there, and so are the words on it.
-        if gone { Unsaved.forget(nodeId) } else { editing = e; line = held }
+        if gone { forgetKept() } else { editing = e; line = held }
     }
 
     private func commitTitle() {
@@ -663,22 +726,23 @@ struct TaskPageView: View {
     }
 
     /// The typing starts on a line just made.
-    private func startTyping(on b: Block, at i: Int) {
+    /// At the end of it, unless told where.
+    private func startTyping(on b: Block, at i: Int, caret at: Int? = nil) {
         let text = b.text ?? ""
         line = LineRef(b, at: i); editing = i
         closedWords.reset(holding: text)
-        show(text, caret: text.utf16.count)
+        show(text, caret: at ?? text.utf16.count)
     }
 
     /// False, with nothing added, when the open line or the new one was refused.
     @discardableResult
-    private func addBlock(_ type: String, text: String = "", under: Int? = nil, indent: Int = 0) -> Bool {
+    private func addBlock(_ type: String, text: String = "", under: Int? = nil, indent: Int = 0, caret at: Int? = nil) -> Bool {
         // Under the open line, where saving it leaves it.
         var after = under
         if let e = editing {
             switch commit(e) {
             case .refused: return false
-            case let .at(at): after = under ?? at
+            case let .at(place): after = under ?? place
             case .gone: break
             }
         }
@@ -694,8 +758,8 @@ struct TaskPageView: View {
         if type == NodeType.ink {
             if let inkId = fresh?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
         } else if let b = fresh?.blocks[safe: newIndex] {
-            startTyping(on: b, at: newIndex)
-            if type == NodeType.task, let id = line?.id { written.insert(id) }
+            startTyping(on: b, at: newIndex, caret: at)
+            if let line { written.made(line) }
         }
         return true
     }
@@ -726,6 +790,8 @@ struct TaskPageView: View {
                 // At once: a change to the index looks for the open line by what this says it is.
                 line = now
                 held = now
+                written.became(now, saying: rest)
+                forgetKept()
             }
             // Refused, or the line has gone: the marker is still words, and is saved as words.
             if !became { closedWords.markerRefused() }
@@ -754,7 +820,7 @@ struct TaskPageView: View {
         // it is now.
         guard let enter, let here = editing else { return }
         let whole = closedWords
-        let parts = closedWords.returned(new, at: enter.at, typed: enter.typed)
+        let parts = closedWords.returned(new, at: enter.at, typed: enter.typed, written: written.holds(held))
         let after = parts.after ?? ""
         switch PageLines.afterReturn(type: held.type, before: parts.before, after: after) {
         case .nothing:
@@ -779,7 +845,7 @@ struct TaskPageView: View {
                 show(text, caret: at > enter.at ? at - 1 : at)
                 return
             }
-            // What came down was on the line above, pasted or not.
+            // What came down was on the line above, pasted or not, or was there before this sitting.
             closedWords.reset(holding: after, pasted: below)
             // Keys that came in the same change as the Return, after it, are typing on the new line: a
             // finished tag, a marker or another Return among them counts there, where a paste is only
@@ -803,13 +869,15 @@ struct TaskPageView: View {
     /// when it stops being one.
     private func convert(_ i: Int, to type: String) {
         guard editing == i, let held = line else { return }
+        settle()
         // Written without what is waiting to leave, and the field left as it is: it is still open.
         let text = closedWords.taken(from: draft, caret: caret).text
         model.write {
             guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: type, text: text) else { return }
             line = now
             // A blank line turned into a task is a task being written now.
-            if now.type == NodeType.task, text.trimmingCharacters(in: .whitespaces).isEmpty { written.insert(now.id) }
+            written.became(now, saying: text)
+            forgetKept()
         }
     }
 
@@ -828,7 +896,7 @@ struct TaskPageView: View {
             editing = wasEditing; line = wasLine; titleWas = was
             return
         }
-        Unsaved.forget(nodeId)
+        Unsaved.forgetPage(nodeId)
         if !path.isEmpty { shown = false; path.removeLast() }
     }
 }
@@ -838,20 +906,23 @@ private enum Unsaved {
     private static let key = "unsaved_lines"
     private static var lines: UnsavedLines { UnsavedLines(AppGroup.defaults.data(forKey: key)) }
 
-    static func line(on pageId: String) -> UnsavedLines.Line? { lines.line(on: pageId) }
+    static func lines(on pageId: String) -> [UnsavedLines.Line] { lines.lines(on: pageId) }
 
-    static func keep(_ words: String, of line: LineRef, on pageId: String) -> Bool {
-        var all = lines
-        let kept = all.keep(words, of: line, on: pageId)
-        AppGroup.defaults.set(all.data, forKey: key)
-        return kept
+    @discardableResult
+    static func keep(_ words: String, of line: LineRef, on pageId: String, as id: String?) -> String? {
+        change { $0.keep(words, of: line, on: pageId, as: id) }
     }
 
-    static func forget(_ pageId: String) {
-        var all = lines
-        guard all.line(on: pageId) != nil else { return }
-        all.forget(pageId)
-        AppGroup.defaults.set(all.data, forKey: key)
+    static func forget(_ id: String) { change { $0.forget(id) } }
+
+    static func forgetPage(_ pageId: String) { change { $0.forgetPage(pageId) } }
+
+    private static func change<T>(_ edit: (inout UnsavedLines) -> T) -> T {
+        let was = lines
+        var all = was
+        let result = edit(&all)
+        if all != was { AppGroup.defaults.set(all.data, forKey: key) }
+        return result
     }
 }
 
@@ -875,7 +946,7 @@ struct BlockRow: View {
     let onBegin: () -> Void
     /// See `LineField`.
     let onTyped: (String, String, Int, Bool) -> Void
-    let onComposing: (String) -> Void
+    let onComposing: (String, Int) -> Void
     let onBackspace: () -> Void
     let onDelete: () -> Void
     /// A picture tapped.

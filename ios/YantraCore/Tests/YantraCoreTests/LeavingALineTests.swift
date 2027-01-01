@@ -278,34 +278,58 @@ final class LeavingALineTests: XCTestCase {
 
     // MARK: words kept for the next time
 
-    func testUnsavedWordsAreKeptOnePageAtATime() throws {
+    func testUnsavedWordsAreKeptEachOnTheirOwn() throws {
         var kept = UnsavedLines()
-        let line = LineRef(.prose("old"), at: 2)
-        XCTAssertTrue(kept.keep("new words", of: line, on: "a"))
-        XCTAssertTrue(kept.keep("other", of: line, on: "b"))
-        XCTAssertTrue(kept.keep("newer words", of: line, on: "a"))
+        let line = LineRef(.prose("old"), at: 2), other = LineRef(.prose("else"), at: 3)
+        let a = try XCTUnwrap(kept.keep("new words", of: line, on: "a"))
+        let b = try XCTUnwrap(kept.keep("other", of: line, on: "b"))
+        XCTAssertEqual(kept.keep("newer words", of: line, on: "a", as: a), a)
+        // Another line of the same page is another entry.
+        let second = try XCTUnwrap(kept.keep("second", of: other, on: "a"))
+        XCTAssertNotEqual(second, a)
         let back = UnsavedLines(try XCTUnwrap(kept.data))
         XCTAssertEqual(back, kept)
-        XCTAssertEqual(back.line(on: "a")?.words, "newer words")
-        XCTAssertEqual(back.line(on: "a")?.line, line)
-        XCTAssertEqual(back.line(on: "b")?.words, "other")
-        // Cleared, or put back as they were, they are given up.
-        XCTAssertFalse(kept.keep("  ", of: line, on: "a"))
-        XCTAssertNil(kept.line(on: "a"))
-        XCTAssertFalse(kept.keep("old", of: line, on: "b"))
-        XCTAssertNil(kept.line(on: "b"))
+        XCTAssertEqual(back.lines(on: "a").map(\.words), ["newer words", "second"])
+        XCTAssertEqual(back.lines(on: "a").map(\.line), [line, other])
+        XCTAssertEqual(back.lines(on: "b").map(\.words), ["other"])
+        // Cleared, or put back as they were, they are given up: those, and no others.
+        XCTAssertNil(kept.keep("  ", of: line, on: "a", as: a))
+        XCTAssertEqual(kept.lines(on: "a").map(\.words), ["second"])
+        XCTAssertNil(kept.keep("old", of: line, on: "b", as: b))
+        XCTAssertEqual(kept.lines(on: "b"), [])
+        // A line with nothing to keep gives up nobody else's.
+        XCTAssertNil(kept.keep("", of: line, on: "a"))
+        XCTAssertEqual(kept.lines(on: "a").map(\.words), ["second"])
         XCTAssertEqual(UnsavedLines(nil), UnsavedLines())
         XCTAssertEqual(UnsavedLines(Data("?".utf8)), UnsavedLines())
+    }
+
+    /// Two blank lines of one page look the same. Saving one is not saving the other.
+    func testOnlyTheWordsThatWereSavedAreForgotten() throws {
+        var kept = UnsavedLines()
+        let blank = LineRef(.prose(""), at: 1)
+        let a = try XCTUnwrap(kept.keep("first", of: blank, on: page))
+        let b = try XCTUnwrap(kept.keep("second", of: LineRef(.prose(""), at: 4), on: page))
+        kept.forget(a)
+        XCTAssertEqual(kept.lines(on: page).map(\.id), [b])
+        // However many there are, none goes to make room.
+        for i in 0..<80 { kept.keep("words \(i)", of: blank, on: "p\(i)") }
+        XCTAssertEqual(kept.lines(on: page).map(\.words), ["second"])
+        // The page deleted by hand takes its own.
+        kept.forgetPage(page)
+        XCTAssertEqual(kept.lines(on: page), [])
+        XCTAssertEqual(kept.lines.count, 80)
     }
 
     func testUnsavedWordsGoBackOnTheirLine() throws {
         let line = try newTask("old")
         var kept = UnsavedLines()
         kept.keep("new words", of: line, on: page)
-        XCTAssertEqual(try writer.saveUnsaved(try XCTUnwrap(kept.line(on: page))), .saved(at: 0))
+        let mine = try XCTUnwrap(kept.lines(on: page).first)
+        XCTAssertEqual(try writer.saveUnsaved(mine), .saved(at: 0))
         XCTAssertEqual(blocks.map(\.text), ["new words"])
         // Twice, as after being closed in between: there is still one of them.
-        XCTAssertEqual(try writer.saveUnsaved(try XCTUnwrap(kept.line(on: page))), .saved(at: 0))
+        XCTAssertEqual(try writer.saveUnsaved(mine), .saved(at: 0))
         XCTAssertEqual(blocks.map(\.text), ["new words"])
     }
 
@@ -315,7 +339,7 @@ final class LeavingALineTests: XCTestCase {
         _ = try writer.addBlock(to: page, type: NodeType.paragraph, text: "below")
         var kept = UnsavedLines()
         kept.keep("mine", of: line, on: page)
-        let mine = try XCTUnwrap(kept.line(on: page))
+        let mine = try XCTUnwrap(kept.lines(on: page).first)
         try writer.setTitle(line.id, "theirs")
         XCTAssertEqual(try writer.saveUnsaved(mine), .kept(at: 1))
         XCTAssertEqual(blocks.map(\.text), ["theirs", "mine", "below"])
@@ -323,6 +347,83 @@ final class LeavingALineTests: XCTestCase {
         try writer.editPage(page) { var p = $0; p.blocks = []; return p }
         XCTAssertEqual(try writer.saveUnsaved(mine), .kept(at: 0))
         XCTAssertEqual(blocks.map(\.text), ["mine"])
+    }
+
+    /// A page that has gone is not made again, and nothing says its words were saved. A task whose page
+    /// has gone while its line stays is still there to be written on.
+    func testUnsavedWordsOfAPageThatHasGoneStayUnsaved() throws {
+        let list = try writer.createTopLevel(type: NodeType.list, title: "Gone")
+        _ = try writer.addBlock(to: list, type: NodeType.paragraph, text: "old")
+        var kept = UnsavedLines()
+        kept.keep("mine", of: LineRef(.prose("old"), at: 0), on: list)
+        try writer.deletePage(list)
+        XCTAssertEqual(try writer.saveUnsaved(try XCTUnwrap(kept.lines(on: list).first)), .gone)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.pageFile(list).path))
+
+        let task = try newTask("a task")
+        kept.keep("note", of: LineRef(.prose(""), at: 0), on: task.id)
+        XCTAssertEqual(try writer.saveUnsaved(try XCTUnwrap(kept.lines(on: task.id).first)), .kept(at: 0))
+        XCTAssertEqual(store.readPage(task.id)?.blocks.map(\.text), ["note"])
+    }
+
+    // MARK: which lines are new
+
+    func testTheLinesWrittenInThisSitting() {
+        let task = LineRef(.task(TaskRef(id: "t", title: "")), at: 0)
+        var w = WrittenLines()
+        w.made(LineRef(.prose(""), at: 0))
+        XCTAssertFalse(w.holds(LineRef(.prose(""), at: 0)))
+        w.made(task)
+        XCTAssertTrue(w.holds(task))
+        w.left(task)
+        XCTAssertFalse(w.holds(task))
+        // By its key or by its marker: a blank line made a task is being written now.
+        w.became(task, saying: "  ")
+        XCTAssertTrue(w.holds(task))
+        w.left(task)
+        w.became(task, saying: "call mom friday")
+        XCTAssertFalse(w.holds(task), "words that were a note's are read")
+    }
+
+    /// Return in the middle of a title that was there already: what it moves down is still somebody's
+    /// words, and what is typed on the new line is not.
+    func testWordsMovedDownFromAnOldLineAreNotRead() {
+        for (written, title) in [(true, "at with Bo"), (false, nil)] as [(Bool, String?)] {
+            var w = ClosedLabelWords()
+            w.reset(holding: "Plan at 6pm with Bo")
+            w.edited(from: "Plan at 6pm with Bo", to: "Plan \nat 6pm with Bo", at: 5)
+            let parts = w.returned("Plan \nat 6pm with Bo", at: 5, written: written)
+            let after = parts.after ?? "", below = w.pastedBelow
+            w.reset(holding: after, pasted: below)
+            XCTAssertEqual(index.reading(after, typed: w.typedPart(of: after, caret: 0), people: [], today: today)?.title, title)
+            let next = "tomorrow " + after
+            w.edited(from: after, to: next, at: 9)
+            let r = index.reading(next, typed: w.typedPart(of: next, caret: 0), people: [], today: today)
+            XCTAssertEqual(r?.date, LocalDate("2027-01-02"))
+            XCTAssertEqual(r?.title, written ? "at with Bo" : "at 6pm with Bo")
+        }
+        // Keys that came with the Return are typing.
+        var w = ClosedLabelWords()
+        let all = "Plan \ntoday at 6pm"
+        let parts = w.returned(all, at: 5, typed: 6, written: false)
+        XCTAssertEqual(parts.after, "today at 6pm")
+        XCTAssertEqual(w.pastedBelow, [6..<12])
+    }
+
+    /// The line that opens is the one the file has, not the one the screen was drawn from.
+    func testALineOpensAsItIsNow() throws {
+        let line = try newTask("old title")
+        let drawn = blocks[0]
+        _ = try writer.addBlock(to: page, type: NodeType.paragraph, text: "a note")
+        let note = blocks[1]
+        try writer.setTitle(line.id, "new title")
+        try writer.editPage(page) { var p = $0; p.blocks.insert(.prose("above"), at: 0); return p }
+        let opened = try XCTUnwrap(PageLines.asItIsNow(drawn, at: 0, in: blocks))
+        XCTAssertEqual(opened.index, 1)
+        XCTAssertEqual(opened.block.text, "new title")
+        XCTAssertEqual(PageLines.asItIsNow(note, at: 1, in: blocks)?.index, 2)
+        // Gone, or saying something else: there is no such line to open.
+        XCTAssertNil(PageLines.asItIsNow(.prose("a note, before"), at: 1, in: blocks))
     }
 
     // MARK: pictures

@@ -21,6 +21,13 @@ public enum PageLines {
         return .newLine(BlockMarkdown.kindAfterReturn(type))
     }
 
+    /// The line drawn as `block` at `index`, as the page has it now: a screen is drawn from a page read
+    /// earlier, and a title may have changed since. Nil when there is no such line any more.
+    public static func asItIsNow(_ block: Block, at index: Int, in blocks: [Block]) -> (block: Block, index: Int)? {
+        guard let at = LineRef(block, at: index).find(in: blocks) else { return nil }
+        return (blocks[at], at)
+    }
+
     /// A line of writing with nothing written on it.
     private static func isEmpty(_ block: Block) -> Bool {
         NodeType.textual.contains(block.nodeType) && KText.isBlank(block.text ?? "")

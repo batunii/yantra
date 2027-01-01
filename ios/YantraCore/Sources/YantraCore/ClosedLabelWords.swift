@@ -36,7 +36,8 @@ public struct ClosedLabelWords: Equatable {
     private var handledAt: TimeInterval?
     /// What of the field was pasted. None of it is read when the line is left.
     private var pasted: [Range<Int>] = []
-    /// What of the words Return took to the new line was pasted: for that line's `reset`.
+    /// What of the words Return took to the new line was pasted, or was there before this sitting: not
+    /// typed on it, either way. For that line's `reset`.
     public private(set) var pastedBelow: [Range<Int>] = []
 
     /// The longest gap between the app finishing with one change and the next arriving for the two
@@ -154,13 +155,18 @@ public struct ClosedLabelWords: Equatable {
     ///
     /// The first `typed` units after the break came in the same change as it (`BlockMarkdown.returnTyped`).
     /// `stood` is the new line without them: the words that were there already.
-    public mutating func returned(_ text: String, at: Int, typed: Int = 0) -> (before: String, after: String?, stood: String) {
+    ///
+    /// `written`, the line is one written in this sitting. Of any other, what goes down is somebody's
+    /// words from before, and the new line must not read them: "Meeting at 6pm", split, keeps its time.
+    public mutating func returned(_ text: String, at: Int, typed: Int = 0, written: Bool = true) -> (before: String, after: String?, stood: String) {
         // The caret rides along, so the break is found again once the words in front of it have gone.
         let seen = taken(from: hidingPasted(in: text), caret: at)
         let rest = take(from: text, caret: at)
         let halves = BlockMarkdown.split(seen.text, at: seen.caret)
         pasted = PastedText.ranges(in: halves.before)
         pastedBelow = PastedText.ranges(in: halves.after)
+        let down: Int = halves.after.utf16.count
+        if !written, typed < down { pastedBelow = [typed..<down] }
         let parts = BlockMarkdown.split(rest.text, at: rest.caret)
         if KText.isBlank(parts.after) {
             let spaces = parts.after.unicodeScalars.filter { !OneLine.isBreak($0) }
