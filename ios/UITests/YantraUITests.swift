@@ -925,6 +925,21 @@ final class SmartListBuilderUITests: YantraUITestCase {
         assertSets(three, "dropping the empty set changed the others")
     }
 
+    /// A sheet says what it is for from its first frame. It used to come up as "Status", the value it starts
+    /// with, and change under the eye. The title's value is the name it was first drawn with.
+    func testASheetOpensAsWhatItIs() {
+        openToday()
+        for (key, name) in [("smart.chip.0.0", "When"), ("smart.addTo.0", "Add to this set"), ("smart.status", "Status"), ("smart.chip.1.0", "When")] {
+            tap(key)
+            let title = el("smart.sheet.title")
+            assertExists(title, "\(key) opened no sheet")
+            XCTAssertEqual(title.label, name, "\(key) opened another sheet")
+            XCTAssertEqual(title.value as? String, name, "\(key) opened as another sheet first")
+            tap("smart.sheet.done")
+            XCTAssertTrue(title.waitForNonExistence(timeout: 5), "the sheet did not close")
+        }
+    }
+
     /// Clearing 7 and typing 14 is 14: the field is never rewritten under the keys, and 14 is what is saved.
     func testDaysAreCountedAsTyped() {
         openToday()
