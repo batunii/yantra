@@ -727,6 +727,12 @@ What cannot be covered: a crash, or the battery going, while typing, which loses
 opened; a full disk that refuses the preferences as well; a page deleted elsewhere while its line is open (the words have
 no page to go to, and that is now said); and a changed page title refused on the way out, which is said and not kept.
 
+**Run 53179996558** (`32c6639`, the first on a Mac with Return opening a line) failed two tests here, both by the test.
+"Numbered" was off the right of the type bar because Paste stood in front of it: the Paste tests left a picture on the
+simulator's clipboard, and each later test is a fresh app that offers it again. The Done key was not on the screen (no
+line was open). And the tap meant for the second task's arrow fell under the fold, on the type bar's Bullet key. The
+tests now scroll to what they tap (`PageHelp`), check which page opened, and clear the clipboard.
+
 **A picture and its line** are written by one call (`addPicture`, `pastePicture(_:_:on:at:)`), the file inside the
 workspace lock, and the file goes again when the line is refused.
 
