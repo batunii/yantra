@@ -3,6 +3,8 @@ package oracle
 import ie.shoonya.yantra.data.filter.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import ie.shoonya.yantra.domain.FocusTimer
+import ie.shoonya.yantra.domain.ambientFrame
 import ie.shoonya.yantra.ui.calendar.DayItem
 import ie.shoonya.yantra.widget.*
 import java.io.File
@@ -97,10 +99,31 @@ fun todayCases(n: Int): List<TodayCase> {
     }
 }
 
+// ---- the always-on focus view ----
+
+@Serializable data class AmbientCase(
+    val planned: Int, val remaining: Int, val elapsed: Int, val running: Boolean, val finished: Boolean,
+    val numeral: String? = null, val unit: String? = null, val caption: String? = null, val progress: Float? = null, val minute: Int? = null,
+)
+
+/** Countdowns and stopwatches, some past their end, some over the hour, and what the view shows of each. */
+fun ambientCases(n: Int): List<AmbientCase> {
+    val r = Random(20270103)
+    return List(n) {
+        val planned = if (r.nextInt(3) == 0) 0 else listOf(60, 300, 1500, 1530, 3600, 5400, 10800).random(r)
+        val elapsed = if (planned == 0) r.nextInt(0, 9000) else r.nextInt(0, planned + 90)
+        val left = if (planned == 0) 0 else planned - elapsed
+        val running = r.nextInt(4) != 0; val finished = r.nextInt(12) == 0
+        val f = ambientFrame(FocusTimer.State("s", "t", "Write", planned, left, elapsed, running, finished))
+        AmbientCase(planned, left, elapsed, running, finished, f?.numeral, f?.unit, f?.caption, f?.progress, f?.minute)
+    }
+}
+
 fun small(what: String, out: String) {
     val json = when (what) {
         "absent" -> pretty.encodeToString(ListSerializer(AbsentCase.serializer()), absentCases(300))
         "today" -> pretty.encodeToString(ListSerializer(TodayCase.serializer()), todayCases(300))
+        "ambient" -> pretty.encodeToString(ListSerializer(AmbientCase.serializer()), ambientCases(400))
         else -> error("no such fixture: $what")
     }
     File(out).writeText(json + "\n")

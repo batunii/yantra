@@ -113,4 +113,31 @@ final class SmallerGapsUITests: YantraUITestCase {
         XCTAssertTrue(why.waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["Sign out"].exists)
     }
+
+    // MARK: W4
+
+    /// Opened by its key, left by a touch, and the session goes on. Whether the phone then sleeps, and is as
+    /// bright as it was, only a phone can say.
+    func testTheAlwaysOnViewOpensAndLeavesWithATouch() {
+        launch(route: "start:\(Fixture.plainTaskId):1500")
+        // So that the question about notifications, if iOS asks it, is answered.
+        app.tap()
+        let key = app.buttons["Always-on view"]
+        XCTAssertTrue(key.waitForExistence(timeout: 10), "a running session offers no always-on view")
+        key.tap()
+        let ambient = el("focus.ambient")
+        XCTAssertTrue(ambient.waitForExistence(timeout: 5), "it did not open")
+        XCTAssertEqual(ambient.label, "Always-on focus view. Tap to return.")
+        XCTAssertTrue((ambient.value as? String ?? "").contains("min"), "VoiceOver is not told the time")
+        ambient.tap()
+        XCTAssertTrue(ambient.waitForNonExistence(timeout: 5), "a touch did not leave")
+        XCTAssertTrue(el("focus.playpause").waitForExistence(timeout: 4), "the session did not go on")
+    }
+
+    /// Nothing is running, so there is nothing to watch.
+    func testNoSessionNoAlwaysOnView() {
+        launch(route: "focus:\(Fixture.plainTaskId)")
+        XCTAssertTrue(app.buttons["Just start the clock"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Always-on view"].exists)
+    }
 }

@@ -68,6 +68,8 @@ enum YantraMark: String, CaseIterable {
     case lasso, eraser
     /// A group: a gate with rules inside it. Not a folder — nothing here is filed.
     case group
+    /// The always-on view: a crescent, dark but still there.
+    case ambient
 }
 
 enum YantraIcons {
@@ -207,6 +209,12 @@ enum YantraMarkDrawing {
 
         case .ring:
             ring(14, 14, 9)
+
+        case .ambient:
+            // A crescent: the usual r9 circle, and a bite of r7 up and to the right. The arcs meet at their
+            // ends, so the round caps close it.
+            arc(5, 5, 18, 18, start: 6.06, sweep: 257.88)
+            arc(11, 3, 14, 14, start: 45, sweep: 180)
 
         case .ringLive:
             ring(14, 14, 9); dot(14, 14, 2.9)
