@@ -134,7 +134,7 @@ final class CalendarModel: ObservableObject {
     /// The device read happens here rather than in the bucketer because the bucketer is pure: it is
     /// given occurrences and decides which day each lands on, and that decision is the part worth
     /// testing without a device in the room.
-    func rebuild(index: WorkspaceIndex, listColor: (String) -> String?) {
+    func rebuild(index: WorkspaceIndex, order: TaskOrder, listColor: (String) -> String?) {
         let (from, to) = window
         // A month's grid already overhangs both ends; a week or a day is widened so a meeting that
         // began yesterday still reaches today's all-day bar.
@@ -148,9 +148,8 @@ final class CalendarModel: ObservableObject {
         for n in index.nodes.values where n.type == NodeType.task {
             if let c = listColor(n.id) { listTints[n.id] = c }
         }
-        // Read from the phone's settings, where `AppModel.taskOrder` has already put it: this runs a turn later.
         days = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device,
-                                       listTints: listTints, from: readFrom, toExclusive: readTo, order: AppGroup.taskOrder)
+                                       listTints: listTints, from: readFrom, toExclusive: readTo, order: order)
     }
 
     func items(_ day: LocalDate) -> [DayItem] { days[day] ?? [] }
@@ -324,6 +323,7 @@ struct CalendarView: View {
         .onReceive(model.$index.dropFirst()) { _ in refresh() }
         // A meeting added or moved in another app while this screen is open.
         .onReceive(DeviceCalendars.shared.$changes.dropFirst()) { _ in refresh() }
+        .onChange(of: model.taskOrder) { _, _ in refresh() }
         .onChange(of: cal.month) { _, _ in refresh() }
         .onChange(of: cal.selected) { _, _ in refresh() }
         .onChange(of: cal.mode) { _, _ in refresh() }
@@ -416,7 +416,7 @@ struct CalendarView: View {
     private func refresh() {
         let model = model, cal = cal
         cal.requestRebuild {
-            cal.rebuild(index: model.index) { taskId in
+            cal.rebuild(index: model.index, order: model.taskOrder) { taskId in
                 // A sitting is drawn as its task, so it is coloured as its task: the list the task
                 // lives on is where that colour comes from.
                 model.index.ancestors(of: taskId).last { $0.type == NodeType.list }

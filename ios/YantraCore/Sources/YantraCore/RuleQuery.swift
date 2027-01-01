@@ -23,6 +23,9 @@ public struct QueryContext {
     public var priority: (String) -> String?
     /// `{…}` texts already in the rule, to the clause each stands for.
     public var raws: [String: RuleLine]
+    /// Whether more than one list or label (`~` or `#`) goes by what was typed. Two workspaces each have an
+    /// Inbox, and taking the first would point the rule at somebody else's.
+    public var shared: (_ mark: String, _ typed: String) -> Bool = { _, _ in false }
     public init(label: @escaping (String) -> String?, list: @escaping (String) -> String?,
                 priority: @escaping (String) -> String?, raws: [String: RuleLine] = [:]) {
         self.label = label; self.list = list; self.priority = priority; self.raws = raws
@@ -37,6 +40,10 @@ public struct QueryContext {
         self.init(label: { typed in labels.first { sameTag(typedName($0.name), typed) }?.id },
                   list: { typed in lists.first { KText.sameIgnoringCase(typedName($0.name), typed) }?.id },
                   priority: { typed in priorities.first { sameTag($0, typed) } }, raws: raws)
+        shared = { mark, typed in
+            mark == "~" ? lists.filter { KText.sameIgnoringCase(typedName($0.name), typed) }.count > 1
+                : mark == "#" && labels.filter { sameTag(typedName($0.name), typed) }.count > 1
+        }
     }
 }
 
@@ -188,6 +195,9 @@ private struct Parser {
             return mark != "!" && t.hasPrefix(mark) ? String(t.dropFirst()) : t
         }
         return try w.dropFirst().split(separator: ",", omittingEmptySubsequences: true).map(bare).filter { !$0.isEmpty }.map {
+            if context.shared(mark, $0) {
+                throw Wrong("More than one \(mark == "~" ? "list" : "label") is called \(mark)\($0). Choose it from the chips.")
+            }
             guard let id = find($0) else { throw Wrong(missing($0)) }
             return id
         }
@@ -313,14 +323,17 @@ private struct Parser {
 
     private func focus(_ v: String) throws -> RuleLine {
         func minutes(_ s: String) throws -> Int {
+            let unread = Wrong("“\(s)” isn't a length. Try 30m, 1h or 1h30m.")
             var rest = Substring(s), total = 0, said = false
             for (unit, each) in [("h", 60), ("m", 1)] {
                 let digits = rest.prefix { $0.isASCII && $0.isNumber }
                 guard !digits.isEmpty, rest.dropFirst(digits.count).hasPrefix(unit) else { continue }
-                total += (Int32(digits).map(Int.init) ?? 0) * each
+                // Too long to hold is not none at all, which every task has (Android reads it so).
+                guard let n = Int32(digits) else { throw unread }
+                total += Int(n) * each
                 rest = rest.dropFirst(digits.count + 1); said = true
             }
-            if !said || !rest.isEmpty { throw Wrong("“\(s)” isn't a length. Try 30m, 1h or 1h30m.") }
+            if !said || !rest.isEmpty || total > Int(Int32.max) { throw unread }
             return total
         }
         if v == ">0" { return .time(.some) }

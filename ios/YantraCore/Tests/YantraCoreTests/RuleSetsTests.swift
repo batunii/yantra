@@ -131,6 +131,65 @@ final class RuleSetsTests: XCTestCase {
         typedBack(.open, [[.raw(.type("note")), bug]])
     }
 
+    // MARK: "Type instead": what has no words of its own is kept, and never mistaken for another
+
+    private func read(_ text: String, _ typed: TypedRule) -> [[RuleLine]]? {
+        if case let .read(_, sets) = readRule(text, typed.context) { return sets }
+        return nil
+    }
+
+    func testTwoKeptClausesThatSayTheSameStayTwo() {
+        let one = RuleLine.raw(.type("note")), two = RuleLine.raw(.type("event"))
+        let typed = TypedRule(.open, [[one, two]], context(), names)
+        XCTAssertEqual(typed.text, "is:open {A condition written elsewhere} {A condition written elsewhere 2}")
+        XCTAssertEqual(read(typed.text + " !high", typed), [[one, two, high]])
+        // Cut and pasted elsewhere, a clause is still itself: what it stands for was settled at the start.
+        XCTAssertEqual(read("is:open {A condition written elsewhere 2}", typed), [[two]])
+        XCTAssertEqual(read("is:open {A condition written elsewhere 2} {A condition written elsewhere}", typed), [[two, one]])
+    }
+
+    func testAKeptClauseWithABraceInItsWordsCanBeTypedAround() {
+        let odd = RuleLine.raw(.prop(defId: "custom", op: .eq, text: "a } b { c"))
+        let typed = TypedRule(.open, [[odd, bug]], context(), names)
+        XCTAssertEqual(read(typed.text + " !high", typed), [[odd, bug, high]], typed.text)
+    }
+
+    /// Two lists by one name: the rule keeps the one it has, and the name alone is refused, not guessed at.
+    func testAListIsNotSwappedForAnotherOfTheSameName() {
+        let lists = [(id: "first", name: "Work Out"), (id: "second", name: "workout"), (id: "l1", name: "Inbox")]
+        let names = RuleNames(label: self.names.label, list: { id in lists.first { $0.id == id }?.name })
+        let context = QueryContext(labels: tags, lists: lists, priorities: ["High", "Medium", "Low"])
+        let typed = TypedRule(.open, [[.lists(.any, ["second"])]], context, names)
+        XCTAssertEqual(read(typed.text + " !high", typed), [[.lists(.any, ["second"]), high]], typed.text)
+        XCTAssertEqual(readRule("~workout", context), .wrong("More than one list is called ~workout. Choose it from the chips."))
+        XCTAssertEqual(readRule("~inbox", context), .read(.all, [[.lists(.any, ["l1"])]]))
+    }
+
+    /// Anything whose own words would read as something else, or not at all.
+    func testWordsThatWouldReadDifferentlyAreKept() {
+        let lists = [(id: "both", name: "Milk, eggs"), (id: "milk", name: "Milk"), (id: "eggs", name: "eggs")]
+        let names = RuleNames(label: self.names.label, list: { id in lists.first { $0.id == id }?.name })
+        let context = QueryContext(labels: tags, lists: lists, priorities: ["High", "Medium", "Low"])
+        for line in [RuleLine.lists(.any, ["both"]), .lists(.none, ["gone"]), .labels(.any, ["gone"]), .title("say \"hi\" now"),
+                     .assignee(.person, name: "a b"), .date(RuleDate(BuiltIns.due, .before, DayRef(rel: .monthEnd, n: -1))),
+                     .group([bug, .labels(.all, ["bug", "l-ui"])])] {
+            let typed = TypedRule(.all, [[line, high]], context, names)
+            XCTAssertEqual(read(typed.text, typed), [[line, high]], typed.text)
+            let two = TypedRule(.all, [[line], [high]], context, names)
+            XCTAssertEqual(read(two.text, two), [[line], [high]], two.text)
+        }
+    }
+
+    /// An or-chip alone in a set among others, and "started" as a condition of a rule of any status.
+    func testBracketsAndStatusReadBack() {
+        let orChip = RuleLine.group([overdue, started])
+        for (show, sets) in [(RuleForm.Show.open, [[orChip], [high]]), (.all, [[started]]), (.all, [[started, bug]]), (.all, [[started], [high]]),
+                             (.open, [[orChip]]), (.all, [[orChip, bug]])] {
+            let typed = TypedRule(show, sets, context(), names)
+            XCTAssertEqual(readRule(typed.text, typed.context), .read(show, sets), typed.text)
+        }
+    }
+
     func testTypingByHandIsForgivingAboutCaseAndBrackets() {
         XCTAssertEqual(readRule("is:open overdue OR !HIGH due:week", context()), .read(.open, [[overdue], [high, week]]))
         XCTAssertEqual(readRule("~napkinos", context()), .read(.all, [[.lists(.any, ["l2"])]]))
@@ -147,6 +206,9 @@ final class RuleSetsTests: XCTestCase {
         XCTAssertTrue(why("due:someday-maybe").contains("isn't a day"))
         // Android's `toInt` throws here; no number a person types should end the app.
         XCTAssertTrue(why("due:in-99999999999-days").contains("isn't a day"))
+        // A length too long to hold was read as none at all, which every task has.
+        XCTAssertTrue(why("focus:>=99999999999m").contains("isn't a length"))
+        XCTAssertTrue(why("focus:<99999999h").contains("isn't a length"))
     }
 
     func testTheLineOverAListsNameUsesTheChipsWords() {

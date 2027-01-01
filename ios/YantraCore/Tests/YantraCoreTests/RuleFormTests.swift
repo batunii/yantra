@@ -262,4 +262,35 @@ final class RuleFormTests: XCTestCase {
             XCTAssertEqual(form.with(sets: form.sets).definition(replacing: def, nodeId: def.nodeId, homeParentId: def.homeParentId, saving: saving), def)
         }
     }
+
+    // MARK: clauses the writer would write differently are kept as they are
+
+    private func kept(_ clause: Filter, line: UInt = #line) {
+        let rule = Filter.all([.type(NodeType.task), .done(false), clause])
+        XCTAssertEqual(RuleForm(reading: rule).filter(), rule, line: line)
+    }
+
+    /// Dropping "assigned to nobody in particular" widens the list to everybody's tasks.
+    func testAnAssigneeThatIsNotAPlainLoginIsKept() {
+        for login in ["", " ", "@bob", " bob"] {
+            kept(.prop(defId: BuiltIns.assignee, op: .eq, text: login))
+            kept(.not(.prop(defId: BuiltIns.assignee, op: .eq, text: login)))
+        }
+        XCTAssertEqual(RuleForm(reading: .all([.prop(defId: BuiltIns.assignee, op: .eq, text: "bob")])).lines, [.assignee(.person, name: "bob")])
+    }
+
+    func testATitleWithSpacesAroundItIsKept() {
+        for words in ["", " ", " tea", "tea "] { kept(.title(words, not: false)); kept(.title(words, not: true)) }
+        XCTAssertEqual(RuleForm(reading: .all([.title("tea", not: false)])).lines, [.title("tea")])
+    }
+
+    /// Two that cannot both hold match nothing. Keeping the last would match half the workspace.
+    func testClausesThatContradictEachOtherAreBothKept() {
+        for clash in [[Filter.done(false), .done(true)], [.inWorkspace("a", slug: nil), .inWorkspace("b", slug: nil)],
+                      [.anyOf([.inWorkspace("a", slug: nil), .inWorkspace("b", slug: nil)]), .inWorkspace("c", slug: nil)]] {
+            guard case let .all(saved) = RuleForm(reading: .all(clash)).filter() else { return XCTFail() }
+            for clause in clash { XCTAssertTrue(saved.contains(clause), "\(clause) was lost from \(saved)") }
+        }
+        XCTAssertEqual(RuleForm(reading: .all([.done(true), .done(true)])).lines, [])
+    }
 }

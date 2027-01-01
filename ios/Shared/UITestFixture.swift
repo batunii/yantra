@@ -149,10 +149,14 @@ enum UITestFixture {
             .prop(defId: BuiltIns.due, op: .lte, dateRel: .todayEnd),
             .prop(defId: BuiltIns.deadline, op: .lte, dateRel: .todayEnd),
         ])])
+        // A rule with parts no chip can draw, two of them saying the same words, for the builder's tests.
+        // Only when asked for: it is Today's rule, and every other test reads Today.
+        let keptFilter = #"{"kind":"all","filters":[{"kind":"type","value":"task"},{"kind":"done","value":false},{"kind":"not","filter":{"kind":"done","value":true}},{"kind":"not","filter":{"kind":"type","value":"event"}},{"kind":"moon_phase","phase":"full"}]}"#
+        let asked = CommandLine.arguments.contains("-uitest-kept-rule")
         let smart = Ids.smartList
         store.writePage(PageDoc(id: smart, type: NodeType.smartList, parent: nil, title: Names.smartList,
                                 systemKey: SystemKey.today, modifiedAt: now, device: "uitest", blocks: []))
-        store.writeSmartList(SmartListDef(nodeId: smart, filterJson: FilterJSON.encode(todayFilter),
+        store.writeSmartList(SmartListDef(nodeId: smart, filterJson: asked ? keptFilter : FilterJSON.encode(todayFilter),
                                           sortJson: FilterJSON.encode([SortSpec(by: .propDate, defId: BuiltIns.due)]),
                                           homeParentId: inbox))
 
