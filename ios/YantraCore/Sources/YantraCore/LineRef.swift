@@ -5,7 +5,7 @@ import Foundation
 ///
 /// A task, an event or a drawing is its id. Anything else has none, so it is its kind and its words,
 /// and a picture line's words are its file.
-public struct LineRef: Equatable, Sendable {
+public struct LineRef: Equatable, Codable, Sendable {
     /// Where it was last seen.
     public var index: Int
     public var type: String

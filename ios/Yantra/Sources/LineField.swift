@@ -23,8 +23,11 @@ struct LineField: UIViewRepresentable {
     let font: UIFont
     let color: UIColor
     let dim: UIColor
-    /// The text went from one thing to another, with the caret here (UTF-16).
-    let onTyped: (String, String, Int) -> Void
+    let accent: UIColor
+    /// The parts of a text to draw in the accent: what will be read when the line is left.
+    let said: (String) -> [NSRange]
+    /// The text went from one thing to another, with the caret here (UTF-16), and whether by a paste.
+    let onTyped: (String, String, Int, Bool) -> Void
     /// A composition (Japanese, Chinese, an accent) is under way: this is what the field says so far.
     let onComposing: (String) -> Void
     /// Backspace with nothing on the line.
@@ -55,6 +58,7 @@ struct LineField: UIViewRepresentable {
         if view.font != font { view.font = font }
         if view.textColor != color { view.textColor = color }
         view.say(placeholder, font: font, color: dim)
+        view.tint(said(view.text ?? ""), accent, over: color, font)
         // After this pass has laid the line out where it is now.
         DispatchQueue.main.async { [weak view] in view?.keepCaretInSight() }
     }
@@ -78,7 +82,7 @@ struct LineField: UIViewRepresentable {
             if view.markedTextRange != nil { owner.onComposing(now); return }
             guard now != was else { return }
             owner.line.seen = now
-            owner.onTyped(was, now, view.selectedRange.location)
+            owner.onTyped(was, now, view.selectedRange.location, view.tookPaste())
         }
     }
 }
@@ -114,6 +118,8 @@ final class LineTextView: UITextView {
     var onBackspace: (() -> Void)?
     private let placeholder = UILabel()
     private var watching = false
+    private var pastedAt: TimeInterval?
+    private var tinted: [NSRange] = []
 
     /// A field on the screen is a line somebody opened, so it takes the keyboard.
     override func didMoveToWindow() {
@@ -136,6 +142,34 @@ final class LineTextView: UITextView {
     override func deleteBackward() {
         // With nothing to delete UIKit tells nobody.
         if text.isEmpty, markedTextRange == nil { onBackspace?() } else { super.deleteBackward() }
+    }
+
+    /// The Paste menu and Command-V both come here, and the change they make follows.
+    override func paste(_ sender: Any?) {
+        pastedAt = ProcessInfo.processInfo.systemUptime
+        super.paste(sender)
+    }
+
+    /// Whether the change just made was that paste. One that put nothing in is over in a second.
+    func tookPaste() -> Bool {
+        defer { pastedAt = nil }
+        return pastedAt.map { ProcessInfo.processInfo.systemUptime - $0 < 1 } ?? false
+    }
+
+    /// Colours the text in place. Only its look: the letters, the caret and the undo stack are as they
+    /// were (`CaptureField.restyle`).
+    func tint(_ ranges: [NSRange], _ accent: UIColor, over color: UIColor, _ font: UIFont) {
+        // Left alone while a letter is being composed, and on a line with nothing to colour.
+        guard markedTextRange == nil, !(ranges.isEmpty && tinted.isEmpty) else { return }
+        tinted = ranges
+        let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        textStorage.beginEditing()
+        textStorage.setAttributes(base, range: NSRange(location: 0, length: textStorage.length))
+        for range in ranges where range.location + range.length <= textStorage.length {
+            textStorage.addAttribute(.foregroundColor, value: accent, range: range)
+        }
+        textStorage.endEditing()
+        typingAttributes = base
     }
 
     func say(_ words: String, font: UIFont, color: UIColor) {

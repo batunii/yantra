@@ -67,6 +67,7 @@ public enum AppGroup {
             if CommandLine.arguments.contains("-uitest") { UITestFixture.seed(store) }
             else { WorkspaceSeeder.seed(store) }
         }
+        readOnlyIfAsked(store)
         return (store, WorkspaceWriter(store: store, device: pageDevice))
     }
 
@@ -162,6 +163,19 @@ public enum AppGroup {
         ]))
         SyncSettings.setRepo(RepoRef(owner: "tester", name: "team"), for: id)
         registry.add(WorkspaceEntry(id: id, name: "Team", slug: "tester/team"))
+        #endif
+    }
+
+    /// `-uitest-readonly` has the workspace written by a newer Yantra, so every save is refused; a launch
+    /// without it puts that right again. Debug builds, and UI tests, only.
+    private static func readOnlyIfAsked(_ store: WorkspaceStore) {
+        #if DEBUG
+        let args = CommandLine.arguments
+        guard args.contains("-uitest"), var manifest = store.readManifest() else { return }
+        let version = args.contains("-uitest-readonly") ? 999 : WorkspaceStore.formatVersion
+        guard manifest.formatVersion != version, version == 999 || manifest.formatVersion == 999 else { return }
+        manifest.formatVersion = version
+        try? store.saveManifest(manifest)
         #endif
     }
 

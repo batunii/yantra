@@ -465,15 +465,23 @@ public final class WorkspaceWriter {
         try saveWords(pageId: pageId, line: line, text: text) != nil
     }
 
-    /// Where the line was found, or nil.
-    private func saveWords(pageId: String, line: LineRef, text: String) throws -> Int? {
+    /// Where the line was found, or nil. `reading` is what the words say (`WorkspaceIndex.reading`),
+    /// put on the task in the same write.
+    func saveWords(pageId: String, line: LineRef, text: String, reading: Captured? = nil, known: WorkspaceIndex? = nil) throws -> Int? {
         let text = OneLine.spaces(text)
+        // Nothing to write, so nothing to refuse: a line on a read-only page could not be let go of.
+        if reading == nil, text == line.text { return store.readPage(pageId).flatMap { line.find(in: $0.blocks) } }
         var at: Int?
         try editPage(pageId) { page in
             var p = page
             at = line.find(in: p.blocks)
             guard let i = at else { return p }
-            if text != line.text { p.blocks[i] = p.blocks[i].withText(text) }
+            if let reading, case let .task(t) = p.blocks[i] {
+                // Left as it was here and changed elsewhere: what it said is not there any more.
+                if text != line.text || t.title == line.text { p.blocks[i] = .task(reading.put(on: t, known: known ?? WorkspaceIndex())) }
+            } else if text != line.text {
+                p.blocks[i] = p.blocks[i].withText(text)
+            }
             return p
         }
         return at
@@ -500,9 +508,18 @@ public final class WorkspaceWriter {
     ///
     /// So closing one can put a line on the page, and the line closed may have moved. Anything then
     /// put beside it goes by the place returned here, never by the one it was opened at.
-    public func closeLine(pageId: String, line: LineRef, text: String) throws -> Closed {
+    ///
+    /// A new task's line is saved as `reading` has it, and its tags are registered beside those `known`
+    /// has. Kept as a note it is all its words. When this throws the line is still open, and closing
+    /// it again does the whole of it again.
+    public func closeLine(pageId: String, line: LineRef, text: String, reading: Captured? = nil,
+                          known: WorkspaceIndex? = nil) throws -> Closed {
         let text = OneLine.spaces(text)
-        if let at = try saveWords(pageId: pageId, line: line, text: text) { return .saved(at: at) }
+        if let at = try saveWords(pageId: pageId, line: line, text: text, reading: reading, known: known) {
+            let tags: [String] = (known ?? WorkspaceIndex()).attaching(reading?.labels ?? [], to: [])
+            for tag in tags { try upsertLabel(tag, known: known) }
+            return .saved(at: at)
+        }
         // A page that has gone is not made again for it.
         guard text != line.text, !KText.isBlank(text), let page = store.readPage(pageId) else { return .gone }
         // `addBlock` puts it after this one, or at the end of a page that is shorter now.

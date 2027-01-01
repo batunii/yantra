@@ -34,10 +34,14 @@ public struct ClosedLabelWords: Equatable {
     /// batched into one change; a paste comes after a pause, from a menu.
     public private(set) var inBurst = false
     private var handledAt: TimeInterval?
+    /// What of the field was pasted. None of it is read when the line is left.
+    private var pasted: [Range<Int>] = []
+    /// What of the words Return took to the new line was pasted: for that line's `reset`.
+    public private(set) var pastedBelow: [Range<Int>] = []
 
     /// The longest gap between the app finishing with one change and the next arriving for the two
     /// to be one run of typing. Keys are batched only while the app is busy, which is a fraction of
-    /// this; reaching the Paste menu takes longer. A hardware Command-V inside it reads as typing.
+    /// this; reaching the Paste menu takes longer. A paste the field was told of is never one.
     public static let burst: TimeInterval = 1
 
     public init() {}
@@ -46,9 +50,12 @@ public struct ClosedLabelWords: Equatable {
 
     /// The field went from `old` to `new`. Each word moves with the text around it, and one that was
     /// changed or deleted is forgotten: `#pets` typed again later is a new word, not that one.
-    public mutating func edited(from old: String, to new: String, at now: TimeInterval) {
-        inBurst = handledAt.map { now - $0 < Self.burst } ?? false
+    ///
+    /// `pasted`, the change was a paste.
+    public mutating func edited(from old: String, to new: String, at now: TimeInterval, pasted isPaste: Bool = false) {
+        inBurst = !isPaste && (handledAt.map { now - $0 < Self.burst } ?? false)
         let a = Array(old.utf16), b = Array(new.utf16)
+        pasted = PastedText.edited(pasted, from: a, to: b, pasted: isPaste)
         if !b.starts(with: marker.utf16) { marker = "" }
         if new.isEmpty || Self.dropping(marker, from: old).isEmpty { beganEmpty = true }
         guard !words.isEmpty else { return }
@@ -74,6 +81,8 @@ public struct ClosedLabelWords: Equatable {
         let word = Word(name: name, near: near)
         // Its space deleted and typed again: still the one word.
         if !words.contains(word) { words.append(word) }
+        // Pasted, and finished by a typed space: it is a label now, and has to be found to leave.
+        pasted = PastedText.without(near..<(near + Self.token(name).count), in: pasted)
     }
 
     /// Whether this change typed a marker that says what the line is. Returns the kind and the text
@@ -97,14 +106,17 @@ public struct ClosedLabelWords: Equatable {
         markerBefore = marker; kindBefore = markerKind
         marker = String(decoding: Array(new.utf16)[..<eaten], as: UTF16.self)
         markerKind = become.type
+        pasted = PastedText.without(0..<eaten, in: pasted)
         return become
     }
 
     /// A new line, or one closed without saving: what waited here is no longer this field's.
-    /// `text` is what the line says as it is opened.
-    public mutating func reset(holding text: String = "") {
+    /// `text` is what the line says as it is opened, and `pasted` what of it was pasted on the line it
+    /// came down from.
+    public mutating func reset(holding text: String = "", pasted: [Range<Int>] = []) {
         self = ClosedLabelWords()
         beganEmpty = text.isEmpty
+        self.pasted = pasted
     }
 
     /// The line did not become what its marker says: the write was refused, or the line has gone.
@@ -129,6 +141,14 @@ public struct ClosedLabelWords: Equatable {
         return Self.without(words.map { Word(name: $0.name, near: $0.near - gone) }, in: rest, caret: max(0, caret - gone))
     }
 
+    /// `text` with what was pasted in it hidden, character for character.
+    public func hidingPasted(in text: String) -> String { PastedText.hiding(pasted, in: text) }
+
+    /// What `taken` gives, with what was pasted hidden in it: for `WorkspaceIndex.reading`.
+    public func typedPart(of text: String, caret: Int) -> String {
+        taken(from: hidingPasted(in: text), caret: caret).text
+    }
+
     /// Return was pressed at `at` in `text`: what to save on this line, and what goes to a new one
     /// under it, or nil when nothing was after it. Whatever waited here is taken out of both.
     ///
@@ -136,7 +156,11 @@ public struct ClosedLabelWords: Equatable {
     /// `stood` is the new line without them: the words that were there already.
     public mutating func returned(_ text: String, at: Int, typed: Int = 0) -> (before: String, after: String?, stood: String) {
         // The caret rides along, so the break is found again once the words in front of it have gone.
+        let seen = taken(from: hidingPasted(in: text), caret: at)
         let rest = take(from: text, caret: at)
+        let halves = BlockMarkdown.split(seen.text, at: seen.caret)
+        pasted = PastedText.ranges(in: halves.before)
+        pastedBelow = PastedText.ranges(in: halves.after)
         let parts = BlockMarkdown.split(rest.text, at: rest.caret)
         if KText.isBlank(parts.after) {
             let spaces = parts.after.unicodeScalars.filter { !OneLine.isBreak($0) }

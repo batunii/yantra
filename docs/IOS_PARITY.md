@@ -131,7 +131,7 @@ app's log stream and its `yantra-diagnostics.jsonl`.
   `ExtensionLogicTests`). `YantraLink.id(of:)` reads it whole on both.
 
 **Tests that were wrong about the screen, brought up to it** (each checked against Android or the recording):
-`LabelsAndCaptureUITests` (on a row `!High` stays a word, as `Repos.kt` `renamed` keeps it; the `#pets` label is still
+`LabelsAndCaptureUITests` (on a row `!High` stayed a word then, as on Android until a3b64a4; the `#pets` label is still
 asserted), `CalendarUITests` (Android's headings, "December 2026" and "Today · Tue 29 Dec"), `TimerUITests` (the clock
 is read as VoiceOver hears it, "Remaining" with "24 minutes 47 seconds"), `ScreenFixUITests` (closed lines are buttons;
 the smart-list switch tapped on the switch; the rename field cleared with delete keys; Delete scrolled into reach on
@@ -698,8 +698,37 @@ Return closed a line before, so the type bar has a **Done** key while one is ope
 
 **Pasted words are not typed tags.** SwiftUI does not say what an insertion was. A change that comes within a second
 of the app finishing with the last one is keys that were batched, and every tag in it counts. After a pause, only the
-keyboard completing the one word whose `#` was already there does. Left: Command-V on a hardware keyboard within a
-second of typing reads as typing.
+keyboard completing the one word whose `#` was already there does. The text view now also says when a change was its
+own Paste (the menu or Command-V), which is never typing, however soon it comes.
+
+**Leaving a line reads it** (`a3b64a4`, `readWrittenLine`). A task line made on the page in this sitting is read like
+capture, once, when it is left: Return, Done, another line, Back. "call mom friday 6pm" is saved as "call mom", due
+Friday at six, in one write with its priority, person and tags (`WorkspaceIndex.reading`, `WorkspaceWriter.closeLine`).
+A line counts as written here when the Task key or Return made it, or when a blank line was turned into a task with the
+key; not when "[] " did it, as on Android. An existing title is never read. What would be read wears the accent while it
+is typed; only its colour changes, never the letters. Three things to know:
+
+- Nothing pasted is read, and all of it stays in the title; what is typed round it is read. Android reads pasted words
+  too. Text dragged into the field is not told apart, and is read.
+- iPhone tints all it will read (people, priority and tags too), Android the days and times and the tokens at the end.
+- A `~name` leaves the title and moves nothing, on both. Android's comment says lists are not read; its parse still
+  takes the word. Kept the same here, and worth fixing in both.
+
+**A save that is refused loses nothing.** The line stays open with its words under the reason, and whatever asked for it
+to close (Return, another line, a picture, Delete) does nothing more. Return in the middle is two writes: if only the
+second is refused, both halves are back in the one field. A line nothing was typed on closes without a write, so one on a
+read-only workspace can be let go of. Leaving the page, or the app, with a line that cannot be saved keeps its words on
+this phone (`UnsavedLines`, in the app's preferences, one line a page, the last 50), says so, and puts them back when the
+page is next opened: on their line if it still says what it said, as a note beside it if not, in the open field if the
+save is refused again. Clearing the field and leaving gives them up. Leaving the app also saves the open line where it
+is, unread, and a changed title.
+
+What cannot be covered: a crash, or the battery going, while typing, which loses what was typed since the line was
+opened; a full disk that refuses the preferences as well; a page deleted elsewhere while its line is open (the words have
+no page to go to, and that is now said); and a changed page title refused on the way out, which is said and not kept.
+
+**A picture and its line** are written by one call (`addPicture`, `pastePicture(_:_:on:at:)`), the file inside the
+workspace lock, and the file goes again when the line is refused.
 
 **Paste for two minutes, without a timestamp.** iOS does not say when something was copied. Without asking the person
 it says only how many times the clipboard has changed (`changeCount`) and whether it holds a picture (`hasImages`);
@@ -723,7 +752,7 @@ permission and a chip of our own would ask every time. The system writes its lab
 | F7 | Yes | A quick-add link is ignored while the sheet is open |
 | F8 | Yes | `YantraLink.routeForLog`: a route the app knows, or "other" |
 | F9 | Yes, all five | 60 minutes; anything but success fails the job; one list of suites, each checked to exist; the diagnostics file alone is uploaded; failed grants are warned about |
-| F10 | Yes | The subtask test is renamed and its comments say what it asserts; `!High` staying in a row's title is confirmed in Kotlin (`renamed` writes the title only, Repos.kt:729); `labelsClosedByInsertion` returns only what the app uses; the clock test takes "1 second" and whole minutes |
+| F10 | Yes | The subtask test is renamed and its comments say what it asserts; `!High` staying in a row's title was confirmed in Kotlin at the time, and is no longer so on a line just written ("Leaving a line", below); `labelsClosedByInsertion` returns only what the app uses; the clock test takes "1 second" and whole minutes |
 
 **The review of the port (fable-ios-port, F1 to F10 without F5)**
 
