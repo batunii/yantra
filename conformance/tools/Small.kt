@@ -3,7 +3,11 @@ package oracle
 import ie.shoonya.yantra.data.filter.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import ie.shoonya.yantra.ui.calendar.DayItem
+import ie.shoonya.yantra.widget.*
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.random.Random
 
 // The smaller rules the iPhone app took on together: each asked of Android's own source.
@@ -35,9 +39,68 @@ fun absentCases(n: Int): List<AbsentCase> {
     }
 }
 
+// ---- the Today widget ----
+
+@Serializable data class TodayDayItem(val kind: String, val id: String, val title: String, val start: String, val end: String, val allDay: Boolean, val task: String? = null)
+@Serializable data class TodayRow(val id: String, val due: String? = null, val timed: Boolean = false, val deadline: String? = null)
+@Serializable data class TodayCase(
+    val today: String, val day: List<TodayDayItem>, val open: List<TodayRow>, val done: List<String>,
+    /** `# words`, `! words` for an urgent header, `task id`, or `event key|title|time|ours`. */
+    val items: List<String>,
+)
+
+/** Days of both kinds of event, tasks with every sort of date, and what the widget makes of them. */
+fun todayCases(n: Int): List<TodayCase> {
+    val r = Random(20270102)
+    val today = LocalDate.of(2026, 3, 4)
+    return List(n) {
+        val rows = List(r.nextInt(6)) { i ->
+            val due = if (r.nextInt(4) == 0) null else today.plusDays(r.nextInt(-2, 2).toLong())
+            val timed = due != null && r.nextBoolean()
+            TodayRow("t$i", due?.let { if (timed) it.atTime(r.nextInt(8, 12), r.nextInt(2) * 30).toString() else it.toString() }, timed,
+                if (r.nextInt(3) == 0) today.plusDays(r.nextInt(-2, 2).toLong()).toString() else null)
+        }
+        val tasks = rows.map { it.id } + listOf("elsewhere")
+        val day = List(r.nextInt(7)) { i ->
+            val allDay = r.nextInt(4) == 0
+            val start = if (allDay) today.atStartOfDay() else today.atTime(r.nextInt(8, 12), r.nextInt(2) * 30)
+            val kind = listOf("event", "event", "device", "task").random(r)
+            TodayDayItem(kind, "$kind-$i", listOf("Demo", "", "  ", "Lunch").random(r), start.toString(), start.plusHours(if (allDay) 24 else 1).toString(), allDay,
+                if (kind != "task" && r.nextInt(3) == 0) tasks.random(r) else null)
+        }
+        val done = List(r.nextInt(3)) { i -> "d$i" }
+        fun key(d: TodayDayItem) = if (d.allDay) Long.MIN_VALUE else LocalDateTime.parse(d.start).toLocalTime().toNanoOfDay()
+        val items = day.map { d ->
+            val start = LocalDateTime.parse(d.start); val end = LocalDateTime.parse(d.end)
+            when (d.kind) {
+                "event" -> DayItem.Event(d.id, d.title, start, end, d.allDay, null, false, false, forTaskId = d.task, sortKey = key(d))
+                "device" -> DayItem.Device(d.id, d.title, start, end, d.allDay, null, color = null, taskId = d.task, eventId = 1, beginUtc = 0, endUtc = 0, sortKey = key(d))
+                else -> DayItem.Task(d.id, d.title, start, !d.allDay, false, sortKey = key(d))
+            }
+        }
+        // `buildRows`, the part of it these rules read.
+        val widget = rows.map { t ->
+            val at = t.due?.let { if (t.timed) LocalDateTime.parse(it) else LocalDate.parse(it).atStartOfDay() }
+            val deadline = t.deadline?.let(LocalDate::parse)
+            WidgetRow(t.id, at?.let { if (t.timed) it.toString() else it.toLocalDate().toString() }?.takeUnless { it == today.toString() },
+                at != null && at < today.atStartOfDay(), deadline != null && deadline < today, at?.toLocalDate(), at?.toLocalTime()?.takeIf { t.timed })
+        }
+        val shown = rows.mapTo(HashSet()) { it.id }
+        val said = groupToday(widget, done.map { WidgetRow(it, null, false, false, null, null) }, widgetEvents(items, shown), today, sittingTimes(items, shown))
+        TodayCase(today.toString(), day, rows, done, said.map {
+            when (it) {
+                is WidgetItem.Header -> (if (it.urgent) "! " else "# ") + it.label
+                is WidgetItem.Task -> "task ${it.row.id}"
+                is WidgetItem.Event -> "event ${it.event.key}|${it.event.title}|${it.event.time?.toSecondOfDay() ?: ""}|${it.event.ours}"
+            }
+        })
+    }
+}
+
 fun small(what: String, out: String) {
     val json = when (what) {
         "absent" -> pretty.encodeToString(ListSerializer(AbsentCase.serializer()), absentCases(300))
+        "today" -> pretty.encodeToString(ListSerializer(TodayCase.serializer()), todayCases(300))
         else -> error("no such fixture: $what")
     }
     File(out).writeText(json + "\n")
