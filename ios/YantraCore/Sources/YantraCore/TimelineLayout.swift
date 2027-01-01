@@ -13,7 +13,7 @@ public struct TimedBlock: Identifiable, Equatable, Sendable {
 
 /// What a day looks like once split into the bar at the top and the timeline underneath.
 public struct TimelineDay: Equatable, Sendable {
-    /// All-day, cross-day, and anything with no time of its own. Drawn as chips above the ruler.
+    /// All-day and cross-day events, yours and theirs. Drawn as chips above the ruler.
     public var allDay: [DayItem]
     public var blocks: [TimedBlock]
 }
@@ -61,7 +61,12 @@ public enum TimelineLayout {
         var allDay: [DayItem] = []
         var timed: [(DayItem, Int, Int)] = []
         for item in items {
-            if let span = spanOf(item, day: day) { timed.append((item, span.0, span.1)) } else { allDay.append(item) }
+            if let span = spanOf(item, day: day) { timed.append((item, span.0, span.1)); continue }
+            // The strip above the hours is for all-day *events*, a holiday or a conference, and only
+            // them. A task with no hour on this day is waiting to be given one, and that is what the
+            // tray below is: listing it up here too said it twice. A task with a time is a block.
+            if case .task = item { continue }
+            allDay.append(item)
         }
         // Start first, then longest, so the thing that began earliest takes the leftmost column and
         // the eye can follow a day down its left edge.
@@ -155,12 +160,16 @@ public enum TimelineLayout {
 
 // MARK: - the task rail
 
-/// The four shelves the task rail pages between.
+/// The shelves the task rail pages between: four, and the day being planned when it is not today.
 ///
 /// Buckets rather than a search box, because the rail answers "what should go in this day", and the
 /// useful cuts of that question are few and known. A search box answers "where is that thing I am
 /// already thinking of", which is a different need and one the app already has elsewhere.
 public enum RailBucket: String, CaseIterable, Sendable {
+    /// Due on the day being planned, when that is not today: what you said you would do on Tuesday,
+    /// while you plan Tuesday. Only there when such a day is on screen. Today stays beside it,
+    /// because planning tomorrow is often moving today's things onto it.
+    case day = "Day"
     /// Due today. What you already said you would do.
     case today = "Today"
     /// A deadline inside the next few days. What is about to become today's problem.
@@ -186,8 +195,11 @@ public let soonDays = 3
 /// Overdue goes to `other` rather than Today. It is tempting to promote it, but "due last Tuesday"
 /// is not a claim about today, and quietly relabelling it as today's work is how a planner starts
 /// deciding things on your behalf.
-public func railBucket(due: LocalDate?, deadline: LocalDate?, today: LocalDate) -> RailBucket {
+///
+/// `planning` is the day on screen: a task due on it, when it is another day than today, is on `day`.
+public func railBucket(due: LocalDate?, deadline: LocalDate?, today: LocalDate, planning: LocalDate? = nil) -> RailBucket {
     if due == today { return .today }
+    if let planning, planning != today, due == planning { return .day }
     if let d = deadline, d >= today, d <= today.adding(days: soonDays) { return .soon }
     if due == nil, deadline == nil { return .undated }
     return .other
@@ -198,14 +210,15 @@ public func railBucket(due: LocalDate?, deadline: LocalDate?, today: LocalDate) 
 /// Empty shelves are kept so the rail's tabs do not move about as the day goes on. A control whose
 /// buttons change position depending on your data is one you cannot learn.
 ///
-/// Each shelf follows the device's task order (`TaskOrdering.shelf`).
+/// Each shelf follows the device's task order (`TaskOrdering.shelf`). Another day than today on screen
+/// (`planning`) adds its own, `day`.
 public func railShelves(_ tasks: [Node], today: LocalDate = .today(), zone: TimeZone = .current,
-                        order: TaskOrder = .asWritten) -> [RailBucket: [Node]] {
+                        planning: LocalDate? = nil, order: TaskOrder = .asWritten) -> [RailBucket: [Node]] {
     var out: [RailBucket: [Node]] = [:]
-    for b in RailBucket.allCases { out[b] = [] }
+    for b in RailBucket.allCases where b != .day || (planning != nil && planning != today) { out[b] = [] }
     for t in tasks {
         let due = t.dueDate.map { LocalDate.of($0) }
-        out[railBucket(due: due, deadline: t.deadline, today: today), default: []].append(t)
+        out[railBucket(due: due, deadline: t.deadline, today: today, planning: planning), default: []].append(t)
     }
     return out.mapValues { TaskOrdering.shelf($0, by: order) }
 }

@@ -164,9 +164,10 @@ public final class WorkspaceWriter {
 
     // MARK: events
 
-    /// Adds an event line to a page. Mints an id, the way a task line gets one.
+    /// Adds an event line to a page. Mints an id, the way a task line gets one. It goes under the line
+    /// whose id is `afterId` when that is on the page, and at the end otherwise.
     @discardableResult
-    public func addEvent(to pageId: String, title: String, time: EventTime, afterIndex: Int? = nil, indent: Int = 0,
+    public func addEvent(to pageId: String, title: String, time: EventTime, afterIndex: Int? = nil, afterId: String? = nil, indent: Int = 0,
                          forTaskId: String? = nil, location: String? = nil, color: String? = nil,
                          external: ExternalRef? = nil, reminderMin: Int? = nil, rrule: String? = nil,
                          labels: [String] = [], attendees: [String] = [], priority: String? = nil) throws -> String {
@@ -182,7 +183,12 @@ public final class WorkspaceWriter {
         }
         let added = try editPage(pageId, change: .structural) { page in
             var p = page
-            p.blocks.insert(block, at: afterIndex.map { min($0 + 1, p.blocks.count) } ?? p.blocks.count)
+            let after = afterId.flatMap { id in
+                p.blocks.firstIndex { b in
+                    switch b { case let .task(t): return t.id == id; case let .event(e): return e.id == id; default: return false }
+                }
+            } ?? afterIndex
+            p.blocks.insert(block, at: after.map { min($0 + 1, p.blocks.count) } ?? p.blocks.count)
             return p
         }
         if !added { throw NotHere(what: "page", id: pageId) }
@@ -211,6 +217,48 @@ public final class WorkspaceWriter {
 
     public func setEventTime(_ eventId: String, _ time: EventTime) throws {
         try editEvent(eventId) { var x = $0; x.time = time; return x }
+    }
+
+    /// A block on the calendar now runs from `start` to `end` — `CalendarViewModel.spanTo`.
+    ///
+    /// One write for a move and for a pull at either end, because they are one fact about a block said
+    /// three ways. A task carries it as when it is due and how long it is blocked out for, so dragging
+    /// a due task says the same thing about it that dragging an event says about an event. Everything
+    /// else on the line stays as it is.
+    public func setSpan(_ nodeId: String, from start: LocalDateTime, to end: LocalDateTime, zone: TimeZone = .current) throws {
+        guard let home = locate(eventId: nodeId)?.0 ?? locate(taskId: nodeId)?.0 else { throw NotHere(what: "block", id: nodeId) }
+        try editPage(home, change: .structural) { page in
+            var p = page
+            // By its id, found again inside the edit: the page may have changed since.
+            p.blocks = p.blocks.map { b in
+                switch b {
+                case let .event(e) where e.id == nodeId:
+                    var x = e
+                    x.time.start = start
+                    x.time.end = max(end, start)
+                    return .event(x)
+                case let .task(t) where t.id == nodeId:
+                    guard var due = t.due else { return b }
+                    var x = t
+                    let minutes = start.seconds(until: end) / 60
+                    due.value = .at(start.instant(in: zone))
+                    if minutes > 0 { due.duration = .minutes(minutes) }
+                    x.due = due
+                    return .task(x)
+                default: return b
+                }
+            }
+            return p
+        }
+    }
+
+    /// Time set aside for a task, one line right under the task's own — `CalendarViewModel.createSitting`.
+    ///
+    /// No title: it is drawn with the task's. Its reminder is at the time and not before it, since a
+    /// sitting is not an appointment you have to travel to.
+    @discardableResult
+    public func addSitting(for taskId: String, on pageId: String, from start: LocalDateTime, to end: LocalDateTime) throws -> String {
+        try addEvent(to: pageId, title: "", time: EventTime(start: start, end: end), afterId: taskId, forTaskId: taskId, reminderMin: 0)
     }
 
     public func setEventTitle(_ eventId: String, _ title: String) throws {

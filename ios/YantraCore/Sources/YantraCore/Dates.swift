@@ -63,7 +63,7 @@ public enum Dates {
     static func month(_ day: LocalDate, _ locale: Locale) -> String { symbols(locale).shortMonthSymbols[day.month - 1] }
 
     /// 1970-01-01 was a Thursday; the symbol arrays start on Sunday.
-    private static func weekday(_ day: LocalDate, _ locale: Locale, full: Bool = false) -> String {
+    static func weekday(_ day: LocalDate, _ locale: Locale, full: Bool = false) -> String {
         let sunday0 = ((day.epochDay + 4) % 7 + 7) % 7
         let f = symbols(locale)
         return full ? f.weekdaySymbols[sunday0] : f.shortWeekdaySymbols[sunday0]

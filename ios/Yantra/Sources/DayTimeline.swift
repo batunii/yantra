@@ -126,7 +126,7 @@ struct DayTimeline: View {
 
             if railOpen, wide {
                 Divider().frame(width: 0.5).overlay(y.hairline)
-                CalendarTaskRail(cal: cal).frame(width: 248)
+                CalendarTaskRail(cal: cal, day: cal.selected).frame(width: 248)
             }
         }
     }
@@ -164,7 +164,8 @@ struct DayTimeline: View {
         return f.string(from: d.startOfDay()).uppercased()
     }
 
-    /// All-day, cross-day, and anything with no time of its own, as chips above the ruler.
+    /// All-day and cross-day events as chips above the ruler, and only them: a day's tasks without an
+    /// hour are on the tray's first chip.
     private var allDayBar: some View {
         let chips = days.flatMap { d in TimelineLayout.forDay(cal.items(d), day: d).allDay }
         return Group {
@@ -407,7 +408,7 @@ struct TimelineBlock: View {
     private var fill: Color { accent.opacity(y.dark ? 0.16 : 0.12) }
 }
 
-/// The shelf beside the day.
+/// The tray of tasks beside the day, or under it.
 ///
 /// `CalendarTaskRail` rather than `TaskRail`, which the task page already uses for the list of
 /// siblings beside a page. Different rails, different questions.
@@ -415,92 +416,131 @@ struct TimelineBlock: View {
 /// The rail is what the day view is *for*: a calendar can only draw what already has a date, so the
 /// task most in need of a time is the one it cannot show, and a rail you have to go and find does
 /// not answer that.
+///
+/// What is on it and what it says are `RailTray`'s, in YantraCore.
 struct CalendarTaskRail: View {
     @ObservedObject var cal: CalendarModel
+    /// The day being planned: the first chip and its tasks are this day's.
+    let day: LocalDate
     /// Folds the drawer away. Only a drawer has one — a column does not go anywhere.
     var onClose: (() -> Void)?
+    /// Where a tap is the whole answer (`PickForRange`): the task goes to this, and is not picked up.
+    var onPick: ((Node) -> Void)?
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
-    @State private var shelf: RailBucket = .today
 
     private var shelves: [RailBucket: [Node]] {
         let open = model.index.nodes.values.filter { $0.type == NodeType.task && !$0.done }
-        return railShelves(Array(open), order: model.taskOrder)
+        return railShelves(Array(open), planning: day, order: model.taskOrder)
+    }
+
+    private func words(_ t: Node) -> String {
+        let plain = inlinePlain(t.title ?? "") { model.index.title(of: $0) }
+        return plain.isEmpty ? "Untitled" : plain
     }
 
     var body: some View {
         let all = shelves
+        let runs = RailTray.runs(cal.shelf, all, day: day)
         VStack(alignment: .leading, spacing: 0) {
-            // Every shelf, including the empty ones, so the tabs do not move about as the day goes
-            // on. A control whose buttons change position depending on your data cannot be learned.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(RailBucket.allCases, id: \.self) { b in
-                        let on = shelf == b
-                        let count = all[b]?.count ?? 0
-                        Button { shelf = b } label: {
-                            // A tab is a control, not a column of data, so it reads at chip size —
-                            // and says how much is on its shelf, as `TaskRail` does.
-                            HStack(spacing: 4) {
-                                Text(b.label).font(Face.text(12, on ? .bold : .medium))
-                                    .foregroundStyle(on ? y.accentText : y.muted)
-                                if count > 0 {
-                                    Text("\(count)").font(Face.mono(12))
-                                        .foregroundStyle(on ? y.accentText.opacity(0.7) : y.dim)
-                                }
-                            }
-                            .lineLimit(1).fixedSize()
-                            .padding(.horizontal, 8).padding(.vertical, 10)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(on ? y.accentFill : .clear))
-                        }.buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
-            }
+            chips(RailTray.chips(all, day: day))
             Divider().frame(height: 0.5).overlay(y.hairline)
             ScrollView {
                 // Each task its own card, a little apart — `TaskRail`'s rows. They were bare lines
                 // run edge to edge, which read as one block of text rather than things to pick up.
                 VStack(alignment: .leading, spacing: 4) {
-                    let list = all[shelf] ?? []
-                    if list.isEmpty {
-                        Text(shelf == .undated ? "Everything has a date" : "Nothing here")
-                            .font(Face.text(12)).foregroundStyle(y.dim).padding(.vertical, 8)
-                    }
-                    ForEach(list) { t in
-                        // Tap to pick up, hold to carry. Two ways to the same place, because a
-                        // drag is quick when you know it is there and invisible when you do not —
-                        // and because a hold-and-drag is hard work for anyone whose hands are not.
-                        Button { pickUp(t) } label: {
-                            HStack(spacing: 8) {
-                                let words = inlinePlain(t.title ?? "") { model.index.title(of: $0) }
-                                Text(words.isEmpty ? "Untitled" : words)
-                                    .font(Face.text(12, .semibold)).foregroundStyle(y.ink).lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 9)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(y.cardBg))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        // The system's own drag, not a gesture of ours — see `CarriedTaskRef`. The
-                        // preview is the row, so what lifts is the thing you touched.
-                        .draggable(CarriedTaskRef(id: t.id, title: inlinePlain(t.title ?? "") { model.index.title(of: $0) })) {
-                            Text(inlinePlain(t.title ?? "") { model.index.title(of: $0) })
-                                .font(Face.text(12.5, .semibold)).foregroundStyle(y.ink).lineLimit(1)
-                                .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(y.accentFill))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(y.accentBorder, lineWidth: 1))
-                        }
-                    }
+                    ForEach(runs.indices, id: \.self) { i in run(runs[i]) }
                     Spacer().frame(height: 60)
                 }
                 .padding(.horizontal, 12).padding(.top, 6)
             }
+            // A fresh list for each day and shelf: one kept where it was scrolled to would open
+            // tomorrow with tomorrow's own tasks above the top.
+            .id("\(day)|\(cal.shelf.rawValue)")
         }
         .background(y.rail)
+    }
+
+    /// Every shelf, including the empty ones, so the tabs do not move about as the day goes on. A
+    /// control whose buttons change position depending on your data cannot be learned.
+    private func chips(_ chips: [RailTray.Chip]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(chips, id: \.bucket) { chip in self.chip(chip) }
+            }
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
+        }
+    }
+
+    private func chip(_ chip: RailTray.Chip) -> some View {
+        let on: Bool = cal.shelf == chip.bucket
+        let ink: Color = on ? y.accentText : y.muted
+        let countInk: Color = on ? y.accentText.opacity(0.7) : y.dim
+        return Button { cal.shelf = chip.bucket } label: {
+            // A tab is a control, not a column of data, so it reads at chip size —
+            // and says how much is on its shelf, as `TaskRail` does.
+            HStack(spacing: 4) {
+                Text(chip.name).font(Face.text(12, on ? .bold : .medium)).foregroundStyle(ink)
+                if chip.count > 0 {
+                    Text("\(chip.count)").font(Face.mono(12)).foregroundStyle(countInk)
+                }
+            }
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 8).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 8).fill(on ? y.accentFill : .clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
+    }
+
+    @ViewBuilder
+    private func run(_ run: RailTray.Run) -> some View {
+        if let heading = run.heading {
+            Text(heading).font(Face.text(12, .semibold)).foregroundStyle(y.dim)
+                .padding(.top, 10).padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+        }
+        if let empty = run.empty {
+            Text(empty).font(Face.text(12)).foregroundStyle(y.dim).padding(.vertical, 8)
+        }
+        ForEach(run.tasks) { t in row(t) }
+    }
+
+    @ViewBuilder
+    private func row(_ t: Node) -> some View {
+        if let onPick {
+            Button { onPick(t) } label: { card(t) }.buttonStyle(.plain)
+        } else {
+            // Tap to pick up, hold to carry. Two ways to the same place, because a
+            // drag is quick when you know it is there and invisible when you do not —
+            // and because a hold-and-drag is hard work for anyone whose hands are not.
+            Button { pickUp(t) } label: { card(t) }
+                .buttonStyle(.plain)
+                // The system's own drag, not a gesture of ours — see `CarriedTaskRef`. The
+                // preview is the row, so what lifts is the thing you touched.
+                .draggable(CarriedTaskRef(id: t.id, title: words(t))) { lifted(t) }
+        }
+    }
+
+    private func card(_ t: Node) -> some View {
+        HStack(spacing: 8) {
+            Text(words(t))
+                .font(Face.text(12, .semibold)).foregroundStyle(y.ink).lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(y.cardBg))
+        .contentShape(Rectangle())
+    }
+
+    private func lifted(_ t: Node) -> some View {
+        Text(words(t))
+            .font(Face.text(12.5, .semibold)).foregroundStyle(y.ink).lineLimit(1)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 8).fill(y.accentFill))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(y.accentBorder, lineWidth: 1))
     }
 
     /// Picks a task up so a tap on the day can put it down.
@@ -508,22 +548,10 @@ struct CalendarTaskRail: View {
     /// The sheet closes in the same breath: leaving it up would hide the thing being aimed at, and
     /// a calendar you cannot see is not a calendar you can drop onto.
     private func pickUp(_ task: Node) {
-        cal.placing = .init(id: task.id, title: inlinePlain(task.title ?? "") { model.index.title(of: $0) })
+        cal.placing = .init(id: task.id, title: words(task))
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.6)
         // The drawer folds away so the hours it was covering can be tapped. A column stays: it
         // covers nothing.
         onClose?()
     }
-
-    /// Gives a task the day on screen. The rail's whole job in one tap: a task with no date is
-    /// invisible on a calendar, and this is how it stops being.
-    private func give(_ task: Node) {
-        model.write {
-            // Nine in the morning on the selected day, which is where a day starts for most people,
-            // and a time you can then drag rather than a date you have to open a sheet to set.
-            let at = LocalDateTime(date: cal.selected, hour: 9)
-            try model.writerFor(task.id).setDue(task.id, DueSpec(.at(at.instant()), duration: .hours(1)))
-        }
-    }
 }
-

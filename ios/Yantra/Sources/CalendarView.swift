@@ -37,6 +37,9 @@ final class CalendarModel: ObservableObject {
     @Published var mode: CalendarMode = .day
     @Published var daysAcross: Int = 3
     @Published private(set) var days: CalendarDays = [:]
+    /// Which shelf of the tray is showing: one choice, for the tray and for the sheet that asks what a
+    /// marked range is for.
+    @Published var shelf: RailBucket = .today
     /// How tall an hour is. Remembered on this device — re-pinching on every visit would be worse
     /// than having no zoom at all, which is what makes persisting it the point rather than a nicety.
     ///
@@ -239,7 +242,7 @@ struct CalendarView: View {
                 // which is the gesture this screen was always meant to have.
                 if railOpen, !wide {
                     Divider().frame(height: 0.5).overlay(y.hairline)
-                    CalendarTaskRail(cal: cal, onClose: { railOpen = false })
+                    CalendarTaskRail(cal: cal, day: cal.selected, onClose: { railOpen = false })
                         .frame(height: railHeight)
                         .transition(.move(edge: .bottom))
                 }
