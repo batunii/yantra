@@ -17,8 +17,10 @@ mkdir -p "$out"
 
 xcrun simctl install "$udid" "$app"
 # The calendar route asks for the device calendar; grant it so the screen is drawn, not a dialog.
-xcrun simctl privacy "$udid" grant calendar "$bundle" || true
-xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+xcrun simctl privacy "$udid" grant calendar "$bundle" \
+  || echo "::warning::calendar access was not granted to $bundle: the calendar shot may be a dialog"
+xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
+  || echo "::warning::the status bar was not fixed: shots will differ by clock and battery"
 
 failed=0
 shot() {
