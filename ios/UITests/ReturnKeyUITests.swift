@@ -5,9 +5,7 @@ final class ReturnKeyUITests: YantraUITestCase {
 
     private func newLine(_ kind: String) {
         launch(route: "open:\(Fixture.plainTaskId)")
-        let key = app.buttons.matching(NSPredicate(format: "label == %@", kind)).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 8), "no \(kind) key on the page")
-        key.tap()
+        tapKey(kind)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the new line did not take the keyboard")
     }
 
@@ -75,10 +73,13 @@ final class ReturnKeyUITests: YantraUITestCase {
         XCTAssertTrue(row("Feed the cat").waitForExistence(timeout: 5), "the first task is not its words without the tag")
         XCTAssertTrue(row("Water plants").waitForExistence(timeout: 5), "the second task is not its words without the tag")
         reopen()
-        let frame = row("Water plants").frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.maxX - 30, dy: frame.midY)).tap()
+        openPage(ofLine: "Water plants")
         XCTAssertTrue(el("task.label.home").waitForExistence(timeout: 8), "#home is not on the second task")
         XCTAssertFalse(el("task.label.pets").exists, "the first task's tag is on the second")
+        reopen()
+        openPage(ofLine: "Feed the cat")
+        XCTAssertTrue(el("task.label.pets").waitForExistence(timeout: 8), "#pets is not on the first task")
+        XCTAssertFalse(el("task.label.home").exists, "the second task's tag is on the first")
     }
 
     /// Backspace on the empty line goes back to the one above, and the typing goes on at its end.

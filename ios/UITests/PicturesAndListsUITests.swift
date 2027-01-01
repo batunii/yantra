@@ -82,9 +82,7 @@ final class ListMarkerUITests: YantraUITestCase {
     /// Opens a page and a new line of `kind` on it, from the type bar.
     private func newLine(_ kind: String) {
         launch(route: "open:\(Fixture.plainTaskId)")
-        let key = app.buttons.matching(NSPredicate(format: "label == %@", kind)).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 8), "no \(kind) key on the page")
-        key.tap()
+        tapKey(kind)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the new line did not take the keyboard")
     }
 
@@ -236,6 +234,13 @@ final class SplitLineUITests: YantraUITestCase {
 /// The type bar offers Paste for a picture just copied, and for nothing else (`CopiedPicture`; that it
 /// stops after two minutes is tested there).
 final class PastePictureUITests: YantraUITestCase {
+
+    /// Left on the clipboard, the picture is offered to every test after these: each starts the app
+    /// afresh, and a fresh app has not seen it before.
+    override func tearDownWithError() throws {
+        UIPasteboard.general.items = []
+        try super.tearDownWithError()
+    }
 
     private func copy(_ put: (UIPasteboard) -> Void) { put(UIPasteboard.general) }
 

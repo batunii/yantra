@@ -119,9 +119,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
     /// (`ClosedLabelWords`).
     func testASubtaskIsReadLikeCaptureWhenItsLineIsLeft() {
         launch(route: "open:\(Fixture.plainTaskId)")
-        let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
-        XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
-        taskKey.tap()
+        tapKey("Task")
         // The new line takes the keyboard itself; the first text field on the page is its title.
         XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
                         || app.textViews["New task"].exists, "the new subtask has nowhere to type")
@@ -141,9 +139,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         // None of it is lost: the subtask's own page carries all three.
         launch(route: "open:\(Fixture.plainTaskId)", reset: false)
         XCTAssertTrue(line.waitForExistence(timeout: 8))
-        let frame = line.frame
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: app.frame.maxX - 30, dy: frame.midY)).tap()
+        openPage(ofLine: "Call the vet")
         XCTAssertTrue(el("task.label.pets").waitForExistence(timeout: 8), "#pets did not become a label")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Priority · High")).firstMatch.exists,
                       "!High left the title and is not the priority")
@@ -154,9 +150,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
     /// leave the line, and every key typed after each of them is kept (`ClosedLabelWords`).
     func testTwoTagsTypedQuicklyInOneGoLoseNoKeys() {
         launch(route: "open:\(Fixture.plainTaskId)")
-        let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
-        XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
-        taskKey.tap()
+        tapKey("Task")
         XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
                         || app.textViews["New task"].exists, "the new subtask has nowhere to type")
         app.typeText("Feed the cat #pets #home !High tonight\n")
@@ -171,8 +165,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
 
         launch(route: "open:\(Fixture.plainTaskId)", reset: false)
         XCTAssertTrue(line.waitForExistence(timeout: 8))
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: app.frame.maxX - 30, dy: line.frame.midY)).tap()
+        openPage(ofLine: "Feed the cat")
         XCTAssertTrue(el("task.label.pets").waitForExistence(timeout: 8), "#pets did not become a label")
         XCTAssertTrue(el("task.label.home").exists, "#home did not become a label")
         // The keys after the tags are on the task too, so none of them was lost.
@@ -187,9 +180,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
     /// never done: the label is on the task at once, the word goes with the save.
     func testAFinishedTagStaysInTheFieldUntilTheLineIsSaved() {
         launch(route: "open:\(Fixture.plainTaskId)")
-        let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
-        XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
-        taskKey.tap()
+        tapKey("Task")
         XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
                         || app.textViews["New task"].exists, "the new subtask has nowhere to type")
         app.typeText("Walk the dog #pets today")
@@ -203,8 +194,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
             .matching(NSPredicate(format: "label == %@", "Walk the dog soon")).firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 5), "the finished #pets did not leave with the save, or a key was lost")
         // "today" is read as the line is left, and not before (the field above still said it).
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: app.frame.maxX - 30, dy: line.frame.midY)).tap()
+        openPage(ofLine: "Walk the dog soon")
         XCTAssertTrue(el("task.due").waitForExistence(timeout: 8), "today was lost")
         XCTAssertTrue(el("task.due").label.contains("Today"), "the task is due on another day")
     }
@@ -212,9 +202,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
     /// Keys typed after pauses of every length round the old 0.6 s are kept, in order.
     func testKeysAfterAPauseBehindAFinishedTagAreKept() {
         launch(route: "open:\(Fixture.plainTaskId)")
-        let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
-        XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
-        taskKey.tap()
+        tapKey("Task")
         XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
                         || app.textViews["New task"].exists, "the new subtask has nowhere to type")
         app.typeText("Walk #pets ")

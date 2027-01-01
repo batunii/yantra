@@ -14,14 +14,8 @@ final class LeavingALineUITests: YantraUITestCase {
         XCTAssertTrue(el("page.focus").waitForExistence(timeout: 8), "the page did not open")
     }
     private func newLine(_ kind: String) {
-        let key = app.buttons.matching(NSPredicate(format: "label == %@", kind)).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 8), "no \(kind) key on the page")
-        key.tap()
+        tapKey(kind)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the new line did not take the keyboard")
-    }
-    private func openPage(of words: String) {
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: app.frame.maxX - 30, dy: row(words).frame.midY)).tap()
     }
     private func says(_ words: String) -> Bool {
         let told = NSPredicate(format: "label CONTAINS %@", words)
@@ -41,7 +35,7 @@ final class LeavingALineUITests: YantraUITestCase {
         XCTAssertTrue(el("page.line").waitForNonExistence(timeout: 5), "Back left the page open")
         open(reset: false)
         XCTAssertTrue(row("Call mom").waitForExistence(timeout: 5), "the title is not its words without the time")
-        openPage(of: "Call mom")
+        openPage(ofLine: "Call mom")
         XCTAssertTrue(el("task.due").waitForExistence(timeout: 8), "the day and the time are not on the task")
         XCTAssertTrue(el("task.due").label.contains("Tomorrow"), "it is due on another day")
     }
@@ -58,7 +52,7 @@ final class LeavingALineUITests: YantraUITestCase {
         app.typeText(" at 6pm")
         el("page.done").tap()
         XCTAssertTrue(row("Meeting at 6pm").waitForExistence(timeout: 5), "an edited title lost its time")
-        openPage(of: "Meeting at 6pm")
+        openPage(ofLine: "Meeting at 6pm")
         XCTAssertTrue(el("page.focus").waitForExistence(timeout: 8), "the task's page did not open")
         XCTAssertFalse(el("task.due").exists, "an edited title was read")
     }
