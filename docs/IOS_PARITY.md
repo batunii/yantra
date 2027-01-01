@@ -1021,8 +1021,8 @@ Ordered by what it costs a person using both apps side by side.
 | P3 core done `6b6c1d2`; wired `f861715`; the field no longer rewritten, not compiled | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
 | P4 written, not compiled on a Mac | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `C/RowLift.swift`, `S/RowLifter.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
-| P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
-| P7 done `5345102` (chips not drawn) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
+| P6 written, not compiled on a Mac | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `C/InlineLook.swift`, `S/InlineText.swift`, `S/LineField.swift` | L | eyes |
+| P7 done `5345102` (chips drawn with P6) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
 | P8 lines chosen: written, not compiled on a Mac; text across blocks not started | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `C/LineChoice.swift`, `S/LineChoosing.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
 | P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
@@ -1169,3 +1169,23 @@ type and not how anything looks or feels.
   line to measure. Its core (`copyTextRange`, `editTextRange`) is done and tested.
 - **Needs a hand:** the hold on a picture before a scroll; choosing with VoiceOver; a picture copied here and
   pasted into another app.
+
+**P6, emphasis, marks and links drawn in the field**
+
+- `InlineLook` (core, tested at every caret position of its sample lines) says which letters of a line are
+  bold, italic, code, highlighted, underlined or a link, and which are hidden: every marker but those of the
+  run the caret touches, and all of a link but its name. **The field's text is the file's, always.** Hidden
+  letters are still there, set too small to see; only attributes change, never a letter, and none while a word
+  is being composed.
+- The caret goes over a link in one step, a selection takes a link whole, Backspace after a link takes all of
+  it, and a tap on one goes to its task. With words selected in a note, heading or list item, **Highlight** and
+  **Underline** come after Whole page; each is lit when the words wear it. A task's title is a name and has
+  links only.
+- Lines nobody is writing on are drawn by the same rules. They used to show the words with no emphasis.
+- Different from Android: a highlight is a wash the height of the line (Android: the lower half) and an
+  underline is straight (Android: drawn by hand). In the **open** line a link reads by the label in the file,
+  and by its task's name now once it is closed: a UIKit field draws the text it has, and changing it would be
+  changing the file. A mark is saved when the line is left, as typing is; Android writes it at once.
+- Still missing: a link in the page's own title field is shown as it is written in the file.
+- **Needs eyes:** the letters set too small to see, on a line that wraps at one; the height of the caret beside
+  a link; italic, which is the upright face leaned; VoiceOver, which reads the open line with its markers.

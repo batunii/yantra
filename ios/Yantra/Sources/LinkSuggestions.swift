@@ -84,51 +84,23 @@ struct LinkSuggestions: View {
 /// without any file but its own being rewritten, which is the whole reason the label is a fallback
 /// rather than the answer.
 struct LinkedText: View {
-    let text: String
-    var font: Font = Face.text(15)
-    var color: Color?
+    let pieces: [InlineLook.Piece]
+    let paint: InlinePaint
     let open: (String) -> Void
 
-    @EnvironmentObject var model: AppModel
-    @Environment(\.y) private var y
-
     var body: some View {
-        let links = Links.links(text)
-        if links.isEmpty {
-            Text(inlinePlain(text) { model.index.title(of: $0) }).font(font).foregroundStyle(color ?? y.ink)
-        } else {
-            // Laid out as a run of pieces rather than one attributed string, because a tap has to
-            // know *which* link it landed on and an AttributedString's link handling would take the
-            // tap out of the app and into a URL.
-            FlowRun(pieces: pieces(links)) { piece in
-                switch piece {
-                case let .words(s):
-                    Text(s).font(font).foregroundStyle(color ?? y.ink)
-                case let .link(label, id):
-                    Text(label).font(font).foregroundStyle(y.accentText)
-                        .underline(true, pattern: .solid)
-                        .onTapGesture { open(id) }
-                        .accessibilityIdentifier("link.\(label)")
-                }
+        // Laid out as a run of pieces rather than one attributed string, because a tap has to know
+        // *which* link it landed on and an AttributedString's link handling would take the tap out of
+        // the app and into a URL.
+        FlowRun(pieces: pieces) { piece in
+            if let id = piece.link {
+                Text(paint.text(piece))
+                    .onTapGesture { open(id) }
+                    .accessibilityIdentifier("link.\(piece.text)")
+            } else {
+                Text(paint.text(piece))
             }
         }
-    }
-
-    enum Piece: Hashable { case words(String), link(String, String) }
-
-    private func pieces(_ links: [Links.Link]) -> [Piece] {
-        let ns = text as NSString
-        var out: [Piece] = []
-        var at = 0
-        for l in links {
-            if l.range.location > at {
-                out.append(.words(ns.substring(with: NSRange(location: at, length: l.range.location - at))))
-            }
-            out.append(.link(model.index.title(of: l.targetId).map { inlinePlain($0) } ?? l.label, l.targetId))
-            at = l.range.location + l.range.length
-        }
-        if at < ns.length { out.append(.words(ns.substring(from: at))) }
-        return out
     }
 }
 

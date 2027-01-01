@@ -468,6 +468,11 @@ struct TaskPageView: View {
                 // Then what the hand that just selected words is reaching for.
                 if editing != nil, chosenWords.length > 0 {
                     SelectChip(label: "Whole page", selected: false, action: chooseWholePage)
+                    // Prose only: a task's title is a name, and names carry no marks.
+                    if line?.type != NodeType.task {
+                        SelectChip(label: "Highlight", selected: isMarked(.highlight)) { mark(.highlight) }
+                        SelectChip(label: "Underline", selected: isMarked(.underline)) { mark(.underline) }
+                    }
                 }
                 // The kinds, in the Kotlin's order and wearing the Kotlin's marks. Task and Note
                 // carry none on purpose: a task's mark is the checkbox its row already draws, and a
@@ -735,6 +740,27 @@ struct TaskPageView: View {
         guard let at = held.find(in: blocks) else { commit(e); return }
         guard at != e else { return }
         line?.index = at; editing = at
+    }
+
+    private func isMarked(_ kind: Markdown.Kind) -> Bool {
+        Markdown.isMarked(draft, chosenWords.location, NSMaxRange(chosenWords), kind)
+    }
+
+    /// Puts a mark round the words selected, or takes off the one they are in. They stay selected, for a
+    /// second mark. It is saved as typing is, when the line is left.
+    private func mark(_ kind: Markdown.Kind) {
+        guard editing != nil, let held = line, held.type != NodeType.task else { return }
+        settle()
+        // The field's own, which is never a turn behind.
+        let words: NSRange = field.selection ?? chosenWords
+        guard let marked = Markdown.toggleMark(draft, words.location, NSMaxRange(words), kind) else { return }
+        let now: TimeInterval = ProcessInfo.processInfo.systemUptime
+        // What waits to leave the line keeps its place among the letters.
+        closedWords.edited(from: draft, to: marked.text, at: now)
+        closedWords.handled(at: now)
+        draft = marked.text; caret = NSMaxRange(marked.selection)
+        field.show(marked.text, selecting: marked.selection)
+        chosenWords = marked.selection
     }
 
     private func indent(_ delta: Int) {
@@ -1176,7 +1202,6 @@ struct BlockRow: View {
 
     private struct Look {
         let placeholder: String, size: CGFloat, weight: Font.Weight, color: Color, padding: CGFloat
-        var font: Font { Face.text(size, weight) }
     }
 
     /// The way into a task's own page.
@@ -1194,15 +1219,24 @@ struct BlockRow: View {
         }
     }
 
+    private func hint(_ words: String) -> AttributedString {
+        var out = AttributedString(words)
+        out.font = Face.text(look.size, look.weight)
+        out.foregroundColor = y.dim
+        return out
+    }
+
     @ViewBuilder
     private func writing(_ look: Look) -> some View {
-        let placeholder = look.placeholder, font = look.font, color = look.color, padding = look.padding
+        let placeholder = look.placeholder, padding = look.padding
+        let paint = InlinePaint(size: look.size, weight: look.weight, ink: look.color, y)
+        let isTask: Bool = block.nodeType == NodeType.task
         if isEditing {
-            LineField(line: field, text: draft, caret: caret, placeholder: placeholder,
-                      font: Face.uiText(look.size, look.weight), color: UIColor(color), dim: UIColor(y.dim),
-                      accent: UIColor(y.accentText), said: said,
+            LineField(line: field, text: draft, caret: caret, placeholder: placeholder, dim: UIColor(y.dim),
+                      brush: .init(paint: paint, emphasis: !isTask, isOpen: { model.index.title(of: $0) != nil },
+                                   said: said, accent: UIColor(y.accentText)),
                       onTyped: onTyped, onComposing: onComposing, onBackspace: onBackspace,
-                      onSelect: onSelect)
+                      onSelect: onSelect, onFollow: onOpen)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, padding)
         } else {
@@ -1211,15 +1245,16 @@ struct BlockRow: View {
             // renders it as the target's *current* title. A line without them stays a plain Text
             // inside a Button — the ordinary case, and the one where a tap anywhere should start
             // editing rather than navigate.
+            let pieces = InlineLook.pieces(text, emphasis: !isTask) { model.index.title(of: $0) }
             if Links.hasLink(text) {
-                LinkedText(text: text, font: font, color: color, open: onOpen)
+                LinkedText(pieces: pieces, paint: paint, open: onOpen)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, padding)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onBegin)
             } else {
                 Button(action: onBegin) {
-                    Text(text.isEmpty ? placeholder : inlinePlain(text)).font(font).foregroundStyle(text.isEmpty ? y.dim : color)
+                    Text(text.isEmpty ? hint(placeholder) : paint.text(pieces))
                         .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
                         .overlay(alignment: .leading) { if case let .task(t) = block, t.status == .done { InkStrike(id: t.id).frame(height: 20).allowsHitTesting(false) } }
                         .padding(.vertical, padding)
