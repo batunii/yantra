@@ -47,7 +47,7 @@ struct FocusPanel: View {
             if let s = entry.live {
                 let spent = s.isSpent
                 Text(spent ? "DONE" : s.isPaused ? "PAUSED" : "FOCUSING").font(SharedFace.mono(11, bold: true)).kerning(1.2).foregroundStyle(s.isPaused ? p.accent : p.dim)
-                Text(s.title.isEmpty ? "Focus" : s.title).font(SharedFace.text(15, bold: true)).foregroundStyle(p.ink).lineLimit(1)
+                Text(s.title.isEmpty ? "Focus" : s.title).font(SharedFace.text(15, bold: true)).foregroundStyle(p.ink).lineLimit(1).privacySensitive()
                 HStack(spacing: 10) {
                     SessionMark(size: 30, running: !s.isPaused && !spent, accent: p.accent, outline: p.secondary)
                     if spent { Text(sessionClock(s.plannedSecs)).font(SharedFace.mono(30, bold: true)).foregroundStyle(p.accent) }
@@ -67,7 +67,7 @@ struct FocusPanel: View {
                 }
             } else {
                 Text("FOCUS").font(SharedFace.mono(11, bold: true)).kerning(1.2).foregroundStyle(p.dim)
-                Text(entry.lastTitle ?? "Pick a task in the app").font(SharedFace.text(15, bold: true)).foregroundStyle(p.ink).lineLimit(2)
+                Text(entry.lastTitle ?? "Pick a task in the app").font(SharedFace.text(15, bold: true)).foregroundStyle(p.ink).lineLimit(2).privacySensitive(entry.lastTitle != nil)
                 Spacer(minLength: 0)
                 if entry.hasLast {
                     Button(intent: FocusIntent(.startLast)) { Text("Start 25m").font(SharedFace.text(13, bold: true)) }.tint(p.accent).buttonStyle(.borderedProminent)
@@ -137,7 +137,7 @@ struct BhupuraTile: View {
                         }.frame(width: key, height: key)
                     }.buttonStyle(.plain)
                     if side > 120 {
-                        Text((live?.title ?? entry.lastTitle) ?? "").font(SharedFace.text(min(max(side * 0.062, 9), 13))).foregroundStyle(p.ink.opacity(0.65)).lineLimit(1)
+                        Text((live?.title ?? entry.lastTitle) ?? "").font(SharedFace.text(min(max(side * 0.062, 9), 13))).foregroundStyle(p.ink.opacity(0.65)).lineLimit(1).privacySensitive()
                     }
                 }.frame(width: side * 0.56)
             }
