@@ -113,8 +113,13 @@ public enum SyncSettings {
     /// pasted, which has no refresh token, so nothing renews it. False, with nothing changed, when the
     /// Keychain would not take it.
     public static func signIn(_ token: GitHubAuth.Token, login who: String, with method: GitHubAuth.Method?) -> Bool {
-        guard Keychain.store(token) else { return false }
+        // The method first: it decides which client id renews this token, and a sync may ask at once.
+        let before = AppGroup.defaults.string(forKey: GitHubAuth.methodKey)
         AppGroup.defaults.set(method?.rawValue ?? PastedToken.marker, forKey: GitHubAuth.methodKey)
+        guard Keychain.store(token) else {
+            AppGroup.defaults.set(before, forKey: GitHubAuth.methodKey)
+            return false
+        }
         login = who
         return true
     }
