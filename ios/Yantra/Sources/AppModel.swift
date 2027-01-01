@@ -611,8 +611,8 @@ final class AppModel: ObservableObject {
     // MARK: archive — the threshold is the workspace's, in its manifest; the sweep runs on launch too
 
     func setArchiveAfterDays(_ days: Int) {
-        guard var m = store.readManifest() else { return }
-        m.archiveAfterDays = days; store.writeManifest(m); objectWillChange.send()
+        write { try writer.setArchiveAfterDays(days) }
+        objectWillChange.send()
     }
 
     /// Sweeps every workspace, each against **its own** threshold.

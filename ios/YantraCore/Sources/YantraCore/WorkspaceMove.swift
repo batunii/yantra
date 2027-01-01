@@ -100,6 +100,7 @@ public enum WorkspaceMove {
                 for line in leaving.lines { try load.add(line, topmost: true) }
                 return Array(load.files[before...])
             }
+            try load.owned(after: going)
             guard try !load.clashes(with: destination.store, onto: targetId) else {
                 throw Refused(reason: "not moved: the other workspace already has something else under the same id, or a copy changed since")
             }
@@ -118,9 +119,9 @@ public enum WorkspaceMove {
             for (leaving, files) in zip(going, owned) {
                 if leaving.page != first.page { try source.strike(leaving) }
                 for file in files where !file.picture { try? FileManager.default.removeItem(at: file.url) }
-                // Another line here may still show the same one.
-                source.store.deleteUnnamedPictures(files.filter(\.picture).map { $0.url.deletingPathExtension().lastPathComponent })
             }
+            // Once every line has gone: another one here may still show the same picture.
+            source.store.deleteUnnamedPictures(load.files.filter(\.picture).map { $0.url.deletingPathExtension().lastPathComponent })
             return going.reduce(0) { $0 + $1.heads }
         }
     }
@@ -160,6 +161,7 @@ public enum WorkspaceMove {
             let read = PageCodec.decode(WorkspaceStore.decodeText(bytes))
             // It would be that other page there, beside the real one or instead of it.
             if WorkspaceStore.isFileName(read.id), read.id != id { throw Refused(reason: "not moved: the file of a page under it says it is another page") }
+            guard WorkspaceStore.canBelongToALine(read) else { throw Refused(reason: "not moved: a line under it has the id of a list") }
             for block in read.blocks { try add(block) }
         }
 
@@ -168,6 +170,19 @@ public enum WorkspaceMove {
             guard try source.contents(of: file.url) != nil, seen.insert(file.url.lastPathComponent).inserted else { return false }
             files.append(file)
             return true
+        }
+
+        /// Throws when a line that stays has the id of a page or a drawing that would go: what it names
+        /// is that line's too, and would be gone from under it.
+        func owned(after going: [WorkspaceWriter.Leaving]) throws {
+            let taking = Set(files.filter { !$0.picture }.map { $0.url.deletingPathExtension().lastPathComponent })
+            guard let pages = source.everyPage() else { throw Refused(reason: "not moved: a page here could not be read, and it may have a line for the same task") }
+            for page in pages where !(taking.contains(page.id) && files.contains { $0.url == source.pageFile(page.id) }) {
+                let leaving = going.first { $0.page == page.id }?.at ?? []
+                for (i, line) in page.blocks.enumerated() where !leaving.contains(i) {
+                    if let id = WorkspaceWriter.ownName(line), taking.contains(id) { throw Refused(reason: "not moved: another line here has the same id as it, or as one under it") }
+                }
+            }
         }
 
         /// Whether `there` uses a name or an id of these for something else — Android's `clashAt`.
@@ -245,16 +260,16 @@ public enum WorkspaceMove {
             let file = store.pageFile(targetId)
             if try store.contents(of: file) == nil { made.append(file) }
             guard try writer.openPage(targetId), var page = store.ownPage(targetId) else { throw noList }
-            let fresh = WorkspaceWriter.missing(lines, from: page.blocks)
-            if fresh.isEmpty { return }
-            page.blocks += fresh
+            let next = WorkspaceWriter.arrivals(page.blocks, lines)
+            if next == page.blocks { return }
+            page.blocks = next
             try write(store.pageFile(page.id), Data(PageCodec.encode(writer.stamped(page)).utf8))
         }
 
         /// The pages `lines` own, filed under `targetId`.
         mutating func hang(_ lines: [Block], under targetId: String, by writer: WorkspaceWriter) throws {
             for id in lines.compactMap(WorkspaceWriter.ownName) {
-                guard var page = store.ownPage(id), page.parent != targetId else { continue }
+                guard var page = store.ownPage(id), WorkspaceStore.canBelongToALine(page), page.parent != targetId else { continue }
                 page.parent = targetId
                 try write(store.pageFile(page.id), Data(PageCodec.encode(writer.stamped(page)).utf8))
             }

@@ -17,7 +17,9 @@ struct ArchiveView: View {
         let store: WorkspaceStore
         let pageId: String
         let title: String
-        let tasks: [TaskRef]
+        /// Each with its line as the archive holds it, which is what to ask for it back by: it may
+        /// have no id, and two may have one.
+        let tasks: [(line: String, task: TaskRef)]
         var id: String { store.id + "/" + pageId }
     }
 
@@ -33,7 +35,8 @@ struct ArchiveView: View {
                     SectionLabel(text: g.title).padding(.bottom, 8)
                     // By position: two archived lines can carry one id (a line restored and swept
                     // again on two phones), and a duplicate id in a ForEach is undefined.
-                    ForEach(Array(g.tasks.enumerated()), id: \.offset) { _, t in
+                    ForEach(Array(g.tasks.enumerated()), id: \.offset) { _, row in
+                        let t = row.task
                         let title = inlinePlain(t.title).isEmpty ? "Untitled task" : inlinePlain(t.title)
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -48,7 +51,13 @@ struct ArchiveView: View {
                             // Not the accent: putting a thing back is housekeeping (Android's C22).
                             // Android's size too — it was squeezed to 34 inside a 38 circle.
                             NavCircle(mark: .undo, label: "Put back \(title)") {
-                                model.write { _ = try model.writerIn(g.store.id).restoreArchived(pageId: g.pageId, taskIds: [t.id]) }
+                                var back = 0
+                                let went = model.write { back = try model.writerIn(g.store.id).restoreArchived(pageId: g.pageId, which: [row.line]) }
+                                if went, back == 0 {
+                                    // It is live already, so both are left as they are.
+                                    Diagnostics.log("archive.notPutBack", ["task": t.id])
+                                    model.refusal = "Not put back: this task is on a list already, or its page has changed since."
+                                }
                                 load()
                             }
                             // A workspace this version cannot write would refuse; say so by not offering.
@@ -77,12 +86,14 @@ struct ArchiveView: View {
     private func load() {
         groups = model.allStores.flatMap { store in
             store.archivedPageIds().compactMap { pageId -> ArchivedGroup? in
-                let tasks = store.readArchivedLines(pageId).compactMap { line -> TaskRef? in if case let .task(t) = PageCodec.decodeBlock(line) { return t }; return nil }
+                var tasks: [(line: String, task: TaskRef)] = []
+                for line in store.readArchivedLines(pageId) { if case let .task(t) = PageCodec.decodeBlock(line) { tasks.append((line, t)) } }
                 if tasks.isEmpty { return nil }
+                let never = LocalDate(year: 1, month: 1, day: 1)
                 let name = inlinePlain(model.index.nodes[pageId]?.title ?? "")
                 return ArchivedGroup(store: store, pageId: pageId,
                                      title: name.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled list" : name,
-                                     tasks: tasks.sorted { ($0.doneAt ?? LocalDate(year: 1, month: 1, day: 1)) > ($1.doneAt ?? LocalDate(year: 1, month: 1, day: 1)) })
+                                     tasks: tasks.sorted { ($0.task.doneAt ?? never) > ($1.task.doneAt ?? never) })
             }
         }.sorted { $0.title < $1.title }
     }

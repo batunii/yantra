@@ -254,7 +254,8 @@ public final class WorkspaceStore: @unchecked Sendable {
         guard let d = try? Data(contentsOf: manifestFile) else { return nil }
         return try? JSONDecoder().decode(Manifest.self, from: d)
     }
-    public func writeManifest(_ m: Manifest) { try? write(manifestFile, Data(m.compact().utf8)) }
+    public func saveManifest(_ m: Manifest) throws { try write(manifestFile, Data(m.compact().utf8)) }
+    public func writeManifest(_ m: Manifest) { try? saveManifest(m) }
     /// True when the files were written by a newer build than this one — `isAhead`. An unreadable or
     /// absent manifest is the current version, not version zero: a workspace we cannot identify is
     /// not a workspace from the future.
@@ -324,38 +325,72 @@ public final class WorkspaceStore: @unchecked Sendable {
     public func savePage(_ page: PageDoc) throws { try write(pageFile(page.id), Data(PageCodec.encode(page).utf8)) }
     public func writePage(_ page: PageDoc) { try? savePage(page) }
 
-    /// Removes a page, the sidecars its blocks own, every page beneath it, and — if it was a
-    /// smart list — its definition.
+    /// Removes a page, and, if it was a smart list, its definition, with everything its lines own.
+    public func deletePage(_ id: String) { drop([], page: id) }
+
+    /// Deletes what lines that have just gone from their pages owned: a task's page, an event's, which
+    /// holds its notes, everything on those in turn, and the strokes and pictures. Returns the ids that
+    /// no line has any more.
+    @discardableResult
+    func dropFiles(of lines: [Block]) -> Set<String> { drop(lines, page: nil) }
+
+    /// Whether a line with this id can own the page of that name: a task's or an event's. A list, a
+    /// group and a smart list stand by themselves, whatever id somebody wrote on a line.
+    static func canBelongToALine(_ page: PageDoc) -> Bool { [NodeType.task, NodeType.event, ""].contains(page.type) }
+
+    /// **An id on a line is only a claim.** Anybody who shares the repository can write one, and a line
+    /// copied by hand or by a move that stopped has the same one as another. So a page goes with the
+    /// lines that have gone when it is of a kind a line can own and no line that stays has its id.
+    /// While some page cannot be read nobody can say that, and what the lines owned is left.
     ///
     /// Sidecars are named after the *ink block*, not after the page, so deleting only `<page>.ink`
-    /// would leave every stroke on disk with nothing referring to it. The pages of its tasks go too, and
-    /// those of its events, which hold their notes. `seen` is the cycle guard: a malformed workspace
-    /// can name a page as its own descendant, and following it would recurse until the stack ran out.
-    public func deletePage(_ id: String) {
-        var seen = Set<String>(), pictures: [String] = []
-        deletePage(id, seen: &seen, pictures: &pictures)
-        // After the pages, so a line that is going does not count as still naming its picture.
-        deleteUnnamedPictures(pictures)
-    }
-
-    private func deletePage(_ id: String, seen: inout Set<String>, pictures: inout [String]) {
-        if isReadOnly { return }
-        guard seen.insert(id).inserted else { return }
-        // What a file says another page holds is that page's.
-        if let p = ownPage(id) {
-            for b in p.blocks {
-                if let uri = b.picture { pictures.append(uri) }
-                switch b {
-                case let .ink(inkId, _, _): try? fm.removeItem(at: inkFile(inkId))
-                case let .task(t): if fm.fileExists(atPath: pageFile(t.id).path) { deletePage(t.id, seen: &seen, pictures: &pictures) }
-                case let .event(e): if fm.fileExists(atPath: pageFile(e.id).path) { deletePage(e.id, seen: &seen, pictures: &pictures) }
-                default: break
-                }
-            }
+    /// would leave every stroke on disk with nothing referring to it.
+    @discardableResult
+    private func drop(_ lines: [Block], page root: String?) -> Set<String> {
+        if isReadOnly { return [] }
+        let names = pageNames().filter(Self.isFileName)
+        var pages: [String: PageDoc] = [:]
+        for name in names { pages[name] = readPage(name) }
+        let all = pages.count == names.count
+        func owned(_ blocks: [Block]) -> [String] {
+            blocks.compactMap { b in if case .ink = b { return nil }; return WorkspaceWriter.ownName(b) }
         }
-        try? fm.removeItem(at: pageFile(id))
-        try? fm.removeItem(at: inkFile(id))
-        deleteSmartList(id)
+
+        var going = Set<String>(), staying = Set<String>(), kept = Set<String>()
+        repeat {
+            // What can be reached from the lines, a page being visited once: a malformed workspace can
+            // name one as its own descendant. What a file says another page holds is that page's.
+            going = []
+            var next: [String] = all ? owned(lines) : []
+            if let root {
+                going.insert(root)
+                if all, let page = pages[root], page.id == root { next += owned(page.blocks) }
+            }
+            while let id = next.popLast() {
+                guard !kept.contains(id), let page = pages[id], Self.canBelongToALine(page), going.insert(id).inserted else { continue }
+                if page.id == id { next += owned(page.blocks) }
+            }
+            staying = []
+            for (id, page) in pages where !going.contains(id) {
+                for line in page.blocks { if let name = WorkspaceWriter.ownName(line) { staying.insert(name) } }
+            }
+            var claimed: Set<String> = going.intersection(staying)
+            if let root { claimed.remove(root) }
+            kept.formUnion(claimed)
+            if claimed.isEmpty { break }
+        } while true
+
+        var gone: [Block] = lines
+        for id in going.sorted() { if let page = pages[id], page.id == id { gone += page.blocks } }
+        for case let .ink(id, _, _) in gone where all && !staying.contains(id) { try? fm.removeItem(at: inkFile(id)) }
+        for id in going {
+            try? fm.removeItem(at: pageFile(id))
+            try? fm.removeItem(at: inkFile(id))
+            deleteSmartList(id)
+        }
+        // After the pages, so a line that is going does not count as still naming its picture.
+        deleteUnnamedPictures(gone.compactMap(\.picture))
+        return all ? Set(owned(lines)).subtracting(staying) : []
     }
 
     /// Deletes the files of pictures whose lines have gone, unless some other line, live or archived,
@@ -372,7 +407,10 @@ public final class WorkspaceStore: @unchecked Sendable {
         var named = Set<String>()
         for dir in [pagesDir, archiveDir, archiveDir.appendingPathComponent("pages")] {
             for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name.hasSuffix(".md") {
-                guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return }
+                let file = dir.appendingPathComponent(name)
+                var folder: ObjCBool = false
+                guard fm.fileExists(atPath: file.path, isDirectory: &folder), !folder.boolValue else { continue }
+                guard let data = try? Data(contentsOf: file) else { return }
                 let text = Self.decodeText(data)
                 for id in ids where KText.contains(text, ImageEmbed.of(id)) || KText.contains(text, ImageEmbed.of("\(id).jpg")) { named.insert(id) }
             }

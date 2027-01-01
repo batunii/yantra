@@ -305,7 +305,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNotNil(index.nodes[recent], "a recently finished task was archived too early")
         XCTAssertEqual(writer.archivedCount(), 1)
 
-        let back = try writer.restoreArchived(pageId: l, taskIds: [old])
+        let back = try writer.restoreArchived(pageId: l, which: [old])
         XCTAssertEqual(back, 1)
         XCTAssertNotNil(index.nodes[old], "restoring did not put it back on the list")
         XCTAssertEqual(writer.archivedCount(), 0)

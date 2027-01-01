@@ -75,12 +75,16 @@ public extension SyncEngine {
     ///
     /// **This deletes local files**, which is why nothing calls it without either having checked
     /// `WorkspaceLink.isPristine` or having been told to by the person. Both are about what was here at
-    /// that moment. Whatever was written since, in the seconds the fetch takes, is kept (`Adoption`),
-    /// differs from the base, and goes up on the next pass.
-    func adoptRemote() async throws -> SyncResult {
+    /// that moment, which is `seen`: what `linkDecision` returned with its answer, or nil for what is
+    /// here as this is called. Whatever was written since, in the seconds the fetch takes, is kept
+    /// (`Adoption`), differs from the base, and goes up on the next pass.
+    ///
+    /// When it throws, what was here is here. Killed half way, it leaves some of each and no base;
+    /// its callers record the repository only once this has returned, so nothing syncs the mixture
+    /// and connecting again asks.
+    func adoptRemote(replacing seen: [String: Data]? = nil) async throws -> SyncResult {
         var result = SyncResult()
-        let before = try starter ?? localFiles()
-        starter = nil
+        let before = try seen ?? localFiles()
         guard let remote = try await transport.head(branch: Self.branch) else {
             result.error = "there is no workspace up there to adopt"
             return result
@@ -96,30 +100,26 @@ public extension SyncEngine {
         let kept = try lock.withLock { () -> Bool in
             let now = try localFiles()
             let want = Adoption(before: before, now: now, theirs: files, workspaceId: store.id).result
-            for (path, data) in want.sorted(by: { $0.key < $1.key }) where now[path] != data {
-                try AtomicFile.write(data, to: store.root.appendingPathComponent(path))
-            }
-            for path in now.keys where want[path] == nil {
-                try FileManager.default.removeItem(at: store.root.appendingPathComponent(path))
+            try AtomicFile.swap(now, for: want, under: store.root) {
+                try saveBase(commit: remote.commit, files: files)
             }
             return want != files
         }
-        try saveBase(commit: remote.commit, files: files)
         result.pulled = true
         if kept { result.problems.append(Self.leftForNextPass) }
         return result
     }
 
-    /// What connecting to this repository should do, asked before anything is written.
-    func linkDecision() async throws -> WorkspaceLink.Decision {
+    /// What connecting to this repository should do, asked before anything is written, and the files
+    /// the answer is about: what `adoptRemote` may replace, and no more.
+    func linkDecision() async throws -> (decision: WorkspaceLink.Decision, seen: [String: Data]) {
         let remote = try await transport.head(branch: Self.branch)
         let hasWorkspace = remote.map { WorkspaceLink.looksLikeAWorkspace($0.tree.keys) } ?? false
         // Read first: what is written after this is either seen by `isPristine` or differs from it.
         let here = try localFiles()
         let decision = WorkspaceLink.decide(localIsPristine: WorkspaceLink.isPristine(store),
                                             remoteHasWorkspace: hasWorkspace)
-        starter = decision == .adopt ? here : nil
-        return decision
+        return (decision, here)
     }
 }
 
@@ -137,7 +137,7 @@ struct Adoption {
     var result: [String: Data] {
         let changed = now.filter { before[$0.key] != $0.value }.map(\.key).sorted()
         if changed.isEmpty { return theirs }
-        var want = theirs
+        var want: [String: Data] = theirs
         for path in changed { if let data = shared(path) { want[path] = data } }
 
         // The pages only this device has, and for each thing one of them names, the page that does.
@@ -151,12 +151,14 @@ struct Adoption {
 
         var kept = Set<String>(), queue: [String] = []
         for path in changed where theirs[path] == nil && !Self.isShared(path) { queue.append(Self.stem(path)) }
-        var fresh: [String: Set<String>] = [:]
+        var fresh: [String: Set<Int>] = [:]
         for id in replaced.keys {
-            let had = Set(before["pages/\(id).md"].flatMap { Self.page("pages/\(id).md", $0) }?.blocks.map(Self.said) ?? [])
-            let lines = pages[id]!.blocks.filter { !had.contains(Self.said($0)) }
-            fresh[id] = Set(lines.map(Self.said))
-            queue += lines.flatMap(Self.owned)
+            let path = "pages/\(id).md", blocks: [Block] = pages[id]!.blocks
+            let old: PageDoc? = before[path].flatMap { Self.page(path, $0) }
+            let had: [String] = (old?.blocks ?? []).map(Self.said)
+            let new: [Int] = Self.added(blocks.map(Self.said), to: had)
+            fresh[id] = Set(new)
+            for i in new { queue += Self.owned(blocks[i]) }
         }
         while let id = queue.popLast() {
             if replaced[id] != nil || !kept.insert(id).inserted { continue }
@@ -170,14 +172,57 @@ struct Adoption {
         }
         for (id, there) in replaced {
             let mine = pages[id]!, path = "pages/\(there).md"
-            let lines = mine.blocks.filter { fresh[id]!.contains(Self.said($0)) || Self.owned($0).contains(where: kept.contains) }
+            let archived = Self.archive(id)
+            if now[archived] != before[archived] {
+                let new: [String] = Self.newLines(now[archived], since: before[archived])
+                let all: [String] = Self.newLines(theirs[Self.archive(there)], since: nil) + new
+                if !new.isEmpty { want[Self.archive(there)] = Data((all.joined(separator: "\n") + "\n").utf8) }
+            }
+            let carried: [Int] = mine.blocks.indices.filter { i in
+                fresh[id]!.contains(i) || Self.owned(mine.blocks[i]).contains(where: kept.contains)
+            }
+            let lines: [Block] = Self.flush(mine.blocks, carried)
             guard !lines.isEmpty, var page = want[path].flatMap({ Self.page(path, $0) }) else { continue }
-            page.blocks += WorkspaceWriter.missing(lines.map(\.strippingRaw), from: page.blocks)
+            page.blocks = WorkspaceWriter.arrivals(page.blocks, lines.map(\.strippingRaw))
             page.modifiedInstant = mine.modifiedInstant
             page.device = mine.device
             want[path] = Data(PageCodec.encode(page).utf8)
         }
         return want
+    }
+
+    /// Which of `now` are not in `had`, counted: a second line that says what one already said is new.
+    private static func added(_ now: [String], to had: [String]) -> [Int] {
+        var left: [String: Int] = [:]
+        for line in had { left[line, default: 0] += 1 }
+        return now.indices.filter { i in
+            guard let n = left[now[i]], n > 0 else { return true }
+            left[now[i]] = n - 1
+            return false
+        }
+    }
+
+    /// The lines at `carried`, each as far under the one it was under as that one came along, and flush
+    /// left without it: after somebody else's last task, an indent would make it a child of that.
+    private static func flush(_ lines: [Block], _ carried: [Int]) -> [Block] {
+        var depth: [Int: Int] = [:]
+        for i in carried {
+            let up: Int? = lines[..<i].lastIndex { $0.indent < lines[i].indent }
+            depth[i] = up.flatMap { depth[$0] }.map { $0 + 1 } ?? 0
+        }
+        return carried.map { lines[$0].withIndent(depth[$0]!) }
+    }
+
+    private static func archive(_ pageId: String) -> String { "archive/\(pageId).md" }
+
+    /// The lines of an archive as `WorkspaceStore.archivedLines` reads them, without those of `old`.
+    private static func newLines(_ data: Data?, since old: Data?) -> [String] {
+        func read(_ d: Data?) -> [String] {
+            guard let d else { return [] }
+            return KText.readLines(WorkspaceStore.decodeText(d)).filter { !KText.isBlank($0) }
+        }
+        let lines = read(data)
+        return added(lines, to: read(old)).map { lines[$0] }
     }
 
     /// Files that are one per workspace, or that the repository has too. Nil leaves the repository's.

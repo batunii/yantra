@@ -750,8 +750,9 @@ keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste"
 ## Moves and writes that lose nothing (1 January 2027)
 
 Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/android-paths-and-moves` (08f13cd,
-398d165, 8d69fdc) pointed at the same code here. Faults 1 to 4 and 6 to 13 were reproduced by tests that failed first. Core,
-with `ios/076-order-lists` merged in: 870 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
+398d165, 8d69fdc) pointed at the same code here. All but 5, 18 and 23 were reproduced by tests that failed first
+(18 is tested only through the decision in the core; 23 cannot be tested here). Core, with
+`ios/076-order-lists` merged in: 900 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
 (`swiftc -parse`).**
 
 | # | Fault | Now |
@@ -761,15 +762,36 @@ with `ios/076-order-lists` merged in: 870 tests, 18 opt-in skipped, 0 failures o
 | 2 | A move wrote over files of the same name, and undo did not restore them | Android's `clashAt`: refused before anything is copied. Repeating a half-finished move finishes it, with one line |
 | 3 | `isFileName` allowed control characters and any length | Android's rule, read from `conformance/ids/file-names.json`. It also looks at scalars, because to Swift a slash with an accent is not `"/"`. Sync's temporary name no longer contains the file's own, or the longest allowed id could not be synced |
 | 4 | An event's notes page did not go with the task holding it | It goes, with its drawings. What is removed is exactly the list of what was copied |
-| 5 | The GitHub token survived deleting the app | `FirstLaunch`: no marker, no workspace and no preferences is a new install, and Yantra's Keychain items go before anything reads them. Any sign of earlier use is an update, and stays signed in |
+| 5 | The GitHub token survived deleting the app | `FirstLaunch`: no marker, no workspace and no preferences is a new install, and Yantra's Keychain items go before anything reads them. Any sign of earlier use is an update, and stays signed in. See also 18 |
 | 6 | A sync took a file it could not read for a deleted one, and pushed the deletion | The sync stops, pushes nothing and names the file. The same for a folder that cannot be listed, a workspace whose folder has gone, and a file that turns up unreadable during the pass (it was written over). Removing a workspace counts such a file as not yet pushed |
 | 7 | Adopting a repository deleted what was written while it was being fetched | `Adoption` compares with what was here when the decision was made. A line added to the Inbox goes to the repository's Inbox with everything under it; any other page made or changed stays, with the pages it is on; labels, properties and focus lines are added to the repository's files. It goes up on the next sync |
 | 8 | A page whose file says it is a page of the other workspace, moved there | The move already copied to the file's own name, so that page was not written over at once, but there were then two pages with one id and the next edit wrote over the real one. Refused now, as on Android (6a0b8be), for a page at any depth and for the list moved to |
 | 9 | A line added to a page whose file says it is another page was saved to that other page | `WorkspaceStore.ownPage`: nothing is written to such a page, and the app says why. By the same route, moving or deleting a line on it took the line at the same number from the other page, deleting a label wrote it over the other page, and deleting its task deleted what the other page held |
 | 10 | Deleting a page left the pages of the events on it, which went on syncing | They go, as on Android since 792ea5a; so does the page of an event deleted by itself, and of time set aside for a task that is deleted |
 | 11 | Archiving a task wrote its page over a different one already in the archive | `canArchive`, as on Android since b5dab9c: the task stays on its list |
-| 12 | A sweep that stopped before the task's page moved was never finished, and the page stayed live with no line | The next sweep finishes it (`finishSweep`), unless the page has open work on it. Putting back is page, line, archive, and can be asked for again: a line comes back once, and one whose task is on the list and says something else stays in the archive |
+| 12 | A sweep that stopped before the task's page moved was never finished, and the page stayed live with no line | The next sweep finishes it (`finishSweep`), unless the page has open work on it. Putting back is page, line, archive, and can be asked for again |
 | 13 | Archiving a line whose `^id` another line also has took the page from both | Such a task stays where it is |
+| 14 | Deleting one of two lines with one `^id`, which is how a person tidies up after a move that stopped, deleted the page and the time set aside for both | `WorkspaceStore.drop`: what a line owned goes only when no line that stays has its id. While a page cannot be read it is left |
+| 15 | A line with the id of a list took the list with it: when deleted or moved, when a task above it was, and into the archive when ticked | A line can own a task's page or an event's, nothing else. A move across is refused when something under it is a list, or has a line here that stays |
+| 16 | Adopting a repository that failed half way (full disk, a folder in the way) left some of each | `AtomicFile.swap`: every new file is written beside its place first, and a failure puts back what was there. The base is saved in the same hold of the lock |
+| 17 | Labels, rules, drawings, pictures, sessions, new lists and the archive setting were written without the workspace's lock, so a sync or an adoption could write over one just made | They take it. A label that cannot be taken off every line stays a label and can be deleted again |
+| 18 | The old sign-in came back when the share sheet was used before the app was opened, and when the Keychain refused to delete it | An extension that finds nothing of Yantra's leaves a note before it makes a workspace; so does a refusal. While the note is there the sign-in is not used and every launch tries again. Signing in removes it. It is never left where there is any sign of earlier use, so an update is never signed out |
+| 19 | Adoption put a line added under a task that was given up under the repository's last task, took a second "milk" for the first, and lost a line archived during the fetch | Lines keep only the indent of a line that came along; compared with what was here by count; the Inbox's archive is carried to the repository's Inbox |
+| 20 | What `linkDecision` saw was kept in the engine, and a new engine is made for every call | It returns what it saw, and `adoptRemote(replacing:)` is given it |
+| 21 | A workspace without its manifest was synced, and everything missing from it was deleted for everybody | The sync stops, as for a folder that has gone. A workspace made anew forgets what it last agreed with a repository |
+| 22 | A picture on lines of two pages stayed behind when both were moved together | Cleaned up once, after the last line has gone |
+| 23 | `fsync` on iOS does not wait for the drive's own cache | `F_FULLFSYNC`, and `fsync` where a file system has none |
+| 24 | A stopped sweep told nobody what it had written; a task reworded before the next was in the archive twice | It tells. The new line takes the place of the older one with its id |
+| 25 | A line with no id could not be put back from the archive, or only with every other one | It is asked for by its exact text |
+
+**The rule for a line that looks the same** (both apps, 1 January 2027): a line is removed, or not written, only when its
+id proves that it is safe elsewhere. Otherwise both are kept. So after a crash a line with no id can be there twice: one
+archived, put back or moved to another workspace by something that was killed and then repeated. What was indented under a
+task goes in under that task again. A move within one workspace never looks at another.
+
+**Putting back a task that is live** changes nothing: when its id is on a line of any page, or its live page is not the
+archived one, line and page stay in the archive and the app says so. The one exception is the same line, id and words, on
+the list it goes back to, which is a putting back that stopped: that is finished.
 
 Found on the way and fixed: a page or drawing that is there but cannot be read was taken for no file, left out of the
 copy, and deleted (now it stops the move, or is carried as bytes); archiving a finished line with no `^id` removed
@@ -778,8 +800,13 @@ from the archive replaced a live page.
 
 Not fixed:
 
-- **The share sheet used before the app is first opened** makes a workspace, so that reinstall looks like an update and
-  the token stays. The rule asked for errs that way.
+- **Killed in the middle of an adoption** the phone holds some of each. Nothing syncs it, since the repository is recorded
+  only when the adoption has finished, and connecting again asks which to keep.
+- **A move between workspaces that stopped, when the screen shows the copy:** moving it again is a move within that
+  workspace, and the original stays in the other until a person deletes one. The index has one row for the two.
+- **A task whose live page differs from an archived one of its id** can be neither archived nor put back until a person
+  settles it.
+- **The note of fault 18 on a full disk** cannot be written; if the Keychain refused as well, the old sign-in stays.
 - **A sync stays stopped while a file cannot be read.** Before the first unlock after a restart that passes by itself; a
   damaged file needs a person.
 - **A page whose file says it is another page** is shown and cannot be edited until its `id:` is put right. Ticking or
@@ -788,10 +815,14 @@ Not fixed:
 - **Nothing is archived in a workspace while one of its pages cannot be read**, since that page may hold the other line
   of an id. The next sweep tries again. Android skips the page. The sweep here also looks for open work in the files,
   because the index it is given is from before the lock.
-- A paragraph moved by itself has no id, so if that move is killed half way and repeated, it arrives twice, as on Android.
+- `TaskPageView` and the picture screens still save some pictures through the store, without the lock (new files of random
+  names, so nothing is written over).
 
 **For Android:** the three faults described here before (an event's page left behind by a move, every line with no id
-archived with one, a live page replaced by the archived one) are fixed there in b5dab9c and 792ea5a.
+archived with one, a live page replaced by the archived one) are fixed there in b5dab9c and 792ea5a. By reading, at 792ea5a
+Android has 14 and 15 (`deletePage` and `subtreeFiles` follow any id), 22's opposite (a picture's file is deleted while
+another line shows it), the registry-first order of `deleteLabel` from 17, and moves with no flush to the disk before the
+originals go.
 
 ## Android 0.7.6: task order, the smart-list builder, label colours (1 January 2027)
 

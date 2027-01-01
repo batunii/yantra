@@ -223,7 +223,7 @@ final class LiveSyncTests: XCTestCase {
         WorkspaceSeeder.seed(b)
         XCTAssertTrue(WorkspaceLink.isPristine(b), "the starter set should read as untouched")
 
-        let decision = try await bEngine.linkDecision()
+        let decision = try await bEngine.linkDecision().decision
         XCTAssertEqual(decision, .adopt, "a joining device must adopt, not merge")
 
         let adopted = try await bEngine.adoptRemote()

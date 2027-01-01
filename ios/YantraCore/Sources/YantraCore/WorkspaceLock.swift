@@ -80,11 +80,61 @@ public enum AtomicFile {
     }
 
     /// Returns once `url` is on the disk and not only in memory. For a directory, the names in it.
+    ///
+    /// On an iPhone `fsync` hands the bytes to the drive, which may keep them in a cache of its own;
+    /// `F_FULLFSYNC` waits for that too. A file system without it gets the plain one.
     static func settle(_ url: URL) throws {
         let fd = open(url.path, O_RDONLY | O_CLOEXEC)
         if fd < 0 { throw posixError(url) }
         defer { close(fd) }
+        #if canImport(Darwin)
+        if fcntl(fd, F_FULLFSYNC) != -1 { return }
+        #endif
         if fsync(fd) != 0 { throw posixError(url) }
+    }
+
+    /// Makes the files under `root` that `now` lists into those `want` lists. All of it or none: when
+    /// it throws, `now` is what is there. The caller holds the workspace's lock.
+    ///
+    /// Every new file is written beside its place first, so a full disk or a folder that takes no file
+    /// is met before anything has changed. Being killed between two renames is the one thing this
+    /// cannot put right; the caller must leave nothing that calls the half finished.
+    static func swap(_ now: [String: Data], for want: [String: Data], under root: URL, andThen finish: () throws -> Void) throws {
+        let fm = FileManager.default
+        let put: [String] = want.keys.filter { now[$0] != want[$0] }.sorted()
+        let drop: [String] = now.keys.filter { want[$0] == nil }.sorted()
+        func place(_ path: String) -> URL { root.appendingPathComponent(path) }
+        func remove(_ path: String) throws {
+            do { try fm.removeItem(at: place(path)) } catch {
+                // Gone already is gone.
+                if fm.fileExists(atPath: place(path).path) { throw error }
+            }
+        }
+
+        var staged: [(tmp: URL, path: String)] = []
+        defer { for file in staged { try? fm.removeItem(at: file.tmp) } }
+        for path in put {
+            let dir = place(path).deletingLastPathComponent()
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let tmp = dir.appendingPathComponent(".\(UUID().uuidString).tmp")
+            staged.append((tmp, path))
+            try want[path]!.write(to: tmp)
+        }
+
+        var placed: [String] = []
+        do {
+            for file in staged {
+                try rename(file.tmp, to: place(file.path))
+                placed.append(file.path)
+            }
+            for path in drop { try remove(path) }
+            try finish()
+        } catch {
+            // What is new goes first, which is the room the old needs.
+            for path in placed where now[path] == nil { try? remove(path) }
+            for path in placed + drop { if let old = now[path] { try? write(old, to: place(path)) } }
+            throw error
+        }
     }
 
     private static func posixError(_ url: URL) -> Error {

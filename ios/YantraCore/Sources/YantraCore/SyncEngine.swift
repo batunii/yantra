@@ -34,8 +34,6 @@ public final class SyncEngine {
     /// Shared with every process that writes this workspace; see `WorkspaceLock`.
     let lock: WorkspaceLock
     private let fm = FileManager.default
-    /// What was here when `linkDecision` called it an untouched starter set: what `adoptRemote` may replace.
-    var starter: [String: Data]?
 
     public init(store: WorkspaceStore, transport: GitTransport, device: String, stateDir: URL) {
         self.store = store; self.transport = transport; self.device = device; self.stateDir = stateDir
@@ -230,6 +228,9 @@ public final class SyncEngine {
         let base = loadBase()
         // No folder at all is not a person deleting every task they have.
         if local.isEmpty, base?.shas.isEmpty == false, !fm.fileExists(atPath: store.root.path) { throw Unreadable(path: "the workspace") }
+        // Nor is a folder that has lost the one file every workspace has, and nothing here deletes.
+        let marker = WorkspaceStore.manifestPath
+        if base?.shas[marker] != nil, local[marker] == nil { throw Unreadable(path: marker) }
         let remote = try await transport.head(branch: Self.branch)
 
         // First contact with an empty branch: everything local is the first commit.
