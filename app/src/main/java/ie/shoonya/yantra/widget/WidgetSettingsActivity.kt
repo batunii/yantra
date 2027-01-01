@@ -106,14 +106,13 @@ class WidgetSettingsActivity : ComponentActivity() {
             provider == TodayWidgetReceiver::class.java.name
         val isCalendar = intent?.getBooleanExtra(EXTRA_IS_CALENDAR, false) == true ||
             provider == CalendarWidgetReceiver::class.java.name
-        // A configure activity must answer, or the launcher treats a placement as cancelled.
-        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            setResult(RESULT_OK, android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
-        }
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        // Exported, so an id from anywhere: only one of our own widgets is changed here.
+        if (!WidgetIntents.isOurs(this, widgetId)) {
             finish()
             return
         }
+        // A configure activity must answer, or the launcher treats a placement as cancelled.
+        setResult(RESULT_OK, android.content.Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
 
         val container = (application as App).container
         val theme = loadThemeController(this)

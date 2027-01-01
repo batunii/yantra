@@ -31,6 +31,12 @@ object FilterCompiler {
         viewer: Viewer = Viewer.NONE,
         /** Where a day starts and ends. The device's zone, which is the one due dates are indexed in. */
         zone: ZoneId = ZoneId.systemDefault(),
+        /**
+         * The device's [TaskOrder], which goes before the rule's own [sort]: one order across every
+         * view was asked for, so a rule's sort only settles what the chosen order leaves equal.
+         * [TaskOrder.AS_WRITTEN] leaves the rule's sort in charge, as it always was.
+         */
+        order: TaskOrder = TaskOrder.AS_WRITTEN,
     ): CompiledQuery {
         val args = mutableListOf<Any>()
         val now = Asked(nowMillis, zone, viewer)
@@ -69,6 +75,7 @@ object FilterCompiler {
         // marker that does not move the task up the page is only a decoration. It costs nothing on
         // lists where nothing is started, and a completed-tasks list can never have one.
         sb.append("\nORDER BY n.in_progress DESC, ")
+        TaskOrdering.sql(order)?.let { sb.append(it).append(", ") }
         if (sort.isEmpty()) {
             sb.append("n.created_at DESC")
         } else {

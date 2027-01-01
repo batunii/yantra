@@ -93,7 +93,14 @@ jobs:
         id: apk
         run: |
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            # The App Bundle too: Play takes only an .aab, and builds the per-device APKs from it
+            # itself. The ABI split above applies to APKs alone; a bundle ignores it. R8's mapping
+            # file travels inside the bundle, so Play can read crash traces without an upload.
+            # Two invocations, not one: the ABI split is switched off for a bundle build (see
+            # app/build.gradle.kts), which would otherwise take the split APKs with it.
             ./gradlew :app:assembleRelease --no-daemon --stacktrace
+            ./gradlew :app:bundleRelease --no-daemon --stacktrace
+            echo "bundle=app/build/outputs/bundle/release/app-release.aab" >> "$GITHUB_OUTPUT"
             # The release variant is split per architecture, so there is no single
             # `app-release.apk` any more. arm64 is the one to publish: every Android phone sold for
             # years is arm64, and the other two exist for 32-bit hardware and for emulators.
@@ -148,6 +155,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # What goes to Play. Its own artifact, so a release build from any branch can be uploaded to a
+      # test track without a tag.
+      - uses: actions/upload-artifact@v4
+        if: steps.apk.outputs.bundle != ''
+        with:
+          name: yantra-bundle-${{ steps.name.outputs.label }}
+          path: ${{ steps.apk.outputs.bundle }}
+          if-no-files-found: error
+          retention-days: 30
+
       # gh is preinstalled on GitHub runners, so this needs no third-party action in the release
       # path. The variant stays in the filename: a debug-signed APK installs and runs but is not a
       # build for distribution, and whoever finds the file later should be able to tell which one
@@ -164,6 +181,9 @@ jobs:
           # which one they have without unzipping it.
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk \
              "yantra-$GITHUB_REF_NAME-armeabi-v7a.apk" || true
+          # The Play upload, kept with the release so the exact bytes sent to the store are on
+          # record beside the APKs built from the same commit.
+          cp "${{ steps.apk.outputs.bundle }}" "yantra-$GITHUB_REF_NAME.aab"
           # A tag with a hyphen in it — v0.4.2-rc1 — is a build to try, not a release to
           # install. Marking it says so on the releases page, keeps it off "Latest", and stops it
           # being the file somebody lands on when they go looking for the current version.
@@ -176,4 +196,5 @@ jobs:
             --generate-notes \
             $pre \
             "yantra-$GITHUB_REF_NAME-arm64.apk" \
-            "yantra-$GITHUB_REF_NAME-armeabi-v7a.apk"
+            "yantra-$GITHUB_REF_NAME-armeabi-v7a.apk" \
+            "yantra-$GITHUB_REF_NAME.aab"

@@ -1,0 +1,52 @@
+/*
+ * The privacy page's whole stylesheet. Static, so it cannot share the app's bundle; it repeats the
+ * few tokens it needs from theme.css (light and dark from the system), and the design system's
+ * text ramp: hero 32/800, screen 24/800, body 14.5/22, meta 12.5.
+ */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../fonts/plus_jakarta_sans.ttf') format('truetype-variations');
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --page: #FFFFFF; --surface: #F5F6F8; --surface-2: #ECEEF2; --line: rgba(21, 23, 28, 0.10);
+  --text: #15171C; --text-secondary: #3D424B; --text-dim: #5B616C; --text-muted: #6E7480;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101216; --surface: #181B20; --surface-2: #20242A; --line: rgba(242, 243, 246, 0.10);
+    --text: #F2F3F6; --text-secondary: #CDD1D8; --text-dim: #A6ACB7; --text-muted: #8A909B;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text);
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--text-secondary); text-underline-offset: 3px; }
+a:hover { color: var(--text); }
+.band, .doc, .foot { max-width: 720px; margin: 0 auto; padding-left: 22px; padding-right: 22px; }
+.band { padding-top: 20px; padding-bottom: 8px; }
+.home { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; text-decoration: none; color: var(--text); font-size: 15.5px; font-weight: 700; }
+.home img { border-radius: 5px; }
+.doc { padding-bottom: 48px; }
+h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.8px; line-height: 38px; margin: 28px 0 8px; }
+h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.6px; line-height: 29px; margin: 48px 0 12px; }
+h3 { font-size: 15.5px; font-weight: 700; margin: 28px 0 8px; }
+p, li { font-size: 14.5px; line-height: 22px; color: var(--text-secondary); }
+p { margin: 0 0 12px; }
+ul { margin: 0 0 12px; padding-left: 20px; }
+li { margin-bottom: 8px; }
+strong { color: var(--text); font-weight: 700; }
+code { font-family: inherit; font-size: 13px; background: var(--surface-2); padding: 1px 6px; border-radius: 4px; }
+.table { overflow-x: auto; margin: 16px 0; background: var(--surface); border-radius: 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; line-height: 19px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; }
+th { font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-muted); }
+td { color: var(--text-secondary); border-top: 1px solid var(--line); }
+.foot { display: flex; gap: 20px; padding-top: 16px; padding-bottom: 40px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.foot a { min-height: 48px; display: inline-flex; align-items: center; color: var(--text-dim); text-decoration: none; }
+.foot a:hover { color: var(--text); }

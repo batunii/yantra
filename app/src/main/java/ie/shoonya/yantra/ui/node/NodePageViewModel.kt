@@ -231,6 +231,30 @@ class NodePageViewModel(
     val blocks: StateFlow<List<NodeEntity>> =
         nodes.children(nodeId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** How this device orders tasks (see [ie.shoonya.yantra.data.filter.TaskOrder]). */
+    val taskOrder: StateFlow<ie.shoonya.yantra.data.filter.TaskOrder> = container.taskOrder.state
+
+    /**
+     * What each task on this page is ordered by — its priority and due — or null until the values
+     * have been read.
+     *
+     * Null rather than empty on purpose: a list sorted before its priorities have arrived is sorted
+     * wrongly and then re-sorted a moment later, which is a page rearranging itself as it opens —
+     * the bug this exists to end. The page waits for this the way it waits for its rows.
+     */
+    val orderKeys: StateFlow<Map<String, ie.shoonya.yantra.data.filter.OrderKey>?> =
+        properties.valuesUnder(nodeId)
+            .map { values ->
+                values.groupBy { it.nodeId }.mapValues { (_, vs) ->
+                    ie.shoonya.yantra.data.filter.OrderKey(
+                        started = false,
+                        priority = vs.firstOrNull { it.defId == ie.shoonya.yantra.data.db.BuiltIns.PRIORITY_DEF_ID }?.vText,
+                        due = vs.firstOrNull { it.defId == ie.shoonya.yantra.data.db.BuiltIns.DUE_DEF_ID }?.vDate,
+                    )
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     /**
      * This page's own event, when the page *is* one.
      *

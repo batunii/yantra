@@ -79,11 +79,29 @@ import ie.shoonya.yantra.data.filter.hasUnknown
 import ie.shoonya.yantra.data.filter.minutesWords
 import ie.shoonya.yantra.data.filter.parseFilter
 import ie.shoonya.yantra.data.filter.words
+import ie.shoonya.yantra.data.filter.ChipKind
+import ie.shoonya.yantra.data.filter.RuleWord
+import ie.shoonya.yantra.data.filter.WhenPreset
+import ie.shoonya.yantra.data.filter.WordKind
+import ie.shoonya.yantra.data.filter.blank
+import ie.shoonya.yantra.data.filter.chipWords
+import ie.shoonya.yantra.data.filter.kind
+import ie.shoonya.yantra.data.filter.ruleWords
+import ie.shoonya.yantra.data.filter.saysSomething
+import ie.shoonya.yantra.data.filter.toSets
+import ie.shoonya.yantra.data.filter.withSets
+import ie.shoonya.yantra.data.filter.QueryContext
+import ie.shoonya.yantra.data.filter.QueryResult
+import ie.shoonya.yantra.data.filter.readRule
+import ie.shoonya.yantra.data.filter.ruleText
 import ie.shoonya.yantra.data.label.LabelCanon
 import ie.shoonya.yantra.data.sync.Credentials
 import ie.shoonya.yantra.data.workspace.WorkspaceEntry
 import ie.shoonya.yantra.ui.appContainer
 import ie.shoonya.yantra.ui.components.ButtonTone
+import ie.shoonya.yantra.ui.components.SheetActions
+import ie.shoonya.yantra.ui.components.YantraSheet
+import ie.shoonya.yantra.ui.components.chipStyleFor
 import ie.shoonya.yantra.ui.components.ChipSize
 import ie.shoonya.yantra.ui.components.NeutralChip
 import ie.shoonya.yantra.ui.components.PAGE_MARGIN
@@ -163,10 +181,8 @@ fun SmartListBuilderSheet(
     }
     var name by remember { mutableStateOf(initialName) }
     var form by remember(editing?.nodeId) { mutableStateOf(stored?.let { RuleForm.from(it, priorities) } ?: RuleForm()) }
-    /** The line that is open, by where it is. One at a time, so the page stays a list of lines. */
-    var open by remember { mutableStateOf<List<Int>?>(null) }
-    /** Null leaves the order alone: the saved one when editing, the rule's natural one when new. */
-    var sort by remember { mutableStateOf<SortChoice?>(null) }
+    /** The rule as sets of chips — see [toSets]. Show and workspaces stay on [form]. */
+    var sets by remember(editing?.nodeId) { mutableStateOf(form.toSets()) }
     var homeId by remember { mutableStateOf(editing?.homeParentId ?: lists.firstOrNull()?.id) }
     var pickingHome by remember { mutableStateOf(false) }
 
@@ -182,15 +198,15 @@ fun SmartListBuilderSheet(
         container.credentials.login(Credentials.ACCOUNT)
             ?: workspaces.firstNotNullOfOrNull { container.credentials.login(it.id) }
     }
-    fun filter() = form.toFilter(
+    fun filter() = form.withSets(sets).toFilter(
         RuleForm.Saving(me = me, slugs = workspaces.mapNotNull { w -> w.slug?.let { w.id to it } }.toMap())
     )
     fun save() {
-        val order = sort?.spec?.let(::listOf)
-            ?: editing?.sortJson?.let {
+        // Order is Settings' now (Order tasks by); a saved list keeps the tie-break it had.
+        val order = editing?.sortJson?.let {
                 runCatching { FilterJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(SortSpec.serializer()), it) }.getOrNull()
             }
-            ?: form.defaultSort()
+            ?: form.withSets(sets).defaultSort()
         onCreate(name.trim(), filter(), order, homeId)
     }
 
@@ -229,140 +245,33 @@ fun SmartListBuilderSheet(
                 LargeTitle(heading, titleScroll, bottom = 0.dp)
                 YantraField(value = name, onValue = { name = it }, placeholder = "Name — e.g. This week", modifier = Modifier.fillMaxWidth())
 
-                // Only for a new list. On a saved one, "start from" is one tap that replaces a
-                // rule somebody built, sitting above the rule it would replace.
-                if (editing == null) {
-                    Group("Start from") {
-                        Chips {
-                            Starter.entries.forEach { s ->
-                                val made = s.form(priorities)
-                                SelectChip(s.label, selected = form == made, size = ChipSize.Small) { form = made; open = null }
-                            }
-                        }
-                    }
-                }
-
-                Group("Show") {
-                    Chips { Show.entries.forEach { s -> SelectChip(s.label, form.show == s) { form = form.copy(show = s) } } }
-                }
-
-                // Workspaces the rule names that this phone has no way to recognise: shown, so they
-                // can be taken off and the right one chosen, instead of riding along unseen.
-                val strangers = form.workspaces.filter { id -> workspaces.none { it.id == id } }
-                if (workspaces.size > 1 || strangers.isNotEmpty()) {
-                    Group("Look in") {
-                        Chips {
-                            SelectChip("Everywhere", form.workspaces.isEmpty()) { form = form.copy(workspaces = emptySet()) }
-                            workspaces.forEach { w ->
-                                SelectChip(w.name, w.id in form.workspaces) {
-                                    form = form.copy(workspaces = if (w.id in form.workspaces) form.workspaces - w.id else form.workspaces + w.id)
-                                }
-                            }
-                            strangers.filter { it in form.slugs }.forEach { id ->
-                                SelectChip(form.slugs.getValue(id), true) { form = form.copy(workspaces = form.workspaces - id) }
-                            }
-                            // Ids with no name are indistinguishable from each other, so they are one
-                            // chip: two identical "From another device" chips asked which was which.
-                            val nameless = strangers.filter { it !in form.slugs }
-                            if (nameless.isNotEmpty()) {
-                                SelectChip(
-                                    if (nameless.size == 1) "Unknown workspace" else "${nameless.size} unknown workspaces",
-                                    true,
-                                ) { form = form.copy(workspaces = form.workspaces - nameless.toSet()) }
-                            }
-                        }
-                        if (strangers.any { it !in form.slugs }) {
-                            Quiet("This view was saved on another install and names workspaces this phone can't identify. Tap them off, then pick where to look.")
-                        } else if (strangers.isNotEmpty()) {
-                            Quiet("${strangers.mapNotNull { form.slugs[it] }.joinToString(", ")} isn't on this phone, so nothing from it shows here.")
-                        }
-                    }
-                }
-
-                Group("Conditions") {
-                    // Asked only once there is something to combine.
-                    androidx.compose.animation.AnimatedVisibility(visible = form.lines.size > 1, enter = revealIn, exit = revealOut) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Match.entries.forEach { m ->
-                                SelectChip(m.label, form.match == m, Modifier.weight(1f), stretch = true) { form = form.copy(match = m) }
-                            }
-                        }
-                    }
-                    if (form.lines.isEmpty()) {
-                        Quiet("No conditions yet, so this shows every ${if (form.show == Show.ALL) "" else form.show.label.lowercase() + " "}task. Add one below.")
-                    }
-                    form.lines.forEachIndexed { i, line ->
-                        if (line is Line.Group) {
-                            GroupTile(
-                                group = line,
-                                index = i,
-                                match = form.match.other,
-                                names = names,
-                                priorities = priorities,
-                                open = open,
-                                onOpen = { open = if (open == it) null else it },
-                                onRemove = { form = form.remove(it); open = null },
-                                onAdd = { new -> val (next, at) = form.add(new, group = i); form = next; open = at },
-                                editor = { path, l -> LineEditor(l, priorities, labels, lists, onCreateLabel) { form = form.replace(path, it) } },
-                            )
-                        } else {
-                            LineTile(
-                                line = line,
-                                names = names,
-                                isOpen = open == listOf(i),
-                                onOpen = { open = if (open == listOf(i)) null else listOf(i) },
-                                onRemove = { form = form.remove(listOf(i)); open = null },
-                            ) { LineEditor(line, priorities, labels, lists, onCreateLabel) { form = form.replace(listOf(i), it) } }
-                        }
-                    }
-                    if (stored?.hasUnknown() == true && form.lines.any { (it as? Line.Raw)?.filter is Filter.Unknown }) {
-                        Quiet("One condition was written by a newer Yantra. It is kept exactly as it is, and until this phone is updated it filters nothing here.")
-                    }
-                }
-
-                Group("Add a condition") {
-                    Chips {
-                        Adder.entries.forEach { a ->
-                            NeutralChip(a.label, onClick = { val (next, at) = form.add(a.make(priorities)); form = next; open = at }, mark = YantraMark.Add)
-                        }
-                        // A group is the other combinator, so it is named for what it will be here.
-                        NeutralChip(
-                            if (form.match == Match.ALL) "Any of several" else "All of several",
-                            onClick = {
-                                val (next, at) = form.add(Line.Group(listOf(Line.Date(BuiltIns.DUE_DEF_ID, DateOp.ON, DayRef.TODAY))))
-                                form = next; open = at + 0 // its first line, open and ready to be made into what was meant
-                            },
-                            mark = YantraMark.Add,
-                        )
-                    }
-                }
-
                 // What the rule finds right now, so a rule that finds nothing is seen before it is saved.
-                val json = remember(form) { FilterJson.encodeToString(Filter.serializer(), filter()) }
-                val count by remember(json) {
+                val json = remember(form, sets) { FilterJson.encodeToString(Filter.serializer(), filter()) }
+                val found by remember(json) {
                     runCatching {
                         container.smartLists.query(SmartListDefEntity("", scopeRootId = editing?.scopeRootId, filterJson = json, sortJson = null, homeParentId = null, applyOnCreateJson = null))
-                            .map<List<NodeEntity>, Int?> { it.size }
+                            .map<List<NodeEntity>, List<NodeEntity>?> { it }
                     }.getOrDefault(flowOf(null))
                 }.collectAsState(initial = null)
-                count?.let { n ->
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("$n", style = ie.shoonya.yantra.ui.theme.YantraTextStyles.title, color = y.textPrimary)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (n == 1) "task matches now" else "tasks match now",
-                            fontFamily = YantraText, fontSize = YantraType.meta, color = y.textMuted,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
+
+                RuleChips(
+                    form = form,
+                    sets = sets,
+                    names = names,
+                    priorities = priorities,
+                    labels = labels,
+                    lists = lists,
+                    workspaces = workspaces,
+                    count = found?.size,
+                    onCreateLabel = onCreateLabel,
+                    onForm = { form = it },
+                    onSets = { sets = it },
+                )
+                if (stored?.hasUnknown() == true && sets.flatten().any { (it as? Line.Raw)?.filter is Filter.Unknown }) {
+                    Quiet("One condition was written by a newer Yantra. It is kept exactly as it is, and until this phone is updated it filters nothing here.")
                 }
 
-                Group("Sort by") {
-                    Chips {
-                        SelectChip(if (editing != null) "As it is" else "Automatic", sort == null, size = ChipSize.Small) { sort = null }
-                        SortChoice.entries.forEach { c -> SelectChip(c.label, sort == c, size = ChipSize.Small) { sort = c } }
-                    }
-                }
+                found?.let { tasks -> Matches(tasks) }
 
                 if (lists.isNotEmpty()) {
                     Group("New tasks land in") {
@@ -391,53 +300,6 @@ fun SmartListBuilderSheet(
                 )
             }
         }
-    }
-}
-
-/** The orders worth offering. Anything else a rule was saved with is kept by leaving this unset. */
-private enum class SortChoice(val label: String, val spec: SortSpec) {
-    DUE("Due date", SortSpec(SortBy.PROP_DATE, BuiltIns.DUE_DEF_ID)),
-    DEADLINE("Deadline", SortSpec(SortBy.PROP_DATE, BuiltIns.DEADLINE_DEF_ID)),
-    TITLE("Title", SortSpec(SortBy.TITLE)),
-    NEWEST("Newest first", SortSpec(SortBy.CREATED, desc = true)),
-    OLDEST("Oldest first", SortSpec(SortBy.CREATED)),
-}
-
-/** Whole rules to begin from — each fills the form in place; nothing is saved until Save. */
-private enum class Starter(val label: String) {
-    TODAY("Due today"),
-    WEEK("This week"),
-    OVERDUE("Overdue"),
-    HIGH("High priority"),
-    MINE("Assigned to me"),
-    ALL("All open tasks");
-
-    fun form(priorities: List<String>): RuleForm = when (this) {
-        TODAY -> RuleForm(lines = listOf(Line.Date(BuiltIns.DUE_DEF_ID, DateOp.ON_OR_BEFORE, DayRef.TODAY)))
-        WEEK -> RuleForm(lines = listOf(Line.Date(BuiltIns.DUE_DEF_ID, DateOp.IN, span = Span.THIS_WEEK)))
-        OVERDUE -> RuleForm(lines = listOf(Line.Date(BuiltIns.DUE_DEF_ID, DateOp.OVERDUE)))
-        HIGH -> RuleForm(lines = listOf(Line.Priority(PriorityOp.IS, priorities.take(1))))
-        MINE -> RuleForm(lines = listOf(Line.Assignee(Who.ME)))
-        ALL -> RuleForm()
-    }
-}
-
-/** One of each kind of line, as it is when first added: already a sensible condition, not a blank. */
-private enum class Adder(val label: String) {
-    DUE("Due"), DEADLINE("Deadline"), PRIORITY("Priority"), ASSIGNEE("Assignee"), LABEL("Label"), LIST("List"),
-    TITLE("Title"), SUBTASKS("Subtasks"), TIME("Time spent"), STATUS("Started");
-
-    fun make(priorities: List<String>): Line = when (this) {
-        DUE -> Line.Date(BuiltIns.DUE_DEF_ID, DateOp.ON_OR_BEFORE, DayRef.TODAY)
-        DEADLINE -> Line.Date(BuiltIns.DEADLINE_DEF_ID, DateOp.ON_OR_BEFORE, DayRef.TODAY)
-        PRIORITY -> Line.Priority(PriorityOp.IS, priorities.take(1))
-        ASSIGNEE -> Line.Assignee(Who.ME)
-        LABEL -> Line.Labels(Pick.ANY)
-        LIST -> Line.Lists(Pick.ANY)
-        TITLE -> Line.Title()
-        SUBTASKS -> Line.Subtasks(SubtaskOp.HAS)
-        TIME -> Line.Time(TimeOp.SOME)
-        STATUS -> Line.Started(true)
     }
 }
 
@@ -503,81 +365,6 @@ private fun Words(words: List<String>, modifier: Modifier = Modifier) {
     )
 }
 
-@Composable
-private fun LineHead(line: Line, names: RuleNames, onOpen: () -> Unit, onRemove: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Words(line.words(names), Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen))
-        // A thumb's target round a small mark (design-system C15).
-        IconKey(YantraMark.Close, "Remove", onClick = onRemove, markSize = YantraIcons.Small, onClickLabel = "Remove this condition")
-    }
-}
-
-@Composable
-private fun LineTile(
-    line: Line,
-    names: RuleNames,
-    isOpen: Boolean,
-    onOpen: () -> Unit,
-    onRemove: () -> Unit,
-    editor: @Composable () -> Unit,
-) {
-    Tile {
-        LineHead(line, names, onOpen, onRemove)
-        // A clause with no editor has nothing to open into; it can be read and it can be removed.
-        // The editor opens under the line rather than appearing in a frame, and closes the same way.
-        androidx.compose.animation.AnimatedVisibility(visible = isOpen && line !is Line.Raw, enter = revealIn, exit = revealOut) {
-            Column {
-                Spacer(Modifier.height(14.dp))
-                editor()
-            }
-        }
-    }
-}
-
-/** Several lines that combine the other way from the rule, drawn as one tile so they read as one condition. */
-@Composable
-private fun GroupTile(
-    group: Line.Group,
-    index: Int,
-    match: Match,
-    names: RuleNames,
-    priorities: List<String>,
-    open: List<Int>?,
-    onOpen: (List<Int>) -> Unit,
-    onRemove: (List<Int>) -> Unit,
-    onAdd: (Line) -> Unit,
-    editor: @Composable (List<Int>, Line) -> Unit,
-) {
-    Tile {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(match.label, Modifier.weight(1f))
-            IconKey(
-                YantraMark.Close, "Remove group", onClick = { onRemove(listOf(index)) },
-                markSize = YantraIcons.Small, onClickLabel = "Remove this group",
-            )
-        }
-        group.lines.forEachIndexed { j, line ->
-            val path = listOf(index, j)
-            Spacer(Modifier.height(6.dp))
-            LineHead(line, names, { onOpen(path) }, { onRemove(path) })
-            androidx.compose.animation.AnimatedVisibility(visible = open == path && line !is Line.Raw, enter = revealIn, exit = revealOut) {
-                Column {
-                    Spacer(Modifier.height(10.dp))
-                    editor(path, line)
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Chips {
-            listOf(Adder.DUE, Adder.PRIORITY, Adder.ASSIGNEE, Adder.LABEL, Adder.LIST, Adder.STATUS).forEach { a ->
-                // An offer, not a choice: the same part as the top-level add chips (design-system C5).
-                NeutralChip(a.label, { onAdd(a.make(priorities)) }, mark = YantraMark.Add, compact = true)
-            }
-        }
-    }
-}
-
 // ---- editors: what a line opens into ----
 
 @Composable
@@ -622,7 +409,7 @@ private fun LineEditor(
                     YantraField(line.name, { onChange(line.copy(name = it)) }, placeholder = "GitHub login", modifier = Modifier.fillMaxWidth())
                 }
             }
-            is Line.Labels -> LabelEditor(line, labels, onCreateLabel, onChange)
+            is Line.Labels -> LabelsSheet(line, labels, onCreateLabel, onChange)
             is Line.Lists -> {
                 Chips {
                     Small("any of", line.pick != Pick.NONE) { onChange(line.copy(pick = Pick.ANY)) }
@@ -751,45 +538,6 @@ private fun DayPicker(day: DayRef, onPick: (DayRef) -> Unit) {
 }
 
 /**
- * Labels, each once, as chips that wrap.
- *
- * Once, because a tag that exists in three workspaces is three rows and one tag
- * ([LabelCanon.distinct]); the old picker listed all three. And on the page, which scrolls — the
- * old one was a fixed column in a dialog, and past a screenful the rest could not be reached.
- */
-@Composable
-private fun LabelEditor(
-    line: Line.Labels,
-    labels: List<LabelEntity>,
-    onCreateLabel: suspend (String) -> LabelEntity,
-    onChange: (Line) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val tags = remember(labels) { LabelCanon.distinct(labels) }
-    var find by remember { mutableStateOf("") }
-    fun has(l: LabelEntity) = line.ids.any { LabelCanon.sameTag(it, l.id) }
-
-    Chips { Pick.entries.forEach { p -> Small(p.label, line.pick == p) { onChange(line.copy(pick = p)) } } }
-    FindAndPick(
-        items = tags,
-        name = { it.name },
-        key = { LabelCanon.key(it) },
-        isOn = ::has,
-        // Most recently touched first: a label you just made or used is the one you are after.
-        recency = { it.updatedAt },
-        noun = "label",
-        onToggle = { l -> onChange(line.copy(ids = if (has(l)) line.ids.filterNot { LabelCanon.sameTag(it, l.id) } else line.ids + l.id)) },
-        onMake = { wanted ->
-            scope.launch {
-                val made = runCatching { onCreateLabel(wanted) }.getOrNull() ?: return@launch
-                onChange(line.copy(ids = line.ids + made.id))
-            }
-        },
-    )
-}
-
-
-/**
  * Pick some of many: what is chosen, a field to find the rest, and a short shelf of the likeliest.
  *
  * Built for the day there are two hundred labels, not the day there are fifteen. Every option as a
@@ -813,6 +561,8 @@ private fun <T> FindAndPick(
     noun: String,
     onToggle: (T) -> Unit,
     onMake: ((String) -> Unit)? = null,
+    /** The chip's words, where they differ from the searchable name ("Not #someday"). */
+    shown: (T) -> String = name,
 ) {
     val y = Yantra.colors
     var find by remember { mutableStateOf("") }
@@ -842,8 +592,8 @@ private fun <T> FindAndPick(
         )
     }
     Chips {
-        chosen.forEach { Small(name(it), true) { onToggle(it) } }
-        shelf.forEach { Small(name(it), false) { onToggle(it) } }
+        chosen.forEach { Small(shown(it), true) { onToggle(it) } }
+        shelf.forEach { Small(shown(it), false) { onToggle(it) } }
         if (onMake != null && q.isNotEmpty() && items.none { key(name(it)) == q }) {
             NeutralChip(
                 "Make “${find.trim()}”",
@@ -874,3 +624,452 @@ private fun <T> FindAndPick(
 
 /** At most this many options at rest, chosen ones included: two or three rows of chips on a phone. */
 private const val SHELF = 8
+
+
+// ---- the chip builder ----
+
+/** What a sheet is open on: one chip of one set, or one of the rule-wide questions. */
+private data class Target(val set: Int, val index: Int? = null, val kind: ChipKind? = null, val special: Special? = null)
+
+private enum class Special { STATUS, WORKSPACE, ADD, MORE }
+
+/** Kinds whose first state is already a condition ("assigned to me"), so opening one adds it. */
+private val ADDED_ON_OPEN = setOf(ChipKind.ASSIGNED, ChipKind.STARTED, ChipKind.SUBTASKS, ChipKind.TIME)
+
+/**
+ * The rule as chips, for everyone: no simple mode and pro mode, one builder that grows.
+ *
+ *   one set       every question on the page as a chip — set ones in the accent, the rest quiet —
+ *                 so a first-timer sees what can be asked without opening anything
+ *   "none of"     inside each chip's sheet, so leaving things out is a tap, not a minus sign
+ *   more sets     "Or another set" — each set a rule tile of what it asks; a task shows if it fits any
+ *
+ * Every edit is live: the count under the chips moves as a chip changes, sheet open or not. A chip
+ * that ends up saying nothing (no labels left chosen) is dropped when its sheet closes.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RuleChips(
+    form: RuleForm,
+    sets: List<List<Line>>,
+    names: RuleNames,
+    priorities: List<String>,
+    labels: List<LabelEntity>,
+    lists: List<NodeEntity>,
+    workspaces: List<WorkspaceEntry>,
+    count: Int?,
+    onCreateLabel: suspend (String) -> LabelEntity,
+    onForm: (RuleForm) -> Unit,
+    onSets: (List<List<Line>>) -> Unit,
+) {
+    val y = Yantra.colors
+    var target by remember { mutableStateOf<Target?>(null) }
+    /** "Type instead": the rule as words in a field, read back into chips as it is typed. */
+    var typing by remember { mutableStateOf<String?>(null) }
+    var typedWrong by remember { mutableStateOf<String?>(null) }
+    val strangers = form.workspaces.filter { id -> workspaces.none { it.id == id } }
+    val asksWhere = workspaces.size > 1 || strangers.isNotEmpty()
+
+    fun pruned(all: List<List<Line>>): List<List<Line>> {
+        val said = all.map { set -> set.filter { it.saysSomething() } }
+        return if (said.size > 1) said.filter { it.isNotEmpty() }.ifEmpty { listOf(emptyList()) } else said
+    }
+    fun close() { target = null; onSets(pruned(sets)) }
+
+    /** Writes [line] where [t] points — a new chip when it has no index yet — and points there. */
+    fun put(t: Target, line: Line): Target {
+        val set = sets.getOrNull(t.set) ?: return t
+        val at = t.index?.takeIf { it in set.indices }
+        val next = if (at == null) set + line else set.toMutableList().also { it[at] = line }
+        onSets(sets.toMutableList().also { it[t.set] = next })
+        return t.copy(index = at ?: set.size)
+    }
+    fun open(set: Int, kind: ChipKind) {
+        val t = Target(set, kind = kind)
+        target = if (kind in ADDED_ON_OPEN) put(t, kind.blank()) else t
+    }
+
+    // ---- the rule-wide chips: status and, with more than one repo, where to look ----
+    @Composable
+    fun ruleWide() {
+        SelectChip(if (form.show == Show.ALL) "Any status" else form.show.label, form.show != Show.ALL) {
+            target = Target(0, special = Special.STATUS)
+        }
+        if (asksWhere) {
+            val named = form.workspaces.map { id -> workspaces.firstOrNull { it.id == id }?.name ?: form.slugs[id] ?: "Unknown workspace" }
+            SelectChip(if (named.isEmpty()) "Everywhere" else named.joinToString(", "), named.isNotEmpty()) {
+                target = Target(0, special = Special.WORKSPACE)
+            }
+        }
+    }
+
+    val typed = typing
+    if (typed != null) {
+        TypedRule(
+            text = typed,
+            wrong = typedWrong,
+            onText = { text ->
+                typing = text
+                val context = QueryContext(
+                    label = { tag ->
+                        labels.firstOrNull { LabelCanon.key(it.name.filterNot(Char::isWhitespace)) == LabelCanon.key(tag) }?.id
+                    },
+                    list = { name ->
+                        lists.firstOrNull { (it.title ?: "").filterNot(Char::isWhitespace).equals(name, ignoreCase = true) }?.id
+                    },
+                    priority = { p -> priorities.firstOrNull { LabelCanon.key(it) == LabelCanon.key(p) } },
+                    raws = sets.flatten().filterIsInstance<Line.Raw>().associateBy { "{" + it.words(names).joinToString(" ") + "}" },
+                )
+                when (val read = readRule(text, context)) {
+                    is QueryResult.Read -> { typedWrong = null; onForm(form.copy(show = read.show)); onSets(read.sets) }
+                    is QueryResult.Wrong -> typedWrong = read.why
+                }
+            },
+            onDone = { typing = null; typedWrong = null; onSets(pruned(sets)) },
+        )
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (sets.size <= 1) {
+            val set = sets.firstOrNull().orEmpty()
+            SectionLabel("Show tasks that are")
+            Chips {
+                ruleWide()
+                set.forEachIndexed { i, line ->
+                    SelectChip(line.chipWords(names), true) { target = Target(0, i, line.kind()) }
+                }
+                ChipKind.COMMON.filter { k -> set.none { it.kind() == k } }.forEach { k ->
+                    SelectChip(k.label, false) { open(0, k) }
+                }
+                NeutralChip("More", onClick = { target = Target(0, special = Special.MORE) }, mark = YantraMark.Add)
+            }
+        } else {
+            SectionLabel("Show")
+            Chips { ruleWide() }
+            sets.forEachIndexed { s, set ->
+                Tile {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionLabel(if (s == 0) "Tasks that are" else "Or tasks that are", Modifier.weight(1f))
+                        IconKey(
+                            YantraMark.Close, "Remove this set",
+                            onClick = { target = null; onSets(pruned(sets.filterIndexed { j, _ -> j != s })) },
+                            markSize = YantraIcons.Small, onClickLabel = "Remove this set",
+                        )
+                    }
+                    Chips {
+                        set.forEachIndexed { i, line ->
+                            SelectChip(line.chipWords(names), true) { target = Target(s, i, line.kind()) }
+                        }
+                        NeutralChip("Add", onClick = { target = Target(s, special = Special.ADD) }, mark = YantraMark.Add, compact = true)
+                    }
+                }
+            }
+        }
+
+        // "Or another set": a word you press, with its mark (design-system C6, C22).
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(YantraRadius.pill))
+                    .clickable(role = Role.Button, onClickLabel = "Add another set of conditions") {
+                        val grown = pruned(sets).let { if (it.size == 1 && it[0].isEmpty()) it else it + listOf(emptyList()) }
+                        onSets(grown)
+                        target = Target(grown.size - 1, special = Special.ADD)
+                    }
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                YantraIcon(YantraMark.Add, size = YantraIcons.Small, tint = y.textSecondary, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Or another set", fontFamily = YantraText, fontSize = YantraType.label, fontWeight = FontWeight.W600, color = y.textSecondary)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (sets.size > 1) "A task shows if it fits any set" else "For “this, or else that”",
+                fontFamily = YantraText, fontSize = YantraType.meta, color = y.textDim,
+            )
+        }
+
+        RuleWordsLine(ruleWords(form.show, sets, names), labels)
+        ie.shoonya.yantra.ui.components.WordKey(
+            "Type instead",
+            onClick = { target = null; typedWrong = null; typing = ruleText(ruleWords(form.show, sets, names)) },
+            modifier = Modifier.padding(top = 0.dp),
+        )
+    }
+
+    // ---- the sheet ----
+    val t = target ?: return
+    val set = sets.getOrNull(t.set)
+    val line = t.index?.let { set?.getOrNull(it) }
+    val title = when (t.special) {
+        Special.STATUS -> "Status"
+        Special.WORKSPACE -> "Look in"
+        Special.ADD -> "Add to this set"
+        Special.MORE -> "More"
+        null -> t.kind?.label?.removeSuffix("…") ?: "Condition"
+    }
+    YantraSheet(
+        onDismiss = ::close,
+        title = title,
+        scrollable = true,
+        footer = {
+            SheetActions(
+                confirmLabel = count?.let { "Show $it" } ?: "Done",
+                onConfirm = ::close,
+                dismissLabel = if (line != null) "Remove" else null,
+                onDismiss = if (line != null) ({
+                    val idx = t.index!!
+                    onSets(pruned(sets.toMutableList().also { it[t.set] = set!!.filterIndexed { j, _ -> j != idx } }))
+                    target = null
+                }) else null,
+            )
+        },
+    ) {
+        when {
+            t.special == Special.STATUS -> {
+                Chips { Show.entries.forEach { s -> SelectChip(s.label, form.show == s) { onForm(form.copy(show = s)) } } }
+                Quiet("Open hides finished tasks. Started is what you have swiped to start.")
+            }
+            t.special == Special.WORKSPACE -> Chips {
+                SelectChip("Everywhere", form.workspaces.isEmpty()) { onForm(form.copy(workspaces = emptySet())) }
+                workspaces.forEach { w ->
+                    SelectChip(w.name, w.id in form.workspaces) {
+                        onForm(form.copy(workspaces = if (w.id in form.workspaces) form.workspaces - w.id else form.workspaces + w.id))
+                    }
+                }
+                strangers.forEach { id ->
+                    SelectChip(form.slugs[id] ?: "Unknown workspace", true) { onForm(form.copy(workspaces = form.workspaces - id)) }
+                }
+            }
+            t.special == Special.ADD || t.special == Special.MORE -> {
+                val present = set.orEmpty().mapNotNull { it.kind() }.toSet()
+                val offer = if (t.special == Special.MORE) ChipKind.MORE else ChipKind.COMMON.filter { it !in present } + ChipKind.MORE
+                Chips { offer.forEach { k -> NeutralChip(k.label, onClick = { open(t.set, k) }, mark = YantraMark.Add) } }
+                Quiet(if (t.special == Special.ADD) "Every chip in a set must match. Sets are joined by or." else "Rarely needed. Each becomes a chip of its own.")
+            }
+            line is Line.Group || line is Line.Raw -> {
+                Words(listOf(line.chipWords(names)))
+                Quiet("Made elsewhere, so it has no chips of its own. It is kept exactly as it is; remove it to change it.")
+            }
+            t.kind == ChipKind.WHEN -> WhenSheet(line as? Line.Date) { target = put(t, it) }
+            t.kind == ChipKind.PRIORITY -> PrioritySheet(line as? Line.Priority, priorities) { target = put(t, it) }
+            t.kind == ChipKind.LABELS -> LabelsSheet(line as? Line.Labels ?: Line.Labels(Pick.ANY), labels, onCreateLabel) { target = put(t, it) }
+            t.kind == ChipKind.LIST -> ListsSheet(line as? Line.Lists ?: Line.Lists(Pick.ANY), lists) { target = put(t, it) }
+            t.kind != null -> LineEditor(line ?: t.kind.blank(), priorities, labels, lists, onCreateLabel) { target = put(t, it) }
+        }
+    }
+}
+
+/** Two or three named ways of one thing, as a segmented row of [SelectChip]s. */
+@Composable
+private fun <T> Ways(ways: List<Pair<T, String>>, chosen: T?, onPick: (T) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ways.forEach { (v, label) -> SelectChip(label, chosen == v, Modifier.weight(1f), stretch = true) { onPick(v) } }
+    }
+}
+
+@Composable
+private fun WhenSheet(line: Line.Date?, onChange: (Line) -> Unit) {
+    var field by remember { mutableStateOf(line?.defId ?: BuiltIns.DUE_DEF_ID) }
+    val preset = line?.let { WhenPreset.of(it) }
+    var custom by remember { mutableStateOf(line != null && preset == null) }
+    Ways(listOf(BuiltIns.DUE_DEF_ID to BuiltIns.DUE_NAME, BuiltIns.DEADLINE_DEF_ID to BuiltIns.DEADLINE_NAME), line?.defId ?: field) { d ->
+        field = d
+        line?.let { onChange(it.copy(defId = d)) }
+    }
+    Chips {
+        WhenPreset.entries.forEach { p -> SelectChip(p.label, !custom && preset == p) { custom = false; onChange(p.line(field)) } }
+        SelectChip("Custom…", custom) {
+            custom = !custom
+            if (custom && line == null) onChange(Line.Date(field, DateOp.ON_OR_BEFORE, DayRef.TODAY))
+        }
+    }
+    if (custom) {
+        // The whole editor, once asked for: before, after, between, any day.
+        DateEditor(line ?: Line.Date(field, DateOp.ON_OR_BEFORE, DayRef.TODAY), onChange)
+    } else {
+        Quiet("Custom… is for before, after or between particular days.")
+    }
+}
+
+@Composable
+private fun PrioritySheet(line: Line.Priority?, priorities: List<String>, onChange: (Line) -> Unit) {
+    val excluding = line?.op == PriorityOp.IS_NOT
+    val levels = if (line?.op == PriorityOp.NONE || line?.op == PriorityOp.ANY) emptyList() else line?.levels.orEmpty()
+    fun has(p: String) = levels.any { LabelCanon.key(it) == LabelCanon.key(p) }
+    Ways(listOf(false to "Any of", true to "None of"), excluding) { ex ->
+        onChange(Line.Priority(if (ex) PriorityOp.IS_NOT else PriorityOp.IS, levels))
+    }
+    Chips {
+        priorities.forEach { p ->
+            SelectChip(if (excluding && has(p)) "Not $p" else p, has(p)) {
+                val next = if (has(p)) levels.filterNot { LabelCanon.key(it) == LabelCanon.key(p) } else levels + p
+                onChange(Line.Priority(if (excluding) PriorityOp.IS_NOT else PriorityOp.IS, next))
+            }
+        }
+        SelectChip("No priority", line?.op == PriorityOp.NONE) { onChange(Line.Priority(PriorityOp.NONE)) }
+    }
+    Quiet(if (excluding) "Tasks with none of these priorities, including tasks with none at all." else "Pick more than one to show any of them.")
+}
+
+@Composable
+private fun LabelsSheet(line: Line.Labels, labels: List<LabelEntity>, onCreateLabel: suspend (String) -> LabelEntity, onChange: (Line) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val tags = remember(labels) { LabelCanon.distinct(labels) }
+    fun has(l: LabelEntity) = line.ids.any { LabelCanon.sameTag(it, l.id) }
+    Ways(listOf(Pick.ANY to "Any of", Pick.ALL to "All of", Pick.NONE to "None of"), line.pick) { onChange(line.copy(pick = it)) }
+    FindAndPick(
+        items = tags,
+        name = { it.name },
+        key = { LabelCanon.key(it) },
+        isOn = ::has,
+        recency = { it.updatedAt },
+        noun = "label",
+        onToggle = { l -> onChange(line.copy(ids = if (has(l)) line.ids.filterNot { LabelCanon.sameTag(it, l.id) } else line.ids + l.id)) },
+        onMake = { wanted ->
+            scope.launch {
+                val made = runCatching { onCreateLabel(wanted) }.getOrNull() ?: return@launch
+                onChange(line.copy(ids = line.ids + made.id))
+            }
+        },
+        // Left out, it says so: "None of" chosen chips must not read like "Any of" ones.
+        shown = { l -> (if (line.pick == Pick.NONE && has(l)) "Not #" else "#") + l.name },
+    )
+    Quiet(
+        when (line.pick) {
+            Pick.ANY -> "Tasks with at least one of these labels."
+            Pick.ALL -> "Only tasks that carry every one of these labels."
+            Pick.NONE -> "Tasks without any of these labels."
+        }
+    )
+}
+
+@Composable
+private fun ListsSheet(line: Line.Lists, lists: List<NodeEntity>, onChange: (Line) -> Unit) {
+    Ways(listOf(false to "In any of", true to "In none of"), line.pick == Pick.NONE) { none ->
+        onChange(line.copy(pick = if (none) Pick.NONE else Pick.ANY))
+    }
+    FindAndPick(
+        items = lists,
+        name = { it.title?.ifBlank { null } ?: "Untitled" },
+        key = { it.lowercase() },
+        isOn = { it.id in line.ids },
+        recency = { it.updatedAt },
+        noun = "list",
+        onToggle = { l -> onChange(line.copy(ids = if (l.id in line.ids) line.ids - l.id else line.ids + l.id)) },
+        shown = { l -> (if (line.pick == Pick.NONE && l.id in line.ids) "Not " else "") + (l.title?.ifBlank { null } ?: "Untitled") },
+    )
+    Quiet(if (line.pick == Pick.NONE) "Everything outside these lists." else "A list includes its groups and subtasks.")
+}
+
+/** The rule in quick-add words, coloured as quick add colours them (`CaptureHighlight`). */
+@Composable
+private fun RuleWordsLine(words: List<RuleWord>, labels: List<LabelEntity>) {
+    if (words.isEmpty()) return
+    val y = Yantra.colors
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(color = y.textDim, fontWeight = FontWeight.W500)) { append("In words: ") }
+        words.forEachIndexed { i, w ->
+            val prev = words.getOrNull(i - 1)
+            if (i > 0 && prev?.text != "(" && w.text != ")") append(" ")
+            val ink = when (w.kind) {
+                WordKind.STATUS, WordKind.JOIN -> y.textMuted
+                WordKind.DATE -> y.due
+                WordKind.PRIORITY -> y.overdue
+                WordKind.LIST -> y.accentText
+                WordKind.PERSON -> y.textSecondary
+                WordKind.PLAIN -> y.textPrimary
+                WordKind.LABEL -> chipStyleFor(
+                    labels.firstOrNull { l -> w.labelId != null && LabelCanon.sameTag(l.id, w.labelId) }?.color?.let { androidx.compose.ui.graphics.Color(it) }
+                ).text
+            }
+            withStyle(SpanStyle(color = ink, fontWeight = FontWeight.W700)) { append(w.text) }
+        }
+    }
+    Text(text, fontFamily = YantraText, fontSize = YantraType.meta, lineHeight = YantraType.meta * 1.45f)
+}
+
+/** The count, and the first few tasks the rule finds, so a rule is judged by what it shows. */
+@Composable
+private fun Matches(tasks: List<NodeEntity>) {
+    val y = Yantra.colors
+    val container = appContainer()
+    val shown = tasks.take(3).map { it.id }
+    // Only the three drawn, and only priority: the frame is all a preview row needs from properties.
+    val priority by remember(shown) {
+        if (shown.isEmpty()) flowOf(emptyMap())
+        else container.db.propertyDao().valuesForNodes(shown, listOf(BuiltIns.PRIORITY_DEF_ID))
+            .map { vs -> vs.associate { it.nodeId to it.vText } }
+    }.collectAsState(initial = emptyMap())
+    Column {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${tasks.size}", style = ie.shoonya.yantra.ui.theme.YantraTextStyles.title, color = y.textPrimary)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (tasks.size == 1) "task matches now" else "tasks match now",
+                fontFamily = YantraText, fontSize = YantraType.meta, color = y.textMuted,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        tasks.take(3).forEach { n ->
+            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ie.shoonya.yantra.ui.components.TaskGlyph(
+                    taskId = n.id, done = n.done, inProgress = n.inProgress,
+                    onDone = {}, swipeProgress = { 0f }, priority = priority[n.id],
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    n.title?.ifBlank { null } ?: "Untitled",
+                    fontFamily = YantraText, fontSize = YantraType.row, fontWeight = FontWeight.W500,
+                    color = y.textPrimary, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (tasks.size > 3) {
+            Text("and ${tasks.size - 3} more", fontFamily = YantraText, fontSize = YantraType.meta, color = y.textDim, modifier = Modifier.padding(start = 36.dp))
+        }
+    }
+}
+
+
+/**
+ * The rule as words to edit. Each keystroke that reads as a rule changes the chips (and the count)
+ * at once; one that doesn't says why, under the field, and changes nothing.
+ */
+@Composable
+private fun TypedRule(text: String, wrong: String?, onText: (String) -> Unit, onDone: () -> Unit) {
+    val y = Yantra.colors
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Show tasks matching")
+        // Many words, so a surface that holds lines (radius 16), not the one-line field capsule.
+        androidx.compose.foundation.text.BasicTextField(
+            value = text,
+            onValueChange = onText,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontFamily = YantraText, fontSize = YantraType.row, fontWeight = FontWeight.W600,
+                lineHeight = YantraType.row * 1.5f, color = y.textPrimary,
+            ),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(y.accent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Ascii,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(YantraRadius.surface))
+                .background(y.tileWarm)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+        )
+        if (wrong != null) {
+            // A warning sentence is in the secondary ink (design-system C3).
+            Text(wrong, fontFamily = YantraText, fontSize = YantraType.meta, lineHeight = YantraType.meta * 1.45f, color = y.textSecondary)
+        } else {
+            Quiet("Space means all of these, a comma any of them, - leaves out, and OR joins sets. #label ~list @person !priority due:week")
+        }
+        ie.shoonya.yantra.ui.components.WordKey("Back to chips", onClick = onDone)
+    }
+}

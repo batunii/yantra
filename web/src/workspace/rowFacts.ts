@@ -10,14 +10,24 @@ import type { TaskBlock, Workspace } from './workspace'
  * is `rowMetaParts`; this only gathers its inputs, so every view asks it the same way.
  */
 
-/** The five label colours (LabelPalette.kt), stored as their light value. */
+/**
+ * The label colours (LabelPalette.kt), stored as their light value, in LabelPalette's order: the
+ * five of the first tone, then the second tone's four. New colours only ever go on the end.
+ */
 export const SWATCHES: Array<{ name: string; light: number; dark: number }> = [
   { name: 'Moss', light: 0xFF5D8F52, dark: 0xFF7CBB6E },
   { name: 'Teal', light: 0xFF00948E, dark: 0xFF0AC0B9 },
   { name: 'Blue', light: 0xFF3D88B8, dark: 0xFF54B1EE },
   { name: 'Violet', light: 0xFF8075BA, dark: 0xFFA799F1 },
   { name: 'Plum', light: 0xFFA66799, dark: 0xFFD889C7 },
+  { name: 'Olive', light: 0xFF5C640C, dark: 0xFFC8D386 },
+  { name: 'Lagoon', light: 0xFF036B6D, dark: 0xFF73DFE1 },
+  { name: 'Navy', light: 0xFF1E6294, dark: 0xFF9CD1FF },
+  { name: 'Orchid', light: 0xFF704B89, dark: 0xFFDFB9FC },
 ]
+
+/** The first five, which the name-seeded default is chosen from (LabelPalette.defaultFor). */
+const FIRST_FIVE = SWATCHES.slice(0, 5)
 
 /** The colour a label gets when nobody picked one: seeded from its name, as `LabelPalette.defaultFor`. */
 export function defaultLabelColour(name: string): number {
@@ -25,7 +35,7 @@ export function defaultLabelColour(name: string): number {
   let h = 0
   // Kotlin's Int arithmetic: wrap to 32 bits at every step, as `h * 31 + c` does there.
   for (let i = 0; i < key.length; i++) h = (Math.imul(h, 31) + key.charCodeAt(i)) | 0
-  return SWATCHES[((h % SWATCHES.length) + SWATCHES.length) % SWATCHES.length]!.light
+  return FIRST_FIVE[((h % FIRST_FIVE.length) + FIRST_FIVE.length) % FIRST_FIVE.length]!.light
 }
 
 /** A palette name ("Moss") to its stored value, or undefined. */

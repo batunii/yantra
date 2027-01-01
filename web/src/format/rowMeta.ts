@@ -151,7 +151,8 @@ export function rowMetaParts(task: RowMetaTask, context: RowMetaContext): MetaPa
   const hidden = (context.hiddenTagIds ?? []).map((h) => h.toLowerCase())
   const tags = (task.tags ?? [])
     .filter((t) => !hidden.includes(t.id.toLowerCase()))
-    .map((t) => part(t.name, 'tag', 'text', 'plain', t.colour))
+    // `#bug`, as RowMeta.kt writes it: a tag reads as a tag in words, not by its colour alone.
+    .map((t) => part('#' + t.name.replace(/^#/, ''), 'tag', 'text', 'plain', t.colour))
 
   return [...chips, ...(list ? [list] : []), ...words, ...tags]
 }

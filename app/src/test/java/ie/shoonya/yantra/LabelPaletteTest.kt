@@ -45,12 +45,28 @@ class LabelPaletteTest {
     }
 
     @Test
-    fun `every swatch shares one lightness and chroma`() {
-        // This is the whole reason the set reads as a set — only the hue may move.
-        val light = LabelPalette.swatches.map { lch(it.light) }
-        val dark = LabelPalette.swatches.map { lch(it.dark) }
-        light.forEach { assertEquals(0.600f, it.l, 0.01f); assertEquals(0.104f, it.c, 0.008f) }
-        dark.forEach { assertEquals(0.730f, it.l, 0.01f); assertEquals(0.125f, it.c, 0.008f) }
+    fun `each tone shares one lightness, and the first one chroma`() {
+        // This is the whole reason a tone reads as a set — within it only the hue moves.
+        val (first, second) = LabelPalette.tones
+        first.forEach {
+            assertEquals(0.600f, lch(it.light).l, 0.01f); assertEquals(0.104f, lch(it.light).c, 0.008f)
+            assertEquals(0.730f, lch(it.dark).l, 0.01f); assertEquals(0.125f, lch(it.dark).c, 0.008f)
+        }
+        // The second tone: deeper by day, paler by night; chroma as near the first's as sRGB allows.
+        second.forEach {
+            assertEquals(0.48f, lch(it.light).l, 0.01f); assertTrue(lch(it.light).c in 0.075f..0.112f)
+            assertEquals(0.84f, lch(it.dark).l, 0.01f); assertTrue(lch(it.dark).c in 0.075f..0.112f)
+        }
+    }
+
+    @Test
+    fun `a colour of one tone is told from the other tone by its lightness`() {
+        // Navy sits on Blue's hue; what tells them apart on a chip is a tenth of lightness or more.
+        val (first, second) = LabelPalette.tones
+        for (a in first) for (b in second) {
+            assertTrue("${a.name} and ${b.name} by day", abs(lch(a.light).l - lch(b.light).l) >= 0.1f)
+            assertTrue("${a.name} and ${b.name} by night", abs(lch(a.dark).l - lch(b.dark).l) >= 0.1f)
+        }
     }
 
     @Test
@@ -79,13 +95,15 @@ class LabelPaletteTest {
     }
 
     @Test
-    fun `no two swatches are close enough to confuse`() {
-        val hues = LabelPalette.swatches.map { lch(it.light).h }
-        for (i in hues.indices) for (j in i + 1 until hues.size) {
-            assertTrue(
-                "${LabelPalette.swatches[i].name} and ${LabelPalette.swatches[j].name} are too close",
-                hueGap(hues[i], hues[j]) > 40f,
-            )
+    fun `no two swatches of a tone are close enough to confuse`() {
+        LabelPalette.tones.forEach { tone ->
+            val hues = tone.map { lch(it.light).h }
+            for (i in hues.indices) for (j in i + 1 until hues.size) {
+                assertTrue(
+                    "${tone[i].name} and ${tone[j].name} are too close",
+                    hueGap(hues[i], hues[j]) > 40f,
+                )
+            }
         }
     }
 
@@ -131,5 +149,39 @@ class LabelPaletteTest {
         // Not a guarantee for any given pair — five buckets, so collisions exist — but the
         // assignment must not collapse everything onto one swatch.
         assertNotEquals(1, distinct)
+    }
+
+    @Test
+    fun `the name's default never leaves the first five, so no tag already made changes colour`() {
+        val firstFive = LabelPalette.tones[0].map { it.light }.toSet()
+        listOf("a", "work", "home", "errands", "reading", "bug", "napkin-os", "tendays").forEach {
+            assertTrue(it, LabelPalette.defaultFor(it) in firstFive)
+        }
+    }
+
+    @Test
+    fun `a new label takes a colour nobody wears, until every one is worn`() {
+        val worn = mutableListOf<Long?>()
+        // Nine invented labels, one after another, as a workspace would make them.
+        listOf("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india").forEach { name ->
+            val c = LabelPalette.freshFor(name, worn)
+            assertTrue("$name repeated a colour while others were free", c !in worn)
+            worn += c
+        }
+        assertEquals(LabelPalette.swatches.map { it.light }.toSet(), worn.toSet())
+        // The tenth repeats one, as it must — but only one, and a label with no colour wears none.
+        val tenth = LabelPalette.freshFor("juliet", worn + null)
+        assertEquals(1, worn.count { it == tenth })
+    }
+
+    @Test
+    fun `a fresh colour keeps the name's own when that one is free`() {
+        assertEquals(LabelPalette.defaultFor("groceries"), LabelPalette.freshFor("groceries", emptyList()))
+        // A colour stored in its dark dress counts as worn: with every other colour worn once and
+        // Moss worn only as its dark twin, nothing is free and Moss is not "least worn".
+        val moss = LabelPalette.swatches.first()
+        val worn = LabelPalette.swatches.drop(1).map { it.light } + moss.dark
+        val c = LabelPalette.freshFor("groceries", worn)
+        assertEquals(LabelPalette.defaultFor("groceries"), c)
     }
 }

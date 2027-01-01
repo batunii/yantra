@@ -50,6 +50,7 @@ import ie.shoonya.yantra.data.time.localDateOf
 import ie.shoonya.yantra.data.time.localMidnight
 import ie.shoonya.yantra.data.label.LabelPalette
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -862,7 +863,12 @@ class LabelRepository(private val db: AppDatabase, private val ws: Workspaces) {
         // the index is a moment behind a write that has not been rebuilt, and "not there yet" is
         // how one name came to be registered twice. See [WorkspaceWriter.labelNamed].
         val store = ws.primaryStore()
-        val def = ws.primary().labelNamed(trimmed, color ?: LabelPalette.defaultFor(trimmed))
+        val def = ws.primary().labelNamed(
+            trimmed,
+            // The least-worn colour, not only the name's hash: five hashed colours put two and three
+            // of a dozen labels in the same one (yantra-tasks, 2026-12-22).
+            color ?: LabelPalette.freshFor(trimmed, LabelCanon.distinct(dao.allOnce()).map { it.color }),
+        )
         return dao.byName(def.name)
             ?: LabelEntity(def.id, store.id, def.name, def.color, now(), now())
     }
@@ -954,6 +960,9 @@ class SmartListRepository(
      * an id only the device that wrote it uses, so every rule is read through this first.
      */
     private val places: () -> List<ie.shoonya.yantra.data.filter.Place> = { emptyList() },
+    /** The device's chosen [ie.shoonya.yantra.data.filter.TaskOrder]; a change re-runs every open query. */
+    private val order: kotlinx.coroutines.flow.StateFlow<ie.shoonya.yantra.data.filter.TaskOrder> =
+        kotlinx.coroutines.flow.MutableStateFlow(ie.shoonya.yantra.data.filter.TaskOrder.AS_WRITTEN),
 ) {
     private fun read(def: SmartListDefEntity): Filter = parseFilter(def.filterJson).inPlaces(places())
 
@@ -978,13 +987,14 @@ class SmartListRepository(
      * being inferred from a directory. Scope by containment ([SmartListDefEntity.scopeRootId]) is
      * unaffected and still implies a workspace, because a subtree cannot cross repos.
      */
-    fun query(def: SmartListDefEntity): Flow<List<NodeEntity>> {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun query(def: SmartListDefEntity): Flow<List<NodeEntity>> = order.flatMapLatest { o ->
         val filter = read(def)
         val sort = def.sortJson
             ?.let { FilterJson.decodeFromString(ListSerializer(SortSpec.serializer()), it) }
             ?: emptyList()
-        val compiled = FilterCompiler.compile(def.scopeRootId, filter, sort, workspaceId = null, viewer = viewer())
-        return nodeDao.rawNodeQuery(SimpleSQLiteQuery(compiled.sql, compiled.args.toTypedArray()))
+        val compiled = FilterCompiler.compile(def.scopeRootId, filter, sort, workspaceId = null, viewer = viewer(), order = o)
+        nodeDao.rawNodeQuery(SimpleSQLiteQuery(compiled.sql, compiled.args.toTypedArray()))
     }
 
     fun allDefs(): Flow<List<SmartListDefEntity>> = dao.all()
@@ -1011,7 +1021,7 @@ class SmartListRepository(
     fun queryCompleted(def: SmartListDefEntity): Flow<List<NodeEntity>>? {
         val filter = read(def)
         val flipped = completedVariant(filter) ?: return null
-        val compiled = FilterCompiler.compile(def.scopeRootId, flipped, emptyList(), workspaceId = null, viewer = viewer())
+        val compiled = FilterCompiler.compile(def.scopeRootId, flipped, emptyList(), workspaceId = null, viewer = viewer(), order = order.value)
         return nodeDao.rawNodeQuery(SimpleSQLiteQuery(compiled.sql, compiled.args.toTypedArray()))
     }
 

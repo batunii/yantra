@@ -177,7 +177,9 @@ fun rowMetaParts(task: RowMetaTask, context: RowMetaContext): List<MetaPart> {
 
     val tags = task.tags
         .filterNot { tag -> context.hiddenTagIds.any { it.equals(tag.id, ignoreCase = true) } }
-        .map { MetaPart(it.name, MetaRole.TAG, colour = it.colour) }
+        // Written as it is typed and stored, `#bug` — a tag reads as a tag in plain words and does
+        // not lean on its colour alone, which ten colours across a workspace's labels cannot carry.
+        .map { MetaPart("#" + it.name.removePrefix("#"), MetaRole.TAG, colour = it.colour) }
 
     return listOfNotNull(hour) + chips + listOfNotNull(list) + words + tags
 }

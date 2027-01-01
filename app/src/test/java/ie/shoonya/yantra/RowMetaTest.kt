@@ -103,7 +103,7 @@ class RowMetaTest {
                 tags = listOf(MetaTag("home", "home", 0xFF3366CC)),
             )
         )
-        assertEquals(listOf("Yesterday", "You", "Errands", "by 23 Dec", "home"), p.map { it.text })
+        assertEquals(listOf("Yesterday", "You", "Errands", "by 23 Dec", "#home"), p.map { it.text })
         assertEquals(listOf(MetaRole.DATE, MetaRole.PERSON), p.chips().map { it.role })
         assertEquals(0xFF3366CC, p.last().colour)
     }
@@ -145,7 +145,7 @@ class RowMetaTest {
     @Test
     fun `the list is not said on its own page, nor a tag the view names`() {
         val task = RowMetaTask(list = "Errands", tags = listOf(MetaTag("work", "work"), MetaTag("home", "home")))
-        assertEquals(listOf("home"), parts(task, ctx.copy(showList = false, hiddenTagIds = setOf("WORK"))).map { it.text })
+        assertEquals(listOf("#home"), parts(task, ctx.copy(showList = false, hiddenTagIds = setOf("WORK"))).map { it.text })
     }
 
     @Test
@@ -156,7 +156,7 @@ class RowMetaTest {
     @Test
     fun `a notification reads the same line as words`() {
         val p = parts(RowMetaTask(list = "Errands", due = today, tags = listOf(MetaTag("home", "home"))))
-        assertEquals("Today · Errands · home", rowMetaText(p))
+        assertEquals("Today · Errands · #home", rowMetaText(p))
     }
 
     @Test
@@ -168,14 +168,14 @@ class RowMetaTest {
             ),
             ctx.copy(history = true),
         )
-        assertEquals(listOf("Errands", "home"), p.map { it.text })
+        assertEquals(listOf("Errands", "#home"), p.map { it.text })
         assertTrue(p.chips().isEmpty())
     }
 
     @Test
     fun `a record says the day it was finished, as words after the list`() {
         val p = parts(RowMetaTask(list = "Errands", done = true, doneOn = today, tags = listOf(MetaTag("home", "home"))), ctx.copy(history = true))
-        assertEquals(listOf("Errands", "Done ${ie.shoonya.yantra.ui.format.Dates.short(today, today)}", "home"), p.map { it.text })
+        assertEquals(listOf("Errands", "Done ${ie.shoonya.yantra.ui.format.Dates.short(today, today)}", "#home"), p.map { it.text })
         assertTrue(p.chips().isEmpty())
         // Live rows never say it.
         assertTrue(parts(RowMetaTask(list = "Errands", done = true, doneOn = today)).none { it.text.startsWith("Done") })

@@ -88,4 +88,8 @@ export const PALETTE: Record<string, { light: string; dark: string }> = {
   Blue: { light: '#3D88B8', dark: '#54B1EE' },
   Violet: { light: '#8075BA', dark: '#A799F1' },
   Plum: { light: '#A66799', dark: '#D889C7' },
+  Olive: { light: '#5C640C', dark: '#C8D386' },
+  Lagoon: { light: '#036B6D', dark: '#73DFE1' },
+  Navy: { light: '#1E6294', dark: '#9CD1FF' },
+  Orchid: { light: '#704B89', dark: '#DFB9FC' },
 }

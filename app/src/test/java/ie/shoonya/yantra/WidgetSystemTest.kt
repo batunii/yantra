@@ -8,7 +8,6 @@ import ie.shoonya.yantra.widget.WidgetIntents.Target
 import ie.shoonya.yantra.widget.WidgetRefresh
 import ie.shoonya.yantra.widget.emptyCopyFor
 import ie.shoonya.yantra.widget.footerText
-import ie.shoonya.yantra.widget.rowsThatFit
 import ie.shoonya.yantra.widget.widgetMetaParts
 import ie.shoonya.yantra.ui.format.MetaKind
 import ie.shoonya.yantra.widget.WidgetLabel
@@ -134,16 +133,6 @@ class WidgetSystemTest {
     // ---- fitting rows to the widget ----
 
     @Test
-    fun `rows that fit are drawn whole and the rest are counted`() {
-        val heights = listOf(40f, 60f, 40f, 60f)
-        assertEquals(4, rowsThatFit(heights, 200f, 30f))
-        // 140 fits three rows, but the footer that counts the fourth needs 30 more: two rows.
-        assertEquals(2, rowsThatFit(heights, 140f, 30f))
-        assertEquals(0, rowsThatFit(heights, 20f, 30f))
-        assertEquals(0, rowsThatFit(emptyList(), 100f, 30f))
-    }
-
-    @Test
     fun `the footer says what is left out, then what is done`() {
         assertEquals("2 more · 3 done", footerText(2, 3))
         assertEquals("3 done", footerText(0, 3))
@@ -171,7 +160,7 @@ class WidgetSystemTest {
         val parts = widgetMetaParts(r, me = "ME", listedUnder = null, showList = true, today = day)
         // Chips first: the late date and "You" on a shared task need the reader; the rest is words.
         assertEquals(listOf(MetaKind.CHIP, MetaKind.CHIP), parts.take(2).map { it.kind })
-        assertEquals(listOf("Yantra", "bug"), parts.drop(2).map { it.text })
+        assertEquals(listOf("Yantra", "#bug"), parts.drop(2).map { it.text })
     }
 
     @Test

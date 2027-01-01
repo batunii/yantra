@@ -56,7 +56,7 @@ describe('rowMetaParts', () => {
       due: addDays(today, -1), deadline: addDays(today, 3),
       tags: [{ id: 'home', name: 'home', colour: 0xFF3366CC }],
     })
-    expect(p.map((x) => x.text)).toEqual(['Yesterday', 'You', 'Errands', 'by 23 Dec', 'home'])
+    expect(p.map((x) => x.text)).toEqual(['Yesterday', 'You', 'Errands', 'by 23 Dec', '#home'])
     expect(chips(p).map((x) => x.role)).toEqual(['date', 'person'])
     expect(p[p.length - 1]!.colour).toBe(0xFF3366CC)
   })
@@ -84,7 +84,7 @@ describe('rowMetaParts', () => {
 
   it('the list is not said on its own page, nor a tag the view names', () => {
     const task: RowMetaTask = { list: 'Errands', tags: [{ id: 'work', name: 'work' }, { id: 'home', name: 'home' }] }
-    expect(parts(task, { ...ctx, showList: false, hiddenTagIds: ['WORK'] }).map((x) => x.text)).toEqual(['home'])
+    expect(parts(task, { ...ctx, showList: false, hiddenTagIds: ['WORK'] }).map((x) => x.text)).toEqual(['#home'])
   })
 
   it('a running clock takes the date', () => {
@@ -93,7 +93,7 @@ describe('rowMetaParts', () => {
 
   it('a notification reads the same line as words', () => {
     const p = parts({ list: 'Errands', due: today, tags: [{ id: 'home', name: 'home' }] })
-    expect(rowMetaText(p)).toBe('Today · Errands · home')
+    expect(rowMetaText(p)).toBe('Today · Errands · #home')
   })
 
   it('a record says where and what, and nothing asks', () => {
@@ -101,13 +101,13 @@ describe('rowMetaParts', () => {
       { list: 'Errands', workspaceId: shared, assignee: 'batunii', due: addDays(today, -3), tags: [{ id: 'home', name: 'home' }] },
       { ...ctx, history: true },
     )
-    expect(p.map((x) => x.text)).toEqual(['Errands', 'home'])
+    expect(p.map((x) => x.text)).toEqual(['Errands', '#home'])
     expect(chips(p)).toEqual([])
   })
 
   it('a record says the day it was finished, as words after the list', () => {
     const p = parts({ list: 'Errands', done: true, doneOn: today, tags: [{ id: 'home', name: 'home' }] }, { ...ctx, history: true })
-    expect(p.map((x) => x.text)).toEqual(['Errands', `Done ${shortDate(today, today)}`, 'home'])
+    expect(p.map((x) => x.text)).toEqual(['Errands', `Done ${shortDate(today, today)}`, '#home'])
     expect(chips(p)).toEqual([])
     // Live rows never say it.
     expect(parts({ list: 'Errands', done: true, doneOn: today }).some((x) => x.text.startsWith('Done'))).toBe(false)

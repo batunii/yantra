@@ -65,4 +65,36 @@ class BlockMarkdownTest {
         assertEquals("${NodeType.NUMBERED}:", become("1. ", from = NodeType.BULLET))
         assertEquals("${NodeType.HEADING}:", become("# ", from = NodeType.BULLET))
     }
+
+    @Test
+    fun `the marker typed on an empty line of its own kind starts the list`() {
+        assertEquals("", BlockMarkdown.startsEmptyAgain("", "1. ", NodeType.NUMBERED))
+        assertEquals("gh", BlockMarkdown.startsEmptyAgain("", "1. gh", NodeType.NUMBERED))
+        assertEquals("", BlockMarkdown.startsEmptyAgain("", "- ", NodeType.BULLET))
+        // With words on the line it is still writing: "1. " after text is not at the start anyway,
+        // and a marker typed into a line that had words before stays.
+        assertNull(BlockMarkdown.startsEmptyAgain("x", "1. x", NodeType.NUMBERED))
+        // Another kind's marker is match()'s business, not this.
+        assertNull(BlockMarkdown.startsEmptyAgain("", "- ", NodeType.NUMBERED))
+        assertNull(BlockMarkdown.startsEmptyAgain("", "1.", NodeType.NUMBERED))
+        // Typed a key at a time: the space arrives on a line already holding "1.".
+        assertEquals("", BlockMarkdown.startsEmptyAgain("1.", "1. ", NodeType.NUMBERED))
+        assertEquals("", BlockMarkdown.startsEmptyAgain("-", "- ", NodeType.BULLET))
+    }
+
+    @Test
+    fun `Enter is found where the keyboard put it`() {
+        // A plain Enter at the end, and in the middle.
+        assertEquals(2, BlockMarkdown.enterAt("gh", "gh\n"))
+        assertEquals(1, BlockMarkdown.enterAt("gh", "g\nh"))
+        // Enter in one edit with a correction to the word before it: the first change is the
+        // corrected letter, the break comes after it.
+        assertEquals(5, BlockMarkdown.enterAt("1. gg", "1. Gg\n"))
+        assertEquals(3, BlockMarkdown.enterAt("1.", "1. \n"))
+        // No new break: not Enter, even if the text already holds one.
+        assertNull(BlockMarkdown.enterAt("a\nb", "a\nbc"))
+        assertNull(BlockMarkdown.enterAt("gh", "ghi"))
+        // A break added to text that already had one is still found.
+        assertEquals(3, BlockMarkdown.enterAt("a\nb", "a\nb\n"))
+    }
 }

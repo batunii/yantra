@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { privacyPage } from './src/site/privacyPage'
 
 /**
  * Development only (`apply: 'serve'`): serves a workspace folder named by `YANTRA_DEV_WS` to
@@ -104,8 +105,26 @@ function csp(relay: string | undefined): Plugin {
   }
 }
 
+/**
+ * Build only: writes `/privacy/` from `docs/PRIVACY.md`, the same file the Android app links to, so
+ * the site's policy is never a second copy that drifts. See src/site/privacyPage.ts.
+ */
+function privacy(base: string): Plugin {
+  return {
+    name: 'yantra-privacy',
+    apply: 'build',
+    generateBundle() {
+      const source = readFileSync(resolve(__dirname, '../docs/PRIVACY.md'), 'utf8')
+      this.emitFile({ type: 'asset', fileName: 'privacy/index.html', source: privacyPage(source, base) })
+      this.emitFile({ type: 'asset', fileName: 'privacy/site.css', source: readFileSync(resolve(__dirname, 'src/site/site.css'), 'utf8') })
+    },
+  }
+}
+
+const BASE = process.env.VITE_BASE ?? '/'
+
 export default defineConfig({
   // `/YANTRA/` (or whatever the repository is called) on GitHub Pages — the workflow sets it.
-  base: process.env.VITE_BASE ?? '/',
-  plugins: [react(), csp(process.env.VITE_RELAY_URL), devWorkspace(process.env.YANTRA_DEV_WS)],
+  base: BASE,
+  plugins: [react(), csp(process.env.VITE_RELAY_URL), privacy(BASE), devWorkspace(process.env.YANTRA_DEV_WS)],
 })

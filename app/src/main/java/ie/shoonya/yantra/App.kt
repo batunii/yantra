@@ -387,8 +387,11 @@ class AppContainer(val app: Application) {
     val nodes = NodeRepository(db, workspaces)
     val properties = PropertyRepository(db, workspaces)
     val labels = LabelRepository(db, workspaces)
+    /** How tasks are ordered on every view — see TaskOrder. Device-local. */
+    val taskOrder = ie.shoonya.yantra.data.filter.TaskOrderStore(app)
     val smartLists = SmartListRepository(
         db, workspaces,
+        order = taskOrder.state,
         viewer = {
             ie.shoonya.yantra.data.filter.Viewer(
                 logins = openWorkspaces().mapNotNull { w -> credentials.login(w.id)?.let { w.id to it } }.toMap(),

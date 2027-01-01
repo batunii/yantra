@@ -97,6 +97,10 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose { }
             }
+            // The chosen icon on this task's card in Recents, which the launcher alias cannot reach.
+            androidx.compose.runtime.LaunchedEffect(theme.accent, theme.iconStyle) {
+                ie.shoonya.yantra.ui.theme.LauncherIcon.describeTask(this@MainActivity, theme.accent, theme.iconStyle)
+            }
             SuperTasksTheme(mode = theme.mode, accent = theme.accent, iconStyle = theme.iconStyle) {
                 CompositionLocalProvider(LocalThemeController provides theme) {
                     AppNav(openTarget = openTarget, onOpenConsumed = { openTarget = null })

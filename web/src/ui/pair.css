@@ -140,3 +140,9 @@
   .pair-grid { grid-template-columns: 1fr; gap: 32px; }
   .pair-code { order: -1; }
 }
+
+/* The brand as the way back to the landing page: the same lockup, with a back mark before it. */
+.pair-back { color: var(--text); min-height: 48px; margin-left: -6px; padding: 0 6px; border-radius: var(--radius-key); }
+.pair-back svg { color: var(--text-dim); }
+.pair-back:hover { background: var(--surface-2); }
+.pair-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

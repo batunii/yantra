@@ -1,0 +1,79 @@
+/*
+ * The landing page (Landing.tsx). It borrows the pairing screen's parts (pair.css: hero, body,
+ * steps, word-key, rises) and adds only the arrangement. Spacing is the system's: page 22, group 28,
+ * part 48. Surfaces at radius 16 by fill alone; keys are capsules; no borders, no shadows.
+ */
+
+.site { min-height: 100vh; display: flex; flex-direction: column; }
+.site main { flex: 1; }
+.site-band, .site main, .site-foot { width: 100%; max-width: 1120px; margin: 0 auto; padding-left: 22px; padding-right: 22px; }
+
+.site-band { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; }
+.site-home {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px;
+  color: var(--text); text-decoration: none; font-size: 15.5px; font-weight: 700; letter-spacing: -0.1px;
+}
+.site a.word-key { text-decoration: none; }
+
+/* ---- hero ---- */
+.site-hero {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; align-items: center;
+  padding: 48px 0 28px;
+}
+.site-kicker {
+  margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.site-hero .hero { max-width: 14ch; }
+.site-hero .body { margin-bottom: 28px; }
+.site-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.site-solid, .site-tonal {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 22px; border-radius: var(--radius-key);
+  font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.site-solid { background: var(--accent); color: var(--on-accent); }
+.site-solid:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+.site-tonal { background: var(--accent-fill); color: var(--accent); }
+.site-tonal:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.site-solid:focus-visible, .site-tonal:focus-visible, .site-home:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.site-note { margin: 12px 0 0; font-size: 12.5px; line-height: 17px; color: var(--text-dim); }
+.site-note a { color: var(--text-secondary); text-underline-offset: 2px; }
+
+/* The picture of the app: the web app itself, on the page's raised fill. */
+.site-shot { margin: 0; background: var(--surface); border-radius: var(--radius); padding: 12px; }
+.site-shot img { display: block; width: 100%; height: auto; border-radius: 10px; }
+
+/* ---- parts ---- */
+.site-part { padding-top: 48px; }
+.site .section-label {
+  margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.site-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;
+}
+.site-feature {
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--surface); border-radius: var(--radius); padding: 16px;
+}
+.site-feature .step-note { font-size: 13.5px; line-height: 19px; }
+.site-laptop > div { max-width: 520px; }
+.site-laptop .body { margin-bottom: 12px; }
+.site-laptop .steps { margin-bottom: 16px; }
+
+/* ---- foot ---- */
+.site-foot { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 48px; padding-bottom: 28px; }
+.site-foot .word-key { color: var(--text-dim); }
+
+@media (max-width: 860px) {
+  .site-hero { grid-template-columns: 1fr; gap: 28px; padding-top: 28px; }
+  .site-hero .hero { max-width: 18ch; }
+}
+/* Pairing needs a phone to scan a bigger screen, so a phone is not offered "Open on this laptop". */
+@media (max-width: 600px) {
+  .site-actions .site-tonal { display: none; }
+}

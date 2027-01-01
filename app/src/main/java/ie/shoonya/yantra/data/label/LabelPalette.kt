@@ -2,7 +2,7 @@ package ie.shoonya.yantra.data.label
 
 
 /**
- * The five colours a label may wear.
+ * The nine colours a label may wear: five hues, and four more in a second tone.
  *
  * Labels are the app's one open-ended, user-extensible mechanism, and they are the only place a
  * user picks a colour — the accent is not a preference (see ThemeController) and never becomes
@@ -35,15 +35,42 @@ object LabelPalette {
     /** One colour, in its two theme dresses. [light] is the canonical stored value. */
     data class Swatch(val name: String, val light: Long, val dark: Long)
 
-    // Generated at OKLCH L=0.600 C=0.104 (light) and L=0.730 C=0.125 (dark).
-    // Hues: 140 / 190 / 240 / 290 / 335 — every one of them clear of the 24°–71° reserved arc.
+    // The first tone: OKLCH L=0.600 C=0.104 (light) and L=0.730 C=0.125 (dark), hues
+    // 140 / 190 / 240 / 290 / 335 — every one of them clear of the 24°–71° reserved arc.
+    //
+    // The second tone (2026-12-23, "more distinct colours for labels"): five colours left a dozen
+    // labels wearing two and three alike. More hues will not go: the reserved arc, the 40° a label
+    // needs from its neighbour and the accents' own hues (Panna 164, Firozi 218, Neel 265, Rani 355)
+    // leave room for these five and no more. So the next colours are the same idea in another tone —
+    // deeper by day (L=0.48) and paler by night (L=0.84) — on the hues that are free and 40° apart
+    // from each other: 115 / 197 / 245 / 310. A second-tone colour differs from its first-tone
+    // neighbour in lightness, which is what tells Navy from Blue on a chip. Chroma as the first
+    // tone's where sRGB allows, a little less where it does not (Lagoon, Navy at night).
+    //
+    // **Order is stored meaning.** [defaultFor] picks by index, and the laptop and iOS copy this
+    // list in this order; new colours only ever go on the end. The picker shows them by hue
+    // ([inHueOrder]).
     val swatches: List<Swatch> = listOf(
         Swatch("Moss",   0xFF5D8F52, 0xFF7CBB6E),
         Swatch("Teal",   0xFF00948E, 0xFF0AC0B9),
         Swatch("Blue",   0xFF3D88B8, 0xFF54B1EE),
         Swatch("Violet", 0xFF8075BA, 0xFFA799F1),
         Swatch("Plum",   0xFFA66799, 0xFFD889C7),
+        Swatch("Olive",  0xFF5C640C, 0xFFC8D386),
+        Swatch("Lagoon", 0xFF036B6D, 0xFF73DFE1),
+        Swatch("Navy",   0xFF1E6294, 0xFF9CD1FF),
+        Swatch("Orchid", 0xFF704B89, 0xFFDFB9FC),
     )
+
+    /** The first five — what a list or a workspace is seeded from ([defaultNameFor]), unchanged. */
+    private val firstFive: List<Swatch> = swatches.take(5)
+
+    /** The two tones, each a uniform set of its own (see the comment on [swatches]). */
+    val tones: List<List<Swatch>> = listOf(swatches.take(5), swatches.drop(5))
+
+    /** The swatches as the picker lays them out: round the hue circle, each tone beside its kin. */
+    val inHueOrder: List<Swatch> = listOf("Olive", "Moss", "Teal", "Lagoon", "Blue", "Navy", "Violet", "Orchid", "Plum")
+        .map { n -> swatches.first { it.name == n } }
 
     private val darkOf: Map<Long, Long> = swatches.associate { it.light to it.dark }
     private val lightOf: Map<Long, Long> = swatches.associate { it.dark to it.light }
@@ -66,11 +93,13 @@ object LabelPalette {
         val key = name.trim().lowercase()
         var h = 0
         for (ch in key) h = h * 31 + ch.code
-        return swatches[((h % swatches.size) + swatches.size) % swatches.size].name
+        // Over the first five only: a list or workspace whose colour was never stored is coloured
+        // from this seed, and widening it would have repainted those the day the palette grew.
+        return firstFive[((h % firstFive.size) + firstFive.size) % firstFive.size].name
     }
 
     /**
-     * The hues of the five light swatches, in HSV degrees: Moss 109, Teal 178, Blue 203,
+     * The hues of the first five light swatches, in HSV degrees: Moss 109, Teal 178, Blue 203,
      * Violet 250, Plum 312. Measured from [swatches], not chosen — they are the same arc.
      */
     private val hues = intArrayOf(109, 178, 203, 250, 312)
@@ -101,7 +130,7 @@ object LabelPalette {
             val d = kotlin.math.min(raw, 360f - raw)
             if (d < bestDistance) { bestDistance = d; best = i }
         }
-        return swatches[best].let { if (dark) it.dark else it.light }
+        return firstFive[best].let { if (dark) it.dark else it.light }
     }
 
     /** A palette name to its light value, or null if nothing is called that. */
@@ -116,9 +145,37 @@ object LabelPalette {
      * colours instead of all landing on the first swatch. The user can always override it.
      */
     fun defaultFor(name: String): Long {
+        // Over the first five only, as it always was. It is not just a seed: a colour equal to it
+        // is read as "nobody picked this" when two workspaces' entries for one tag are reconciled
+        // (LabelRegistry, LabelCanon), and the laptop paints a tag with no entry by it. Widening it
+        // would have repainted those tags, and made seeded colours look chosen.
+        val n = firstFive.size
+        return firstFive[((hash(name) % n) + n) % n].light
+    }
+
+    /**
+     * The colour a new label is given when nobody picks one: the palette colour fewest of
+     * [inUse] already wear, so a workspace's labels spread over all nine before any repeats.
+     *
+     * Among the equally unused, the name's own [defaultFor] if it is one of them — so the first
+     * labels come out as they always did — and otherwise the next one round the palette from the
+     * name, which keeps the choice the same for the same name and the same labels.
+     */
+    fun freshFor(name: String, inUse: Collection<Long?>): Long {
+        val count = swatches.associate { sw -> sw.light to inUse.count { it != null && display(it, false) == sw.light } }
+        val least = count.values.min()
+        val free = swatches.filter { count.getValue(it.light) == least }
+        val seed = defaultFor(name)
+        if (free.any { it.light == seed }) return seed
+        val n = swatches.size
+        val start = ((hash(name) % n) + n) % n
+        return (0 until n).map { swatches[(start + it) % n] }.first { it in free }.light
+    }
+
+    private fun hash(name: String): Int {
         val key = name.trim().lowercase()
         var h = 0
         for (ch in key) h = h * 31 + ch.code
-        return swatches[((h % swatches.size) + swatches.size) % swatches.size].light
+        return h
     }
 }

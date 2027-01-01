@@ -240,6 +240,8 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     // the ordinals, the drag geometry, the write line. A block's indentation is its own property,
     // so laying the page out never means walking a tree.
     val allBlocks by vm.blocks.collectAsStateWithLifecycle()
+    val taskOrder by vm.taskOrder.collectAsStateWithLifecycle()
+    val orderKeys by vm.orderKeys.collectAsStateWithLifecycle()
     val chips by vm.chips.collectAsStateWithLifecycle()
     val pageEvents by vm.events.collectAsStateWithLifecycle()
     val author by vm.author.collectAsStateWithLifecycle()
@@ -356,11 +358,33 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
     val clipboard = remember(context) {
         context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     }
+    // When the picture on the clipboard was copied, or null for none. Only a *fresh* one is offered:
+    // the clipboard keeps the last picture copied for as long as nothing replaces it, so "a picture
+    // is on the clipboard" was true for hours after anyone meant to paste it, and the bar offered
+    // Paste image on every page (seen on the phone, 2026-12-22). The keyboard's own clipboard still
+    // pastes an older one.
+    var clipboardImageAt by remember { mutableStateOf<Long?>(null) }
     var clipboardImage by remember { mutableStateOf(false) }
     val readClipboard = remember(clipboard) {
         {
             val d = runCatching { clipboard.primaryClipDescription }.getOrNull()
-            clipboardImage = d != null && (0 until d.mimeTypeCount).any { d.getMimeType(it).startsWith("image/") }
+            val image = d != null && (0 until d.mimeTypeCount).any { d.getMimeType(it).startsWith("image/") }
+            clipboardImageAt = if (image) d!!.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis() else null
+        }
+    }
+    // Fresh for two minutes after the copy, then the key goes away by itself.
+    LaunchedEffect(clipboardImageAt) {
+        val at = clipboardImageAt
+        if (at == null) { clipboardImage = false; return@LaunchedEffect }
+        // Which clock the description's stamp is on is told from the value: a wall-clock time is in
+        // the trillions of milliseconds, time since boot nowhere near. Either way, the age is right.
+        val now = if (at > 1_000_000_000_000L) System.currentTimeMillis() else android.os.SystemClock.elapsedRealtime()
+        val age = now - at
+        val left = CLIPBOARD_IMAGE_FRESH_MS - age
+        clipboardImage = left > 0
+        if (left > 0) {
+            kotlinx.coroutines.delay(left)
+            clipboardImage = false
         }
     }
     // The image is usually copied in another app, while this one could not be told; and the system
@@ -470,6 +494,27 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         else allBlocks.filter {
             it.type == NodeType.TASK ||
                 (it.type == NodeType.EVENT && pageEvents[it.id]?.event?.forNodeId == null)
+        }
+    }
+
+    // **A list reads in the device's task order** — priority, then date, unless the person chose
+    // otherwise (TaskOrder). A document never: its blocks are prose in the order they were written.
+    // `blocks` stays in file order, because everything that writes — a drag, a split, a merge —
+    // works out neighbours from the file; this is only how the rows are laid out.
+    //
+    // Nothing is drawn until the order can be known. Sorting before the priorities had arrived and
+    // again once they had is a list rearranging itself as it opens, which is the bug the order was
+    // asked for alongside (yantra-tasks, "reordering everytime").
+    val sortsRows = !isDocument && taskOrder != ie.shoonya.yantra.data.filter.TaskOrder.AS_WRITTEN
+    val displayBlocks = remember(blocks, orderKeys, taskOrder, isDocument) {
+        val keys = orderKeys
+        when {
+            !sortsRows -> blocks
+            keys == null -> emptyList()
+            else -> ie.shoonya.yantra.data.filter.TaskOrdering.sort(blocks, taskOrder) { n ->
+                if (n.type != NodeType.TASK) null
+                else (keys[n.id] ?: ie.shoonya.yantra.data.filter.OrderKey(false, null, null)).copy(started = n.inProgress)
+            }
         }
     }
 
@@ -778,7 +823,9 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
         // *is* the block's space, the carried row keeps a slot near the finger and so is never
         // recycled, and the drop is "stop here" rather than a second calculation that has to agree
         // with the first.
-        val shown = dragOrder ?: blocks
+        val shown = dragOrder ?: displayBlocks
+        val liveDisplay by rememberUpdatedState(displayBlocks)
+        val liveSorts by rememberUpdatedState(sortsRows)
         // A page opening on its blocks is not every block arriving: until the first real contents
         // have been drawn, rows take their place without a fade, so they do not dissolve in one by
         // one while the screen itself is still coming in. Added afterwards, a row fades in as ever.
@@ -983,17 +1030,29 @@ fun NodePageScreen(nav: NavHostController, nodeId: String) {
                 // only, so a long-press could reach the Delete chip they had no caret to reach it
                 // by; a long-press that lets go without moving is now selection (heldInPlace),
                 // which carries Delete for any block, and the half-measure went with it.
-                dragOrder = liveBlocks
+                dragOrder = if (liveSorts) liveDisplay else liveBlocks
                 drag.start(child.id, pointerY, grabOffset)
                 haptics?.tick()
             }
             // The finger's own position, accumulated in viewport coordinates. Not compensated for
             // scrolling, deliberately: a scroll moves the page under the finger, not the finger.
             override fun dragMove(dy: Float) {
+                // A sorted list is arranged by its order, not by hand: the row lifts (so a hold
+                // still selects) but does not travel. "As written" is where arranging lives.
+                if (liveSorts) return
                 drag.moveTo(drag.pointerY + dy)
                 settleTarget()
             }
-            override fun dragEnd() { commitDrag() }
+            override fun dragEnd() {
+                if (!liveSorts) { commitDrag(); return }
+                drag.stop()
+                dragOrder = null
+                android.widget.Toast.makeText(
+                    context,
+                    "Sorted by ${taskOrder.label.lowercase()} — choose “As written” in Settings to arrange by hand",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
             override fun dragCancel() {
                 drag.stop()
                 dragOrder = null
@@ -2771,16 +2830,16 @@ private class BlockEditing(
                 onBecome(become, rest)
                 return
             }
+            BlockMarkdown.startsEmptyAgain(text, new, type)?.let { rest ->
+                onTextChange(rest)
+                return
+            }
         }
         // Only a newline the user just *added* is an Enter. Blocks written before Enter meant
         // anything can already hold newlines, and splitting on "contains a newline" would tear
         // one of those in half the moment you typed a single character into it.
-        if (new.count { it == '\n' } <= text.count { it == '\n' }) {
-            onTextChange(new)
-            return
-        }
-        val at = firstDifference(text, new)
-        if (at !in new.indices || new[at] != '\n') {
+        val at = BlockMarkdown.enterAt(text, new)
+        if (at == null) {
             onTextChange(new)
             return
         }
@@ -2801,12 +2860,6 @@ private class BlockEditing(
         onSplit(before, after)
     }
 
-    private fun firstDifference(a: String, b: String): Int {
-        var i = 0
-        val n = minOf(a.length, b.length)
-        while (i < n && a[i] == b[i]) i++
-        return i
-    }
 
     fun onKey(event: KeyEvent): Boolean {
         val isBackspace = event.type == KeyEventType.KeyDown && event.key == Key.Backspace
@@ -3418,7 +3471,7 @@ private fun InkBlockRow(
     val y = Yantra.colors
     // Page-native: the sketch renders straight onto the page background at (near-)true scale.
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
-        BoxWithConstraints(
+        Box(
             Modifier
                 .weight(1f)
                 .clickable(onClick = onOpen),
@@ -3525,13 +3578,17 @@ private fun ImageBlockRow(
         original?.takeIf { !originalUnreadable } ?: inRepo ?: imageId.takeIf { it.startsWith("content://") }
     }
 
+    // A tap opens it to be looked at (the Yantra list: "tapping on a picture should open it"); a
+    // long-press still selects it, which is where Delete lives.
+    var viewing by remember(imageId) { mutableStateOf(false) }
+    if (viewing) ie.shoonya.yantra.ui.components.PictureViewer(model, onDismiss = { viewing = false })
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 6.dp)) {
         // The raised surface at the surface corner, not Material's Surface (design-system C30).
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(YantraRadius.surface))
                 .background(Yantra.colors.tileWarm)
-                .clickable(onClick = { onActivate() }),
+                .clickable(onClickLabel = "Open picture", onClick = { onActivate(); viewing = true }),
         ) {
             AsyncImage(
                 model = model,
@@ -3569,11 +3626,13 @@ private fun ListImageRow(
             modifier = Modifier.width(22.dp).padding(top = 1.dp),
         )
         Spacer(Modifier.width(10.dp))
+        var viewing by remember(name) { mutableStateOf(false) }
+        if (viewing) ie.shoonya.yantra.ui.components.PictureViewer(file, onDismiss = { viewing = false })
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(YantraRadius.surface))
                 .background(y.tileWarm)
-                .clickable(onClick = { onActivate() }),
+                .clickable(onClickLabel = "Open picture", onClick = { onActivate(); viewing = true }),
         ) {
             AsyncImage(
                 model = file,
@@ -4029,6 +4088,9 @@ fun washJoins(rows: List<NodeEntity>): Map<String, WashJoin> = buildMap {
  * True while a block on the page is being carried. Fields read it to stand down — no selection, no
  * caret, no keyboard — for the length of the move.
  */
+/** How long after a picture is copied the page offers to paste it (see `clipboardImageAt`). */
+private const val CLIPBOARD_IMAGE_FRESH_MS = 2 * 60_000L
+
 private val LocalBlockCarried = androidx.compose.runtime.compositionLocalOf { false }
 /** This row's key in the page's list, which is not always its block's id (see `rowKey`). */
 private val LocalRowKey = androidx.compose.runtime.compositionLocalOf<String?> { null }

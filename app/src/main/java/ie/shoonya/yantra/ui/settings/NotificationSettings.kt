@@ -147,9 +147,9 @@ fun NotificationSettings() {
         inset = 0.dp,
     )
 
-    // One-time and quiet: said once, put away for good. Exact alarms are only ever missing on
-    // Android 12, where they can be taken away; without them a notification can be up to ten
-    // minutes late rather than absent, so this is a note, not a warning.
+    // One-time and quiet: said once, put away for good. Exact alarms are the person's to grant (from
+    // Android 14 they start off); without them a notification can be up to ten minutes late rather
+    // than absent, so this is a note, not a warning.
     if (!exact && !exactNoteGone) {
         Spacer(Modifier.height(8.dp))
         Text(

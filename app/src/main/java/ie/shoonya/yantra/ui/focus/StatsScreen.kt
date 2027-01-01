@@ -456,9 +456,10 @@ fun StatsScreen(nav: NavHostController) {
     // far it has got. Collected whole, the tick recomposed this entire page, every row of the
     // breakdown with it, once a second for as long as a session ran. The two things that do move
     // (the mark's arc and the clock line) read the timer themselves, in leaves of their own.
+    val liveFirst = remember(vm.timer) { vm.timer.state.value?.stilled() }
     val live by remember(vm.timer) {
         vm.timer.state.map { it?.stilled() }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = vm.timer.state.value?.stilled())
+    }.collectAsStateWithLifecycle(initialValue = liveFirst)
     val y = Yantra.colors
     val review = weekReview(stats)
 

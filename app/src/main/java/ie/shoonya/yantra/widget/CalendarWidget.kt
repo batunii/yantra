@@ -184,7 +184,7 @@ class YantraCalendarWidget : GlanceAppWidget() {
             val flow = remember(view, anchor, m.rows, m.compact) {
                 dataFlow(ctx, container, view, anchor, m.rows, m.compact)
             }
-            val locale = Locale.getDefault()
+            val locale = LocalContext.current.resources.configuration.locales[0]
             val data by flow.collectAsState(
                 CalendarWidgetData(
                     heading = CalendarWidgetShape.heading(view, anchor, today, locale, m.compact),
@@ -252,6 +252,7 @@ class YantraCalendarWidget : GlanceAppWidget() {
         emitAll(
             combine(events, tasks, theirs, origins) { e, t, d, listTints ->
                 val days = CalendarBucketer.bucket(
+                    order = container.taskOrder.current,
                     workspaceTints = workspaceTints,
                     listTints = listTints,
                     events = e,
@@ -462,7 +463,7 @@ private fun ColumnScope.Masthead(
     widgetId: Int,
 ) {
     val context = LocalContext.current
-    val locale = Locale.getDefault()
+    val locale = LocalContext.current.resources.configuration.locales[0]
     // The Week page's heading: one large W800 word on the left — "Today" wears the highlighter
     // wash — and the date at the far edge in the dim meta voice. No toolbar: the view key is the
     // only control, and only where there is more than one view to switch to. Settings are the
@@ -657,7 +658,7 @@ private fun Programme(
 @Composable
 private fun ColumnScope.Subhead(day: WidgetDayColumn, m: CalendarMetrics) {
     val context = LocalContext.current
-    val locale = Locale.getDefault()
+    val locale = LocalContext.current.resources.configuration.locales[0]
     val today = LocalDate.now()
     val word = when (day.date) {
         today -> "Today"
@@ -883,7 +884,7 @@ private fun ColumnScope.Line(
  */
 @Composable
 private fun MonthGrid(data: CalendarWidgetData, m: CalendarMetrics) {
-    val locale = Locale.getDefault()
+    val locale = LocalContext.current.resources.configuration.locales[0]
     val scale = LocalContext.current.resources.configuration.fontScale
     // A font-scale guard, not a size guard: weighted rows removed the size case. At a large system
     // font the marks go invisible and the grid degrades to numerals, which is a decision taken here

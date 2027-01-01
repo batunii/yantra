@@ -703,7 +703,13 @@ fun <T> SwatchRow(
     onPick: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+    // Wraps: the label palette is nine colours and "no colour", more than a phone's width holds in a line.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+        verticalArrangement = Arrangement.spacedBy(YantraSpace.xs),
+    ) {
         options.forEach { option ->
             Swatch(
                 color = colorOf(option),
@@ -716,7 +722,7 @@ fun <T> SwatchRow(
 }
 
 /**
- * The label palette's five, as stored values, plus — with [allowNone] — the neutral that means "no
+ * The label palette, as stored values in hue order, plus — with [allowNone] — the neutral that means "no
  * colour", which picks null.
  */
 @Composable
@@ -727,7 +733,7 @@ fun LabelSwatchRow(
     allowNone: Boolean = true,
 ) {
     val y = Yantra.colors
-    val options: List<Long?> = LabelPalette.swatches.map { it.light } + if (allowNone) listOf(null) else emptyList()
+    val options: List<Long?> = LabelPalette.inHueOrder.map { it.light } + if (allowNone) listOf(null) else emptyList()
     SwatchRow(
         options = options,
         selected = selected,

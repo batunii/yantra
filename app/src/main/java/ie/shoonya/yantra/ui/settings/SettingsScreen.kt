@@ -162,6 +162,30 @@ fun SettingsScreen(nav: NavHostController) {
             AppearanceSection()
 
             Spacer(Modifier.height(28.dp))
+            // One order for every view that lists tasks — a list, a smart list, Today, the week,
+            // the calendar's day and the widgets (TaskOrder). Started tasks lead whatever is chosen.
+            SectionLabel("Order tasks by")
+            Spacer(Modifier.height(2.dp))
+            val order by container.taskOrder.state.collectAsStateWithLifecycle()
+            Text(order.detail, color = y.textMuted, fontSize = YantraType.meta)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                ie.shoonya.yantra.data.filter.TaskOrder.entries.forEach { o ->
+                    SelectChip(
+                        when (o) {
+                            ie.shoonya.yantra.data.filter.TaskOrder.PRIORITY_THEN_DATE -> "Priority"
+                            ie.shoonya.yantra.data.filter.TaskOrder.DATE_THEN_PRIORITY -> "Date"
+                            ie.shoonya.yantra.data.filter.TaskOrder.AS_WRITTEN -> "As written"
+                        },
+                        selected = order == o,
+                        modifier = Modifier.weight(1f),
+                        stretch = true,
+                        onClick = { container.taskOrder.set(o); ie.shoonya.yantra.widget.WidgetRefresh.request(container.app, container.appScope) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
             // The account is not a workspace and is listed apart from them on purpose: it is what
             // lets the app *make* one, and it is also the name that ends up on the commits and
             // behind an assignment.
@@ -424,6 +448,24 @@ fun SettingsScreen(nav: NavHostController) {
                 GlyphSample("Done", TaskState.DONE)
             }
 
+            Spacer(Modifier.height(28.dp))
+            // Play asks for the policy inside the app as well as on the listing, and it is the
+            // honest place for it: the one screen where everything that could leave the phone is
+            // switched on or off.
+            SectionLabel("About")
+            Spacer(Modifier.height(10.dp))
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            SettingRow(
+                title = "Privacy policy",
+                subtitle = "Yantra collects nothing — what stays on your phone and what goes to GitHub",
+                onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
+            )
+            SettingRow(
+                title = "Version",
+                subtitle = ie.shoonya.yantra.BuildConfig.VERSION_NAME,
+                onClick = null,
+            )
+
             // Debug and fast builds only: every token and part of the design system, drawn by the
             // real components (docs/design-system.md).
             if (ie.shoonya.yantra.ui.debug.isCatalogueBuild()) {
@@ -500,6 +542,9 @@ private data class WorkspaceRow(
  * leads nowhere — no chevron, no ripple. A tappable row that does nothing when tapped is the kind of
  * small lie that makes a whole screen feel broken.
  */
+/** Where the privacy policy is published — the same address the Play listing gives. */
+const val PRIVACY_POLICY_URL = "https://github.com/batunii/yantra/blob/main/docs/PRIVACY.md"
+
 @Composable
 private fun SettingRow(
     title: String,

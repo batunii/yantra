@@ -85,11 +85,13 @@ export function PropertyPills({ task, taskRef, ws }: { task: TaskBlock; taskRef:
   task.labels.forEach((name) => {
     set.push(
       <Pill
-        key={'label:' + name} mark="label" hue={ws?.labels?.get(name.trim().toLowerCase()) ?? defaultLabelColour(name)}
+        key={'label:' + name} hue={ws?.labels?.get(name.trim().toLowerCase()) ?? defaultLabelColour(name)}
         onClick={() => { void api.patch(taskRef, withoutLabel(name), `Unlabel ${task.title}`) }}
         title={`Remove #${name}`} label={`${name}, remove label`}
       >
-        {name}
+        {/* `#bug`, as the phone's chip draws it: the hash in the label's own colour, where the
+            label mark was, so a label is one look wherever it appears. */}
+        <span className="pill-hash" aria-hidden>#</span>{name.replace(/^#/, '')}
       </Pill>,
     )
   })

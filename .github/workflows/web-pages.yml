@@ -13,7 +13,8 @@ name: Web app to Pages
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'conformance/pair/**', '.github/workflows/web-pages.yml']
+    # docs/PRIVACY.md is published as the site's /privacy/ page (web/src/site/privacyPage.ts).
+    paths: ['web/**', 'conformance/pair/**', 'docs/PRIVACY.md', '.github/workflows/web-pages.yml']
   workflow_dispatch:
 
 permissions:

@@ -95,5 +95,33 @@ object LauncherIcon {
         }
     }
 
+    /** The adaptive icon each alias wears, so the same choice can be shown where an alias does not reach. */
+    fun mipmapFor(accent: AccentColor, style: IconStyle): Int = when (accent) {
+        AccentColor.COBALT -> if (style == IconStyle.DAY) ie.shoonya.yantra.R.mipmap.ic_launcher_cobalt_day else ie.shoonya.yantra.R.mipmap.ic_launcher_cobalt_night
+        AccentColor.RANI -> if (style == IconStyle.DAY) ie.shoonya.yantra.R.mipmap.ic_launcher_rani_day else ie.shoonya.yantra.R.mipmap.ic_launcher_rani_night
+        AccentColor.EMERALD -> if (style == IconStyle.DAY) ie.shoonya.yantra.R.mipmap.ic_launcher_emerald_day else ie.shoonya.yantra.R.mipmap.ic_launcher_emerald_night
+        AccentColor.OCEAN -> if (style == IconStyle.DAY) ie.shoonya.yantra.R.mipmap.ic_launcher_ocean_day else ie.shoonya.yantra.R.mipmap.ic_launcher_ocean_night
+    }
+
+    /**
+     * Puts the chosen icon on this task's card in Recents.
+     *
+     * Recents draws the icon of the activity the task was started with — MainActivity, which has
+     * only the package's fixed icon (see ic_launcher_foreground.xml) — unless the task says
+     * otherwise, and saying otherwise is what a TaskDescription is for. Called on every creation and
+     * whenever the choice changes, because a description belongs to the running task, not the app.
+     */
+    fun describeTask(activity: android.app.Activity, accent: AccentColor, style: IconStyle) {
+        val icon = mipmapFor(accent, style)
+        val label = activity.getString(ie.shoonya.yantra.R.string.app_name)
+        val description = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            android.app.ActivityManager.TaskDescription.Builder().setLabel(label).setIcon(icon).build()
+        } else {
+            @Suppress("DEPRECATION")
+            android.app.ActivityManager.TaskDescription(label, icon, 0)
+        }
+        activity.setTaskDescription(description)
+    }
+
     private const val NAMESPACE = "ie.shoonya.yantra"
 }

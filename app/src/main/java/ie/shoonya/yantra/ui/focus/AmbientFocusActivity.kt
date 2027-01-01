@@ -172,7 +172,8 @@ private fun AmbientFocus(
     // Sixty timer ticks become one frame here — see AmbientFrame. Apart from AmbientClock, which
     // reads the timer for its own few glyphs, nothing below recomposes more than once a minute.
     val frames = remember(timer) { timer.state.map(::ambientFrame).distinctUntilChanged() }
-    val frame by frames.collectAsStateWithLifecycle(initialValue = ambientFrame(timer.state.value))
+    val first = remember(timer) { ambientFrame(timer.state.value) }
+    val frame by frames.collectAsStateWithLifecycle(initialValue = first)
 
     // Debug builds log each composition, so "nothing recomposes every second" can be checked on the
     // phone in a minute of `adb logcat -s YantraAmbient` rather than taken on trust.
