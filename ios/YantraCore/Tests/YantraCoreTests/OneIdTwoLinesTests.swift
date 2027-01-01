@@ -57,6 +57,23 @@ final class OneIdTwoLinesTests: NothingLostCase {
         XCTAssertFalse(exists(s.inkFile(ink)))
     }
 
+    /// Archived here and written on by another phone, a task has two pages, and both show the drawing.
+    func testADrawingAnArchivedPageShowsStays() throws {
+        for way in ["deleted", "moved", "the line itself"] {
+            let s = store(), w = writer(s), l = try list(w), t = try task(w, l, "task"), to = store("shared"), d = writer(to), target = try list(d)
+            let ink = try w.addBlock(to: t, type: NodeType.ink, text: ""), gone = try w.addBlock(to: t, type: NodeType.ink, text: "")
+            for id in [ink, gone] { s.writeInk(id, [Data([1])]) }
+            try AtomicFile.write(Data("---\nid: \(t)\ntype: task\n---\n\(PageCodec.encodeBlock(.ink(id: ink, indent: 0)))\n".utf8), to: s.archivedPageFile(t))
+            switch way {
+            case "deleted": try w.removeBlock(pageId: l, index: 0)
+            case "moved": try WorkspaceMove.move(nodeId: t, toList: target, from: w, to: d); XCTAssertTrue(exists(to.inkFile(ink)))
+            default: for _ in 0..<2 { try w.removeBlock(pageId: t, index: 0) }
+            }
+            XCTAssertTrue(exists(s.inkFile(ink)), way)
+            XCTAssertFalse(exists(s.inkFile(gone)), way)
+        }
+    }
+
     /// Which may have the other line.
     func testWhileAPageCannotBeReadWhatALineHadIsLeft() throws {
         let s = store(), w = writer(s), a = try list(w, "A"), b = try list(w, "B"), t = try task(w, a, "task"), child = try task(w, t, "child")
@@ -228,5 +245,118 @@ final class OneIdTwoLinesTests: NothingLostCase {
             XCTAssertEqual(during, before, what)
             if what != "a page deleted" { XCTAssertNotEqual(all(s), before, what) }
         }
+    }
+
+    // MARK: the lock is not taken twice on one thread
+
+    private func reentries(_ body: () throws -> Void) rethrows -> Int {
+        let stop = WorkspaceLock.reentered
+        var n = 0
+        WorkspaceLock.reentered = { _ in n += 1 }
+        defer { WorkspaceLock.reentered = stop }
+        try body()
+        return n
+    }
+
+    /// Each of these waited for ever, and the widgets behind it. In a debug build it now stops instead.
+    func testAWriterCalledWithTheLockHeldSaysSoAndDoesNotWait() throws {
+        let s = store(), w = writer(s), l = try list(w), t = try task(w, l, "task")
+        try w.upsertLabel("had")
+        let ways: [(String, () throws -> Void)] = [
+            ("a new list", { _ = try w.createTopLevel(type: NodeType.list, title: "New") }),
+            ("a label", { try w.upsertLabel("new") }),
+            ("a label with a colour", { try w.upsertLabel(LabelDef(id: "other", name: "other", color: 2)) }),
+            ("a colour", { try w.setLabelColor("had", 1) }),
+            ("a label deleted", { try w.deleteLabel("had") }),
+            ("rules", { try w.writeSmartList(WorkspaceSeeder.highPriorityDef(nodeId: "smart", inbox: l)) }),
+            ("a drawing", { try w.writeInk("ink", [Data([1])]) }),
+            ("a picture", { try w.saveImage("pic", Data([1])) }),
+            ("a session", { try w.appendFocus("line", month: "2026-01") }),
+            ("the archive setting", { try w.setArchiveAfterDays(3) }),
+            ("the upkeep", { s.upkeep() }),
+            ("an edit", { try w.setTitle(t, "again") }),
+            ("a page deleted", { try w.deletePage(t) }),
+        ]
+        for (what, go) in ways {
+            let finished = expectation(description: what)
+            Thread.detachNewThread {
+                do {
+                    let n = try self.reentries { try WorkspaceLock(root: s.root).withLock(go) }
+                    XCTAssertGreaterThan(n, 0, what)
+                } catch { XCTFail("\(what): \(error)") }
+                finished.fulfill()
+            }
+            wait(for: [finished], timeout: 5)
+        }
+    }
+
+    /// Where it is not stopped, the outer hold lasts until the outer one lets go.
+    func testTheInnerOneDoesNotLetGoOfTheLock() throws {
+        let s = store(), w = writer(s), outer = WorkspaceLock(root: s.root), before = all(s)
+        outer.lock()
+        XCTAssertEqual(reentries { WorkspaceLock(root: s.root).withLock {}; outer.withLock {} }, 2)
+        let writing = elsewhere { _ = try? w.createTopLevel(type: NodeType.list, title: "New") }
+        XCTAssertEqual(all(s), before)
+        outer.unlock()
+        writing.wait()
+        XCTAssertNotEqual(all(s), before)
+        XCTAssertEqual(reentries { outer.withLock {} }, 0)
+    }
+
+    /// The chains that could have: each calls writers that take the lock themselves.
+    func testNothingTakesTheLockTwice() throws {
+        let s = store(), w = writer(s), to = store("shared"), d = writer(to)
+        let l = try list(w), other = try list(w), target = try list(d)
+        let n = try reentries {
+            let parent = try task(w, l, "parent"), child = try task(w, l, "child"), gone = try task(w, l, "gone")
+            XCTAssertEqual(try w.moveLines([child], to: parent), 1)
+            XCTAssertEqual(words(s, parent), ["child"], "into a task with no page yet")
+            try w.attachLabel(child, "never-seen", known: WorkspaceIndex.read(s))
+            XCTAssertEqual(s.readLabels().map(\.name), ["never-seen"])
+            _ = try w.addBlock(to: gone, type: NodeType.ink, text: "")
+            _ = try w.addBlock(to: gone, type: NodeType.task, text: "under")
+            try w.removeBlock(pageId: l, index: 1)
+            try WorkspaceMove.move(nodeId: parent, toList: target, from: w, to: d)
+            try w.setDone(try task(w, other, "done"), true)
+            let day = LocalDate.today().adding(days: 30)
+            XCTAssertEqual(try w.archiveFinished(before: day) { _ in false }, 1)
+            XCTAssertEqual(try w.restoreArchived(pageId: other, which: Set(s.archivedLines(other))), 1)
+            try w.deletePage(other)
+            s.open(name: "again", now: 1)
+        }
+        XCTAssertEqual(n, 0)
+        XCTAssertEqual(words(to, target), ["parent"])
+    }
+
+    /// An ordinary edit does not wait for the disk; a move to another workspace does.
+    func testOnlyAMoveBetweenWorkspacesWaitsForTheDisk() throws {
+        var waits = 0
+        AtomicFile.settling = { _ in waits += 1 }
+        defer { AtomicFile.settling = { _ in } }
+        let s = store(), w = writer(s), to = store("shared"), d = writer(to)
+        let l = try list(w), t = try task(w, l, "one"), target = try list(d)
+        try w.setTitle(t, "two")
+        try w.setDone(t, true)
+        try w.removeBlock(pageId: l, index: 0)
+        let next = try task(w, l, "next")
+        XCTAssertEqual(waits, 0)
+        try WorkspaceMove.move(nodeId: next, toList: target, from: w, to: d)
+        XCTAssertEqual(waits, 1)
+    }
+
+    /// Left for another time, and the app is told which file is in the way.
+    func testAPageThatCannotBeReadIsNamedWhenSomethingWasNotDoneForIt() throws {
+        try XCTSkipIf(geteuid() == 0, "root reads anything")
+        let s = store(), w = writer(s), l = try list(w), t = try task(w, l, "task"), shut = try list(w, "Shut")
+        try w.setDone(t, true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: s.pageFile(shut).path)
+        var named: [String] = []
+        WorkspaceStore.leftUndone = { named.append($0) }
+        defer { WorkspaceStore.leftUndone = { _ in } }
+        XCTAssertEqual(try w.archiveFinished(before: LocalDate.today().adding(days: 30)) { _ in false }, 0)
+        XCTAssertEqual(named, ["pages/\(shut).md"])
+        try w.removeBlock(pageId: l, index: 0)
+        XCTAssertEqual(Set(named), ["pages/\(shut).md"])
+        XCTAssertGreaterThan(named.count, 1)
     }
 }

@@ -45,6 +45,16 @@ public enum AppGroup {
         WorkspaceRegistry(root: container.appendingPathComponent("workspaces", isDirectory: true))
     }
 
+    /// Once in a process: what was left undone because a file could not be read goes in the log.
+    private static let listening: Void = {
+        WorkspaceStore.leftUndone = { file in Diagnostics.log("files.unreadable", ["file": file]) }
+    }()
+
+    /// Where a workspace's sync keeps what it last agreed with the repository.
+    public static func syncState(_ workspaceId: String) -> URL {
+        container.appendingPathComponent("sync/\(workspaceId.isEmpty ? "local" : workspaceId)", isDirectory: true)
+    }
+
     /// A store + writer over the shared workspace, scaffolded and seeded on first use.
     ///
     /// This is the **local** workspace — the empty id, the one that existed before any repository
@@ -57,13 +67,16 @@ public enum AppGroup {
         connectIfAsked()
         sharedIfAsked()
         calendarsIfAsked()
+        _ = listening
         let store = WorkspaceStore(root: workspaceRoot, id: "")
+        SyncEngine.restoreManifest(of: store, stateDir: syncState(""))
         // `Workspaces.open`: scaffold a new directory (and seed it, because this device just made
         // it), or catch an existing one up — built-in properties, format version, `.gitignore`.
         if store.open(name: "Personal", now: Int64(Date().timeIntervalSince1970 * 1000)) {
             // What it last agreed with a repository was about files that have gone. Kept, it would have
-            // the next sync read them all as deleted here.
-            try? FileManager.default.removeItem(at: container.appendingPathComponent("sync/local"))
+            // the next sync read them all as deleted here. Without it that sync takes the repository's
+            // tasks in place of these, or asks to be connected again if something was written first.
+            try? FileManager.default.removeItem(at: syncState(""))
             if CommandLine.arguments.contains("-uitest") { UITestFixture.seed(store) }
             else { WorkspaceSeeder.seed(store) }
         }
@@ -81,6 +94,7 @@ public enum AppGroup {
         let registry = registry
         for entry in registry.entries() where !entry.id.isEmpty {
             let store = WorkspaceStore(root: registry.dir(for: entry.id), id: entry.id)
+            SyncEngine.restoreManifest(of: store, stateDir: syncState(entry.id))
             guard store.exists else { continue }
             store.upkeep()
             let writer = WorkspaceWriter(store: store, device: pageDevice)

@@ -15,6 +15,11 @@ import Foundation
 /// flock excludes between open file descriptions, so that is also what makes it exclude between
 /// threads of one process and between two `WorkspaceLock`s on the same workspace.
 ///
+/// **Not to be taken twice on one thread**, by this or any other lock on the same workspace: what the
+/// outer one has read would be written over what the inner one wrote. It is a fault in the caller, and
+/// `reentered` says so, which stops a debug or test build. Anywhere else the inner one goes ahead under
+/// the lock that is held, since waiting would be for ever, with the widgets waiting behind it.
+///
 /// If the lock file cannot be opened at all, this degrades to an in-process lock rather than
 /// refusing: a write that cannot be coordinated is still better than a write that cannot happen.
 public final class WorkspaceLock: @unchecked Sendable {
@@ -22,13 +27,28 @@ public final class WorkspaceLock: @unchecked Sendable {
     private let local = NSLock()
     private var fd: Int32 = -1
 
+    /// Told which workspace was locked twice. Not replaced but by tests, and by the app to log it too.
+    public static var reentered: (String) -> Void = { assertionFailure("the lock on \($0) is held by this thread already") }
+
+    /// How many times this thread holds the lock on this workspace.
+    private var depth: Int {
+        get { Thread.current.threadDictionary["lock:" + file.path] as? Int ?? 0 }
+        set { Thread.current.threadDictionary["lock:" + file.path] = newValue == 0 ? nil : newValue }
+    }
+
     public init(root: URL) {
         let r = root.standardizedFileURL
         file = r.deletingLastPathComponent().appendingPathComponent(r.lastPathComponent + ".lock")
     }
 
     public func lock() {
+        if depth > 0 {
+            Self.reentered(file.lastPathComponent)
+            depth += 1
+            return
+        }
         local.lock()
+        depth = 1
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         fd = open(file.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
         if fd >= 0 {
@@ -37,6 +57,8 @@ public final class WorkspaceLock: @unchecked Sendable {
     }
 
     public func unlock() {
+        depth -= 1
+        if depth > 0 { return }
         if fd >= 0 {
             flock(fd, LOCK_UN)
             close(fd)
@@ -79,22 +101,54 @@ public enum AtomicFile {
         if Foundation.rename(from.path, to.path) != 0 { throw posixError(to) }
     }
 
-    /// Returns once `url` is on the disk and not only in memory. For a directory, the names in it.
+    /// For tests: what is about to be put on the disk.
+    static var settling: ([URL]) -> Void = { _ in }
+
+    /// Returns once `urls` are on the disk and not only in memory: of a file what it says, of a folder the
+    /// names in it. For a sync, an adoption and a move between workspaces, before something is written
+    /// that says they are there; never for an ordinary edit, which it would slow.
     ///
     /// On an iPhone `fsync` hands the bytes to the drive, which may keep them in a cache of its own;
-    /// `F_FULLFSYNC` waits for that too. A file system without it gets the plain one.
-    static func settle(_ url: URL) throws {
-        let fd = open(url.path, O_RDONLY | O_CLOEXEC)
-        if fd < 0 { throw posixError(url) }
-        defer { close(fd) }
-        #if canImport(Darwin)
-        if fcntl(fd, F_FULLFSYNC) != -1 { return }
-        #endif
-        if fsync(fd) != 0 { throw posixError(url) }
+    /// `F_FULLFSYNC` empties that, all of it, so once is enough. A file system without it has only the
+    /// plain one.
+    static func settle(_ urls: [URL]) throws {
+        settling(urls)
+        for (i, url) in urls.enumerated() {
+            let fd = open(url.path, O_RDONLY | O_CLOEXEC)
+            if fd < 0 { throw posixError(url) }
+            defer { close(fd) }
+            if fsync(fd) != 0 { throw posixError(url) }
+            #if canImport(Darwin)
+            if i == urls.count - 1 { _ = fcntl(fd, F_FULLFSYNC) }
+            #else
+            _ = i
+            #endif
+        }
+    }
+
+    /// The files at `paths` under `root` that are there, and every folder from each up to `root`.
+    static func places(_ paths: some Sequence<String>, under root: URL) -> [URL] {
+        var files: [URL] = [], folders = Set<String>()
+        for path in paths {
+            files.append(root.appendingPathComponent(path))
+            var parts = path.split(separator: "/").map(String.init)
+            while !parts.isEmpty { parts.removeLast(); folders.insert(parts.joined(separator: "/")) }
+        }
+        let dirs: [URL] = folders.sorted().map { $0.isEmpty ? root : root.appendingPathComponent($0) }
+        return (files + dirs).filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Something failed, and then what it had changed could not all be changed back.
+    public struct NotPutBack: Error, CustomStringConvertible {
+        public let cause: Error, paths: [String]
+        public var description: String {
+            "\(SyncEngine.readable(cause)). Part of the repository's tasks are on this phone now, and \(paths.count) of its own files could not be put back. Nothing was sent, and nothing syncs until you connect again"
+        }
     }
 
     /// Makes the files under `root` that `now` lists into those `want` lists. All of it or none: when
-    /// it throws, `now` is what is there. The caller holds the workspace's lock.
+    /// it throws, `now` is what is there, unless it throws `NotPutBack`. The caller holds the
+    /// workspace's lock.
     ///
     /// Every new file is written beside its place first, so a full disk or a folder that takes no file
     /// is met before anything has changed. Being killed between two renames is the one thing this
@@ -131,9 +185,14 @@ public enum AtomicFile {
             try finish()
         } catch {
             // What is new goes first, which is the room the old needs.
-            for path in placed where now[path] == nil { try? remove(path) }
-            for path in placed + drop { if let old = now[path] { try? write(old, to: place(path)) } }
-            throw error
+            var lost: [String] = []
+            for path in placed where now[path] == nil { do { try remove(path) } catch { lost.append(path) } }
+            for path in placed + drop {
+                guard let old = now[path], (try? Data(contentsOf: place(path))) != old else { continue }
+                do { try write(old, to: place(path)) } catch { lost.append(path) }
+            }
+            if lost.isEmpty { throw error }
+            throw NotPutBack(cause: error, paths: lost)
         }
     }
 

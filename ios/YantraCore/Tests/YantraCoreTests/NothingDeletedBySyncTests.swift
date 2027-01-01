@@ -358,4 +358,156 @@ final class CapturedDuringAdoptionTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: b.store.archivedPageFile(task).path))
         XCTAssertEqual(b.store.archivedPageIds(), [inbox(a)])
     }
+
+    // MARK: a workspace made again, with its repository still recorded
+
+    /// Its folder went, and whoever opened it next made a starter set. That is not a second workspace.
+    func testAStarterSetWithNothingAgreedTakesTheRepositoryAndAddsNothing() async throws {
+        let (a, b) = try await ends()
+        let r = await b.engine.sync()
+        XCTAssertNil(r.error)
+        XCTAssertEqual(try b.engine.localFiles(), try a.engine.localFiles())
+        XCTAssertEqual(remote.counter, 1, "nothing was pushed")
+        XCTAssertNotNil(b.engine.loadBase())
+    }
+
+    /// Something was written on it. Which to keep is asked when it is connected again.
+    func testOneThatHasBeenWrittenOnIsNotMergedIntoTheRepository() async throws {
+        let (_, b) = try await ends()
+        _ = try b.writer.addBlock(to: inbox(b), type: NodeType.task, text: "captured")
+        let before = try b.engine.localFiles()
+        let r = await b.engine.sync()
+        XCTAssertEqual(r.error, SyncEngine.Unrelated().description)
+        XCTAssertEqual(try b.engine.localFiles(), before)
+        XCTAssertEqual(remote.counter, 1, "nothing was pushed")
+        XCTAssertNil(b.engine.loadBase())
+        let again = try await b.engine.linkDecision().decision
+        XCTAssertEqual(again, .ask)
+    }
+
+    /// The same workspace that has only lost what was agreed is merged as before.
+    func testTheSameWorkspaceWithNothingAgreedStillSyncs() async throws {
+        let (a, b) = try await ends()
+        _ = try await b.engine.adoptRemote()
+        try fm.removeItem(at: b.engine.stateDir)
+        _ = try b.writer.addBlock(to: inbox(b), type: NodeType.task, text: "since")
+        for d in [b, a] { let r = await d.engine.sync(); XCTAssertNil(r.error) }
+        XCTAssertEqual(words(a, inbox(a)), ["theirs", "since"])
+    }
+
+    // MARK: a workspace that has lost only its manifest
+
+    func testALostManifestIsPutBackAndNothingIsStartedAgain() async throws {
+        for opened in [false, true] {
+            try? fm.removeItem(at: root); remote = FakeRemote()
+            let (a, _) = try await ends()
+            let before = try a.engine.localFiles()
+            try fm.removeItem(at: a.store.root.appendingPathComponent(WorkspaceStore.manifestPath))
+            if opened {
+                SyncEngine.restoreManifest(of: a.store, stateDir: a.engine.stateDir)
+                XCTAssertFalse(a.store.open(name: "Personal", now: 5))
+            }
+            let r = await a.engine.sync()
+            XCTAssertNil(r.error)
+            XCTAssertEqual(try a.engine.localFiles(), before)
+            XCTAssertEqual(remote.counter, 1, "nothing was pushed")
+        }
+    }
+
+    /// With nothing to put it back from, it is written anew, and what is there stays as it is.
+    func testAWorkspaceWithPagesAndNoManifestIsNotStartedAgain() async throws {
+        let (a, _) = try await ends()
+        let manifest = a.store.root.appendingPathComponent(WorkspaceStore.manifestPath)
+        var before = try a.engine.localFiles()
+        try fm.removeItem(at: manifest)
+        XCTAssertFalse(a.store.open(name: "Personal", now: 5), "it would be given a second starter set")
+        XCTAssertEqual(a.store.readManifest()?.name, "Personal")
+        var after = try a.engine.localFiles()
+        before[WorkspaceStore.manifestPath] = nil; after[WorkspaceStore.manifestPath] = nil
+        XCTAssertEqual(after, before)
+    }
+
+    // MARK: what the base says is here is on the disk
+
+    /// Everything that arrived, and the folders that name it, before the base; the base last.
+    func testTheBaseIsSavedLastAndOnlyWhenTheFilesAreOnTheDisk() async throws {
+        let (a, b) = try await ends()
+        var steps: [(files: Set<String>, commit: String?)] = []
+        AtomicFile.settling = { urls in steps.append((Set(urls.map(\.lastPathComponent)), b.engine.loadBase()?.commit)) }
+        defer { AtomicFile.settling = { _ in } }
+
+        _ = try await b.engine.adoptRemote()
+        let arrived = Set(try a.engine.localFiles().keys.map { ($0 as NSString).lastPathComponent })
+        XCTAssertEqual(steps.count, 2)
+        XCTAssertNil(steps.first?.commit, "the base was there before the files were")
+        XCTAssertTrue(steps.first?.files.isSuperset(of: arrived.union(["pages", b.store.root.lastPathComponent])) == true)
+        XCTAssertEqual(steps.last?.files, ["base.json", b.engine.stateDir.lastPathComponent])
+        XCTAssertEqual(steps.last?.commit, "c1")
+
+        // A page that arrives in an ordinary sync, and one that goes.
+        AtomicFile.settling = { _ in }
+        _ = try a.writer.createTopLevel(type: NodeType.list, title: "New")
+        let going = try XCTUnwrap(a.store.readPages().first { $0.title == "Getting started" }).id
+        try a.writer.deletePage(going)
+        let sent = await a.engine.sync()
+        XCTAssertNil(sent.error)
+        steps = []
+        AtomicFile.settling = { urls in steps.append((Set(urls.map(\.lastPathComponent)), b.engine.loadBase()?.commit)) }
+        let r = await b.engine.sync()
+        XCTAssertNil(r.error)
+        let new = try XCTUnwrap(b.store.readPages().first { $0.title == "New" }).id
+        XCTAssertEqual(steps.first?.commit, "c1")
+        XCTAssertTrue(steps.first?.files.isSuperset(of: ["\(new).md", "pages"]) == true)
+        XCTAssertFalse(steps.first?.files.contains("\(going).md") == true)
+        XCTAssertEqual(steps.last?.commit, remote.head)
+    }
+
+    private struct Stopped: Error {}
+
+    /// Killed when the files are in place and the base is not: the two are asked about, not merged.
+    func testAnAdoptionKilledBeforeItsBaseIsAskedAboutAgain() async throws {
+        let (_, b) = try await ends()
+        let phone = root.appendingPathComponent("killed")
+        b.engine.beforeBase = { [root] in try FileManager.default.copyItem(at: root!.appendingPathComponent("b"), to: phone) }
+        _ = try await b.engine.adoptRemote()
+        let store = WorkspaceStore(root: phone, id: "b")
+        let engine = SyncEngine(store: store, transport: remote, device: "b", stateDir: root.appendingPathComponent("killed-sync"))
+        XCTAssertNil(engine.loadBase())
+        let again = try await engine.linkDecision().decision
+        XCTAssertEqual(again, .ask)
+        XCTAssertEqual(remote.counter, 1)
+    }
+
+    func testAnAdoptionTakenBackKeepsWhatWasAgreedBefore() async throws {
+        let (_, b) = try await ends()
+        _ = try await b.engine.adoptRemote()
+        _ = try b.writer.addBlock(to: inbox(b), type: NodeType.task, text: "since")
+        let before = try b.engine.localFiles(), agreed = b.engine.loadBase()?.shas
+        var during: SyncEngine.Base?
+        b.engine.beforeBase = { during = b.engine.loadBase(); throw Stopped() }
+        do { _ = try await b.engine.adoptRemote(); XCTFail("it was not noticed") } catch { XCTAssertTrue(error is Stopped) }
+        XCTAssertNil(during, "the old base was there while the files were another repository's")
+        XCTAssertEqual(try b.engine.localFiles(), before)
+        XCTAssertEqual(b.engine.loadBase()?.shas, agreed)
+    }
+
+    /// Nothing is said to be agreed, the person is told, and nothing is sent.
+    func testAnAdoptionThatCannotBeTakenBackLeavesNoBaseAndSaysSo() async throws {
+        try XCTSkipIf(geteuid() == 0, "root writes anywhere")
+        let (_, b) = try await ends()
+        _ = try await b.engine.adoptRemote()
+        _ = try b.writer.addBlock(to: inbox(b), type: NodeType.task, text: "since")
+        let pages = b.store.pagesDir
+        b.engine.beforeBase = {
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: pages.path)
+            throw Stopped()
+        }
+        do { _ = try await b.engine.adoptRemote(); XCTFail("it was not noticed") } catch {
+            XCTAssertTrue(error is AtomicFile.NotPutBack, "\(error)")
+            XCTAssertTrue(SyncEngine.readable(error).contains("could not be put back"))
+        }
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: pages.path)
+        XCTAssertNil(b.engine.loadBase())
+        XCTAssertEqual(remote.counter, 1)
+    }
 }

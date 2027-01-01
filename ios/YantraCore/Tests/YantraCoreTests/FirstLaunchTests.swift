@@ -125,4 +125,30 @@ final class FirstLaunchTests: XCTestCase {
         XCTAssertEqual(launch(), .update)
         XCTAssertEqual(usable, "gho_new")
     }
+
+    /// The app has run here, whatever an extension made of it while a folder was away.
+    func testTheNoteOfAnExtensionDoesNotOutrankTheAppsOwnMarker() {
+        XCTAssertEqual(launch(), .newInstall)
+        signIn("gho_new")
+        first.openedByAnExtension()
+        XCTAssertEqual(usable, "gho_new", "nor while the app is running")
+        XCTAssertEqual(launch(), .seenBefore)
+        XCTAssertEqual(usable, "gho_new")
+        XCTAssertEqual(token, "gho_new")
+        XCTAssertFalse(fm.fileExists(atPath: group.appendingPathComponent("forget-sign-in").path))
+    }
+
+    /// The share sheet came first, and then the Keychain refused.
+    func testAWorkspaceTheShareSheetMadeAndAKeychainThatRefuses() {
+        share()
+        keychainRefuses = true
+        for _ in 0..<2 {
+            XCTAssertEqual(launch(), .newInstall)
+            XCTAssertNil(usable)
+        }
+        keychainRefuses = false
+        XCTAssertEqual(launch(), .newInstall)
+        XCTAssertNil(token)
+        XCTAssertEqual(launch(), .seenBefore)
+    }
 }

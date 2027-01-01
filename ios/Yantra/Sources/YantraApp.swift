@@ -12,6 +12,8 @@ struct YantraApp: App {
     init() {
         // First: nothing may read the Keychain, or open a workspace, before this has looked.
         Keychain.forgetAfterReinstall()
+        let stop = WorkspaceLock.reentered
+        WorkspaceLock.reentered = { Diagnostics.log("lock.reentered", ["workspace": $0]); stop($0) }
         BackgroundSync.register()
         // Before launching finishes, or a button pressed on a notification that opened the app is lost.
         MainActor.assumeIsolated {

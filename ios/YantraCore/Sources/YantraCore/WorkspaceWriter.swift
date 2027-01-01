@@ -437,8 +437,7 @@ public final class WorkspaceWriter {
             return p
         }
         if applied, let wasTask {
-            let gone = locked { store.readPage(wasTask)?.blocks.isEmpty != false ? store.dropFiles(of: [block]) : [] }
-            if gone.contains(wasTask) { try dropSittings(for: wasTask) }
+            if store.readPage(wasTask)?.blocks.isEmpty != false { try dropOwned(by: [block]) }
         }
         return applied ? id : nil
     }
@@ -521,11 +520,16 @@ public final class WorkspaceWriter {
             return .saved(at: at)
         }
         // A page that has gone is not made again for it.
-        guard text != line.text, !KText.isBlank(text), let page = store.readPage(pageId) else { return .gone }
-        // `addBlock` puts it after this one, or at the end of a page that is shorter now.
-        let above = line.index - 1
-        _ = try addBlock(to: pageId, type: NodeType.paragraph, text: text, afterIndex: above)
-        return .kept(at: min(above + 1, page.blocks.count))
+        guard text != line.text, !KText.isBlank(text) else { return .gone }
+        // Where it was, or at the end of a page that is shorter now.
+        var at = 0
+        let added = try editPage(pageId, change: .structural) { page in
+            var p = page
+            at = min(line.index, p.blocks.count)
+            p.blocks.insert(.prose(text, indent: 0), at: at)
+            return p
+        }
+        return added ? .kept(at: at) : .gone
     }
 
     /// `closeLine`, for a caller that only asks whether the line was there.
@@ -589,7 +593,7 @@ public final class WorkspaceWriter {
         }
         guard let line = removed else { return false }
         // The files after the write, which throws when the line is still there.
-        for id in locked({ store.dropFiles(of: [line]) }) { try dropSittings(for: id) }
+        try dropOwned(by: [line])
         return true
     }
 
@@ -604,18 +608,12 @@ public final class WorkspaceWriter {
     /// Every page, not just the task's own: a sitting lives beside the task's line, and a task that
     /// has been moved leaves its sittings on the page it came from.
     func dropSittings(for taskId: String) throws {
-        for page in store.ownPages() {
-            guard page.blocks.contains(where: { if case let .event(e) = $0 { return e.forTaskId == taskId }; return false })
-            else { continue }
-            var gone: [Block] = []
-            try editPage(page.id, change: .structural) { doc in
-                var p = doc
-                gone = p.blocks.filter { if case let .event(e) = $0 { return e.forTaskId == taskId }; return false }
-                p.blocks.removeAll { if case let .event(e) = $0 { return e.forTaskId == taskId }; return false }
-                return p
-            }
-            locked { _ = store.dropFiles(of: gone) }
-        }
+        if try locked({ try dropSittings(of: [taskId]) }) { onChange(.structural) }
+    }
+
+    /// The files of lines that have gone, and the time set aside for the tasks among them.
+    private func dropOwned(by lines: [Block]) throws {
+        if try locked({ try dropSittings(of: store.dropFiles(of: lines)) }) { onChange(.structural) }
     }
 
     public func deletePage(_ id: String) throws {
@@ -939,19 +937,24 @@ public final class WorkspaceWriter {
 
     /// The time set aside for tasks that have just been deleted goes with them, as `removeBlock` has
     /// it (`dropSittings`, which is this build's own). The caller holds the lock.
-    private func dropSittings(of gone: Set<String>) throws {
-        if gone.isEmpty { return }
+    @discardableResult
+    private func dropSittings(of gone: Set<String>) throws -> Bool {
+        if gone.isEmpty { return false }
+        var left: [Block] = []
+        // Once for all of them, and also for those taken off when a later page cannot be written.
+        defer { if !left.isEmpty { store.dropFiles(of: left) } }
         for var page in store.ownPages() {
             let kept = page.blocks.filter { b in
                 if case let .event(e) = b, let task = e.forTaskId { return !gone.contains(task) }
                 return true
             }
             if kept.count == page.blocks.count { continue }
-            let left = page.blocks.filter { b in !kept.contains(b) }
+            let leaving = page.blocks.filter { b in !kept.contains(b) }
             page.blocks = kept
             try save(page)
-            store.dropFiles(of: left)
+            left += leaving
         }
+        return !left.isEmpty
     }
 
     /// Moves several lines to the end of another page of this workspace, as one thing, and says how
@@ -990,22 +993,22 @@ public final class WorkspaceWriter {
     private func remove(_ nodeIds: [String], seen: [String: LineRef]?) throws -> Int {
         try guardWritable()
         lock.lock(); defer { lock.unlock() }
-        var removed = 0, orphans = Set<String>()
+        var removed: [Block] = [], stopped: Error?
         // Also when a later page could not be written: the earlier ones have changed.
-        defer { if removed > 0 { onChange(.structural) } }
+        defer { if !removed.isEmpty { onChange(.structural) } }
         for group in byHomePage(nodeIds, homes(store.ownPages(), seen)) {
             guard var page = store.ownPage(group.page) else { continue }
             let at = Self.positions(group.ids, on: page, seen)
             if at.isEmpty { continue }
             let gone = at.sorted().map { page.blocks[$0] }
             page.blocks = BlockRuns.normalized(page.blocks.enumerated().filter { !at.contains($0.offset) }.map(\.element))
-            try save(page)
-            // The files second: a stop between leaves an orphaned page, never a line naming nothing.
-            orphans.formUnion(store.dropFiles(of: gone))
-            removed += gone.count
+            do { try save(page) } catch { stopped = error; break }
+            removed += gone
         }
-        try dropSittings(of: orphans)
-        return removed
+        // The files second, and once: a stop between leaves an orphaned page, never a line naming nothing.
+        if !removed.isEmpty { try dropSittings(of: store.dropFiles(of: removed)) }
+        if let stopped { throw stopped }
+        return removed.count
     }
 
     /// Ticks every open task among `nodeIds`, one write per page: a selection's Done. What is not a
