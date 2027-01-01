@@ -232,11 +232,13 @@ class WorkspaceWriter internal constructor(
      * out a move finds its task there — in the workspace it went to. Making the page here anyway
      * gave the task a second one, on no page's line and out of anybody's reach.
      *
-     * False when there is no page at the end of it, which a caller about to take a line from
-     * somewhere else has to know first.
+     * False when there is no page to write on at the end of it, which a caller about to take a line
+     * from somewhere else has to know first. That is not the same as there being no file: one that
+     * was cut off or edited by hand can lack its `id:` or carry another page's, and what is written
+     * to that goes nowhere, or onto the other page. See [ownPage].
      */
     private suspend fun ensurePage(id: String): Boolean {
-        if (store.pageFile(id).exists()) return true
+        if (store.pageFile(id).exists()) return ownPage(id) != null
         val row = index.node(id)?.takeIf { it.workspaceId == store.id } ?: return false
         store.writePage(
             PageDoc(
@@ -247,8 +249,14 @@ class WorkspaceWriter internal constructor(
                 modifiedAt = Instant.ofEpochMilli(now()), device = device, blocks = emptyList(),
             )
         )
-        return store.pageFile(id).exists()
+        return ownPage(id) != null
     }
+
+    /**
+     * The page [id] names, if its file says it is that page. [WorkspaceStore.writePage] writes to the
+     * file the page's own id names, so writing back one that says otherwise would change another.
+     */
+    private fun ownPage(id: String): PageDoc? = loadPage(id)?.takeIf { it.id == id }
 
     // ---- blocks on a page ----
 
@@ -271,7 +279,7 @@ class WorkspaceWriter internal constructor(
         // A task is only a line until it holds something — this is the moment it earns a document.
         // Without this, the first block added to any task went nowhere at all: no page to load, no
         // write, no error, and a screen that looked dead to the touch.
-        ensurePage(pageId)
+        if (!ensurePage(pageId)) return@locked ""
         val page = loadPage(pageId) ?: return@locked ""
         val block = blockOf(type, id, title.orEmpty(), indent, author = author())
         val at = indexOfBlock(page, afterId)
@@ -295,7 +303,7 @@ class WorkspaceWriter internal constructor(
     suspend fun addEvent(pageId: String, event: EventRef, afterId: String? = null): String =
         locked {
             val id = event.id.ifEmpty { newId() }
-            ensurePage(pageId)
+            if (!ensurePage(pageId)) return@locked ""
             val page = loadPage(pageId) ?: return@locked ""
             val block = event.copy(id = id, raw = null)
             val at = indexOfBlock(page, afterId)
@@ -464,7 +472,7 @@ class WorkspaceWriter internal constructor(
      * line out of the source — carried on to delete the files.
      */
     suspend fun putLine(block: Block, parentId: String, nodeId: String): Boolean = locked {
-        ensurePage(parentId)
+        if (!ensurePage(parentId)) return@locked false
         val target = loadPage(parentId) ?: return@locked false
         store.writePage(
             target.copy(
@@ -534,6 +542,11 @@ class WorkspaceWriter internal constructor(
         return if (dest.ensurePage(targetId)) null else "could not open ${ie.shoonya.yantra.Trace.id(targetId)}"
     }
 
+    private fun refuse(why: String, tell: (String) -> Unit) {
+        ie.shoonya.yantra.Trace.warn("move", "not moved: $why")
+        tell(why)
+    }
+
     /**
      * An id [lines] would bring, on them or on any page they own, that [dest] already uses for
      * something else. Null when there is none.
@@ -553,8 +566,13 @@ class WorkspaceWriter internal constructor(
         files.firstOrNull { dest.store.holdsAnother(it) }?.let { return it.nameWithoutExtension }
 
         val coming = files.mapTo(HashSet()) { it.name }
-        val carried = lines + files.filter { it.extension == "md" }
-            .flatMap { store.readPage(it.nameWithoutExtension)?.blocks.orEmpty() }
+        val pages = files.filter { it.extension == "md" }.mapNotNull { f ->
+            store.readPage(f.nameWithoutExtension)?.also {
+                // A file that says it is some other page would be that page there.
+                if (it.id.isNotEmpty() && it.id != f.nameWithoutExtension) return it.id
+            }
+        }
+        val carried = lines + pages.flatMap { it.blocks }
         val keys = carried.mapNotNullTo(HashSet()) { identityOf(it) }
         keys.firstOrNull { key ->
             listOf(dest.store.pageFile(key), dest.store.inkFile(key), dest.store.imageFile(key))
@@ -579,12 +597,37 @@ class WorkspaceWriter internal constructor(
         identityOf(line)?.let { PageCodec.encodeBlock(withIndent(line, 0)) }
 
     /**
-     * [lines] without those a move that died half way has already put on [page]. A paragraph has no
-     * id to be known by, so one of those does arrive twice.
+     * [page]'s lines with [lines] at the end, **less whatever a move that died half way put there**.
+     *
+     * Decided a run at a time, a run being a line and what is indented under it, because only its
+     * head can be relied on to have an id. If the head is on the page already, what is under it here
+     * is matched against what is under it there: a note or a picture that arrived with it is not
+     * added again, and one put under it since goes in after the rest rather than being left out —
+     * everything in [lines] is about to be struck where it came from.
      */
-    private fun notYetOn(page: PageDoc, lines: List<Block>): List<Block> {
-        val there = page.blocks.mapNotNullTo(HashSet()) { asArrived(it) }
-        return lines.filter { asArrived(it).let { said -> said == null || said !in there } }
+    private fun withArrivals(page: PageDoc, lines: List<Block>): List<Block> {
+        val out = page.blocks.toMutableList()
+        fun there() = out.mapNotNullTo(HashSet()) { asArrived(it) }
+        var i = 0
+        while (i < lines.size) {
+            val run = lines.subList(i, BlockRuns.end(lines, i))
+            i += run.size
+            val had = there()
+            val head = asArrived(run[0])
+            val at = if (head == null) -1 else out.indexOfFirst { asArrived(it) == head }
+            if (at < 0) {
+                out += run.filter { asArrived(it).let { said -> said == null || said !in had } }
+                continue
+            }
+            val end = BlockRuns.end(out, at)
+            val shift = out[at].indent - run[0].indent
+            fun said(b: Block, by: Int) = PageCodec.encodeBlock(withIndent(b, b.indent + by))
+            val under = out.subList(at, end).mapTo(ArrayList()) { said(it, 0) }
+            // `remove` takes one each time, so a line said twice here and once there is added once.
+            val missing = run.filterNot { under.remove(said(it, shift)) || asArrived(it).let { id -> id != null && id in had } }
+            out.addAll(end, missing.map { withIndent(it, it.indent + shift) })
+        }
+        return out
     }
 
     /**
@@ -642,25 +685,27 @@ class WorkspaceWriter internal constructor(
      * point: written there before it is taken from here, so being killed part-way leaves two
      * copies rather than none, and a copy that throws is taken back.
      *
-     * [afterCopy] is for tests: the moment between the two halves, with both locks held.
+     * [onRefused] is told why, when nothing moved. [afterCopy] is for tests: the moment between the
+     * two halves, with both locks held.
      */
     internal suspend fun moveLineTo(
-        dest: WorkspaceWriter, nodeId: String, newParent: String, afterCopy: suspend () -> Unit = {},
+        dest: WorkspaceWriter, nodeId: String, newParent: String,
+        onRefused: (String) -> Unit = {}, afterCopy: suspend () -> Unit = {},
     ): Boolean = lockedWith(dest) {
-        val home = homePageOf(nodeId)
+        val home = homeHere(nodeId)
         val page = home?.let { loadPage(it) }
         val at = page?.let { indexOfBlock(it, nodeId) } ?: -1
         val refused = if (page == null || at < 0) null else refusalToMove(dest, listOf(page.blocks[at]), newParent)
         when {
-            page == null || at < 0 -> false.also { ie.shoonya.yantra.Trace.warn("move", "no line for ${ie.shoonya.yantra.Trace.id(nodeId)}; nothing moved") }
-            refused != null -> false.also { ie.shoonya.yantra.Trace.warn("move", "not moved: $refused") }
+            page == null || at < 0 -> false.also { refuse("no line for ${ie.shoonya.yantra.Trace.id(nodeId)}", onRefused) }
+            refused != null -> false.also { refuse(refused, onRefused) }
             else -> {
                 val line = page.blocks[at]
                 copyingTo(dest, listOf(line), newParent) {
                     val stamp = Instant.ofEpochMilli(now())
                     val target = dest.loadPage(newParent)!!
-                    dest.store.writePage(target.copy(blocks = target.blocks + notYetOn(target, listOf(line)), modifiedAt = stamp, device = dest.device))
-                    dest.loadPage(nodeId)?.let {
+                    dest.store.writePage(target.copy(blocks = withArrivals(target, listOf(line)), modifiedAt = stamp, device = dest.device))
+                    dest.ownPage(nodeId)?.let {
                         dest.store.writePage(it.copy(parent = newParent, modifiedAt = stamp, device = dest.device))
                     }
                 }
@@ -695,20 +740,23 @@ class WorkspaceWriter internal constructor(
      * The target is checked before anything is copied; files go first, then the lines, then the
      * originals, and the copies are taken back if anything throws before the originals go.
      *
-     * [afterCopy] is for tests: the moment between the two halves, with both locks held.
+     * [onRefused] is told why, when nothing moved. [afterCopy] is for tests: the moment between the
+     * two halves, with both locks held.
      */
     internal suspend fun moveLinesTo(
-        dest: WorkspaceWriter, nodeIds: List<String>, targetId: String, afterCopy: suspend () -> Unit = {},
+        dest: WorkspaceWriter, nodeIds: List<String>, targetId: String,
+        onRefused: (String) -> Unit = {}, afterCopy: suspend () -> Unit = {},
     ): Int = lockedWith(dest) {
         val picked = pick(nodeIds, null)
         val lines = picked.flatMap { it.lines }
         val refused = if (picked.isEmpty()) null else refusalToMove(dest, lines, targetId)
         when {
             picked.isEmpty() -> 0
-            refused != null -> 0.also { ie.shoonya.yantra.Trace.warn("move", "not moved: $refused") }
+            refused != null -> 0.also { refuse(refused, onRefused) }
             else -> {
                 copyingTo(dest, lines, targetId) {
-                    dest.appendLines(lines, targetId, notYetOn(dest.loadPage(targetId)!!, lines))
+                    // Thrown rather than returned, so that the copies are taken back.
+                    check(dest.appendLines(lines, targetId) { withArrivals(it, lines) }) { "no page to put the lines on" }
                 }
                 afterCopy()
                 finishMove(dest) {
@@ -771,9 +819,9 @@ class WorkspaceWriter internal constructor(
      */
     suspend fun moveLines(nodeIds: List<String>, targetId: String): Int = locked {
         val picked = pick(nodeIds, targetId)
-        // Before anything is struck: a target that has left this workspace has nowhere to put them.
-        if (picked.isEmpty() || !ensurePage(targetId)) return@locked 0
-        appendLines(picked.flatMap { it.lines }, targetId)
+        // Before anything is struck, and only then: a target that has left this workspace, or whose
+        // file does not read as its page, has nowhere to put them.
+        if (picked.isEmpty() || !appendLines(picked.flatMap { it.lines }, targetId)) return@locked 0
         picked.forEach { strike(it) }
         refreshIndex(Change.STRUCTURAL)
         onChange(Change.STRUCTURAL)
@@ -1023,7 +1071,7 @@ class WorkspaceWriter internal constructor(
         val byPage = LinkedHashMap<String, MutableList<String>>()
         nodeIds.distinct().forEach { id ->
             if (id in pinned) return@forEach
-            val home = homePageOf(id) ?: return@forEach
+            val home = homeHere(id) ?: return@forEach
             if (home != targetId) byPage.getOrPut(home) { ArrayList() } += id
         }
         return byPage.mapNotNull { (home, ids) ->
@@ -1045,19 +1093,25 @@ class WorkspaceWriter internal constructor(
         }
     }
 
-    /** Puts [fresh] at the end of [parentId], and points the page of every one of [blocks] at it. */
-    private suspend fun appendLines(blocks: List<Block>, parentId: String, fresh: List<Block> = blocks) {
+    /**
+     * Puts [blocks] at the end of [parentId], or where [placed] says, and points the page of every
+     * one of them at it. **False when there is no page to put them on**, and then nothing was written:
+     * a caller that is moving them must not take them from where they are.
+     */
+    private suspend fun appendLines(
+        blocks: List<Block>, parentId: String, placed: (PageDoc) -> List<Block> = { it.blocks + blocks },
+    ): Boolean {
         // The new home may be a task that has never held anything and so has no file yet.
-        ensurePage(parentId)
+        if (!ensurePage(parentId)) return false
+        val page = ownPage(parentId) ?: return false
         val stamp = Instant.ofEpochMilli(now())
-        loadPage(parentId)?.let { p ->
-            store.writePage(p.copy(blocks = p.blocks + fresh, modifiedAt = stamp, device = device))
-        }
+        store.writePage(page.copy(blocks = placed(page), modifiedAt = stamp, device = device))
         blocks.forEach { b ->
             val id = (b as? TaskRef)?.id ?: (b as? EventRef)?.id ?: return@forEach
             if (id.isEmpty()) return@forEach
-            loadPage(id)?.let { store.writePage(it.copy(parent = parentId, modifiedAt = stamp, device = device)) }
+            ownPage(id)?.let { store.writePage(it.copy(parent = parentId, modifiedAt = stamp, device = device)) }
         }
+        return true
     }
 
     private fun strike(leaving: Leaving) {
@@ -1079,28 +1133,27 @@ class WorkspaceWriter internal constructor(
             return@locked ie.shoonya.yantra.Trace.warn("move", "not moved: no page for ${ie.shoonya.yantra.Trace.id(newParent)} in workspace '${store.id}'")
         }
         val old = homePageOf(nodeId)
-        val page = loadPage(nodeId)
-        var line: Block? = null
+        val page = ownPage(nodeId)
+        val at = old?.let { loadPage(it) }?.let { indexOfBlock(it, nodeId) } ?: -1
 
-        if (old != null) {
-            loadPage(old)?.let { p ->
-                val at = indexOfBlock(p, nodeId)
-                line = p.blocks.getOrNull(at)
-                store.writePage(
-                    p.copy(
-                        blocks = p.blocks.filterIndexed { i, _ -> i != at },
-                        modifiedAt = Instant.ofEpochMilli(now()), device = device,
-                    )
-                )
-            }
-        }
+        // Written there before it is taken from here, as every other move is: a write that throws in
+        // between leaves the line twice rather than nowhere. At the end, so that on the page it is
+        // already on it is still at [at].
         if (newParent != null) {
+            val moved = old?.let { loadPage(it) }?.blocks?.getOrNull(at) ?: TaskRef(id = nodeId, title = "")
             loadPage(newParent)?.let { p ->
-                val moved = line ?: TaskRef(id = nodeId, title = "")
                 store.writePage(
                     p.copy(blocks = p.blocks + moved, modifiedAt = Instant.ofEpochMilli(now()), device = device)
                 )
             }
+        }
+        if (at >= 0) loadPage(old!!)?.let { p ->
+            store.writePage(
+                p.copy(
+                    blocks = p.blocks.filterIndexed { i, _ -> i != at },
+                    modifiedAt = Instant.ofEpochMilli(now()), device = device,
+                )
+            )
         }
         page?.let {
             store.writePage(it.copy(parent = newParent, modifiedAt = Instant.ofEpochMilli(now()), device = device))
@@ -1458,6 +1511,19 @@ class WorkspaceWriter internal constructor(
     /** Which page holds this node's line. The index is a fine lookup even though files are truth. */
     private suspend fun homePageOf(nodeId: String): String? =
         index.node(nodeId)?.parentId
+
+    /**
+     * [homePageOf] for a line that is about to leave, **on a page of this workspace**.
+     *
+     * The index has one row for an id, not one per workspace, so where two workspaces hold the same
+     * id — a move that died half way leaves that — it names whichever was rebuilt last. When that
+     * is not this one, the files here are asked instead.
+     */
+    private suspend fun homeHere(nodeId: String): String? {
+        val row = index.node(nodeId) ?: return null
+        if (row.workspaceId == store.id) return row.parentId
+        return store.readPages().firstOrNull { indexOfBlock(it, nodeId) >= 0 }?.id
+    }
 
     private fun blockOf(type: String, id: String, text: String, indent: Int, author: String? = null): Block = when (type) {
         NodeType.TASK -> TaskRef(id = id, title = text, indent = indent, author = author)

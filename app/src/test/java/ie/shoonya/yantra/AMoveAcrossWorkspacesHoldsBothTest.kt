@@ -239,20 +239,39 @@ class AMoveAcrossWorkspacesHoldsBothTest {
         assertEquals(listOf("task"), words(a, from))
     }
 
-    /** The app dying between the two halves leaves both copies, on purpose. */
-    private suspend fun dieHalfWay(nodeId: String, to: String) {
-        assertTrue(runCatching { wa.moveLineTo(wb, nodeId, to) { error("killed") } }.isFailure)
-        wa.reindex()
-        wb.reindex()
+    /**
+     * The app dying between the two halves leaves both copies, on purpose. The index has one row for
+     * an id and not one per workspace, so after that it names whichever was rebuilt last — and a
+     * retry has to work either way.
+     */
+    private suspend fun dieHalfWay(nodeId: String, to: String, indexNames: String, many: Boolean = false) {
+        val die: suspend () -> Unit = { error("killed") }
+        assertTrue(runCatching {
+            if (many) wa.moveLinesTo(wb, listOf(nodeId), to, afterCopy = die) else wa.moveLineTo(wb, nodeId, to, afterCopy = die)
+        }.isFailure)
+        rebuild(last = indexNames)
+        assertEquals(indexNames, index.node(nodeId)?.workspaceId)
+    }
+
+    private suspend fun rebuild(last: String) {
+        for (w in if (last == "b") listOf(wa, wb) else listOf(wb, wa)) w.reindex()
+    }
+
+    /** Asks for the move both ways, and says why each was refused. */
+    private suspend fun refusals(nodeId: String, to: String): List<String> {
+        val why = ArrayList<String>()
+        assertFalse(wa.moveLineTo(wb, nodeId, to, onRefused = { why += it }))
+        assertEquals(0, wa.moveLinesTo(wb, listOf(nodeId), to, onRefused = { why += it }))
+        return why
     }
 
     @Test fun `a move that died half way is finished by asking again, with one line and not two`() = runBlocking {
-        for (many in listOf(false, true)) {
+        for (many in listOf(false, true)) for (indexNames in listOf("a", "b")) {
             val from = wa.createTopLevel(NodeType.LIST, "From")
             val to = wb.createTopLevel(NodeType.LIST, "To")
             val task = wa.addBlock(from, NodeType.TASK, "task")
             wa.addBlock(task, NodeType.TASK, "child")
-            dieHalfWay(task, to)
+            dieHalfWay(task, to, indexNames)
             assertEquals(listOf("task") to listOf("task"), words(a, from) to words(b, to))
 
             if (many) assertEquals(1, wa.moveLinesTo(wb, listOf(task), to)) else assertTrue(wa.moveLineTo(wb, task, to))
@@ -261,23 +280,73 @@ class AMoveAcrossWorkspacesHoldsBothTest {
             assertFalse(a.pageFile(task).exists())
             assertEquals("one line, not two", listOf("task"), words(b, to))
             assertEquals(listOf("child"), words(b, task))
+            assertEquals("b", index.node(task)?.workspaceId)
         }
     }
 
-    @Test fun `a copy edited since a move died half way is not overwritten by asking again`() = runBlocking {
+    /** A task with a note and a picture indented under it, and the line after it. */
+    private suspend fun taskWithNotes(from: String): String {
+        val task = wa.addBlock(from, NodeType.TASK, "task")
+        wa.addBlock(from, NodeType.PARAGRAPH, "a note", indent = 1)
+        wa.writeImage("pic", byteArrayOf(1, 2))
+        wa.addBlock(from, NodeType.IMAGE, "pic", indent = 1)
+        wa.addBlock(from, NodeType.TASK, "stays")
+        return task
+    }
+
+    @Test fun `what is under a task is not doubled by asking again`() = runBlocking {
+        for (indexNames in listOf("a", "b")) {
+            val from = wa.createTopLevel(NodeType.LIST, "From")
+            val to = wb.createTopLevel(NodeType.LIST, "To")
+            val task = taskWithNotes(from)
+            dieHalfWay(task, to, indexNames, many = true)
+            wb.addBlock(to, NodeType.TASK, "added in B since")
+            rebuild(last = indexNames)
+
+            assertEquals(1, wa.moveLinesTo(wb, listOf(task), to))
+
+            assertEquals(listOf("task", "  a note", "  ·", "added in B since"), words(b, to))
+            assertEquals(listOf("stays"), words(a, from))
+            assertFalse(a.hasImage("pic"))
+            assertTrue(b.hasImage("pic"))
+            b.imageFile("pic").delete()
+        }
+    }
+
+    @Test fun `what was put under a task since goes to it, and is not struck uncopied`() = runBlocking {
         val from = wa.createTopLevel(NodeType.LIST, "From")
         val to = wb.createTopLevel(NodeType.LIST, "To")
-        val task = wa.addBlock(from, NodeType.TASK, "task")
-        wa.addBlock(task, NodeType.TASK, "child")
-        dieHalfWay(task, to)
-        wb.editPage(task) { it.copy(blocks = it.blocks + Prose("written in B since")) }
-        val (inA, inB) = bytes(a) to bytes(b)
+        val task = taskWithNotes(from)
+        dieHalfWay(task, to, "a", many = true)
+        wa.addBlock(from, NodeType.PARAGRAPH, "a later note", afterId = task, indent = 1)
+        wa.addBlock(from, NodeType.PARAGRAPH, "a note", afterId = task, indent = 1)     // said twice, so two
+        wb.addBlock(to, NodeType.TASK, "added in B since")
+        rebuild(last = "a")
 
-        assertFalse(wa.moveLineTo(wb, task, to))
-        assertEquals(0, wa.moveLinesTo(wb, listOf(task), to))
+        assertEquals(1, wa.moveLinesTo(wb, listOf(task), to))
 
-        assertEquals("what was written in B is still there", inB, bytes(b))
-        assertEquals("and A still has its own", inA, bytes(a))
+        assertEquals(listOf("task", "  a note", "  ·", "  a later note", "  a note", "added in B since").sorted(), words(b, to).sorted())
+        assertEquals("they are under the task", "added in B since", words(b, to).last())
+        assertEquals(listOf("stays"), words(a, from))
+    }
+
+    @Test fun `a copy edited since a move died half way is not overwritten by asking again`() = runBlocking {
+        for (indexNames in listOf("a", "b")) {
+            val from = wa.createTopLevel(NodeType.LIST, "From")
+            val to = wb.createTopLevel(NodeType.LIST, "To")
+            val task = wa.addBlock(from, NodeType.TASK, "task")
+            wa.addBlock(task, NodeType.TASK, "child")
+            dieHalfWay(task, to, "b")
+            wb.editPage(task) { it.copy(blocks = it.blocks + Prose("written in B since")) }
+            rebuild(last = indexNames)
+            val (inA, inB) = bytes(a) to bytes(b)
+
+            val why = refusals(task, to)
+
+            assertEquals("$why", 2, why.count { "already has a different" in it })
+            assertEquals("what was written in B is still there", inB, bytes(b))
+            assertEquals("and A still has its own", inA, bytes(a))
+        }
     }
 
     @Test fun `a shared line wearing the id of a page elsewhere cannot take that page over`() = runBlocking {
@@ -287,19 +356,81 @@ class AMoveAcrossWorkspacesHoldsBothTest {
         val private = wb.addBlock(mine, NodeType.TASK, "private")
         wb.addBlock(private, NodeType.TASK, "a note")
         // Written in A by whoever shares it: once with no page of its own, once with one.
-        for (withPage in listOf(false, true)) for (id in listOf(private, mine)) {
+        for (withPage in listOf(false, true)) for (id in listOf(private, mine)) for (indexNames in listOf("a", "b")) {
             wa.editPage(from) { it.copy(blocks = listOf(TaskRef(id, "theirs"))) }
             if (withPage) a.writePage(a.readPage(from)!!.copy(id = id, parent = from, blocks = listOf(Prose("theirs"))))
-            wa.reindex()
+            rebuild(last = indexNames)
             val inB = bytes(b)
 
-            assertFalse(wa.moveLineTo(wb, id, to))
-            assertEquals(0, wa.moveLinesTo(wb, listOf(id), to))
+            val why = refusals(id, to)
 
+            assertEquals("$why", 2, why.count { "already has a different" in it })
             assertEquals(inB, bytes(b))
             assertEquals(listOf("theirs"), words(a, from))
             a.pageFile(id).delete()
         }
+    }
+
+    @Test fun `a shared page calling itself another workspace's page does not write over it`() = runBlocking {
+        for (many in listOf(false, true)) {
+            val from = wa.createTopLevel(NodeType.LIST, "From")
+            val to = wb.createTopLevel(NodeType.LIST, "To")
+            val mine = wb.createTopLevel(NodeType.LIST, "Mine")
+            wb.addBlock(mine, NodeType.TASK, "private")
+            val task = wa.addBlock(from, NodeType.TASK, "task")
+            // The file is the task's; the id written in it is not.
+            File(a.root, "pages/$task.md").writeText("---\nid: $mine\ntype: task\n---\n- [ ] theirs ^t1$many\n")
+            val before = b.pageFile(mine).readText()
+
+            if (many) wa.moveLinesTo(wb, listOf(task), to) else wa.moveLineTo(wb, task, to)
+
+            assertEquals(before, b.pageFile(mine).readText())
+            assertEquals("the line is in one place", listOf("task"), words(a, from) + words(b, to))
+        }
+    }
+
+    // ---- a target that cannot take the line ----
+
+    /** A page that was cut off or edited by hand: it reads, but not as the page it is the file of. */
+    @Test fun `a line is not taken off its page for a target that does not read as itself`() = runBlocking {
+        val from = wa.createTopLevel(NodeType.LIST, "From")
+        val task = wa.addBlock(from, NodeType.TASK, "task")
+        val brokenHere = wa.addBlock(from, NodeType.TASK, "broken")
+        val listInB = wb.createTopLevel(NodeType.LIST, "In B")
+        val brokenThere = wb.addBlock(listInB, NodeType.TASK, "broken too")
+        for (text in listOf("- [ ] no frontmatter ^n1\n", "", "---\nid: somebody-else\ntype: task\n---\n")) {
+            a.pageFile(brokenHere).writeText(text)
+            b.pageFile(brokenThere).writeText(text)
+
+            assertEquals(0, wa.moveLines(listOf(task), brokenHere))
+            wa.reparent(task, brokenHere)
+            val why = refusals(task, brokenThere)
+            assertEquals("an add says it did not land", "", wa.addBlock(brokenHere, NodeType.TASK, "x"))
+
+            assertEquals("$why", 2, why.count { "could not open" in it })
+            assertEquals(listOf("task", "broken"), words(a, from))
+            assertEquals("the file is left for a person to look at", listOf(text, text), listOf(a.pageFile(brokenHere).readText(), b.pageFile(brokenThere).readText()))
+            assertFalse(a.pageFile("somebody-else").exists())
+        }
+    }
+
+    @Test fun `a re-homed line is written where it is going before it is taken from where it was`() = runBlocking {
+        val from = wa.createTopLevel(NodeType.LIST, "From")
+        val to = wa.createTopLevel(NodeType.LIST, "To")
+        val task = wa.addBlock(from, NodeType.TASK, "task")
+        wa.addBlock(from, NodeType.TASK, "other")
+        breakWritesOf(a, to)
+
+        assertTrue(runCatching { wa.reparent(task, to) }.isFailure)
+        assertEquals(listOf("task", "other"), words(a, from))
+
+        File(a.root, "pages/$to.md.tmp").delete()
+        wa.reparent(task, to)
+        assertEquals(listOf("other") to listOf("task"), words(a, from) to words(a, to))
+        // Onto the list it is already on: to the end of it, once.
+        wa.addBlock(to, NodeType.TASK, "last")
+        wa.reparent(task, to)
+        assertEquals(listOf("last", "task"), words(a, to))
     }
 
     // ---- what happens after the files have moved ----
@@ -326,7 +457,7 @@ class AMoveAcrossWorkspacesHoldsBothTest {
 
             val screen = launch(Dispatchers.IO) {
                 val leave: suspend () -> Unit = { coroutineContext.job.cancel() }
-                if (many) va.moveLinesTo(vb, listOf(task), to, leave) else va.moveLineTo(vb, task, to, leave)
+                if (many) va.moveLinesTo(vb, listOf(task), to, afterCopy = leave) else va.moveLineTo(vb, task, to, afterCopy = leave)
             }
             screen.join()
 

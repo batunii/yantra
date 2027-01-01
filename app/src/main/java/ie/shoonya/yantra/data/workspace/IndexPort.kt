@@ -21,6 +21,9 @@ internal interface IndexPort {
 
     /** Reads the workspace again. Returns whatever it could not resolve. */
     suspend fun rebuild(store: WorkspaceStore): List<String>
+
+    /** Drops any memory of what a workspace's rows were, after a rebuild of it failed part-way. */
+    fun forget(workspaceId: String) {}
 }
 
 /** The index the app runs on: Room, filled by the one [Indexer]. */
@@ -28,4 +31,5 @@ internal class RoomIndex(private val db: AppDatabase, private val indexer: Index
     override suspend fun node(id: String) = db.nodeDao().byId(id)
     override suspend fun children(parentId: String) = db.nodeDao().childrenOnce(parentId)
     override suspend fun rebuild(store: WorkspaceStore) = indexer.rebuild(store)
+    override fun forget(workspaceId: String) = indexer.forget(workspaceId)
 }
