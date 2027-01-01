@@ -155,4 +155,22 @@ class ACheckoutMakesNoLinksTest {
         }
         assertEquals("tried again", 1, a.flattenLinks())
     }
+
+    @Test fun `a link stays until there is something to put in its place`() {
+        val a = WorkspaceStore(File(tmp.root, "a"), "a").also { it.scaffold("A", 1_787_000_000_000L) }
+        GitRepo(a.root, branch).init().close()
+        val y = File(a.root, "pages/y.md")
+        link(y, "../../b/pages/private.md")
+        val git = File(a.root, ".git").apply { setWritable(false) }
+        try {
+            assumeFalse("running as root", Files.isWritable(git.toPath()))
+            assertEquals(0, a.flattenLinks())
+            assertTrue("not gone, which the next commit would take for a deletion", isLink(y))
+        } finally {
+            git.setWritable(true)
+        }
+        assertEquals("tried again", 1, a.flattenLinks())
+        assertEquals("../../b/pages/private.md", y.readText())
+        assertEquals("nothing left over", emptyList<String>(), git.list()!!.filter { it.startsWith("link") })
+    }
 }

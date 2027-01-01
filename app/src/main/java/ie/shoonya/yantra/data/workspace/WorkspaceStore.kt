@@ -300,8 +300,15 @@ class WorkspaceStore(
                 if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
                     runCatching {
                         val target = java.nio.file.Files.readSymbolicLink(f.toPath()).toString()
-                        java.nio.file.Files.delete(f.toPath())
-                        f.writeText(target)
+                        // Written first and then put over the link, which stays if that fails: a path
+                        // that is gone is committed as a deletion. In `.git`, where it never is.
+                        val plain = File.createTempFile("link", null, git)
+                        try {
+                            plain.writeText(target)
+                            java.nio.file.Files.move(plain.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                        } finally {
+                            plain.delete()
+                        }
                     }.onSuccess { flattened++ }.onFailure {
                         missed = true
                         ie.shoonya.yantra.Trace.error("workspace", "a link in workspace '$id' could not be flattened", it)
