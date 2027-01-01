@@ -604,7 +604,7 @@ simulator job on GitHub is their first run). The app files have only been parsed
 | F26 | 24 pt pills | Hit area is 44 pt. No undo for a detached label: Android has none |
 | F27 | Fixed capture font, no scroll at the cap | Fixed |
 | F29 | Numbering stops at an indented line | **Does not hold**: Android counts the same way on screen and in the file |
-| F30 | No rename or delete for lists, smart lists, groups | Fixed with Android's words; Move to group (H5) still owed |
+| F30 | No rename or delete for lists, smart lists, groups | Fixed with Android's words; Move to group written `dd81191` (H5, not compiled) |
 | F31–F35, F37, F38, F42–F45 | Lows | Fixed. F33: the repeat rule was never at risk (it is on the event); a zone was, and is kept when the time is unchanged. F44: `-route` is debug-only |
 
 ## A review of sign-in, workspaces and sharing (29 December)
@@ -816,7 +816,7 @@ changed here, for the owner to decide before an App Store release:**
    elsewhere, but the workspaces are not excluded, so they are in the person's iCloud or computer backup. The table
    says they leave the device only to GitHub.
 3. "Encrypted with a key held in the Android Keystore": the iPhone's is the Keychain.
-4. "Pairing a laptop" and signing in with a pasted token are not in the iPhone app (W5, W3).
+4. "Pairing a laptop" is not in the iPhone app (W5). Signing in with a pasted token is, since `aad95a0` (W3, not compiled).
 5. Revoking calendars is in iOS's Settings › Privacy & Security › Calendars.
 6. The diagnostics log "stays on your device": the iPhone's Settings has a key to share it, which sends it wherever
    the person chooses.
@@ -1010,7 +1010,7 @@ Ordered by what it costs a person using both apps side by side.
 | H2 core done `db6c17b`; screen `5ea3ecf` compiles, not run | Week model: what falls on which day, ordering, someday, booked time | `a:ui/calendar/WeekModel.kt` | new `C/WeekModel.swift` | M | core |
 | H3 written `5ea3ecf` (compiles, not run) | Search over tasks, notes and archive, from a field under "Lists", with recents | `a:data/search/`, `ui/search/SearchScreen.kt:102` | new `S/SearchView.swift` | M | eyes |
 | H4 core done `6a6a629`; used by search `5ea3ecf`, compiles, not run | Search matching and ranking | `a:data/search/SearchEngine.kt`, `SearchText.kt` | new `C/Search.swift` | M | core |
-| H5 | List long-press: Rename, Move to group, Delete (iOS has Pin and Icon & colour). Group long-press: Rename, Delete group | `HomeScreen.kt:658-670,1081-1232` | `S/HomeView.swift`, `C/WorkspaceWriter.swift` | M | compile |
+| H5 written `dd81191` (not compiled) | List long-press: Pin, Rename, Icon and colour, Move to group, Delete. Group long-press: Rename, Delete group. The line a move leaves on the group's page carries the list's name; Android's is blank, which blanks the name there | `HomeScreen.kt:658-670,1081-1232` | `S/HomeView.swift`, `S/MoveToGroupSheet.swift`, `C/WorkspaceWriter.swift` | M | compile |
 
 ### 2. Task page
 
@@ -1048,7 +1048,7 @@ Ordered by what it costs a person using both apps side by side.
 | S1 done `2bbd546` (app compiled, not run) | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
 | S2 written `1070c2e` (not compiled) | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `S/RuleChips.swift`, `S/RuleLineEditor.swift`, `C/RuleForm.swift` | L | eyes |
 | S3 done `e52bf6d`, `69fbe7a` (app compiled, not run) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
-| S4 partly (the words, `8aaa9f2`, not compiled) | Screen: rule said in words, "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
+| S4 partly (the words `8aaa9f2`, the notes `44db700`, not compiled) | The "isn't on this device" notes are written (`AbsentWorkspacesNote`) and wait for one line in `S/ListView.swift`. DONE is closed until opened on Android too now, so it stays closed | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/AbsentWorkspacesNote.swift`, `C/AbsentWorkspaces.swift` | S | compile |
 | S5 core done `eaefded`; wired `f861715`, compiles, not run | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
 | S6 written `f861715` (compiles, not run) | Its strip above the keyboard | `a:ui/components/LabelSuggestions.kt` | `S/LinkSuggestions.swift`, `S/TaskPageView.swift` | S | compile |
 | S7 | A line typed on a list page is read for date and time when you leave it | `Repos.kt:571` | `S/TaskPageView.swift`, `S/AppModel.swift` | S | compile |
@@ -1067,17 +1067,17 @@ Ordered by what it costs a person using both apps side by side.
 |---|---|---|---|---|---|
 | L1 core done `a373800`; app rows `f861715`, compiles, not run | One meta line everywhere: chip only for overdue, today, and "You" in a shared workspace; coloured list name, workspace dot only with two or more open | `a:ui/format/RowMeta.kt:116-196` | new `C/RowMeta.swift` | M | core |
 | L2 app rows only, `f861715` (compiles, not run); rail and widgets not done | Rows, rail and widgets drawn from L1 | `a:ui/components/TaskRow.kt:61` | `S/ListView.swift`, `ios/Widgets/` | M | eyes |
-| L3 | Accents are Neel (default), Rani, Panna, Firozi, with retired names mapped; iOS has Coral (default), Jade, Azure, Indigo, Orchid. Icons too | `a:ui/theme/AccentColor.kt` | `S/Theme.swift`, asset catalog | M | eyes |
+| L3 written `440ea59` (not compiled) | Accents Neel (default), Rani, Panna, Firozi, retired names mapped as Android maps them; Day and Night icons drawn from Android's own vectors. Words in light are a shade deeper than Android's, for contrast on iOS's tinted wash. No picture of the icon on a wallpaper | `a:ui/theme/AccentColor.kt` | `C/AccentInk.swift`, `S/AppearanceSettings.swift`, asset catalog | M | eyes |
 | L4 | Design system: one ground, no hairlines, round pressables, one container corner, large titles that fold | `a:ui/components/Page.kt`, `Chrome.kt:279-440`, `ui/theme/Space.kt`; `docs/design-system.md` | most of `S/` | L | eyes |
 
 ### 7. Widgets, settings and the rest
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| W1 | Today widget draws today's meetings and events in clock order | `a:widget/TodayEvents.kt` | `ios/Widgets/ListWidgets.swift` | M | eyes |
+| W1 written `19669b3` (not compiled) | Today widget draws today's meetings and events in clock order. The iPhone widget cannot scroll, so an event that is over gives up its row when a task needs it | `a:widget/TodayEvents.kt` | `C/TodayEvents.swift`, `ios/Widgets/ListWidgets.swift` | M | eyes |
 | W2 | "Added by" from git history for unstamped tasks | `a:data/sync/TaskOrigins.kt` | `C/GitHub.swift` (REST needs its own design) | L | core |
-| W3 | "Use an access token instead" | `a:ui/sync/SignInScreen.kt:752` | `S/SignInView.swift` | S | compile |
-| W4 | Always-on view of a running session | `a:ui/focus/AmbientFocusActivity.kt`; `domain/AmbientFrame.kt` | new `S/` view | M | eyes |
+| W3 written `aad95a0` (not compiled) | "Use an access token instead". Refused, not reached and not a token are told apart | `a:ui/sync/SignInScreen.kt:752` | `C/SignInFlow.swift`, `S/SignInView.swift` | S | compile |
+| W4 written `ff3c361` (not compiled) | Always-on view of a running session: a screen of the app's, dim and awake while it is open. Going to the background closes it, where Android's is still there | `a:ui/focus/AmbientFocusActivity.kt`; `domain/AmbientFrame.kt` | `C/AmbientFrame.swift`, `S/AmbientFocusView.swift` | M | eyes, a phone |
 | W5 | Pair a laptop by QR (vector in `conformance/pair/`) | `a:ui/pair/` | new crypto in `C/`, scanner in `S/` | L | eyes |
 
 ## The September list, re-checked
@@ -1087,15 +1087,16 @@ Ordered by what it costs a person using both apps side by side.
   event rows and MeetingHeader; row salience; tap-to-place from the rail; calendar swipe; pull to refresh
   (Home and lists); NetworkPulse; multiple workspaces; Add a workspace; "already has tasks / Keep both";
   started tasks first in smart lists; link tap.
-- **Still missing:** group long-press (H5); list long-press, partly done (H5); reorder (P4); split and merge
+- **Still missing:** reorder (P4); split and merge
   (P1); markdown as you type (P3); caret hand-off (P2); inline markdown (P6); `[[` on pages and "Links to"
-  (P10); deadline and property pills, PropertySheet (P11); access token (W3); not-on-device banner, rule
-  description, DONE open (S4); PickForRange (C3); block drag and resize (C1); header fold (L4); stats (R6, R7).
+  (P10); deadline and property pills, PropertySheet (P11); the not-on-device notes in place on the list page (S4); PickForRange (C3); block drag and resize (C1); header fold (L4); stats (R6, R7).
 - **Changed on Android since:** reorder now moves children (P4); inline markdown adds marks (P6); the rules
   builder (S2); row grammar (L1); stats cuts and People (R6); the page bar now shows only the parent, as a
   key (`NodePageScreen.kt:1826`; iOS shows the whole trail; add to L4). The September "Props chip, Focus chip,
   indent gating" item: iOS shows Indent and Outdent whenever a line is being edited; Android's current gating
   was not re-read.
+- **Written since, not compiled:** list and group long-press (H5), the accents and icons (L3), the Today
+  widget's events (W1), a pasted access token (W3), the always-on focus view (W4).
 - **Written since, compiles, not run:** markdown as you type (P3), stats (R6, R7), row grammar in the app's
   rows (L1).
 
@@ -1110,7 +1111,7 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 5. **Core for the page:** P3, P5, P7, P9. *Green in CI, not yet run; only P3 is wired (compiles, not run).*
 6. **Core for rows, rules and capture:** L1, S1, S5. *Green in CI, not yet run; rows and `#` wired since, compiles, not run.*
 7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Green in CI, not yet run; screens written since, compiles, not run.*
-8. **Compile-only wiring:** H5, P10, S4, S6, S7, C3, W3.
+8. **Compile-only wiring:** P10, S4 (one line), S6, S7, C3. *H5 and W3 written, not compiled.*
 9. **From here a simulator is needed:** first run what is written (`docs/MAC_FIRST_HOUR.md`), then the rest of H1,
    P1-P2, L2-L4, P4, P6, S2, C1-C2.
 
