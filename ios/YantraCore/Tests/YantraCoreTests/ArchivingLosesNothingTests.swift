@@ -24,6 +24,14 @@ final class ArchivingLosesNothingTests: NothingLostCase {
         try w.completeTasks([t], today: long)
         return t
     }
+    /// Two finished lines that say the same, and one that does not, as typed into the file.
+    private let typed = ["by hand", "by hand", "by hand too"]
+    private func typed(on list: String, _ w: WorkspaceWriter) throws {
+        try w.editPage(list) { var p = $0; p.blocks += self.typed.map { .task(TaskRef(id: "", title: $0, status: .done, doneAt: self.long)) }; return p }
+    }
+    private func ids(_ s: WorkspaceStore, _ page: String) -> [String] {
+        (s.readPage(page)?.blocks ?? []).map { if case let .task(t) = $0 { return t.id }; return "·" }
+    }
     /// A folder nothing can be put into or taken out of, while `body` runs.
     private func locked(_ dir: URL, _ body: () throws -> Void) throws {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -62,21 +70,45 @@ final class ArchivingLosesNothingTests: NothingLostCase {
         XCTAssertEqual(all(s), here, "nor by whoever else asks")
     }
 
-    /// What comes of putting back a task whose page was live, and then finishing it again.
-    func testATaskPutBackBesideALivePageStaysOnItsListWhenItIsSweptAgain() throws {
-        let s = store(), w = writer(s), l = try list(w), t = try finished(w, l, "done", note: "archived")
-        XCTAssertEqual(try sweep(w), 1)
-        try byHand(s, t, NodeType.task, l, "newer")
-        XCTAssertEqual(try w.restoreArchived(pageId: l, taskIds: [t]), 1)
+    // MARK: a sweep that stops
 
-        XCTAssertEqual(try sweep(w), 0)
-
-        XCTAssertEqual(words(s, l), ["done"])
-        XCTAssertEqual(words(s, t), ["newer"])
-        XCTAssertEqual(words(at: s.archivedPageFile(t)), ["archived"])
+    func testASweepThatStoppedHasToldWhatItWrote() throws {
+        let s = store(), w = writer(s), l = try list(w)
+        _ = try finished(w, l, "done")
+        var told = 0
+        w.onChange = { _ in told += 1 }
+        try failNextWrite(of: s.pageFile(l))
+        XCTAssertThrowsError(try sweep(w))
+        XCTAssertEqual(told, 1, "the archive has a line to sync")
     }
 
-    // MARK: a sweep that stops
+    /// The line changed between the sweep that stopped and the next. It is one task, and one line.
+    func testALineTakesThePlaceOfTheOlderOneWithItsId() throws {
+        let s = store(), w = writer(s), l = try list(w), t = try finished(w, l, "done", note: "its note")
+        s.writeArchivedLines(l, ["- [x] someone else ^other done:2025-01-01"])
+        try failNextWrite(of: s.pageFile(l))
+        XCTAssertThrowsError(try sweep(w))
+        XCTAssertEqual(archived(s, l), ["someone else", "done"])
+        try w.editTask(t) { var task = $0; task.title = "done properly"; task.raw = nil; return task }
+        XCTAssertEqual(try sweep(w), 1)
+        XCTAssertEqual(archived(s, l), ["someone else", "done properly"])
+        XCTAssertEqual(try w.restoreArchived(pageId: l, which: [t]), 1)
+        XCTAssertEqual(ids(s, l), [t])
+        XCTAssertEqual(words(s, t), ["its note"])
+    }
+
+    /// One line in the archive says the same from long ago. That is no proof that this one is there.
+    func testALineWithNoIdIsArchivedThoughTheArchiveSaysTheSame() throws {
+        let s = store(), w = writer(s), l = try list(w)
+        try typed(on: l, w)
+        XCTAssertEqual(try sweep(w), 3)
+        try typed(on: l, w)
+        XCTAssertEqual(try sweep(w), 3)
+        XCTAssertEqual(archived(s, l), typed + typed)
+        try typed(on: l, w)
+        XCTAssertEqual(try w.restoreArchived(pageId: l, which: Set(s.readArchivedLines(l))), 6)
+        XCTAssertEqual(words(s, l), typed + typed + typed)
+    }
 
     func testASweepThatStoppedBeforeTheTasksPageIsFinishedByTheNext() throws {
         let s = store(), w = writer(s), l = try list(w), t = try finished(w, l, "done", note: "its note")
@@ -130,40 +162,86 @@ final class ArchivingLosesNothingTests: NothingLostCase {
     func testPuttingBackThatStopsAnywhereLosesNothingAndCanBeAskedAgain() throws {
         for step in ["the task's page", "the page", "the archive"] {
             let s = store(), w = writer(s), l = try list(w), t = try finished(w, l, "done", note: "its note")
+            try typed(on: l, w)
             _ = try finished(w, l, "other")
-            XCTAssertEqual(try sweep(w), 2)
-            let ask = { try w.restoreArchived(pageId: l, taskIds: [t]) }
+            XCTAssertEqual(try sweep(w), 5)
+            let these = Set([t] + s.readArchivedLines(l).filter { $0.contains("by hand") })
+            let ask = { try w.restoreArchived(pageId: l, which: these) }
             switch step {
             case "the task's page": try locked(s.archivedPageFile(t).deletingLastPathComponent()) { XCTAssertThrowsError(try ask()) }
             case "the page": try failNextWrite(of: s.pageFile(l)); XCTAssertThrowsError(try ask())
             default: try failNextWrite(of: s.archiveFile(l)); XCTAssertThrowsError(try ask())
             }
-            XCTAssertEqual(archived(s, l), ["done", "other"], step)
+            XCTAssertEqual(archived(s, l), ["done"] + typed + ["other"], step)
             XCTAssertTrue(!words(s, l).contains("done") || exists(s.pageFile(t)), "\(step): a line is on its list without its page")
             XCTAssertEqual(words(s, t) + words(at: s.archivedPageFile(t)), ["its note"], step)
 
-            XCTAssertEqual(try ask(), 1, step)
-            XCTAssertEqual(words(s, l), ["done"], step)
+            XCTAssertEqual(try ask(), 4, step)
+            // What has no id to be known by is there again, and nothing is lost.
+            XCTAssertEqual(words(s, l), ["done"] + typed + (step == "the archive" ? typed : []), step)
             XCTAssertEqual(words(s, t), ["its note"], step)
             XCTAssertFalse(exists(s.archivedPageFile(t)), step)
             XCTAssertEqual(archived(s, l), ["other"], step)
         }
     }
 
-    func testATaskOnItsListAgainThatSaysSomethingElseIsNotPutThereTwice() throws {
-        let s = store(), w = writer(s), l = try list(w), t = try finished(w, l, "done")
+    /// Whatever is live stays as it is, and so does what is archived.
+    func testATaskThatIsLiveAlreadyIsLeftInTheArchive() throws {
+        for what in ["on its list, saying something else", "on another list", "on another list as an event", "a page that differs"] {
+            let s = store(), w = writer(s), l = try list(w), other = try list(w, "Other"), t = try finished(w, l, "done", note: "archived")
+            XCTAssertEqual(try sweep(w), 1)
+            let line = s.readArchivedLines(l)[0]
+            switch what {
+            case "on its list, saying something else": try byHand(s, l, NodeType.list, nil, "- [ ] done, but not quite ^\(t)")
+            case "on another list": try byHand(s, other, NodeType.list, nil, line)
+            case "on another list as an event": try w.editPage(other) { var p = $0; p.blocks = [.event(EventRef(id: t, title: "x", time: self.nine))]; return p }
+            default: try byHand(s, t, NodeType.task, l, "newer")
+            }
+            let here = all(s)
+            var told = 0
+            w.onChange = { _ in told += 1 }
+            for which in [t, line] { XCTAssertEqual(try w.restoreArchived(pageId: l, which: [which]), 0, what) }
+            XCTAssertEqual(all(s), here, what)
+            XCTAssertEqual(told, 0, what)
+        }
+    }
+
+    /// As earlier versions could leave them.
+    func testOneOfTwoArchivedLinesWithOneIdIsPutBackByItsWords() throws {
+        let old = "- [x] old words ^t done:2026-01-01", new = "- [x] new words ^t done:2026-01-01"
+        for (asked, comes, stays) in [(old, old, new), (new, new, old), ("t", new, old)] {
+            let s = store(), w = writer(s), l = try list(w)
+            s.writeArchivedLines(l, [old, new])
+            XCTAssertEqual(try w.restoreArchived(pageId: l, which: [asked]), 1)
+            XCTAssertEqual(lines(s, l), [comes]); XCTAssertEqual(s.readArchivedLines(l), [stays])
+            XCTAssertEqual(try w.restoreArchived(pageId: l, which: [stays]), 0, "it is live now")
+            XCTAssertEqual(s.readArchivedLines(l), [stays])
+        }
+    }
+
+    func testNothingIsPutBackWhileAPageCannotBeRead() throws {
+        let s = store(), w = writer(s), l = try list(w), other = try list(w, "Other"), t = try finished(w, l, "done")
         XCTAssertEqual(try sweep(w), 1)
-        try byHand(s, l, NodeType.list, nil, "- [ ] done, but not quite ^\(t)")
-        XCTAssertEqual(try w.restoreArchived(pageId: l, taskIds: [t]), 0)
-        XCTAssertEqual(words(s, l), ["done, but not quite"])
-        XCTAssertEqual(archived(s, l), ["done"])
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: s.pageFile(other).path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: s.pageFile(other).path) }
+        XCTAssertThrowsError(try w.restoreArchived(pageId: l, which: [t]))
+        XCTAssertEqual(words(s, l), []); XCTAssertEqual(archived(s, l), ["done"])
+    }
+
+    func testPuttingOneHandWrittenLineBackLeavesTheOthersArchived() throws {
+        let s = store(), w = writer(s)
+        try byHand(s, "list", NodeType.list, nil, "- [x] one done:2026-01-01", "- [x] two done:2026-01-01", "- [x] three done:2026-01-01")
+        XCTAssertEqual(try sweep(w), 3)
+        XCTAssertEqual(try w.restoreArchived(pageId: "list", which: [s.readArchivedLines("list")[1]]), 1)
+        XCTAssertEqual(words(s, "list"), ["two"])
+        XCTAssertEqual(archived(s, "list"), ["one", "three"])
     }
 
     func testALineArchivedTwiceComesBackOnce() throws {
         let s = store(), w = writer(s), l = try list(w), t = try finished(w, l, "done")
         XCTAssertEqual(try sweep(w), 1)
         s.writeArchivedLines(l, s.readArchivedLines(l) + s.readArchivedLines(l))
-        _ = try w.restoreArchived(pageId: l, taskIds: [t])
+        _ = try w.restoreArchived(pageId: l, which: [t])
         XCTAssertEqual(words(s, l), ["done"])
         XCTAssertEqual(archived(s, l), [])
     }
@@ -174,7 +252,7 @@ final class ArchivingLosesNothingTests: NothingLostCase {
         XCTAssertEqual(try sweep(w), 3)
         XCTAssertEqual(try String(contentsOf: s.archiveFile("list"), encoding: .utf8),
                        "- [x] one done:2026-01-01\n- [x] three done:2026-01-01\n- [x] three done:2026-01-01\n")
-        XCTAssertEqual(try w.restoreArchived(pageId: "list", taskIds: [""]), 3)
+        XCTAssertEqual(try w.restoreArchived(pageId: "list", which: Set(s.readArchivedLines("list"))), 3)
         XCTAssertEqual(words(s, "list"), ["two", "one", "three", "three"])
         XCTAssertFalse(exists(s.archiveFile("list")))
     }

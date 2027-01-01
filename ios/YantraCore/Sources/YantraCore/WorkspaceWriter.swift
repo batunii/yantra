@@ -854,17 +854,28 @@ public final class WorkspaceWriter {
         try picked.dropFirst().forEach(strike)
     }
 
-    /// `lines` without those a move that stopped half way has already put among `there`.
+    /// `page` with `lines` at the end, less those a move that stopped half way has already put there.
     ///
-    /// A line with an id is known by it and by still saying the same. One without cannot be told from
-    /// another that says the same, except when all of `lines` are there together with one that has an
-    /// id: they were written in one go, so they came in that move.
-    static func missing(_ lines: [Block], from there: [Block]) -> [Block] {
-        let all = lines.map { PageCodec.encodeBlock($0.strippingRaw) }, page = there.map { PageCodec.encodeBlock($0.strippingRaw) }
-        if lines.contains(where: { ownName($0) != nil }), page.count >= all.count,
-           (0...(page.count - all.count)).contains(where: { page[$0..<($0 + all.count)].elementsEqual(all) }) { return [] }
-        let known = Set(there.compactMap(asArrived))
-        return lines.filter { line in asArrived(line).map { !known.contains($0) } ?? true }
+    /// **Only an id says that.** A line with one is left out when the same line, by its id and its words,
+    /// is there. One without always arrives, though a page may already say the same: that is the
+    /// ordinary case, `lines` are about to be struck where they were, and a line twice after a crash is
+    /// better than one lost. What is indented under a line that is there goes in under it, not under
+    /// whatever is last.
+    static func arrivals(_ page: [Block], _ lines: [Block]) -> [Block] {
+        var out: [Block] = page, i = 0
+        while i < lines.count {
+            let run: [Block] = Array(lines[i..<BlockRuns.end(lines, i)])
+            i += run.count
+            let had = Set(out.compactMap(asArrived))
+            let fresh: [Block] = run.filter { line in asArrived(line).map { !had.contains($0) } ?? true }
+            guard let head = asArrived(run[0]), let at = out.firstIndex(where: { asArrived($0) == head }) else {
+                out += fresh
+                continue
+            }
+            let shift = out[at].indent - run[0].indent
+            out.insert(contentsOf: fresh.map { $0.shifted(by: shift) }, at: BlockRuns.end(out, at))
+        }
+        return out
     }
 
     /// A line with an id as it reads flush left, to tell it from another line with that id.
@@ -1191,6 +1202,10 @@ public final class WorkspaceWriter {
     /// page. So a sweep that stops anywhere leaves a line in two places or a page that no line names,
     /// never either in none, and the next sweep finishes it (`finishSweep`).
     ///
+    /// A line with an id takes the place of an older one with that id in the archive: one left by a
+    /// sweep that stopped, whatever it said then. One without an id is always added, since the archive
+    /// saying the same proves nothing; after a stop it can be there twice.
+    ///
     /// A task stays when the archive already holds a different page of its id, when its page has open
     /// work on it that the caller's index has not seen, and when its id is on another line too: a line
     /// copied by hand carries the id along, and the page is then that line's as well. While a page
@@ -1218,7 +1233,7 @@ public final class WorkspaceWriter {
             for id in pages.map(\.id) {
                 // Read again: it may have gone to the archive with the line that names it.
                 guard var page = store.ownPage(id) else { continue }
-                if try finishSweep(id, unnamed[id] ?? [], open) { changed = true }
+                try finishSweep(id, unnamed[id] ?? [], open) { changed = true }
                 var leaving: [TaskRef] = [], kept: [Block] = []
                 for (i, b) in page.blocks.enumerated() {
                     if case let .task(t) = b, t.status == .done, let d = t.doneAt, d < before, !open(Self.lineId(b, id, i)),
@@ -1226,17 +1241,15 @@ public final class WorkspaceWriter {
                     else { kept.append(b) }
                 }
                 if leaving.isEmpty { continue }
-                // One with an id that is there already was put there by a sweep that stopped here.
-                let had = try store.archivedLines(id)
-                var lines: [String] = had
-                for task in leaving {
-                    let line: String = PageCodec.encodeBlock(.task(task))
-                    if task.id.isEmpty || !had.contains(line) { lines.append(line) }
+                let going = Set(leaving.map(\.id).filter { !$0.isEmpty })
+                var lines: [String] = try store.archivedLines(id).filter { line in
+                    Self.ownName(PageCodec.decodeBlock(line)).map { !going.contains($0) } ?? true
                 }
+                for task in leaving { lines.append(PageCodec.encodeBlock(.task(task))) }
                 try store.saveArchivedLines(id, lines)
+                changed = true      // and is to be synced, also when the next step stops
                 page.blocks = kept
                 try save(page)
-                changed = true
                 moved += leaving.count
                 for t in leaving { try store.moveToArchive(t.id) }
             }
@@ -1247,48 +1260,77 @@ public final class WorkspaceWriter {
     /// Takes away those of `unnamed`, pages no line names, whose line went from `pageId` to the archive:
     /// a sweep stopped between the two. Not one with open work on it, which came from another device
     /// since.
-    private func finishSweep(_ pageId: String, _ unnamed: [PageDoc], _ open: (String) -> Bool) throws -> Bool {
-        if unnamed.isEmpty { return false }
+    private func finishSweep(_ pageId: String, _ unnamed: [PageDoc], _ open: (String) -> Bool, _ changed: () -> Void) throws {
+        if unnamed.isEmpty { return }
         let archived = Set(try store.archivedLines(pageId).compactMap { Self.ownName(PageCodec.decodeBlock($0)) })
-        let left = unnamed.map(\.id).filter { archived.contains($0) && store.canArchive($0) && !open($0) }
-        for id in left { try store.moveToArchive(id) }
-        return !left.isEmpty
+        for id in unnamed.map(\.id) where archived.contains(id) && store.canArchive(id) && !open(id) {
+            try store.moveToArchive(id)
+            changed()
+        }
     }
 
     private func hasOpenWork(_ id: String) -> Bool {
         store.readPage(id)?.blocks.contains { if case let .task(t) = $0 { return t.status != .done }; return false } ?? false
     }
 
-    /// Brings archived tasks back: the steps of `archiveFinished` the other way. The task's own page,
-    /// then its line, and the archive lets go last. Asked again after stopping part-way, it does not put
-    /// a line back twice; one whose task is on the page and says something else stays in the archive.
-    public func restoreArchived(pageId: String, taskIds: Set<String>) throws -> Int {
+    /// Brings archived tasks back: `which` are ids, or whole lines as the archive holds them, since a
+    /// line written by hand has no id, and two with one id may say different things. Lines that are the
+    /// same in every word are put back together. Returns how many left the archive.
+    ///
+    /// The steps of `archiveFinished` the other way: the task's own page, then its line, and the archive
+    /// lets go last. Asked again after stopping part-way, it finishes: the line on the page with the id
+    /// and the words of the archived one is that one. A line with no id can come back twice then.
+    ///
+    /// **A task that is live stays in the archive as it is**, line and page: when its id is on a line of
+    /// any page (saying something else, if that is the page it goes back to), or its live page is not the
+    /// archived one. Of several archived lines with one id, the last comes back.
+    public func restoreArchived(pageId: String, which: Set<String>) throws -> Int {
         try guardWritable()
         var changed = false
         defer { if changed { onChange(.structural) } }
         return try locked {
-            let decoded = try store.archivedLines(pageId).map { ($0, PageCodec.decodeBlock($0)) }
-            guard !decoded.isEmpty, try canOpen(pageId), var page = store.ownPage(pageId) else { return 0 }
-            var here: [String: String] = [:]
-            for b in page.blocks { if case let .task(t) = b, !t.id.isEmpty { here[t.id] = PageCodec.encodeBlock(b) } }
-            var back: [Block] = [], staying: [String] = [], ids: [String] = [], put = Set<String>()
-            for (line, b) in decoded {
-                guard case let .task(t) = b, taskIds.contains(t.id), here[t.id].map({ $0 == PageCodec.encodeBlock(b) }) ?? true else {
+            let archived: [(line: String, block: Block)] = try store.archivedLines(pageId).map { ($0, PageCodec.decodeBlock($0)) }
+            guard !archived.isEmpty, try canOpen(pageId), var page = store.ownPage(pageId) else { return 0 }
+            // While a page cannot be read nobody can say that a task is not on it.
+            guard let pages = store.everyPage() else { throw MoveRefused(reason: "not put back: a page here could not be read, and it may have the task") }
+            var here = Set<String>(), live = Set<String>()
+            for other in pages {
+                for line in other.blocks {
+                    guard let id = Self.ownName(line) else { continue }
+                    live.insert(id)
+                    if other.id == pageId { here.insert(PageCodec.encodeBlock(line)) }
+                }
+            }
+
+            var back: [Block] = [], staying: [String] = [], ids: [String: String] = [:]
+            // From the end, for the last of each id.
+            for (line, block) in archived.reversed() {
+                guard case let .task(t) = block, which.contains(line) || (!t.id.isEmpty && which.contains(t.id)) else {
                     staying.append(line); continue
                 }
-                ids.append(t.id)
-                // A line a stopped sweep archived twice is one line. Two with no id may well be two.
-                if here[t.id] == nil, t.id.isEmpty || put.insert(PageCodec.encodeBlock(b)).inserted { back.append(b) }
+                if t.id.isEmpty { back.append(block); continue }
+                let said: String = PageCodec.encodeBlock(block)
+                if let chosen = ids[t.id] {
+                    // The same line twice is one line.
+                    if chosen != said { staying.append(line) }
+                } else if (live.contains(t.id) && !here.contains(said)) || !store.canArchive(t.id) {
+                    staying.append(line)
+                } else {
+                    ids[t.id] = said
+                    if !live.contains(t.id) { back.append(block) }
+                }
             }
-            if ids.isEmpty { return 0 }
-            for id in ids { try store.restoreFromArchive(id) }
-            changed = true
+            let gone = archived.count - staying.count
+            if gone == 0 { return 0 }
+
+            changed = true      // from here on, also when it stops
+            for id in ids.keys.sorted() { try store.restoreFromArchive(id) }
             if !back.isEmpty {
-                page.blocks += back
+                page.blocks += back.reversed()
                 try save(page)
             }
-            try store.saveArchivedLines(pageId, staying)
-            return ids.count
+            try store.saveArchivedLines(pageId, staying.reversed())
+            return gone
         }
     }
 

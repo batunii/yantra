@@ -183,7 +183,7 @@ struct Adoption {
             }
             let lines: [Block] = Self.flush(mine.blocks, carried)
             guard !lines.isEmpty, var page = want[path].flatMap({ Self.page(path, $0) }) else { continue }
-            page.blocks += WorkspaceWriter.missing(lines.map(\.strippingRaw), from: page.blocks)
+            page.blocks = WorkspaceWriter.arrivals(page.blocks, lines.map(\.strippingRaw))
             page.modifiedInstant = mine.modifiedInstant
             page.device = mine.device
             want[path] = Data(PageCodec.encode(page).utf8)

@@ -260,9 +260,9 @@ public enum WorkspaceMove {
             let file = store.pageFile(targetId)
             if try store.contents(of: file) == nil { made.append(file) }
             guard try writer.openPage(targetId), var page = store.ownPage(targetId) else { throw noList }
-            let fresh = WorkspaceWriter.missing(lines, from: page.blocks)
-            if fresh.isEmpty { return }
-            page.blocks += fresh
+            let next = WorkspaceWriter.arrivals(page.blocks, lines)
+            if next == page.blocks { return }
+            page.blocks = next
             try write(store.pageFile(page.id), Data(PageCodec.encode(writer.stamped(page)).utf8))
         }
 

@@ -108,8 +108,8 @@ final class SafeMoveTests: NothingLostCase {
         }
     }
 
-    /// A paragraph has no id to be known by, but it arrived in one write with the task it is under.
-    func testWhatIsIndentedUnderATaskIsNotDoubledEither() throws {
+    /// A paragraph has no id to be known by, so it arrives again: under its task, whatever is last there.
+    func testWhatIsIndentedUnderATaskArrivesAgainUnderThatTask() throws {
         let from = store(), to = store("shared"), source = writer(from), destination = writer(to)
         let l = try list(source), target = try list(destination, "Theirs")
         let t = try task(source, l, "task")
@@ -117,9 +117,37 @@ final class SafeMoveTests: NothingLostCase {
         let here = all(from)
         XCTAssertEqual(try WorkspaceMove.moveLines([t], to: target, from: source, to: destination), 1)
         try putBack(here, in: from)
+        _ = try task(destination, target, "added there since")
         XCTAssertEqual(try WorkspaceMove.moveLines([t], to: target, from: source, to: destination), 1)
-        XCTAssertEqual(words(to, target), ["task", "under it"])
+        XCTAssertEqual(words(to, target), ["task", "under it", "under it", "added there since"])
+        XCTAssertEqual(to.readPage(target)?.blocks.map(\.indent), [0, 1, 1, 0])
         XCTAssertEqual(words(from, l), [])
+    }
+
+    /// What is there already may only look the same. Taken for the line that is moving, that line is lost.
+    func testLinesWithNoIdAlwaysArriveWhateverIsThere() throws {
+        for kind in [NodeType.bullet, NodeType.image] {
+            let from = store(), to = store("shared"), source = writer(from), destination = writer(to)
+            let l = try list(source), target = try list(destination, "Theirs")
+            for (s, w, page) in [(from, source, l), (to, destination, target)] {
+                s.writeImage("x", Data([1])); s.writeImage("y", Data([1]))
+                for text in ["x", "y"] { _ = try w.addBlock(to: page, type: kind, text: text) }
+            }
+            let two = lines(to, target)
+            XCTAssertEqual(try WorkspaceMove.moveLines(["\(l)~0", "\(l)~1"], to: target, from: source, to: destination), 2)
+            XCTAssertEqual(lines(to, target), two + two, kind)
+            XCTAssertEqual(words(from, l), [], kind)
+        }
+    }
+
+    /// A task of the same id and words in another workspace may be a copied file, and is not this move's.
+    func testAMoveWithinAWorkspaceTouchesNoOther() throws {
+        let e = try ends(), here = all(e.from), other = try list(e.destination, "Other")
+        try ways[0].go(e)
+        try putBack(here, in: e.from)
+        try WorkspaceMove.move(nodeId: e.task, toList: other, from: e.destination, to: e.destination)
+        XCTAssertEqual(all(e.from), here)
+        XCTAssertEqual(words(e.to, other), ["task"])
     }
 
     func testACopyEditedSinceTheMoveDiedIsNotWrittenOver() throws {
@@ -353,9 +381,9 @@ final class WriteThenRemoveTests: NothingLostCase {
             _ = try w.addBlock(to: t, type: NodeType.paragraph, text: "its note")
             XCTAssertEqual(try archive(w), 2)
             try failNextWrite(of: file == "archive" ? s.archiveFile(l) : s.pageFile(l))
-            XCTAssertThrowsError(try w.restoreArchived(pageId: l, taskIds: [t]), file)
+            XCTAssertThrowsError(try w.restoreArchived(pageId: l, which: [t]), file)
             XCTAssertEqual(s.readArchivedLines(l).count, 2, file)
-            XCTAssertEqual(try w.restoreArchived(pageId: l, taskIds: [t]), 1, file)
+            XCTAssertEqual(try w.restoreArchived(pageId: l, which: [t]), 1, file)
             XCTAssertEqual(words(s, l), ["done"], file)
             XCTAssertEqual(words(s, t), ["its note"], file)
             XCTAssertEqual(s.readArchivedLines(l).count, 1, file)
@@ -369,9 +397,9 @@ final class WriteThenRemoveTests: NothingLostCase {
         _ = try w.addBlock(to: t, type: NodeType.paragraph, text: "archived")
         XCTAssertEqual(try archive(w), 1)
         s.writePage(PageDoc(id: t, type: NodeType.task, parent: l, title: nil, modifiedAt: Date(), device: nil, blocks: [.prose("newer")]))
-        XCTAssertEqual(try w.restoreArchived(pageId: l, taskIds: [t]), 1)
-        XCTAssertEqual(words(s, t), ["newer"])
-        XCTAssertTrue(exists(s.archivedPageFile(t)), "and the archived one is kept")
+        let here = all(s)
+        XCTAssertEqual(try w.restoreArchived(pageId: l, which: [t]), 0)
+        XCTAssertEqual(all(s), here, "both are left as they are")
     }
 
     func testADrawingIsNotDeletedWhenItsLineCouldNotBe() throws {
