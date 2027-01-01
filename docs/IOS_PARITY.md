@@ -675,8 +675,9 @@ not draw its own "1." beside it), until Return or leaving the line. A line also 
 kind (`BlockRow.body`): a new field for each kind lost the keys typed while the keyboard moved across.
 
 **Return** makes a line, as on Android (`PageLines.afterReturn`, `TaskPageView.typed`): the words after the caret, or
-none, open below on a line of the same kind and depth, a note under a heading, with the caret at the end of it (Android's
-`claimCaret` puts it there too). On an empty bullet or number it leaves the list; on any other empty line it does
+none, open below on a line of the same kind and depth, a note under a heading, with the caret in front of them, where
+Return left it. **Android puts it after them** (`claimCaret`, NodePageScreen.kt), so what is typed next lands at the far
+end of the words; worth fixing there. On an empty bullet or number it leaves the list; on any other empty line it does
 nothing. Backspace on an empty line takes it away and goes on at the end of the line above, unless that is a picture or
 the line is a task with a page (`PageLines.mergesBack`).
 
@@ -691,7 +692,8 @@ emptied for the new line, and SwiftUI does that a turn late, over whatever came 
 A field for each line leaves a moment with no field. UIKit hands keys over one at a time on the main thread, so the text
 is changed inside the keystroke that asked for it and the next key finds the new line. The row with the open line has one
 identity (`TaskPageView.RowID`), so SwiftUI moves the view and it never stops being the first responder. Nothing is read
-or set while a Japanese, Chinese or accented letter is being composed. Two or three breaks in one change, in a run of
+or set while a Japanese, Chinese or accented letter is being composed; whatever saves the line or works on its text
+takes the composition as it is first (`OpenLine.settle`), as if it had been confirmed then. Two or three breaks in one change, in a run of
 typing, are still taken one at a time, and what follows each is read on its own line.
 
 Return closed a line before, so the type bar has a **Done** key while one is open. Android uses its back gesture for that.
@@ -704,8 +706,9 @@ own Paste (the menu or Command-V), which is never typing, however soon it comes.
 **Leaving a line reads it** (`a3b64a4`, `readWrittenLine`). A task line made on the page in this sitting is read like
 capture, once, when it is left: Return, Done, another line, Back. "call mom friday 6pm" is saved as "call mom", due
 Friday at six, in one write with its priority, person and tags (`WorkspaceIndex.reading`, `WorkspaceWriter.closeLine`).
-A line counts as written here when the Task key or Return made it, or when a blank line was turned into a task with the
-key; not when "[] " did it, as on Android. An existing title is never read. What would be read wears the accent while it
+A line counts as written here when the Task key or Return made it, or when a blank line was turned into a task, with the
+key or with "[] " (`WrittenLines`). Android leaves the "[] " one unread. An existing title is never read, nor the part of
+one that Return moves to a new line; Android's `splitBlock` marks that line new and does read it. What would be read wears the accent while it
 is typed; only its colour changes, never the letters. Three things to know:
 
 - Nothing pasted is read, and all of it stays in the title; what is typed round it is read. Android reads pasted words
@@ -718,9 +721,11 @@ is typed; only its colour changes, never the letters. Three things to know:
 to close (Return, another line, a picture, Delete) does nothing more. Return in the middle is two writes: if only the
 second is refused, both halves are back in the one field. A line nothing was typed on closes without a write, so one on a
 read-only workspace can be let go of. Leaving the page, or the app, with a line that cannot be saved keeps its words on
-this phone (`UnsavedLines`, in the app's preferences, one line a page, the last 50), says so, and puts them back when the
+this phone (`UnsavedLines`, in the app's preferences, each line on its own), says so, and puts them back when the
 page is next opened: on their line if it still says what it said, as a note beside it if not, in the open field if the
-save is refused again. Clearing the field and leaving gives them up. Leaving the app also saves the open line where it
+save is refused again (one line; any others wait). They are dropped once they are saved and not before, and saving one
+line drops no other's. Clearing the field and leaving, or deleting the line or the page, gives them up. With no page to
+go to they stay kept, and nothing says they were saved. Leaving the app also saves the open line where it
 is, unread, and a changed title.
 
 What cannot be covered: a crash, or the battery going, while typing, which loses what was typed since the line was
@@ -732,6 +737,23 @@ no page to go to, and that is now said); and a changed page title refused on the
 simulator's clipboard, and each later test is a fresh app that offers it again. The Done key was not on the screen (no
 line was open). And the tap meant for the second task's arrow fell under the fold, on the type bar's Bullet key. The
 tests now scroll to what they tap (`PageHelp`), check which page opened, and clear the clipboard.
+
+**The review of 32c6639..cee5ae8, on this editor (F1 to F9)**
+
+| # | Held? | What was done |
+|---|---|---|
+| F1 | Yes, if `unmarkText()` reports to the delegate, which is not documented | `OpenLine` is in the core now. It hears nothing while it changes the field and sets `seen` last, so an early, a late or no report is the same; tested with a stand-in field that does each. Same for a label chip tapped on an unconfirmed `#word` |
+| F2 | Yes | A composition given up is told to the page |
+| F3 | Yes | `settle` comes first in everything that saves or works on the text |
+| F4 | The caret was at the end, as on Android | At the start now, above |
+| F5 | In part. No page: the save threw, so the words were kept and nothing said they were saved. But what `saveUnsaved` returned was thrown away, and it ran before the index was read | `.gone` with no page and no line naming it; words are dropped and announced only once written; asked again when the index arrives |
+| F6 | Yes | Each kept line has an id; only its own save, or giving it up, drops it. The limit of 50 went too |
+| F7 | Yes | The line opens as the file has it (`PageLines.asItIsNow`); gone, nothing opens |
+| F8 | Yes | Words moved down from a line not written in this sitting count as there before. What is typed beside them is read |
+| F9 | Yes; it was Android's behaviour, kept on purpose | Read now |
+
+Only an iPhone with a Japanese or Chinese keyboard can show F1 to F3 done: the order UIKit reports in, that
+`unmarkText()` keeps the letters, and that the keyboard's own candidates go with them.
 
 **A picture and its line** are written by one call (`addPicture`, `pastePicture(_:_:on:at:)`), the file inside the
 workspace lock, and the file goes again when the line is refused.

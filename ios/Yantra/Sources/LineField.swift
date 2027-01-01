@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import YantraCore
 
 /// The field of the line being written on a page.
 ///
@@ -28,8 +29,9 @@ struct LineField: UIViewRepresentable {
     let said: (String) -> [NSRange]
     /// The text went from one thing to another, with the caret here (UTF-16), and whether by a paste.
     let onTyped: (String, String, Int, Bool) -> Void
-    /// A composition (Japanese, Chinese, an accent) is under way: this is what the field says so far.
-    let onComposing: (String) -> Void
+    /// A composition (Japanese, Chinese, an accent) is under way, or was given up: this is what the
+    /// field says, and where the caret is.
+    let onComposing: (String, Int) -> Void
     /// Backspace with nothing on the line.
     let onBackspace: () -> Void
 
@@ -47,14 +49,14 @@ struct LineField: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.setContentHuggingPriority(.required, for: .vertical)
         view.onBackspace = { [weak coordinator = context.coordinator] in coordinator?.owner.onBackspace() }
-        line.view = view
+        line.surface = view
         line.show(text, caret: caret)
         return view
     }
 
     func updateUIView(_ view: LineTextView, context: Context) {
         context.coordinator.owner = self
-        line.view = view
+        line.surface = view
         if view.font != font { view.font = font }
         if view.textColor != color { view.textColor = color }
         view.say(placeholder, font: font, color: dim)
@@ -76,41 +78,14 @@ struct LineField: UIViewRepresentable {
 
         func textViewDidChange(_ textView: UITextView) {
             guard let view = textView as? LineTextView else { return }
-            let was = owner.line.seen, now = view.text ?? ""
             view.changed()
+            switch owner.line.changed() {
+            case .nothing: break
             // Nothing is read from a word still being composed, and nothing set under it.
-            if view.markedTextRange != nil { owner.onComposing(now); return }
-            guard now != was else { return }
-            owner.line.seen = now
-            owner.onTyped(was, now, view.selectedRange.location, view.tookPaste())
+            case let .composing(now, caret): owner.onComposing(now, caret)
+            case let .typed(was, now, caret): owner.onTyped(was, now, caret, view.tookPaste())
+            }
         }
-    }
-}
-
-/// The page's hold on its open field: how it changes what the field shows.
-@MainActor
-final class OpenLine {
-    weak var view: LineTextView?
-    /// The text as the page last knew it: what it set, or what was last typed.
-    var seen = ""
-
-    nonisolated init() {}
-
-    /// Shows a line's text, at once. Before there is a field it is only remembered; the field is made
-    /// with it.
-    func show(_ text: String, caret: Int) {
-        seen = text
-        guard let view else { return }
-        if view.markedTextRange != nil { view.unmarkText() }
-        if view.text != text {
-            view.text = text
-            // An undo from another line would be applied to this one. After this keystroke, whose own
-            // undo group is still open.
-            DispatchQueue.main.async { [weak view] in view?.undoManager?.removeAllActions() }
-        }
-        view.selectedRange = NSRange(location: max(0, min(caret, (text as NSString).length)), length: 0)
-        view.changed()
-        if view.window != nil, !view.isFirstResponder { view.becomeFirstResponder() }
     }
 }
 
@@ -204,5 +179,26 @@ final class LineTextView: UITextView {
         caret.size.width = max(caret.width, 1)
         caret.size.height += 28
         scroll.scrollRectToVisible(convert(caret, to: scroll), animated: true)
+    }
+}
+
+/// What the page does to the field, and when, is `OpenLine`'s, in the core: it is tested there with a
+/// field that composes, which no simulator's keyboard can be made to do.
+extension LineTextView: LineSurface {
+    var words: String { text ?? "" }
+    var caretAt: Int { selectedRange.location }
+    var isComposing: Bool { markedTextRange != nil }
+    func endComposing() { unmarkText() }
+
+    func put(_ words: String, caret: Int) {
+        if text != words {
+            text = words
+            // An undo from another line would be applied to this one. After this keystroke, whose own
+            // undo group is still open.
+            DispatchQueue.main.async { [weak self] in self?.undoManager?.removeAllActions() }
+        }
+        selectedRange = NSRange(location: caret, length: 0)
+        changed()
+        if window != nil, !isFirstResponder { becomeFirstResponder() }
     }
 }

@@ -57,6 +57,44 @@ final class LeavingALineUITests: YantraUITestCase {
         XCTAssertFalse(el("task.due").exists, "an edited title was read")
     }
 
+    /// "[] " on an empty line makes a task as the Task key does, and it is read as one.
+    func testATaskMadeByItsMarkerIsRead() {
+        open()
+        newLine("Note")
+        app.typeText("[] Call mom tomorrow 6pm")
+        el("page.done").tap()
+        XCTAssertTrue(row("Call mom").waitForExistence(timeout: 5), "the title is not its words without the time")
+        openPage(ofLine: "Call mom")
+        XCTAssertTrue(el("task.due").waitForExistence(timeout: 8), "the day and the time are not on the task")
+        XCTAssertTrue(el("task.due").label.contains("Tomorrow"), "it is due on another day")
+    }
+
+    /// Return in the middle of a title that was there already: the words it moves down are not new.
+    func testAnOldTitleInTwoIsNotRead() {
+        open()
+        newLine("Task")
+        app.typeText("Strawberries")
+        el("page.done").tap()
+        XCTAssertTrue(row("Strawberries").waitForExistence(timeout: 5), "the task was not saved")
+        row("Strawberries").tap()
+        XCTAssertTrue(el("page.line").waitForExistence(timeout: 5), "the line did not open")
+        app.typeText(" tomorrow 6pm")
+        XCTAssertEqual(typed, "Strawberries tomorrow 6pm", "the line does not hold what was typed")
+        // The nearest edge of a word to the gap, as in `SplitLineUITests`.
+        let font = UIFont.systemFont(ofSize: 14.5)
+        let gap: CGFloat = ("Strawberries" as NSString).size(withAttributes: [.font: font]).width
+        let start = el("page.line").coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        start.withOffset(CGVector(dx: gap, dy: 0)).tap()
+        // Two taps close together are a double tap, and Return would replace a word.
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText("\n")
+        let below = NSPredicate(format: "value CONTAINS %@ AND NOT (value CONTAINS %@)", "tomorrow 6pm", "Strawberries")
+        XCTAssertTrue(app.textViews.matching(below).firstMatch.waitForExistence(timeout: 5), "the line was not split")
+        el("page.done").tap()
+        let kept = NSPredicate(format: "label CONTAINS %@", "tomorrow 6pm")
+        XCTAssertTrue(app.buttons.matching(kept).firstMatch.waitForExistence(timeout: 5), "words of an old title were read")
+    }
+
     // MARK: a save that is refused
 
     func testALineThatCannotBeSavedStaysOpenAndComesBack() {

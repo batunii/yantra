@@ -213,11 +213,29 @@ final class SplitLineUITests: YantraUITestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "•")).count, 2, "both halves are bullets")
     }
 
-    /// Return and more keys in one go: the line changes under them. They go to the end of the new line,
-    /// where Android puts the caret too (`claimCaret`, NodePageScreen.kt).
+    /// With its spaces one at a time: the tap puts the caret on either side of the one between the words.
+    private func squashed(_ text: String) -> String {
+        text.split(separator: " ").joined(separator: " ")
+    }
+
+    /// Return leaves the caret where it was among the words: in front of those that moved down. Keys
+    /// that come after the new line has opened, unlike in the next test.
+    func testTheCaretIsInFrontOfTheWordsThatMovedDown() {
+        openWithTheCaretBetweenTheWords()
+        app.typeText("\n")
+        let open = NSPredicate(format: "value CONTAINS %@ AND NOT (value CONTAINS %@)", "marmalade", "strawberries")
+        let line = app.textViews.matching(open).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the words after the caret did not open on a line of their own")
+        app.typeText("sweet ")
+        let value: String = el("page.line").value as? String ?? ""
+        XCTAssertEqual(squashed(value), "sweet marmalade", "the caret was not at the start of the new line")
+    }
+
+    /// Return and more keys in one go: the line changes under them. They go in front of the words that
+    /// moved down, in the order they were typed.
     func testKeysTypedStraightAfterTheReturnAreKept() {
         openWithTheCaretBetweenTheWords()
-        app.typeText("\n and bread")
+        app.typeText("\nand bread ")
         // Leaving the page saves the open line.
         el("nav.back").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Back left the page open")
@@ -227,7 +245,7 @@ final class SplitLineUITests: YantraUITestCase {
         func letters(_ text: String) -> String { String(text.filter(\.isLetter).sorted()) }
         XCTAssertTrue(all.contains { letters($0) == letters("strawberries") }, "the first half is not on a line of its own: \(all)")
         XCTAssertTrue(all.contains { letters($0) == letters("marmalade and bread") }, "keys typed after the Return were lost: \(all)")
-        XCTAssertTrue(all.contains { $0.contains("marmalade and bread") }, "the keys are not at the end of the new line: \(all)")
+        XCTAssertTrue(all.contains { squashed($0) == "and bread marmalade" }, "the keys are not at the start of the new line: \(all)")
     }
 }
 

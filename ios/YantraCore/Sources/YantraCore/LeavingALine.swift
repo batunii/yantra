@@ -107,21 +107,43 @@ enum PastedText {
     }
 }
 
+/// The task lines made on a page in this sitting, by id: read when they are left
+/// (`NodePageViewModel.written`).
+public struct WrittenLines: Equatable, Sendable {
+    private var ids: Set<String> = []
+    public init() {}
+
+    public func holds(_ line: LineRef) -> Bool { line.type == NodeType.task && ids.contains(line.id) }
+
+    /// A line was made, by its key or by Return.
+    public mutating func made(_ line: LineRef) { if line.type == NodeType.task, !line.id.isEmpty { ids.insert(line.id) } }
+
+    /// A line that said `words` was given a kind. Blank and a task now, it is a task being written. On
+    /// Android only the Task key counts; here "[] " does too, since it is the same thing to have done.
+    public mutating func became(_ line: LineRef, saying words: String) { if KText.isBlank(words) { made(line) } }
+
+    /// It has been left, and read: once is all.
+    public mutating func left(_ line: LineRef) { ids.remove(line.id) }
+}
+
 /// Words typed on a line that could not be saved before its page was left: kept on this phone, and put
-/// back when the page is next opened. One line a page, the one that was open.
+/// back when the page is next opened.
+///
+/// **They go only once they are saved**, or when somebody gives them up: by clearing the field, or by
+/// deleting the line or the page. So each has an id of its own, and saving one line forgets no other.
+/// Two blank lines are not to be told apart by what they say.
 ///
 /// Not in the workspace's files. They are what could not be written, and another device has no use for
 /// half a line.
 public struct UnsavedLines: Codable, Equatable {
-    public struct Line: Codable, Equatable {
+    public struct Line: Codable, Equatable, Identifiable {
+        public let id: String
         public let pageId: String
         /// The line as it was opened.
         public let line: LineRef
         public let words: String
     }
     public private(set) var lines: [Line] = []
-    /// A page that never comes back must not hold its words for ever.
-    private static let most = 50
 
     public init() {}
     /// What `data` gave. Anything else is none.
@@ -130,20 +152,28 @@ public struct UnsavedLines: Codable, Equatable {
     }
     public var data: Data? { try? JSONEncoder().encode(self) }
 
-    public func line(on pageId: String) -> Line? { lines.last { $0.pageId == pageId } }
+    /// Oldest first.
+    public func lines(on pageId: String) -> [Line] { lines.filter { $0.pageId == pageId } }
 
-    /// Keeps `words`, in place of any the page had. False when there is nothing to keep: a field that
-    /// was cleared, or says what the line says already.
+    /// Keeps `words`, in place of those kept as `id`. Returns what they are kept as, or nil when there
+    /// is nothing to keep: a field that was cleared, or says what the line says already.
     @discardableResult
-    public mutating func keep(_ words: String, of line: LineRef, on pageId: String) -> Bool {
-        forget(pageId)
-        guard !KText.isBlank(words), words != line.text else { return false }
-        lines.append(Line(pageId: pageId, line: line, words: words))
-        lines = Array(lines.suffix(Self.most))
-        return true
+    public mutating func keep(_ words: String, of line: LineRef, on pageId: String, as id: String? = nil) -> String? {
+        let at = lines.firstIndex { $0.id == id }
+        guard !KText.isBlank(words), words != line.text else {
+            if let at { lines.remove(at: at) }
+            return nil
+        }
+        let kept = Line(id: id ?? UUID().uuidString, pageId: pageId, line: line, words: words)
+        if let at { lines[at] = kept } else { lines.append(kept) }
+        return kept.id
     }
 
-    public mutating func forget(_ pageId: String) { lines.removeAll { $0.pageId == pageId } }
+    /// Saved, or given up.
+    public mutating func forget(_ id: String) { lines.removeAll { $0.id == id } }
+
+    /// The page was deleted by hand, and everything on it.
+    public mutating func forgetPage(_ pageId: String) { lines.removeAll { $0.pageId == pageId } }
 }
 
 extension WorkspaceWriter {
@@ -162,10 +192,13 @@ extension WorkspaceWriter {
     }
 
     /// Puts words kept by `UnsavedLines` on their page. Back on their line while it says what it said
-    /// when it was opened; otherwise as a note of their own, under it or where it was.
+    /// when it was opened; otherwise as a note of their own, under it or where it was. `.gone`, with
+    /// nothing written, when there is no such page and no line whose page it would be.
     public func saveUnsaved(_ kept: UnsavedLines.Line) throws -> Closed {
         let words = OneLine.spaces(kept.words)
-        let blocks = store.readPage(kept.pageId)?.blocks ?? []
+        let page = store.readPage(kept.pageId)
+        if page == nil, locateLine(kept.pageId) == nil { return .gone }
+        let blocks = page?.blocks ?? []
         let at = kept.line.find(in: blocks)
         if let at, blocks[at].text == words { return .saved(at: at) }
         if let at, kept.line.says(blocks[at]) {
