@@ -153,10 +153,13 @@ enum UITestFixture {
         // Only when asked for: it is Today's rule, and every other test reads Today.
         let keptFilter = #"{"kind":"all","filters":[{"kind":"type","value":"task"},{"kind":"done","value":false},{"kind":"not","filter":{"kind":"done","value":true}},{"kind":"not","filter":{"kind":"type","value":"event"}},{"kind":"moon_phase","phase":"full"}]}"#
         let asked = CommandLine.arguments.contains("-uitest-kept-rule")
+        // A rule that names a workspace this phone does not have. Only when asked for, for the same reason.
+        let absentFilter: Filter = .all([.type(NodeType.task), .done(false), .inWorkspace("elsewhere", slug: "someone/else")])
+        let usual: Filter = CommandLine.arguments.contains("-uitest-absent-workspace") ? absentFilter : todayFilter
         let smart = Ids.smartList
         store.writePage(PageDoc(id: smart, type: NodeType.smartList, parent: nil, title: Names.smartList,
                                 systemKey: SystemKey.today, modifiedAt: now, device: "uitest", blocks: []))
-        store.writeSmartList(SmartListDef(nodeId: smart, filterJson: asked ? keptFilter : FilterJSON.encode(todayFilter),
+        store.writeSmartList(SmartListDef(nodeId: smart, filterJson: asked ? keptFilter : FilterJSON.encode(usual),
                                           sortJson: FilterJSON.encode([SortSpec(by: .propDate, defId: BuiltIns.due)]),
                                           homeParentId: inbox))
 
