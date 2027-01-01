@@ -189,7 +189,11 @@ public enum AppGroup {
         let version = args.contains("-uitest-readonly") ? 999 : WorkspaceStore.formatVersion
         guard manifest.formatVersion != version, version == 999 || manifest.formatVersion == 999 else { return }
         manifest.formatVersion = version
-        try? store.saveManifest(manifest)
+        // Past the store, which writes nothing over a newer format, its own manifest included: asked to,
+        // it refused the launch that puts this right, and the workspace stayed read-only for good.
+        let file = store.root.appendingPathComponent(WorkspaceStore.manifestPath)
+        do { try Data(manifest.compact().utf8).write(to: file, options: .atomic) }
+        catch { fatalError("-uitest-readonly: \(error)") }
         #endif
     }
 

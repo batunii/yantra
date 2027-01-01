@@ -738,6 +738,11 @@ simulator's clipboard, and each later test is a fresh app that offers it again. 
 line was open). And the tap meant for the second task's arrow fell under the fold, on the type bar's Bullet key. The
 tests now scroll to what they tap (`PageHelp`), check which page opened, and clear the clipboard.
 
+**Run 53184554695** (`e9aaa11`) failed `testALineThatCannotBeSavedStaysOpenAndComesBack`, by the test's own switch. The
+words were not lost: the third launch had them in the open field, and kept. `-uitest-readonly` could not be undone: the
+launch meant to make the workspace writable saved its manifest through the store, which refuses every write over a newer
+format, and the refusal was swallowed. The switch now writes that file itself, and stops the app if it cannot.
+
 **The review of 32c6639..cee5ae8, on this editor (F1 to F9)**
 
 | # | Held? | What was done |
