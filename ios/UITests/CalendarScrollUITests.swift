@@ -55,8 +55,7 @@ final class CalendarScrollUITests: YantraUITestCase {
             .press(forDuration: 0.7,
                    thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.55)))
 
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)
-                        || app.staticTexts["New event"].waitForExistence(timeout: 2),
+        XCTAssertTrue(app.staticTexts["What is this time for?"].waitForExistence(timeout: 8),
                       "holding and dragging did not offer to put anything in the range")
     }
 }

@@ -80,4 +80,41 @@ final class CalendarHoursUITests: YantraUITestCase {
         let title = app.textFields.matching(NSPredicate(format: "value == %@", warned)).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 8), "tapping \(warned) did not open its page")
     }
+
+    // MARK: marking a range
+
+    /// Holds bare hours two hours under the nine o'clock block and draws an hour and a half out of
+    /// them: the press takes a quarter at once, and the finger adds the rest.
+    private func markARange() {
+        openTomorrow()
+        let from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 120))
+        from.press(forDuration: 0.8, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 75)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["What is this time for?"].waitForExistence(timeout: 8),
+                      "marking a range did not ask what goes in it")
+        waitFor(app.staticTexts["calendar.range"], "label CONTAINS '11:00' AND label CONTAINS '12:30'",
+                "the range is not the one that was marked")
+    }
+
+    func testAMarkedRangeIsGivenToATask() {
+        markARange()
+        let undated = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Undated'")).firstMatch
+        XCTAssertTrue(undated.waitForExistence(timeout: 5), "the tray is not in the question")
+        undated.tap()
+        let task = app.buttons.matching(NSPredicate(format: "label == %@", Fixture.plainTask)).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "\(Fixture.plainTask) is not on the Undated shelf")
+        for _ in 0..<6 where !task.isHittable { app.swipeUp(velocity: .slow) }
+        task.tap()
+        let gone = app.staticTexts["What is this time for?"].waitForNonExistence(timeout: 8)
+        XCTAssertTrue(gone, "the question stayed up after it was answered")
+        let sitting = app.buttons.matching(NSPredicate(format: "label == %@ AND value CONTAINS '11:00'",
+                                                       Fixture.plainTask)).firstMatch
+        waitFor(sitting, "exists == true AND value CONTAINS '12:30'", "the time was not set aside for the task")
+    }
+
+    func testAMarkedRangeCanBeAnEventInstead() {
+        markARange()
+        app.buttons["Something else — make an event"].tap()
+        XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 8), "the event sheet did not open")
+    }
 }

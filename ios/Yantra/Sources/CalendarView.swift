@@ -4,9 +4,14 @@ import YantraCore
 /// What the calendar screen can put in front of you. One sheet, so one value.
 enum CalendarPresentation: Identifiable, Equatable {
     case event(EventSheetTarget)
+    /// A range marked on an empty day, waiting to be told what goes in it.
+    case range(LocalDate, LocalDateTime, LocalDateTime)
 
     var id: String {
-        switch self { case let .event(t): return t.id }
+        switch self {
+        case let .event(t): return t.id
+        case let .range(_, from, to): return "range:\(from):\(to)"
+        }
     }
     static func == (l: CalendarPresentation, r: CalendarPresentation) -> Bool { l.id == r.id }
 }
@@ -183,6 +188,9 @@ struct CalendarView: View {
     @StateObject private var cal = CalendarModel()
     /// What the screen is presenting, if anything. One value, because there is one sheet.
     @State private var presented: CalendarPresentation?
+    /// What to present once the sheet that is up has gone: one sheet cannot be swapped for another
+    /// while it is still on its way down.
+    @State private var next: CalendarPresentation?
     /// Open by default where it is a column, closed where it is a sheet: a sheet thrown over the
     /// day the moment you arrive would hide the thing you came to look at.
     @State private var railOpen = false
@@ -348,13 +356,42 @@ struct CalendarView: View {
         } message: { item in
             Text(meetingWords(item))
         }
-        .sheet(item: $presented) { what in
+        .sheet(item: $presented, onDismiss: { presented = next; next = nil }) { what in
             switch what {
             case let .event(target):
                 EventSheet(target: target, cal: cal) { refresh() }
+            case let .range(day, from, to):
+                RangeSheet(cal: cal, day: day, from: from, to: to,
+                           onTask: { task in
+                               presented = nil
+                               put(task.id, from, to)
+                           },
+                           onEvent: {
+                               next = .event(.creating(day, (from, to)))
+                               presented = nil
+                           })
             }
         }
 
+    }
+
+    /// A range has been marked. With a task in hand it is that task's, exactly that long; otherwise
+    /// it is a question.
+    private func marked(_ day: LocalDate, _ from: LocalDateTime, _ to: LocalDateTime) {
+        if let held = cal.placing {
+            // Put down only once it is written, as a tap does: a refused one stays in hand.
+            if put(held.id, from, to) { cal.placing = nil }
+        } else {
+            presented = .range(day, from, to)
+        }
+    }
+
+    /// Sets that time aside for a task.
+    @discardableResult
+    private func put(_ taskId: String, _ from: LocalDateTime, _ to: LocalDateTime) -> Bool {
+        let ok = model.schedule(taskId: taskId, from: from, to: to)
+        UINotificationFeedbackGenerator().notificationOccurred(ok ? .success : .error)
+        return ok
     }
 
     /// One of your own events.
@@ -475,7 +512,7 @@ struct CalendarView: View {
             DayTimeline(cal: cal, path: $path, railOpen: railOpen, wide: wide,
                          onOpenEvent: { openEvent($0) },
                          onOpenMeeting: { openMeeting($0) },
-                         onMark: { day, from, to in presented = .event(.creating(day, (from, to))) })
+                         onMark: { day, from, to in marked(day, from, to) })
         }
     }
 }
