@@ -43,7 +43,7 @@ jobs:
   # unaffected. The one place the app is launched and the UI tests are run: there is no Mac to do it
   # by hand. Every launch is `-uitest-reset -uitest`, the made-up `UITestFixture` workspace.
   #
-  # Two machines, each with its own simulator (never two test destinations on one: CLAUDE.md), so
+  # Three machines, each with its own simulator (never two test destinations on one: CLAUDE.md), so
   # the whole suite fits well inside the time limit. Shard `a` also takes the screenshots.
   sim:
     name: Simulator — UI tests (${{ matrix.shard }})
@@ -60,27 +60,34 @@ jobs:
             shots: true
           - shard: b
             shots: false
+          - shard: c
+            shots: false
     env:
-      # Shard `a` runs these, shard `b` everything else, so a new suite always lands in one. Written
-      # once: a name misspelt in one of two lists ran in both shards or in neither.
+      # Shards `a` and `c` run these, shard `b` everything else, so a new suite always lands in one.
+      # Written once: a name misspelt in one of two lists ran in both shards or in neither.
       # They are the suites of YantraUITests.swift and WalkthroughUITests.swift.
       SHARD_A: >-
         HomeUITests TaskUITests CalendarUITests LayoutUITests SettingsUITests FocusUITests
         ArchiveUITests SignInUITests InkUITests DeepLinkUITests ListLookUITests ReminderUITests
         SmartListBuilderUITests NowPlayerUITests WalkthroughUITests TimerUITests GroupUITests
+      # Typing on a page. In `b` they took it to its time limit (run 53184554695, 32 minutes).
+      SHARD_C: >-
+        LabelsAndCaptureUITests LeavingALineUITests ReturnKeyUITests ListMarkerUITests
+        SplitLineUITests MeetingUITests
       # The two live suites need a GitHub token and a human.
       NEVER: SyncLiveTests TwoDeviceSyncTests
     steps:
       - uses: actions/checkout@v4
       - name: Choose this shard's suites
         run: |
-          flag=${{ matrix.shard == 'a' && '-only-testing' || '-skip-testing' }}
+          case "${{ matrix.shard }}" in
+            a) flag=-only-testing suites="$SHARD_A" ;;
+            c) flag=-only-testing suites="$SHARD_C" ;;
+            b) flag=-skip-testing suites="$SHARD_A $SHARD_C $NEVER" ;;
+          esac
           select=""
-          for suite in $SHARD_A; do select="$select $flag:YantraUITests/$suite"; done
-          if [ "${{ matrix.shard }}" = b ]; then
-            for suite in $NEVER; do select="$select -skip-testing:YantraUITests/$suite"; done
-          fi
-          for suite in $SHARD_A $NEVER; do
+          for suite in $suites; do select="$select $flag:YantraUITests/$suite"; done
+          for suite in $SHARD_A $SHARD_C $NEVER; do
             grep -rqE "class $suite *:" ios/UITests || { echo "::error::no UI test class called $suite"; exit 1; }
           done
           echo "SELECT=$select" >> "$GITHUB_ENV"
