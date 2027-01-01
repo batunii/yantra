@@ -139,6 +139,9 @@ the type bar), `WidgetQuickAddUITests` (the link opened through the system as a 
 relaunched the app and the link never arrived). CI grants calendar access to the app and the test runner
 (`MeetingUITests` had timed out on the system alert).
 
+*(Superseded: nothing leaves the field after 0.6 s any more, only when the line is saved. See "Android 0.7.6:
+pictures and the line editor". The paragraph below is how it stood in those two runs.)*
+
 **Fixed after the simulator found it: a key typed while a finished `#tag` was being taken out of a line was lost.**
 The space that finishes `#pets` attached the label (a write to disk) and then set the field's text from the same
 change handler. In run 52642720402, typing `Call the vet tomorrow #pets !High` and Return in one go left the field
@@ -646,6 +649,84 @@ have only been parsed on Linux, not compiled, and the UI tests have not run.**
 - **Sign-in code on the clipboard.** Android puts it on the clipboard plainly; iOS keeps it off Universal
   Clipboard and lets it expire with the code.
 
+## Android 0.7.6: pictures and the line editor (1 January 2027)
+
+Branch `ios/076-pictures-editor`, on `ios/parity-0.7.6`. Half of Android's 4ead5d7..1d7090c; the other half (task
+order, smart-list builder, label colours) is on its own branch. Core: 760 tests, 18 opt-in skipped, 0 failures on
+Linux. **The app files and UI tests are only parsed (`swiftc -parse`): not type-checked, compiled or run.**
+
+| Android | iPhone |
+|---|---|
+| `af6a7bd` a tap opens a picture | Ported. `PictureViewer.swift`: black, 1x to 6x, double tap to 2.5x toward the finger and back, no bounce, the cross. A `UIScrollView` does the pinch and pan, so a pinch zooms about the fingers (Android zooms about the middle). VoiceOver's scrub closes it. Pictures on a page are held to 320 pt tall, as Android's are. A list item's picture used to open for editing on a tap; that is "Edit line" under a long press now, with Delete; a picture line has Delete there too (it had no way to be deleted) |
+| `430814d` "1. " on an empty item; Enter found in the change | Ported: `BlockMarkdown.startsEmptyAgain`, `enterAt`, with the Kotlin tests. See below for what differs |
+| `9e03f1e` Paste image for two minutes | iPhone had no Paste image at all (P12). Added to the type bar, with the same placing as Android (`WorkspaceWriter.pastePicture`). See below |
+| `668f9a0` widget settings, only our widgets | Not applicable. Android's settings screens are exported activities any app can start with any widget id. iOS edits a widget in the system's own sheet (`AppIntentConfiguration`), which no app can open for another, and no `yantra://` route changes a widget |
+| `14d44b9` exact alarms | Not applicable. iOS has no such permission: a `UNCalendarNotificationTrigger` needs only leave to notify, asked for when the first reminder is set, with the note in Settings when refused |
+| `0625797` Recents icon | Not applicable. `setAlternateIconName` changes the icon for the system, the app switcher included |
+| `25f8c5b` lint | One of the nine has an equivalent: a reminder refused between the check and the post. iOS cannot crash there, but the refusal was swallowed; it is logged now (`reminder.refused`, a count and a code). The locale fix does not apply (widget words are made fresh at each reload, and iOS restarts an app's processes when the language or region changes); nor do the StateFlow reads, `BoxWithConstraints` or the if/else |
+| `3d388e5` Ready for Play | Privacy policy checked, below. Settings already links to it. Android also shows the **version** under "About"; iPhone does not (`SettingsView.swift`, not in this branch). The App Bundle, Play text and art are Android's |
+
+**The field is never rewritten while it has the keyboard.** A `#tag` used to leave the field 0.6 s after typing
+stopped, and "1. " on the keystroke. Both set a focused field's text, which can replace keys queued below SwiftUI,
+moves the caret to the end, and breaks a Japanese or Chinese composition. Now the label is attached and the line
+changes kind at once, and the characters wait in `ClosedLabelWords` until the line is saved. What you see that
+Android does not show: `#pets ` stays in the field, and a new list line reads "1. milk" in the field (the row does
+not draw its own "1." beside it), until Return or leaving the line. A line also keeps one field through a change of
+kind (`BlockRow.body`): a new field for each kind lost the keys typed while the keyboard moved across.
+
+**Return** is found anywhere in a batch of keys. With words after the caret it splits the line, as Android does; the
+new line's caret is at its end (Android's is at its start, P2). At the end of a line it still closes it, where
+Android opens an empty one (P1). Exactly one break in a change is a Return, so pasting two lines makes two, as on
+Android; more than one break stays in the field and is saved as spaces.
+
+**Pasted words are not typed tags.** SwiftUI does not say what an insertion was. A change that comes within a second
+of the app finishing with the last one is keys that were batched, and every tag in it counts. After a pause, only the
+keyboard completing the one word whose `#` was already there does. Left: Command-V on a hardware keyboard within a
+second of typing reads as typing.
+
+**Paste for two minutes, without a timestamp.** iOS does not say when something was copied. Without asking the person
+it says only how many times the clipboard has changed (`changeCount`) and whether it holds a picture (`hasImages`);
+neither brings up "Allow Paste". `CopiedPicture` counts two minutes from when Yantra first saw that change, looking
+each time the app becomes active and when a page opens, and remembers it across launches. That is what Android does for
+a clip with no stamp. It cannot tell a picture copied an hour before coming back from one copied just now: that one is
+offered once, for two minutes, and never again. The key is the system's `PasteButton`, because a tap on it is the
+permission and a chip of our own would ask every time. The system writes its label, so it says "Paste" and not
+"Paste image".
+
+**The review of 813b571..22295fa (F1 to F10)**
+
+| # | Held? | What was done |
+|---|---|---|
+| F1 | First case no: the name kept is the letters typed (`labelDraft` folds nothing; `attachLabel` does), now pinned by a test. Second case yes | Each word is followed through every edit and forgotten once changed or deleted |
+| F2 | Not the bullet: `BlockMarkdown.typed` only fires when text was added. The caret being overwritten, yes | Gone with the delayed removal; a test holds `#home - call plumber` |
+| F3 | Yes | Never rewritten while focused, above |
+| F4 | Yes | Above |
+| F5 | Yes for Return. No for `BlockMarkdown.typed`, which reads the start of the whole text | Above |
+| F6 | Yes | Each label is attached and recorded on its own |
+| F7 | Yes | A quick-add link is ignored while the sheet is open |
+| F8 | Yes | `YantraLink.routeForLog`: a route the app knows, or "other" |
+| F9 | Yes, all five | 60 minutes; anything but success fails the job; one list of suites, each checked to exist; the diagnostics file alone is uploaded; failed grants are warned about |
+| F10 | Yes | The subtask test is renamed and its comments say what it asserts; `!High` staying in a row's title is confirmed in Kotlin (`renamed` writes the title only, Repos.kt:729); `labelsClosedByInsertion` returns only what the app uses; the clock test takes "1 second" and whole minutes |
+
+**The privacy policy against the iPhone app.** `docs/PRIVACY.md` is written for Android and both apps link to it. True
+on both: no collection, sync only to your repository, pictures shrunk with their metadata removed, `by:` only in
+shared workspaces, calendars only read, notifications local. Not true of, or not said about, the iPhone; **not
+changed here, for the owner to decide before an App Store release:**
+
+1. "Uninstalling the app removes every local file and the stored token." The token is in the Keychain, which iOS
+   keeps after an uninstall, and nothing clears it on a fresh install. Either clear it on first launch or say so.
+2. Backups. The policy says what Android excludes. On iPhone the token is this-device-only and never restored
+   elsewhere, but the workspaces are not excluded, so they are in the person's iCloud or computer backup. The table
+   says they leave the device only to GitHub.
+3. "Encrypted with a key held in the Android Keystore": the iPhone's is the Keychain.
+4. "Pairing a laptop" and signing in with a pasted token are not in the iPhone app (W5, W3).
+5. Revoking calendars is in iOS's Settings › Privacy & Security › Calendars.
+6. The diagnostics log "stays on your device": the iPhone's Settings has a key to share it, which sends it wherever
+   the person chooses.
+
+**To try on a phone:** the pinch (a hand lands one finger first); typing "1. " and "- " fast and with a Japanese
+keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste" appears; the long press on a picture.
+
 ## Missing, by area
 
 Ordered by what it costs a person using both apps side by side.
@@ -664,9 +745,9 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| P1 | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
+| P1 partly (Return with words after the caret splits; not compiled) | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
 | P2 | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
-| P3 core done `6b6c1d2`; wired `f861715`, compiles, not run | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
+| P3 core done `6b6c1d2`; wired `f861715`; the field no longer rewritten, not compiled | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
 | P4 | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `S/TaskPageView.swift` | L | eyes |
 | P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
 | P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
@@ -675,7 +756,7 @@ Ordered by what it costs a person using both apps side by side.
 | P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
 | P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
 | P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
-| P12 | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
+| P12 bar done, not compiled; keyboard and text menu left | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
 
 ### 3. Reminders, players and focus
 
