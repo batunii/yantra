@@ -77,7 +77,7 @@ class ACheckoutMakesNoLinksTest {
         assertFalse("a directory link", isLink(File(a.root, "archive")))
         assertTrue("the other workspace's page is not read here", a.readPages().none { p -> p.blocks.any { (it as? Prose)?.text == "secret" } })
         // Archiving goes on working, in a directory of this workspace's own.
-        a.writePage(victim.readPage("private")!!.copy(id = "done", blocks = listOf(Prose("finished"))))
+        a.writePage(victim.readPage("private")!!.copy(id = "done", type = NodeType.TASK, blocks = listOf(Prose("finished"))))
         a.writeArchivedLines("private", listOf("- [x] theirs ^t"))
         a.moveToArchive("done")
         assertEquals(listOf("- [x] theirs ^t"), File(a.root, "archive/private.md").readLines())

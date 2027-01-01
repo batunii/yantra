@@ -1,6 +1,7 @@
 package ie.shoonya.yantra.data.workspace
 
 import ie.shoonya.yantra.data.db.BuiltIns
+import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.db.PropertyKind
 import ie.shoonya.yantra.data.filter.FilterJson
 import ie.shoonya.yantra.data.repo.SelectConfig
@@ -522,11 +523,9 @@ class WorkspaceStore(
                 // Named after the block, like a stroke sidecar: deleting only the page would leave
                 // the picture on disk with nothing referring to it, invisible and committed.
                 is ie.shoonya.yantra.data.format.ImageRef -> pictures += b.uri
-                is ie.shoonya.yantra.data.format.TaskRef ->
-                    if (pageFile(b.id).exists()) deletePage(b.id, seen)
+                is ie.shoonya.yantra.data.format.TaskRef -> deleteOwned(b.id, seen)
                 // An event's notes are a page of their own, as a task's are.
-                is ie.shoonya.yantra.data.format.EventRef ->
-                    if (pageFile(b.id).exists()) deletePage(b.id, seen)
+                is ie.shoonya.yantra.data.format.EventRef -> deleteOwned(b.id, seen)
                 else -> Unit
             }
         }
@@ -536,6 +535,19 @@ class WorkspaceStore(
         inkCache.remove(inkFile(id).name)
         pictures.forEach { deletePicture(it) }      // once this page no longer names them
         deleteSmartList(id)
+    }
+
+    /**
+     * False when [id] is the page of something that stands by itself: a list, a group, a smart list.
+     * An id on a line is only a claim, which anybody who shares the repository can write, and a line
+     * can own no page but a task's or an event's.
+     */
+    fun canBeOwned(id: String): Boolean = !pageFile(id).exists() ||
+        runCatching { readPage(id)?.type }.getOrNull() in setOf(NodeType.TASK, NodeType.EVENT, "")
+
+    /** [deletePage] for a line that has gone, with the page it [canBeOwned] by. */
+    fun deleteOwned(id: String, seen: MutableSet<String> = HashSet()) {
+        if (id.isNotEmpty() && canBeOwned(id)) deletePage(id, seen)
     }
 
     /**
@@ -736,8 +748,8 @@ class WorkspaceStore(
      * False when the archive holds a page of this id that says something else, which moving either
      * one would write over. Another device wrote on a task that was archived here, or the reverse.
      */
-    fun canArchive(pageId: String): Boolean = !pageFile(pageId).exists() || !archivedPageFile(pageId).exists() ||
-        pageFile(pageId).readBytes().contentEquals(archivedPageFile(pageId).readBytes())
+    fun canArchive(pageId: String): Boolean = canBeOwned(pageId) && (!pageFile(pageId).exists() || !archivedPageFile(pageId).exists() ||
+        pageFile(pageId).readBytes().contentEquals(archivedPageFile(pageId).readBytes()))
 
     /** Moves a page out of the working set. Nothing happens when that would lose one: [canArchive]. */
     fun moveToArchive(pageId: String) {

@@ -408,11 +408,10 @@ class WorkspaceWriter internal constructor(
         // id is positional — only tasks and ink blocks carry a generated one — so the file is named
         // by the `ImageRef`'s payload rather than by the node, and deleting `<nodeId>.jpg` would miss
         // it and leave a megabyte in the repo that nothing refers to.
-        val picture = loadPage(home)?.blocks
+        val line = loadPage(home)?.blocks
             ?.withIndex()
             ?.firstOrNull { (i, b) -> blockIdOf(b, home, emptyList(), i) == nodeId }
             ?.value
-            ?.let { (it as? ImageRef)?.uri }
 
         editPage(home) { page ->
             page.copy(blocks = page.blocks.filterIndexed { i, b ->
@@ -420,11 +419,12 @@ class WorkspaceWriter internal constructor(
             })
         }
         locked {
-            store.deletePage(nodeId)
+            // No line: a list in a group, which is the page itself.
+            if (line != null) store.deleteOwned(nodeId) else store.deletePage(nodeId)
             // Both sidecars a block can own. An image left behind is worse than a stray stroke file:
             // it is a megabyte, it is committed, and nothing on any device refers to it again.
             store.inkFile(nodeId).delete()
-            picture?.let { store.deletePicture(it) }
+            (line as? ImageRef)?.let { store.deletePicture(it.uri) }
             refreshIndex(Change.STRUCTURAL)
             onChange(Change.STRUCTURAL)
         }
@@ -474,6 +474,10 @@ class WorkspaceWriter internal constructor(
         clashAt(dest, lines, targetId)?.let {
             return "workspace '${dest.store.id}' already has a different ${ie.shoonya.yantra.Trace.id(it)}"
         }
+        // Everything that would go, so this also finds a list named on a page further down.
+        lines.mapNotNull { fileKeyOf(it) }.flatMap { store.subtreeFiles(it) }
+            .firstOrNull { it.extension == "md" && !store.canBeOwned(it.nameWithoutExtension) }
+            ?.let { return "a line has the id of a list, ${ie.shoonya.yantra.Trace.id(it.nameWithoutExtension)}" }
         return if (dest.ensurePage(targetId)) null else "could not open ${ie.shoonya.yantra.Trace.id(targetId)}"
     }
 
@@ -781,9 +785,9 @@ class WorkspaceWriter internal constructor(
             // the reconciler reports, never a line pointing at nothing.
             gone.forEach { b ->
                 when (b) {
-                    is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
-                    is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
-                    is InkRef -> store.deletePage(b.id)
+                    is TaskRef -> store.deleteOwned(b.id)
+                    is EventRef -> store.deleteOwned(b.id)
+                    is InkRef -> store.deleteOwned(b.id)
                     is ImageRef -> store.deletePicture(b.uri)
                     else -> Unit
                 }
@@ -910,9 +914,9 @@ class WorkspaceWriter internal constructor(
         store.writePage(page.copy(blocks = next, modifiedAt = Instant.ofEpochMilli(now()), device = device))
         removed.forEach { b ->
             when (b) {
-                is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
-                is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
-                is InkRef -> store.deletePage(b.id)
+                is TaskRef -> store.deleteOwned(b.id)
+                is EventRef -> store.deleteOwned(b.id)
+                is InkRef -> store.deleteOwned(b.id)
                 is ImageRef -> store.deletePicture(b.uri)
                 else -> Unit
             }
@@ -994,7 +998,7 @@ class WorkspaceWriter internal constructor(
         store.writePage(page.copy(blocks = placed(page), modifiedAt = stamp, device = device))
         blocks.forEach { b ->
             val id = (b as? TaskRef)?.id ?: (b as? EventRef)?.id ?: return@forEach
-            if (id.isEmpty()) return@forEach
+            if (id.isEmpty() || !store.canBeOwned(id)) return@forEach
             ownPage(id)?.let { store.writePage(it.copy(parent = parentId, modifiedAt = stamp, device = device)) }
         }
         return true
@@ -1083,7 +1087,7 @@ class WorkspaceWriter internal constructor(
     suspend fun convertBlock(nodeId: String, type: String): String = withContext(Dispatchers.IO) {
         if (type != NodeType.TASK && store.pageFile(nodeId).exists()) {
             if (loadPage(nodeId)?.blocks?.isNotEmpty() == true) return@withContext nodeId
-            store.deletePage(nodeId)
+            store.deleteOwned(nodeId)
         }
         // A task line owns a real id, and a converted line has to be given one.
         //
@@ -1389,7 +1393,7 @@ class WorkspaceWriter internal constructor(
     }
 
     private fun mayArchive(id: String): Boolean = store.canArchive(id).also {
-        if (!it) ie.shoonya.yantra.Trace.warn("archive", "not archived: a different page for ${ie.shoonya.yantra.Trace.id(id)} is in the archive")
+        if (!it) ie.shoonya.yantra.Trace.warn("archive", "not archived: ${ie.shoonya.yantra.Trace.id(id)} is the id of a list, or a different page for it is in the archive")
     }
 
     /**
