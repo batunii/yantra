@@ -49,15 +49,23 @@ final class AmbientFrameTests: XCTestCase {
 
     /// Left, and then taken away: the phone hears of it twice and the person's brightness comes back once.
     func testTheScreenIsGivenBackAsItWas() {
+        func screen(_ brightness: Double, _ awake: Bool) -> ScreenState { ScreenState(brightness: brightness, awake: awake) }
         var hold = ScreenHold()
         XCTAssertNil(hold.release(), "nothing was taken")
-        XCTAssertEqual(hold.take(brightness: 0.8), 0.3)
-        XCTAssertNil(hold.take(brightness: 0.3), "the dimmed value is not the person's own")
+        XCTAssertEqual(hold.take(screen(0.8, false)), screen(0.3, true))
+        XCTAssertNil(hold.take(screen(0.3, true)), "the dimmed value is not the person's own")
         XCTAssertTrue(hold.isHeld)
-        XCTAssertEqual(hold.release(), 0.8)
+        XCTAssertEqual(hold.release(), screen(0.8, false))
         XCTAssertFalse(hold.isHeld)
         XCTAssertNil(hold.release())
-        XCTAssertEqual(hold.take(brightness: 0.1), 0.1, "a darker screen is not made brighter")
-        XCTAssertEqual(hold.release(), 0.1)
+        XCTAssertEqual(hold.take(screen(0.1, true)), screen(0.1, true), "a darker screen is not made brighter")
+        XCTAssertEqual(hold.release(), screen(0.1, true), "kept awake by something else, it stays so")
+    }
+
+    /// A paused clock has no end, so the view may not wait for one.
+    func testAPausedSessionDoesNotKeepThePhoneAwakeForEver() {
+        XCTAssertEqual(frame(1500, 900, 600, running: false)?.patience, 300)
+        XCTAssertEqual(frame(0, 0, 600, running: false)?.patience, 300)
+        XCTAssertNil(frame(1500, 900, 600)?.patience)
     }
 }
