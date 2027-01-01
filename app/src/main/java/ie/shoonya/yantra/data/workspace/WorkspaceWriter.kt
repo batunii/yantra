@@ -1046,7 +1046,9 @@ class WorkspaceWriter internal constructor(
                 )
             )
         }
-        page?.let {
+        // A line takes only a page it can own with it. With no line it is the page itself that moves: a
+        // list going into a group.
+        page?.takeIf { at < 0 || store.canBeOwned(nodeId) }?.let {
             store.writePage(it.copy(parent = newParent, modifiedAt = Instant.ofEpochMilli(now()), device = device))
         }
         refreshIndex(Change.STRUCTURAL)

@@ -157,12 +157,23 @@ class ALineTakesOnlyItsOwnTest {
         val w = WorkspaceWriter(a, object : IndexPort by index {
             override suspend fun node(id: String) = index.node(id)?.let { if (id == kept) it.copy(parentId = list) else it }
         }, "test", null)
-        for (leave in listOf<suspend () -> Unit>({ w.removeBlock(kept) }, { w.removeLines(listOf(kept)) }, { w.convertBlock(kept, NodeType.BULLET) })) {
+        for (leave in listOf<suspend () -> Unit>({ w.removeBlock(kept) }, { w.removeLines(listOf(kept)) }, { w.convertBlock(kept, NodeType.BULLET) }, { w.reparent(kept, other) })) {
             put(list, TaskRef(kept, "theirs"))
             leave()
             assertEquals(before, a.pageFile(kept).takeIf { it.exists() }?.readText())
             assertTrue("the line has gone", a.readPage(list)!!.blocks.none { it is TaskRef })
         }
+    }
+
+    @Test fun `a list itself can still go into a group, and a task takes its page to another list`() = runBlocking {
+        val group = wa.createTopLevel(NodeType.GROUP, "Group")
+        wa.reparent(other, group)
+        assertEquals(group, a.readPage(other)!!.parent)
+
+        val task = wa.addBlock(list, NodeType.TASK, "task")
+        wa.addBlock(task, NodeType.PARAGRAPH, "x")
+        wa.reparent(task, other)
+        assertEquals(other, a.readPage(task)!!.parent)
     }
 
     @Test fun `deleting the list itself still does`() = runBlocking {
