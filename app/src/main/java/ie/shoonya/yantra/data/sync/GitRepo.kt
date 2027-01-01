@@ -19,7 +19,7 @@ import java.io.File
  */
 open class GitRepo(private val dir: File, private val branch: String) {
 
-    fun open(): Git = Git.open(dir)
+    fun open(): Git = Git.open(dir).also { withoutLinks(it) }
 
     val exists: Boolean get() = File(dir, ".git").exists()
 
@@ -28,7 +28,24 @@ open class GitRepo(private val dir: File, private val branch: String) {
      * remote. Safe to call on a directory that already has files in it — they become the first
      * commit.
      */
-    fun init(): Git = Git.init().setDirectory(dir).setInitialBranch(branch).call()
+    fun init(): Git = Git.init().setDirectory(dir).setInitialBranch(branch).call().also { withoutLinks(it) }
+
+    /**
+     * Checks a symbolic link out as a plain file holding its target.
+     *
+     * JGit makes real links unless told not to, and Android allows them. Anybody sharing the
+     * repository can commit one, and `pages/x.md` pointing at `../../<other workspace>/pages/y.md`
+     * was read, indexed and then committed here — the same way out of the workspace that an id
+     * holding a path was. Nothing this app writes is a link.
+     */
+    private fun withoutLinks(git: Git) {
+        val config = git.repository.config
+        if (!config.getBoolean("core", null, "symlinks", true)) return
+        config.setBoolean("core", null, "symlinks", false)
+        // Once per repository, so that it is saved is a convenience: what was set holds for this
+        // opening either way, and a config somebody else has locked is no reason to fail a sync.
+        runCatching { config.save() }
+    }
 
     /**
      * Points the repo at a remote, and **narrows what that remote means** to the task branch alone.
@@ -145,7 +162,7 @@ open class GitRepo(private val dir: File, private val branch: String) {
         runCatching { git.reset().setMode(ResetCommand.ResetType.HARD).call() }
     }
 
-    fun fetch(git: Git, creds: CredentialsProvider?) {
+    open fun fetch(git: Git, creds: CredentialsProvider?) {
         git.fetch().setRemote("origin").apply { creds?.let { setCredentialsProvider(it) } }.call()
     }
 

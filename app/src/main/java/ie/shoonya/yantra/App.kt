@@ -156,7 +156,12 @@ class App : Application() {
 const val BRANCH = "yantra-tasks"
 
 /** A finished task that has left the working set, as the archive screen needs it. */
-data class ArchivedTask(val id: String, val title: String, val doneAt: java.time.LocalDate?)
+data class ArchivedTask(
+    /** The line as the archive holds it, which is what to ask for it back by: it may have no id. */
+    val line: String,
+    val title: String,
+    val doneAt: java.time.LocalDate?,
+)
 
 /** Archived tasks, grouped by the list they came from. */
 data class ArchivedGroup(
@@ -769,7 +774,7 @@ class AppContainer(val app: Application) {
                 val tasks = store.readArchivedLines(pageId).mapNotNull { line ->
                     (ie.shoonya.yantra.data.format.PageCodec.decodeBlock(line)
                         as? ie.shoonya.yantra.data.format.TaskRef)
-                        ?.let { ArchivedTask(it.id, it.title, it.doneAt) }
+                        ?.let { ArchivedTask(line, it.title, it.doneAt) }
                 }
                 if (tasks.isEmpty()) null
                 else ArchivedGroup(
@@ -784,9 +789,9 @@ class AppContainer(val app: Application) {
     }
 
     /** Brings one task back to the list it came from. */
-    suspend fun restoreArchived(workspaceId: String, pageId: String, taskId: String): Boolean =
+    suspend fun restoreArchived(workspaceId: String, pageId: String, line: String): Boolean =
         withContext(Dispatchers.IO) {
-            (workspaces.writer(workspaceId)?.restoreArchived(pageId, setOf(taskId)) ?: 0) > 0
+            (workspaces.writer(workspaceId)?.restoreArchived(pageId, setOf(line)) ?: 0) > 0
         }
 
     suspend fun restoreAllArchived(): Int = withContext(Dispatchers.IO) {

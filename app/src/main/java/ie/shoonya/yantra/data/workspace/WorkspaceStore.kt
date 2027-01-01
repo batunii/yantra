@@ -1,12 +1,14 @@
 package ie.shoonya.yantra.data.workspace
 
 import ie.shoonya.yantra.data.db.BuiltIns
+import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.db.PropertyKind
 import ie.shoonya.yantra.data.filter.FilterJson
 import ie.shoonya.yantra.data.repo.SelectConfig
 import ie.shoonya.yantra.data.repo.SelectOption
 import ie.shoonya.yantra.data.format.PageCodec
 import ie.shoonya.yantra.data.format.PageDoc
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -82,6 +84,38 @@ class WorkspaceStore(
         const val FORMAT_VERSION = 2
 
         /**
+         * Whether [id] may be used as a file name: not empty, no `/` (so no absolute path either),
+         * no `..`, no control character and not too long — those last two cannot be a file at all,
+         * and a write to one throws.
+         *
+         * Every id that becomes a file here — a page's, a task's, an event's, a drawing's, a
+         * picture's, a smart list's — is read out of files that anybody sharing the repository can
+         * write. One that is a path (`../../<other workspace>/pages/<id>`) reached out of its
+         * directory: deleting the line or the page holding it deleted or blanked a file in another
+         * workspace on the same phone. An id that fails this names [NOWHERE] instead, where reads
+         * find nothing and writes and deletes do nothing.
+         *
+         * Pinned in `conformance/ids/file-names.json`, for iOS's `WorkspaceStore.isFileName` to give
+         * the same answers.
+         */
+        fun isFileName(id: String): Boolean =
+            id.isNotEmpty() && '/' !in id && ".." !in id &&
+                id.none { it.isISOControl() } && id.toByteArray().size <= MAX_ID_BYTES
+
+        /** A file name may be 255 bytes, and the longest thing added to an id is `.json.tmp`. */
+        private const val MAX_ID_BYTES = 240
+
+        /** One lock per directory, however many stores are opened on it — see [treeLock]. */
+        private val treeLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+        /**
+         * What an id that is not a file name resolves to: a path under a device file, so it can
+         * never exist, never be created and never be deleted. [writeBytesAtomically] refuses it by
+         * name rather than letting the write throw.
+         */
+        val NOWHERE = File("/dev/null/yantra-refused-id")
+
+        /**
          * What a workspace's `.gitignore` must say — see [ensureGitignore].
          *
          * One entry, and it is the suffix every atomic write uses on its way to the real name. The
@@ -145,6 +179,16 @@ class WorkspaceStore(
         return parse(this).also { fileCache[path] = Cached(stamp, it) }
     }
 
+    /**
+     * Held by whoever is changing many of this workspace's files and would be undone by somebody
+     * else doing the same: a sync while it commits and rebases, and a move to or from another
+     * workspace.
+     *
+     * Not by an ordinary edit, on purpose — see [ensureGitignore]. And not by a sync while it is
+     * talking to the network, so a move waits for some file writes and never for a connection.
+     */
+    val treeLock: Mutex = treeLocks.getOrPut(root.absoluteFile.normalize().path) { Mutex() }
+
     private val metaDir get() = File(root, META)
     private val pagesDir get() = File(root, PAGES)
     private val manifestFile get() = File(metaDir, "manifest.json")
@@ -153,6 +197,30 @@ class WorkspaceStore(
     private val smartDir get() = File(metaDir, "meta/smartlists")
 
     val exists: Boolean get() = manifestFile.exists()
+
+    /** Ids already reported as refused, so a page read on every rebuild is logged once. */
+    private val refusedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** `<dir>/<id>.<ext>`, or [NOWHERE] when [id] is not a file name — see [isFileName]. */
+    private fun named(dir: File, id: String, ext: String): File {
+        if (isFileName(id)) return File(dir, "$id.$ext")
+        // Somebody else wrote it, so it is cut short, kept to one line, and not remembered forever.
+        val said = id.take(40).map { if (it.isISOControl()) '?' else it }.joinToString("")
+        if (refusedIds.size < 100 && refusedIds.add(said)) {
+            ie.shoonya.yantra.Trace.warn("workspace", "refusing id '$said' in workspace '${this.id}': it is not a file name")
+        }
+        return NOWHERE
+    }
+
+    /**
+     * A page as decoded from [f], answering to the file it came from when its own `id:` is a path.
+     * [writePage] writes to the file the id names, so a page claiming `id: ../../x` would otherwise
+     * be written there by the first edit to it. An empty id is left as the codec read it.
+     */
+    private fun decodePage(f: File): PageDoc {
+        val doc = PageCodec.decode(f.readText())
+        return if (doc.id.isEmpty() || isFileName(doc.id)) doc else doc.copy(id = f.name.removeSuffix(".md"))
+    }
 
     // ---- lifecycle ----
 
@@ -187,7 +255,8 @@ class WorkspaceStore(
      *
      * The whole sync failed on that, and the only thing that had happened was that somebody was
      * typing while it ran. There is no lock to take: the writer and the sync engine hold different
-     * mutexes on purpose, because making a keystroke wait on a push is the worse trade.
+     * mutexes on purpose, because making a keystroke wait on a push is the worse trade. (A move
+     * between workspaces is the exception, and takes [treeLock].)
      *
      * So the transient name is declared transient, in the repository, where both git and a person
      * reading the repo can see it. Written on scaffold and ensured on open, because every workspace
@@ -203,6 +272,58 @@ class WorkspaceStore(
         val body = (lines + missing).joinToString("\n", postfix = "\n")
         f.writeText(body)
         return true
+    }
+
+    /**
+     * Turns every symbolic link in the working tree into a plain file holding the link's target,
+     * which is what git itself leaves where links are off. Returns how many there were.
+     *
+     * A link is a path somebody else chose. One committed as `pages/x.md` read another workspace's
+     * page into this one, and one committed as `archive` sent this workspace's finished tasks there.
+     * [ie.shoonya.yantra.data.sync.GitRepo] no longer checks links out; this is for a copy that was
+     * checked out before.
+     *
+     * **Once per workspace**, since nothing makes another. What says so is a file of its own inside
+     * `.git`, where it is never committed — and not `core.symlinks`, which any opening of the
+     * repository turns off whether or not there are links from before. A link that will not be
+     * flattened is skipped and the walk is done again next time, and so is all of it while a sync or
+     * a move has the files: opening a workspace neither fails nor waits for this.
+     */
+    fun flattenLinks(): Int {
+        val git = File(root, ".git")
+        val done = File(git, "yantra-links-flattened")
+        if (!git.isDirectory || done.exists() || !treeLock.tryLock()) return 0
+        try {
+            var flattened = 0
+            var missed = false
+            fun visit(f: File) {
+                // Asked first, so what a link points at is never looked at.
+                if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                    runCatching {
+                        val target = java.nio.file.Files.readSymbolicLink(f.toPath()).toString()
+                        // Written first and then put over the link, which stays if that fails: a path
+                        // that is gone is committed as a deletion. In `.git`, where it never is.
+                        val plain = File.createTempFile("link", null, git)
+                        try {
+                            plain.writeText(target)
+                            java.nio.file.Files.move(plain.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                        } finally {
+                            plain.delete()
+                        }
+                    }.onSuccess { flattened++ }.onFailure {
+                        missed = true
+                        ie.shoonya.yantra.Trace.error("workspace", "a link in workspace '$id' could not be flattened", it)
+                    }
+                } else if (f.isDirectory) {
+                    f.listFiles()?.forEach { visit(it) } ?: run { missed = true }
+                }
+            }
+            root.listFiles().orEmpty().filter { it.name != ".git" }.forEach { visit(it) }
+            if (!missed) runCatching { done.createNewFile() }
+            return flattened
+        } finally {
+            treeLock.unlock()
+        }
     }
 
     /**
@@ -335,7 +456,7 @@ class WorkspaceStore(
 
     // ---- pages ----
 
-    fun pageFile(id: String): File = File(pagesDir, "$id.md")
+    fun pageFile(id: String): File = named(pagesDir, id, "md")
 
     /**
      * Every page, parsed.
@@ -363,7 +484,7 @@ class WorkspaceStore(
         return files.map { f ->
             val stamp = Stamp(f.lastModified(), f.length())
             pageCache[f.name]?.takeIf { it.stamp == stamp }?.value
-                ?: PageCodec.decode(f.readText()).also { pageCache[f.name] = Cached(stamp, it) }
+                ?: decodePage(f).also { pageCache[f.name] = Cached(stamp, it) }
         }
     }
 
@@ -373,7 +494,7 @@ class WorkspaceStore(
         if (!f.exists()) return null
         val stamp = Stamp(f.lastModified(), f.length())
         return pageCache[f.name]?.takeIf { it.stamp == stamp }?.value
-            ?: PageCodec.decode(f.readText()).also { pageCache[f.name] = Cached(stamp, it) }
+            ?: decodePage(f).also { pageCache[f.name] = Cached(stamp, it) }
     }
 
     fun writePage(doc: PageDoc) {
@@ -392,6 +513,7 @@ class WorkspaceStore(
     fun deletePage(id: String, seen: MutableSet<String> = HashSet()) {
         if (refuseWhenAhead("deletePage($id)")) return
         if (!seen.add(id)) return    // a malformed workspace can name a cycle; do not follow it twice
+        val pictures = ArrayList<String>()
         runCatching { PageCodec.decode(pageFile(id).readText()) }.getOrNull()?.blocks?.forEach { b ->
             when (b) {
                 is ie.shoonya.yantra.data.format.InkRef -> {
@@ -400,9 +522,10 @@ class WorkspaceStore(
                 }
                 // Named after the block, like a stroke sidecar: deleting only the page would leave
                 // the picture on disk with nothing referring to it, invisible and committed.
-                is ie.shoonya.yantra.data.format.ImageRef -> imageFile(b.uri).delete()
-                is ie.shoonya.yantra.data.format.TaskRef ->
-                    if (pageFile(b.id).exists()) deletePage(b.id, seen)
+                is ie.shoonya.yantra.data.format.ImageRef -> pictures += b.uri
+                is ie.shoonya.yantra.data.format.TaskRef -> deleteOwned(b.id, seen)
+                // An event's notes are a page of their own, as a task's are.
+                is ie.shoonya.yantra.data.format.EventRef -> deleteOwned(b.id, seen)
                 else -> Unit
             }
         }
@@ -410,7 +533,21 @@ class WorkspaceStore(
         inkFile(id).delete()
         pageCache.remove(pageFile(id).name)
         inkCache.remove(inkFile(id).name)
+        pictures.forEach { deletePicture(it) }      // once this page no longer names them
         deleteSmartList(id)
+    }
+
+    /**
+     * False when [id] is the page of something that stands by itself: a list, a group, a smart list.
+     * An id on a line is only a claim, which anybody who shares the repository can write, and a line
+     * can own no page but a task's or an event's.
+     */
+    fun canBeOwned(id: String): Boolean = !pageFile(id).exists() ||
+        runCatching { readPage(id)?.type }.getOrNull() in setOf(NodeType.TASK, NodeType.EVENT, "")
+
+    /** [deletePage] for a line that has gone, with the page it [canBeOwned] by. */
+    fun deleteOwned(id: String, seen: MutableSet<String> = HashSet()) {
+        if (id.isNotEmpty() && canBeOwned(id)) deletePage(id, seen)
     }
 
     /**
@@ -452,21 +589,56 @@ class WorkspaceStore(
      * Ids are unique across workspaces — they are random, not per-repo counters — so a move keeps
      * them, and every link into the moved page goes on resolving. The caller removes the originals
      * once this has returned; doing it the other way round is how a failed copy becomes a lost page.
+     *
+     * **Never writes over a file that is already here.** Whoever asks has checked that one of the
+     * same name says the same thing ([holdsAnother]); this is what holds if they have not.
+     *
+     * Each file it makes goes into [made] before it is written, so that a copy which fails part-way
+     * still says what [discard] has to take back.
      */
-    fun adopt(from: WorkspaceStore, id: String) {
-        if (refuseWhenAhead("adopt($id)")) return
+    fun adopt(from: WorkspaceStore, id: String, made: MutableList<File> = ArrayList()): List<File> {
+        if (refuseWhenAhead("adopt($id)")) return emptyList()
         pagesDir.mkdirs()
         from.subtreeFiles(id).forEach { src ->
             val dest = File(pagesDir, src.name)
+            if (dest.exists()) return@forEach
+            made += dest
             dest.writeBytesAtomically(src.readBytes())
             pageCache.remove(dest.name)
             inkCache.remove(dest.name)
+        }
+        return made
+    }
+
+    /**
+     * True when a file named as [theirs] is here and says something else.
+     *
+     * For a page, something other than where it hangs and when it was saved: those are what a move
+     * itself writes on the copy it makes, so they differ when a move that died half way is retried.
+     */
+    fun holdsAnother(theirs: File): Boolean {
+        val mine = File(pagesDir, theirs.name)
+        if (!mine.exists() || mine.readBytes().contentEquals(theirs.readBytes())) return false
+        if (theirs.extension != "md") return true
+        val (a, b) = PageCodec.decode(mine.readText()) to PageCodec.decode(theirs.readText())
+        return a != b.copy(parent = a.parent, modifiedAt = a.modifiedAt, device = a.device)
+    }
+
+    /**
+     * Takes back files [adopt] made, when the move they were copied for failed before the originals
+     * were removed. Only files that did not exist before the copy are ever passed here.
+     */
+    fun discard(files: List<File>) {
+        files.forEach { f ->
+            f.delete()
+            pageCache.remove(f.name)
+            inkCache.remove(f.name)
         }
     }
 
     // ---- ink ----
 
-    fun inkFile(id: String): File = File(pagesDir, "$id.ink")
+    fun inkFile(id: String): File = named(pagesDir, id, "ink")
 
     /**
      * A block's strokes, exactly as the file holds them.
@@ -532,7 +704,7 @@ class WorkspaceStore(
      */
     private val archiveDir get() = File(root, ARCHIVE)
 
-    fun archiveFile(pageId: String): File = File(archiveDir, "$pageId.md")
+    fun archiveFile(pageId: String): File = named(archiveDir, pageId, "md")
 
     /** Pages that have anything archived beneath them. */
     fun archivedPageIds(): List<String> =
@@ -542,7 +714,7 @@ class WorkspaceStore(
             .sorted()
 
     /** An archived task's own page, if it had one. Kept apart so it is not indexed either. */
-    fun archivedPageFile(pageId: String): File = File(File(archiveDir, PAGES), "$pageId.md")
+    fun archivedPageFile(pageId: String): File = named(File(archiveDir, PAGES), pageId, "md")
 
     fun readArchivedLines(pageId: String): List<String> =
         archiveFile(pageId).takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }.orEmpty()
@@ -553,26 +725,57 @@ class WorkspaceStore(
             archiveFile(pageId).delete()
             return
         }
-        archiveDir.mkdirs()
+        makeDirectory(archiveDir)
         archiveFile(pageId).write(lines.joinToString("\n") + "\n")
     }
 
-    /** Moves a page out of the working set, or back into it. */
+    /**
+     * [dir], made if it is not there. A plain file of that name — somebody committed one, or
+     * committed a link, which is checked out as one — is moved aside rather than deleted, because
+     * every archive would fail on it and it is not ours to throw away.
+     */
+    private fun makeDirectory(dir: File) {
+        if (dir.exists() && !dir.isDirectory) {
+            val aside = generateSequence(1) { it + 1 }
+                .map { File(dir.parentFile, "${dir.name}-was-a-file" + if (it == 1) "" else "-$it") }
+                .first { !it.exists() }
+            dir.renameTo(aside)
+        }
+        dir.mkdirs()
+    }
+
+    /**
+     * False when the archive holds a page of this id that says something else, which moving either
+     * one would write over. Another device wrote on a task that was archived here, or the reverse.
+     */
+    fun canArchive(pageId: String): Boolean = canBeOwned(pageId) && (!pageFile(pageId).exists() || !archivedPageFile(pageId).exists() ||
+        pageFile(pageId).readBytes().contentEquals(archivedPageFile(pageId).readBytes()))
+
+    /** Moves a page out of the working set. Nothing happens when that would lose one: [canArchive]. */
     fun moveToArchive(pageId: String) {
         if (refuseWhenAhead("moveToArchive($pageId)")) return
         val from = pageFile(pageId)
-        if (!from.exists()) return
-        File(archiveDir, PAGES).mkdirs()
-        from.copyTo(archivedPageFile(pageId), overwrite = true)
+        if (!from.exists() || !canArchive(pageId)) return
+        makeDirectory(archiveDir)
+        makeDirectory(File(archiveDir, PAGES))
+        // Whole or not at all: a copy cut short would be taken for a different page next time.
+        archivedPageFile(pageId).writeBytesAtomically(from.readBytes())
         from.delete()
         pageCache.remove(from.name)
     }
 
+    /**
+     * Moves a page back into the working set.
+     *
+     * One that is live already stays as it is: another device wrote on it after it was archived
+     * here, so it is the newer one. The archived one then stays in the archive, unless they are the
+     * same.
+     */
     fun restoreFromArchive(pageId: String) {
         if (refuseWhenAhead("restoreFromArchive($pageId)")) return
         val from = archivedPageFile(pageId)
-        if (!from.exists()) return
-        from.copyTo(pageFile(pageId), overwrite = true)
+        if (!from.exists() || !canArchive(pageId)) return
+        pageFile(pageId).writeBytesAtomically(from.readBytes())
         from.delete()
         pageCache.remove(pageFile(pageId).name)
     }
@@ -588,11 +791,25 @@ class WorkspaceStore(
      * several megabytes. The device that picked it may also hold the original; that is device-local
      * and never named in a file.
      */
-    fun imageFile(id: String): File = File(pagesDir, "$id.jpg")
+    fun imageFile(id: String): File = named(pagesDir, id, "jpg")
 
     fun writeImage(id: String, bytes: ByteArray) = imageFile(id).writeBytesAtomically(bytes)
 
     fun hasImage(id: String): Boolean = imageFile(id).exists()
+
+    /**
+     * Deletes a picture whose line has gone, unless another line, live or archived, still names it:
+     * two may show the same one. A page that cannot be read may name it, and then it stays as well.
+     */
+    fun deletePicture(id: String) {
+        if (refuseWhenAhead("deletePicture($id)") || !hasImage(id)) return
+        val named = runCatching {
+            listOf(pagesDir, archiveDir, File(archiveDir, PAGES)).filter { it.isDirectory }
+                .flatMap { dir -> dir.listFiles { f -> f.isFile && f.name.endsWith(".md") }!!.asIterable() }
+                .any { ie.shoonya.yantra.data.format.ImageEmbed.of(id) in it.readText() }
+        }.getOrDefault(true)
+        if (!named) imageFile(id).delete()
+    }
 
     // ---- focus ----
 
@@ -699,13 +916,15 @@ class WorkspaceStore(
                 }
             }
 
+    fun smartListFile(nodeId: String): File = named(smartDir, nodeId, "json")
+
     fun writeSmartList(def: SmartListDef) =
-        File(smartDir, "${def.nodeId}.json")
+        smartListFile(def.nodeId)
             .write(FilterJson.encodeToString(SmartListDef.serializer(), def))
 
     fun deleteSmartList(nodeId: String) {
         if (refuseWhenAhead("deleteSmartList($nodeId)")) return
-        File(smartDir, "$nodeId.json").also { fileCache.remove(it.path) }.delete()
+        smartListFile(nodeId).also { fileCache.remove(it.path) }.delete()
     }
 
     // ---- io ----
@@ -740,9 +959,12 @@ class WorkspaceStore(
         // a design question about what to show someone, exactly like the one [App.report] declines
         // to answer on the spot. What is not tolerable is writing the wrong thing, and that this
         // does prevent.
+        // An id that is a path resolves here — see [isFileName]. Refused by name, because writing
+        // under a device file would throw, and a throw here is a crash on a keystroke.
+        if (this == NOWHERE) return
         if (isAhead) {
-            android.util.Log.w(
-                "Yantra.workspace",
+            ie.shoonya.yantra.Trace.warn(
+                "workspace",
                 "refusing to write $name: workspace '$id' is format $formatVersion, this build reads $FORMAT_VERSION",
             )
             return

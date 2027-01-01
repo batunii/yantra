@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * and the lookup is trivial; the shape is what multiple repos need, and putting it in now costs
  * nothing while retrofitting it later would mean touching every mutation twice.
  */
-class Workspaces(
-    private val db: AppDatabase,
-    private val indexer: Indexer,
+class Workspaces internal constructor(
+    /** One index over every workspace — see [IndexPort] for why it is not the database itself. */
+    private val index: IndexPort,
     private val device: String?,
     /** Where deferred index rebuilds run. Null keeps every write's rebuild inline. */
     private val scope: kotlinx.coroutines.CoroutineScope? = null,
@@ -29,6 +29,16 @@ class Workspaces(
     /** Told about every write, with the workspace it belongs to, so commits can be scheduled. */
     private val onChange: (String, ie.shoonya.yantra.data.sync.Change) -> Unit = { _, _ -> },
 ) {
+    /** The app's constructor: the index is Room, filled by [indexer]. */
+    constructor(
+        db: AppDatabase,
+        indexer: Indexer,
+        device: String?,
+        scope: kotlinx.coroutines.CoroutineScope? = null,
+        authorOf: (workspaceId: String) -> String? = { null },
+        onChange: (String, ie.shoonya.yantra.data.sync.Change) -> Unit = { _, _ -> },
+    ) : this(RoomIndex(db, indexer), device, scope, authorOf, onChange)
+
     private val stores = LinkedHashMap<String, WorkspaceStore>()
     private val writers = LinkedHashMap<String, WorkspaceWriter>()
 
@@ -55,6 +65,9 @@ class Workspaces(
         // built-in field added since. Filling those in on open is the only migration this format
         // needs: the file is the truth, and the truth simply has one more line in it now.
         else {
+            // First, before anything is written through one: a link checked out by a build that still
+            // made them. See GitRepo.withoutLinks.
+            store.flattenLinks()
             store.ensureBuiltInProperties()
             store.upgradeFormat()
             // Every workspace made before the `.tmp` suffix was declared to git has a directory
@@ -65,7 +78,7 @@ class Workspaces(
             store.mergeDuplicateLabels()
         }
         stores[id] = store
-        writers[id] = WorkspaceWriter(store, db, indexer, device, scope, author = { authorOf(id) }) {
+        writers[id] = WorkspaceWriter(store, index, device, scope, author = { authorOf(id) }) {
             onChange(id, it)
         }
         _openIds.value = stores.keys.toSet()
@@ -125,9 +138,21 @@ class Workspaces(
      * map is for. Falls back to the primary for a node that does not exist yet.
      */
     suspend fun writerFor(nodeId: String?): WorkspaceWriter {
-        val ws = nodeId?.let { db.nodeDao().byId(it)?.workspaceId }
+        val ws = nodeId?.let { index.node(it)?.workspaceId }
         return ws?.let { writers[it] } ?: primary()
     }
+
+    /**
+     * [WorkspaceWriter.addBlock], in whichever workspace [parentId] is in.
+     *
+     * Asked again on an empty answer: the page may have moved to another workspace while this waited
+     * for it, and by now the index says where.
+     */
+    suspend fun addBlock(
+        parentId: String, type: String, title: String?, afterId: String? = null, indent: Int = 0,
+    ): String =
+        writerFor(parentId).addBlock(parentId, type, title, afterId, indent)
+            .ifEmpty { writerFor(parentId).addBlock(parentId, type, title, afterId, indent) }
 
     /**
      * Moves a node, and everything under it, to a page in another workspace — CALENDAR_PLAN.md §28.
@@ -152,9 +177,14 @@ class Workspaces(
         // And every failure says so now. A move that cannot happen is worth a line in the log even
         // when nothing crashes: silence is what made this one cost a bug report rather than a
         // glance.
-        val from = awaitPresent { db.nodeDao().byId(nodeId) }?.workspaceId
+        //
+        // `from` is the workspace the index shows the node in, which is the copy on screen. Where a
+        // move died half way there are two and one row. If the row is the destination's, this is a
+        // move within it and the other copy stays; once the index shows that one, asking again from
+        // there finishes the move.
+        val from = awaitPresent { index.node(nodeId) }?.workspaceId
             ?: return Trace.warn("move", "no node ${Trace.id(nodeId)} to move")
-        val to = awaitPresent { db.nodeDao().byId(newParent) }?.workspaceId
+        val to = awaitPresent { index.node(newParent) }?.workspaceId
             ?: return Trace.warn("move", "no list ${Trace.id(newParent)} to move into")
         if (from == to) {
             val writer = writers[from]
@@ -162,32 +192,20 @@ class Workspaces(
             writer.reparent(nodeId, newParent)
             return
         }
-        val source = stores[from] ?: return Trace.warn("move", "no store for '${from}'")
-        val dest = stores[to] ?: return Trace.warn("move", "no store for '${to}'")
         val sourceWriter = writers[from] ?: return Trace.warn("move", "no writer for '${from}'")
         val destWriter = writers[to] ?: return Trace.warn("move", "no writer for '${to}'")
 
-        // **Written there before it is taken from here.**
+        // **Written there before it is taken from here**, and **both workspaces held throughout**.
         //
         // The order used to be: copy the files, take the line out of the source, put it on the
-        // destination, delete the source files. The note above it claimed a failure in the middle
-        // leaves two copies rather than none, and that is true of a node with a *page* — `adopt`
-        // copies those first. It is not true of a node that is only a line, and a meeting tapped
-        // off a calendar is exactly that: `adopt` copies nothing, the take deletes the only copy,
-        // and anything stopping the put loses it outright. One did — an event node made at 21:30
-        // was in neither list by 21:43.
-        //
-        // Now the copy lands first and the original goes only once it has. A failure in the middle
-        // leaves a duplicate, which is something a person can delete.
-        // A subtree's files, copied byte for byte — off the main thread, where the move is asked for.
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dest.adopt(source, nodeId) }
-        val line = sourceWriter.peekLine(nodeId)
-            ?: return Trace.warn("move", "no line for ${Trace.id(nodeId)}; nothing moved")
-        if (!destWriter.putLine(line, newParent, nodeId)) {
-            return Trace.warn("move", "could not write into ${Trace.id(newParent)}; left it where it was")
-        }
-        sourceWriter.dropLine(nodeId)
-        sourceWriter.dropFiles(nodeId)
+        // destination, delete the source files. That lost a node that is only a line — a meeting
+        // tapped off a calendar — when anything stopped the put: one event node made at 21:30 was
+        // in neither list by 21:43. Then it became copy, put, take — but as four calls, each taking
+        // and releasing one workspace's lock, so a sync or a widget writing into the task's page in
+        // between had its write deleted with the page (review finding H2). The writer now does the
+        // whole move under both writers' locks, and under the one a sync holds while it rewrites
+        // files; see [WorkspaceWriter.moveLineTo].
+        sourceWriter.moveLineTo(destWriter, nodeId, newParent)
     }
 
     /**
@@ -204,15 +222,14 @@ class Workspaces(
      * exist, or that [targetId] is itself inside, are left alone and not counted.
      */
     suspend fun moveNodes(nodeIds: List<String>, targetId: String): Int {
-        val to = awaitPresent { db.nodeDao().byId(targetId) }?.workspaceId
+        val to = awaitPresent { index.node(targetId) }?.workspaceId
             ?: return 0.also { Trace.warn("move", "no list ${Trace.id(targetId)} to move into") }
-        val dest = stores[to] ?: return 0.also { Trace.warn("move", "no store for '${to}'") }
         val destWriter = writers[to] ?: return 0.also { Trace.warn("move", "no writer for '${to}'") }
 
         // By the workspace each is in now, keeping the order they were given in within each.
         val byWorkspace = LinkedHashMap<String, MutableList<String>>()
         nodeIds.distinct().forEach { id ->
-            val from = db.nodeDao().byId(id)?.workspaceId
+            val from = index.node(id)?.workspaceId
                 ?: return@forEach Trace.warn("move", "no node ${Trace.id(id)} to move")
             byWorkspace.getOrPut(from) { ArrayList() } += id
         }
@@ -222,29 +239,12 @@ class Workspaces(
                 moved += destWriter.moveLines(ids, targetId)
                 return@forEach
             }
-            val source = stores[from] ?: return@forEach Trace.warn("move", "no store for '${from}'")
             val sourceWriter = writers[from] ?: return@forEach Trace.warn("move", "no writer for '${from}'")
-            val lines = sourceWriter.peekLines(ids)
-            if (lines.isEmpty()) return@forEach
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                lines.forEach { line -> fileKeyOf(line)?.let { dest.adopt(source, it) } }
-            }
-            destWriter.putLines(lines, targetId)
-            moved += sourceWriter.dropLines(ids)
+            // One call holding both workspaces, so nothing written in the middle is struck with
+            // lines copied before it landed — see [WorkspaceWriter.moveLinesTo].
+            moved += sourceWriter.moveLinesTo(destWriter, ids, targetId)
         }
         return moved
-    }
-
-    /**
-     * What a line's files are named after, if it can own any: a task's or an event's page tree, a
-     * drawing's strokes, a picture. The key [WorkspaceStore.adopt] is asked for.
-     */
-    private fun fileKeyOf(line: ie.shoonya.yantra.data.format.Block): String? = when (line) {
-        is ie.shoonya.yantra.data.format.TaskRef -> line.id.takeIf { it.isNotEmpty() }
-        is ie.shoonya.yantra.data.format.EventRef -> line.id.takeIf { it.isNotEmpty() }
-        is ie.shoonya.yantra.data.format.InkRef -> line.id
-        is ie.shoonya.yantra.data.format.ImageRef -> line.uri
-        else -> null
     }
 
     /** Applies any index rebuild a deferred edit still owes. The app going to the background. */
@@ -275,11 +275,11 @@ class Workspaces(
                 "${WorkspaceStore.FORMAT_VERSION}: it is open read-only and edits will be refused",
         )
         ahead + try {
-            indexer.rebuild(store)
+            index.rebuild(store)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e     // never a failure — the caller going away must stay cancellation
         } catch (t: Throwable) {
-            indexer.forget(store.id)
+            index.forget(store.id)
             listOf("workspace '${store.id}' could not be indexed and was left as it was: $t")
         }
     }

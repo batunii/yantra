@@ -160,7 +160,7 @@ class MoveSeveralAtOnceTest {
         assertEquals(listOf("x", "y", "b", "d"), shape(store, f.to))
     }
 
-    /** The other workspace's half: read, copy the files, put down, and only then remove. */
+    /** To the other workspace: copy the files, put down, and only then remove, under both locks. */
     @Test fun `to another workspace, the files go too and nothing is left behind`() = runBlocking {
         val here = store("")
         val there = store("93c907a5-4c1a-481f-9016-1a57e44b5ad4")
@@ -175,12 +175,9 @@ class MoveSeveralAtOnceTest {
         val ink = w.addBlock(a, NodeType.INK, "")
         here.writeInk(ink, listOf(byteArrayOf(1, 2, 3)))
 
-        // What Workspaces.moveNodes does between two workspaces, step for step.
+        // What Workspaces.moveNodes does between two workspaces.
         val ids = listOf(a, f.ids.getValue("d"))
-        val lines: List<Block> = w.peekLines(ids)
-        lines.forEach { (it as? TaskRef)?.let { t -> there.adopt(here, t.id) } }
-        w2.putLines(lines, to)
-        assertEquals(2, w.dropLines(ids))
+        assertEquals(2, w.moveLinesTo(w2, ids, to))
 
         assertEquals(listOf("b", "c", "  c1"), shape(here, f.from))
         assertEquals(listOf("a", "  a1", "  a2", "d"), shape(there, to))

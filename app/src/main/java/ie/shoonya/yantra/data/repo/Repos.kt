@@ -198,7 +198,7 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         workspaceId: String? = null,
     ): String =
         if (parentId == null) writerFor(workspaceId).createTopLevel(type, title)
-        else ws.writerFor(parentId).addBlock(parentId, type, title, afterId, indent)
+        else ws.addBlock(parentId, type, title, afterId, indent)
 
 
     /**

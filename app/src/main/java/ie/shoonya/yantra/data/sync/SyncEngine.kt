@@ -37,9 +37,10 @@ data class SyncResult(
  * of what happened, not an exception, because "could not reach the remote" is not a reason to stop
  * the user typing.
  */
-class SyncEngine(
+class SyncEngine internal constructor(
     private val store: WorkspaceStore,
-    private val indexer: Indexer,
+    /** Reads the files into the index again. A function, so a pass can be tested without Room. */
+    private val rebuild: suspend (WorkspaceStore) -> List<String>,
     private val repo: GitRepo,
     private val device: String,
     /**
@@ -75,6 +76,18 @@ class SyncEngine(
     /** Reads who added each task out of the history after every pass. Null in tests that do not care. */
     private val origins: TaskOrigins? = null,
 ) {
+    /** The app's constructor: the index is Room, filled by [indexer]. */
+    constructor(
+        store: WorkspaceStore,
+        indexer: Indexer,
+        repo: GitRepo,
+        device: String,
+        credentials: suspend () -> CredentialsProvider? = { null },
+        activity: NetworkActivity = NetworkActivity(),
+        author: () -> String? = { null },
+        origins: TaskOrigins? = null,
+    ) : this(store, { s: WorkspaceStore -> indexer.rebuild(s) }, repo, device, credentials, activity, author, origins)
+
     /**
      * One pass at a time per workspace.
      *
@@ -177,14 +190,7 @@ class SyncEngine(
 
         try {
             repo.open().use { git ->
-                val who = author()
-                committed = repo.commitAll(
-                    git, commitMessage,
-                    who ?: "Yantra",
-                    // GitHub's own no-reply form, which it attributes to the account without
-                    // publishing an address, and which TaskOrigins reads the login back out of.
-                    who?.let { "$it@users.noreply.github.com" } ?: "yantra@shoonya.ie",
-                )
+                committed = store.treeLock.withLock { commit(git, commitMessage) }
 
                 if (!hasRemote(git)) {
                     // A workspace with nowhere to push is still a workspace; committing locally is
@@ -200,26 +206,34 @@ class SyncEngine(
                 while (true) {
                     attempt++
                     repo.fetch(git, creds)
-                    val before = git.repository.resolve("HEAD")
 
-                    val rebase = git.rebase().setUpstream("origin/${branchOf(git)}").call()
-                    if (!rebase.status.isSuccessful) {
-                        resolutions += resolveAll(git)
-                        // Still rebasing counts as stuck, not just still conflicted. A rebase left
-                        // open leaves HEAD detached, and pushing from there is refused by the remote
-                        // — which used to be reported as a clean sync, so the work simply stopped
-                        // leaving the device with nothing on screen to say so.
-                        val stillStuck = repo.conflicts(git).isNotEmpty() || repo.isRebasing(git)
-                        if (stillStuck) {
-                            repo.abortRebase(git)
-                            return SyncResult(
-                                committed = committed,
-                                conflicts = resolutions,
-                                error = "could not resolve a conflict; local work is untouched",
-                            )
+                    // The part that rewrites files, so a move between workspaces is not in the middle
+                    // of them — see [WorkspaceStore.treeLock]. Everything here is local and quick.
+                    store.treeLock.withLock {
+                        // A move may have been and gone during the fetch. Uncommitted, it would stop
+                        // the rebase from starting, or be undone by the hard reset of an abort.
+                        committed = commit(git, commitMessage) || committed
+                        val before = git.repository.resolve("HEAD")
+
+                        val rebase = git.rebase().setUpstream("origin/${branchOf(git)}").call()
+                        if (!rebase.status.isSuccessful) {
+                            resolutions += resolveAll(git)
+                            // Still rebasing counts as stuck, not just still conflicted. A rebase left
+                            // open leaves HEAD detached, and pushing from there is refused by the remote
+                            // — which used to be reported as a clean sync, so the work simply stopped
+                            // leaving the device with nothing on screen to say so.
+                            val stillStuck = repo.conflicts(git).isNotEmpty() || repo.isRebasing(git)
+                            if (stillStuck) {
+                                repo.abortRebase(git)
+                                return SyncResult(
+                                    committed = committed,
+                                    conflicts = resolutions,
+                                    error = "could not resolve a conflict; local work is untouched",
+                                )
+                            }
                         }
+                        pulled = before != git.repository.resolve("HEAD")
                     }
-                    pulled = before != git.repository.resolve("HEAD")
 
                     val push = repo.push(git, creds)
                     if (push.accepted || !repo.hasUnpushed(git)) {
@@ -279,10 +293,21 @@ class SyncEngine(
     private fun hasRemote(git: Git): Boolean =
         git.repository.config.getSubsections("remote").contains("origin")
 
+    private fun commit(git: Git, message: String): Boolean {
+        val who = author()
+        return repo.commitAll(
+            git, message,
+            who ?: "Yantra",
+            // GitHub's own no-reply form, which it attributes to the account without
+            // publishing an address, and which TaskOrigins reads the login back out of.
+            who?.let { "$it@users.noreply.github.com" } ?: "yantra@shoonya.ie",
+        )
+    }
+
     private fun branchOf(git: Git): String = git.repository.branch
 
     private suspend fun reindex(): List<String> {
-        val problems = indexer.rebuild(store)
+        val problems = rebuild(store)
         // Asked for, not waited on: attribution is a nicety, and neither a history it cannot read
         // nor a long first read of one may become part of how long a sync takes.
         origins?.request(store.id, repo)
