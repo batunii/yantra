@@ -49,6 +49,12 @@ struct SignInView: View {
     @State private var publicAsk: RepoRef?
     @State private var confirmSignOut = false
     @State private var confirmRevoke = false
+    /// The other way in is open: a token made on GitHub.
+    @State private var pasting = false
+    /// What is in the secure field. Gone once it is stored, and when the screen is left.
+    @State private var token = ""
+    @State private var checking = false
+    @State private var pasteFailed: String?
 
     var body: some View {
         ScrollView {
@@ -71,7 +77,7 @@ struct SignInView: View {
         // Coming back from GitHub — "Choose repositories on GitHub", or making one there — is the
         // moment the list may have changed, and this screen is the one that has to notice.
         .onChange(of: phase) { _, p in if p == .active { Task { await loadRepos(force: true) } } }
-        .onDisappear { polling?.cancel(); polling = nil }
+        .onDisappear { polling?.cancel(); polling = nil; token = ""; checking = false }
         // The fork, asked where it cannot be missed. It used to be drawn at the bottom of a long
         // scroll, so on a small phone a tap on a repository near the top seemed to do nothing.
         .alert(forkInTheRoad.map { "\($0.slug) already has tasks" } ?? "",
@@ -99,15 +105,17 @@ struct SignInView: View {
         } message: {
             Text(signOutWords)
         }
-        .alert("Revoke Yantra on GitHub?", isPresented: $confirmRevoke) {
+        .alert(SyncSettings.isPasted ? "Delete this token on GitHub?" : "Revoke Yantra on GitHub?", isPresented: $confirmRevoke) {
             Button("Sign out and open GitHub", role: .destructive) {
-                let method = SyncSettings.method
+                let page = SyncSettings.isPasted ? PastedToken.manageURL : GitHubAuth.revokeURL(SyncSettings.method)
                 deleteAccountCredential()
-                openURL(GitHubAuth.revokeURL(method))
+                openURL(page)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This signs you out on this phone, then opens GitHub. Yantra keeps its permission on your account — for every device — until you press Revoke on that page.")
+            Text(SyncSettings.isPasted
+                 ? "This signs you out on this phone, then opens GitHub. The token goes on working, wherever else it is used, until you delete it on that page."
+                 : "This signs you out on this phone, then opens GitHub. Yantra keeps its permission on your account — for every device — until you press Revoke on that page.")
         }
     }
 
@@ -188,6 +196,7 @@ struct SignInView: View {
                  : "Yantra can read and write files only in the repositories you install it on, and cannot add people to them. You approve it on GitHub.")
                 .font(Face.text(12)).foregroundStyle(y.dim)
             if case let .failed(why) = stage { Note(text: why, bad: true) }
+            pasteToken.padding(.top, 12)
         case let .waiting(code):
             SectionLabel(text: "Your code").padding(.top, 8)
             Button { copy(code) } label: {
@@ -240,10 +249,66 @@ struct SignInView: View {
         }
     }
 
+    /// Android's words and order. The field is a secure one, and what is in it is never logged, shown
+    /// or put in an address: it goes to GitHub in a header, and then to the Keychain.
+    @ViewBuilder private var pasteToken: some View {
+        if !pasting {
+            Button("Use an access token instead") { pasting = true }
+                .font(Face.text(13, .semibold)).foregroundStyle(y.accentText)
+                .frame(minHeight: 44)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(text: "Access token")
+                Text("A fine-grained token with Contents: read and write. More work than signing in, and it can be limited to a single repository.")
+                    .font(Face.text(12)).foregroundStyle(y.muted).fixedSize(horizontal: false, vertical: true)
+                SecureField("github_pat_…", text: $token).font(Face.mono(14)).foregroundStyle(y.ink)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .submitLabel(.go).onSubmit { usePasted() }
+                    .padding(14).background(RoundedRectangle(cornerRadius: 12).fill(y.surfaceHigh))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(y.tileBorder, lineWidth: 1))
+                    .accessibilityLabel("Access token")
+                    .accessibilityIdentifier("signin.token")
+                YantraButton(label: checking ? "Checking…" : "Connect", tone: .soft, enabled: canPaste) { usePasted() }
+                if let pasteFailed { Note(text: pasteFailed, bad: true) }
+                Button("Make a token on GitHub") { openURL(PastedToken.makeURL) }
+                    .font(Face.text(13, .semibold)).foregroundStyle(y.accentText)
+                    .frame(minHeight: 44)
+            }
+        }
+    }
+
+    private var canPaste: Bool { !checking && !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Kept only once GitHub has said whose it is, like the sign-in above, and given up with the screen.
+    private func usePasted() {
+        guard canPaste else { return }
+        cancelPolling()
+        stage = .idle
+        pasteFailed = nil
+        checking = true
+        let typed = token
+        polling = Task {
+            let outcome: PastedToken.Outcome = await PastedToken.check(typed)
+            if Task.isCancelled { return }
+            checking = false
+            switch outcome {
+            case .cancelled: break
+            case let .failed(why): pasteFailed = why
+            case let .signedIn(good, who):
+                SyncSettings.paste(good, login: who)
+                token = ""
+                pasting = false
+                login = who
+            }
+            polling = nil
+        }
+    }
+
     private func cancelPolling() {
         polling?.cancel()
         polling = nil
         struggling = nil
+        checking = false
     }
 
     /// On this phone only, and gone when the code is: a sign-in code on Universal Clipboard would
@@ -314,7 +379,9 @@ struct SignInView: View {
             YantraIcon(mark: .check, size: YantraIcons.medium, tint: y.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(login).font(Face.text(15, .bold)).foregroundStyle(y.ink)
-                Text("The name on your commits, and who a task is assigned to").font(Face.text(12)).foregroundStyle(y.muted)
+                Text(SyncSettings.isPasted
+                     ? "A token you pasted. The name on your commits, and who a task is assigned to"
+                     : "The name on your commits, and who a task is assigned to").font(Face.text(12)).foregroundStyle(y.muted)
             }
         }.padding(16).background(RoundedRectangle(cornerRadius: 14).fill(y.cardBg))
 
@@ -337,10 +404,12 @@ struct SignInView: View {
         // Yantra has no account of its own to delete — GitHub holds the authorisation, and this is
         // where it is withdrawn. Reachable from inside the app rather than described in a sentence,
         // because "go and find it on the website" is not a way to revoke anything.
-        YantraButton(label: "Revoke access on GitHub", tone: .quiet, mark: .openOut) { confirmRevoke = true }.padding(.top, 8)
+        YantraButton(label: SyncSettings.isPasted ? "Delete the token on GitHub" : "Revoke access on GitHub", tone: .quiet, mark: .openOut) { confirmRevoke = true }.padding(.top, 8)
         // Said as what it does: GitHub cannot be told from here (revoking needs a client secret no
         // app can hold), so this signs out here and opens the page where the person removes it.
-        Text("Signs out here and opens GitHub, where you remove Yantra's permission for every device.")
+        Text(SyncSettings.isPasted
+             ? "Signs out here and opens GitHub, where you delete the token itself."
+             : "Signs out here and opens GitHub, where you remove Yantra's permission for every device.")
             .font(Face.text(12)).foregroundStyle(y.dim)
     }
 
@@ -554,7 +623,9 @@ struct SignInView: View {
         // to create a repository is an ordinary thing to hold, and "sign in again" is no use to
         // whoever holds one.
         case .unauthorized:
-            note = ("This sign-in is not allowed to make repositories. Make one on GitHub, then join it here.", true)
+            note = (SyncSettings.isPasted
+                    ? "That token cannot create repositories. Make one on GitHub, then join it here, or sign in."
+                    : "This sign-in is not allowed to make repositories. Make one on GitHub, then join it here.", true)
         case let .failed(why):
             note = ("Could not make it: \(why)", true)
         }

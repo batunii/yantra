@@ -192,7 +192,7 @@ public enum Diagnostics {
             "signedIn": SyncSettings.login != nil,
             // Which registration signed in, because what a token may do follows from it: an App
             // token is usually refused the collaborator list, an OAuth one usually is not.
-            "method": SyncSettings.method.rawValue,
+            "method": SyncSettings.isPasted ? PastedToken.marker : SyncSettings.method.rawValue,
             "repo": SyncSettings.repo != nil,
         ])
     }

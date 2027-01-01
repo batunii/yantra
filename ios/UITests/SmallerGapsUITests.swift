@@ -12,6 +12,10 @@ final class SmallerGapsUITests: YantraUITestCase {
         row.press(forDuration: 1.0)
     }
 
+    private func reach(_ element: XCUIElement) {
+        for _ in 0..<4 where !element.isHittable { app.swipeUp(velocity: .slow) }
+    }
+
     private func waits(_ element: XCUIElement, _ state: String, _ why: String, file: StaticString = #filePath, line: UInt = #line) {
         let met = XCTNSPredicateExpectation(predicate: NSPredicate(format: state), object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [met], timeout: 6), .completed, why, file: file, line: line)
@@ -84,5 +88,29 @@ final class SmallerGapsUITests: YantraUITestCase {
         }
         waits(app.buttons["settings.accent.Panna"], "isSelected == true", "Panna is not the one chosen")
         XCTAssertFalse(neel.isSelected)
+    }
+
+    // MARK: W3
+
+    /// The other way in. Nothing here reaches GitHub: what is typed cannot be a token.
+    func testATokenCanBePastedInstead() {
+        launch(route: "github")
+        let other = app.buttons["Use an access token instead"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10), "no other way in")
+        reach(other)
+        other.tap()
+        let field = app.secureTextFields["signin.token"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4), "the field is not a secure one")
+        let connect = app.buttons["Connect"]
+        XCTAssertFalse(connect.isEnabled, "Connect with nothing to connect with")
+        reach(field)
+        field.tap()
+        field.typeText("not a token")
+        waits(connect, "isEnabled == true", "a token typed, and still no Connect")
+        XCTAssertFalse((field.value as? String ?? "").contains("token"), "what was typed can be read")
+        field.typeText("\n")
+        let why = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "That is not a token")).firstMatch
+        XCTAssertTrue(why.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Sign out"].exists)
     }
 }

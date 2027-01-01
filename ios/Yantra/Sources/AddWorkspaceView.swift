@@ -212,7 +212,9 @@ struct AddWorkspaceView: View {
             joining = true
         case .unauthorized:
             busy = false
-            note = ("This sign-in is not allowed to make repositories. Make one on GitHub, then add it here.", true)
+            note = (SyncSettings.isPasted
+                    ? "That token cannot create repositories. Make one on GitHub, then add it here, or sign in."
+                    : "This sign-in is not allowed to make repositories. Make one on GitHub, then add it here.", true)
         case let .failed(why):
             busy = false
             note = ("Could not make it: \(why)", true)
