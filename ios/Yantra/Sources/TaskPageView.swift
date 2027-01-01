@@ -190,6 +190,7 @@ struct TaskPageView: View {
             if choice.on, let page {
                 ChoiceBar(page: page, choice: $choice, onPage: true)
             } else {
+                linkStrip
                 labelStrip
                 typeBar
             }
@@ -304,11 +305,77 @@ struct TaskPageView: View {
         return false
     }
 
+    /// What `[[` in the open line could mean (`LinkSuggestions.kt`).
+    @ViewBuilder
+    private var linkStrip: some View {
+        if editing != nil, let (_, typed) = Links.draft(draft, caret: caret) {
+            // Never the line being written: it is the one thing sure to match what was just typed.
+            let found = model.index.linkTargets(typed, except: [nodeId, line?.id ?? ""])
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if found.isEmpty {
+                        // Nothing is offered to be made: a link to nothing has nowhere to point.
+                        Text(typed.trimmingCharacters(in: .whitespaces).isEmpty
+                             ? "Type to find a task or list to link" : "Nothing called \u{201C}\(typed)\u{201D} to link to")
+                            .font(Face.text(12)).foregroundStyle(y.dim).padding(.vertical, 6)
+                    }
+                    ForEach(found) { target in
+                        let name: String = plainTitle(target)
+                        SelectChip(label: name, selected: false, mark: .task) { putLink(to: target) }
+                            .accessibilityIdentifier("link.suggestion.\(name)")
+                    }
+                }
+                .padding(.horizontal, Layout.pageMargin).padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func plainTitle(_ n: Node) -> String {
+        let words = inlinePlain(n.title ?? "") { model.index.title(of: $0) }
+        return words.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled" : words
+    }
+
+    /// The link in place of what was typed, with the caret after it. Inside it the strip would open again
+    /// on the name just chosen.
+    private func putLink(to target: Node) {
+        settle()
+        guard let (span, _) = Links.draft(draft, caret: caret) else { return }
+        let link: String = Links.encode(label: plainTitle(target), targetId: target.id)
+        let units = Array(draft.utf16)
+        let next: String = String(decoding: units[..<span.location] + Array(link.utf16) + units[NSMaxRange(span)...], as: UTF16.self)
+        let now: TimeInterval = ProcessInfo.processInfo.systemUptime
+        closedWords.edited(from: draft, to: next, at: now)
+        closedWords.handled(at: now)
+        show(next, caret: span.location + link.utf16.count)
+    }
+
+    /// Everywhere the page points, in the order it says so: what it is about, and a way there that needs
+    /// no line to be found first. Nothing when it points nowhere.
+    @ViewBuilder
+    private var linksTo: some View {
+        let targets: [Node] = model.index.linked(from: node?.title, page?.blocks ?? [])
+        if !targets.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    SectionLabel(text: "Links to")
+                    ForEach(targets) { target in
+                        let name: String = plainTitle(target)
+                        SelectChip(label: name, selected: false, mark: target.type == NodeType.task ? .task : .list) {
+                            opening = target.id
+                            path.append(Route.node(target.id))
+                        }
+                        .accessibilityIdentifier("linked.\(name)")
+                    }
+                }
+            }
+        }
+    }
+
     /// `#` in a task's row: the tags it could mean, and the typed word as a new one —
     /// `LabelSuggestions.kt`. Tasks only; a heading or a bullet has nowhere to put a label.
     @ViewBuilder
     private var labelStrip: some View {
-        if editing != nil, let line, line.type == NodeType.task, !line.id.isEmpty,
+        if editing != nil, let line, line.type == NodeType.task, !line.id.isEmpty, Links.draft(draft, caret: caret) == nil,
            let (span, typed) = CaptureParse.labelDraft(draft, caret: caret) {
             let strip = CaptureParse.rowLabelStrip(typed, model.index.labelNames)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -399,7 +466,10 @@ struct TaskPageView: View {
                     .onSubmit(commitTitle)
                     .onChange(of: titleDraft) { _, v in if v.contains("\n") { titleDraft = v.replacingOccurrences(of: "\n", with: ""); commitTitle() } }
             }
-            if !compact, let n = node, n.type == NodeType.task { PropertyPills(node: n) }
+            if !compact, let n = node, n.type == NodeType.task {
+                PropertyPills(node: n)
+                linksTo
+            }
             // Who added it and who is on it, when a newer Android build recorded that on the line —
             // in its words: "Added by @sai" or "Added by you", and "On it: @sai".
             if !compact, let n = node, n.addedBy != nil || !n.onIt.isEmpty {

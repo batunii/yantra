@@ -1025,7 +1025,7 @@ Ordered by what it costs a person using both apps side by side.
 | P7 done `5345102` (chips drawn with P6) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
 | P8 lines chosen: written, not compiled on a Mac; text across blocks not started | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `C/LineChoice.swift`, `S/LineChoosing.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
-| P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
+| P10 written, not compiled on a Mac | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
 | P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
 | P12 bar done, not compiled; keyboard and text menu left | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
 
@@ -1189,3 +1189,12 @@ type and not how anything looks or feels.
 - Still missing: a link in the page's own title field is shown as it is written in the file.
 - **Needs eyes:** the letters set too small to see, on a line that wraps at one; the height of the caret beside
   a link; italic, which is the upright face leaned; VoiceOver, which reads the open line with its markers.
+
+**P10, links on a page**
+
+- `[[` in the open line offers tasks above the keys, in Android's order (beginning with it, then open, then the
+  shorter), never the page or the line itself. With nothing to offer it says so, in Android's words. The link
+  takes the place of what was typed, with the caret after it.
+- **Links to**, under a task's properties: everything the title and the page's lines point at, in the order it is
+  said. A link to something this phone does not have is left out.
+- Different from Android: none in the page. The capture bar's own strip still offers lists too.
