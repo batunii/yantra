@@ -29,15 +29,13 @@ final class SmartListPreservationTests: XCTestCase {
         }
     }
 
-    /// Neither opening nor an edit may lose a clause or change one. The one exception is Android's own:
-    /// a rule that says both open and done has one Show here, and keeps the last it said.
+    /// Neither opening nor an edit may lose a clause or change one, whatever it says.
     func testAnEditKeepsEveryClauseItDidNotTouch() throws {
         for c in try rules() {
             let before = parseFilter(c.written)
             let after = saved(before, [.priority(.isOne, ["Medium-edit"])])
             let old = clauses(before), new = clauses(after)
-            let dones = old.filter { if case .done = $0 { return true }; return false }
-            for clause in old where !new.contains(clause) && !(dones.contains(clause) && clause != dones.last) {
+            for clause in old where !new.contains(clause) {
                 XCTFail("\(c.name): \(c.written) lost \(FilterJSON.encode(clause))")
                 break
             }
@@ -47,8 +45,7 @@ final class SmartListPreservationTests: XCTestCase {
     /// The clauses that pick tasks, however the builder groups them: the parts of an all-of or an any-of,
     /// but never what is inside a `not`. Workspaces are compared by id: the builder holds them as one set,
     /// with one slug each. Of a property only what its operator reads is compared — "has a date" with a
-    /// stray number beside it is "has a date", and both apps write it so — and a title asking for no
-    /// words asks for nothing.
+    /// stray number beside it is "has a date", and both apps write it so.
     private func clauses(_ f: Filter) -> [Filter] {
         func bare(_ f: Filter) -> Filter {
             switch f {
@@ -66,7 +63,6 @@ final class SmartListPreservationTests: XCTestCase {
         switch f {
         case let .all(fs), let .anyOf(fs): return fs.flatMap(clauses)
         case .type(NodeType.task): return []
-        case let .title(words, _) where KText.isBlank(words): return []
         default: return [bare(f)]
         }
     }

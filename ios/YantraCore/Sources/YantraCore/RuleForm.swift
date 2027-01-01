@@ -106,9 +106,16 @@ public struct RuleForm: Equatable, Sendable {
             switch f {
             // Every smart list is tasks only; the builder never offers to change that.
             case .type(NodeType.task): continue
-            case let .done(v): show = v ? .done : .open; doneSaid = true
-            case .inWorkspace: name(f)
-            case let .anyOf(fs) where !fs.isEmpty && fs.allSatisfy(Self.isWorkspace): fs.forEach(name)
+            // Said twice over, a clause is one that must hold as well: "open" and "done" together match
+            // nothing, and so do two workspaces. There is one Show and one Look in, so the second is kept
+            // as it is. (Android keeps the last Show and joins the workspaces, which widens the rule.)
+            // Of Shows the first is the form's and of workspaces the last, as they are written, so a
+            // second save changes nothing more.
+            case let .done(v):
+                if !doneSaid { show = v ? .done : .open; doneSaid = true } else if v != (show == .done) { rest.append(f) }
+            case _ where Self.isPlaces(f):
+                if f != parts.last(where: Self.isPlaces) { rest.append(f) }
+                else if case let .anyOf(fs) = f { fs.forEach(name) } else { name(f) }
             default: rest.append(f)
             }
         }
@@ -128,6 +135,11 @@ public struct RuleForm: Equatable, Sendable {
     }
 
     private static func isWorkspace(_ f: Filter) -> Bool { if case .inWorkspace = f { return true }; return false }
+    /// One workspace, or any of several: what Look in says.
+    private static func isPlaces(_ f: Filter) -> Bool {
+        if case let .anyOf(fs) = f { return !fs.isEmpty && fs.allSatisfy(isWorkspace) }
+        return isWorkspace(f)
+    }
 
     /// The smart list's file. Its order and the list it is fenced to (`scopeRootId`) have no control in
     /// the builder, so an edit keeps them — `SmartListRepository.defFor`.
@@ -582,7 +594,8 @@ private struct Reader {
         case let .hasLabel(id): return .labels(.any, [id])
         case let .inList(id): return .lists(.any, [id])
         case let .inProgress(v): return .started(v)
-        case let .title(words, not): return .title(words, not: not)
+        // Only as the line would write it: one with spaces round it, or with no words, is kept as it is.
+        case let .title(words, not): return !words.isEmpty && KText.trim(words) == words ? .title(words, not: not) : nil
         case let .hasSubtasks(v): return .subtasks(v ? .has : .hasNone)
         case let .isSubtask(v): return .subtasks(v ? .isOne : .isNotOne)
         case let .timeSpent(op, minutes):
@@ -646,7 +659,10 @@ private struct Reader {
         case BuiltIns.assignee:
             if op == .eq, me { return .assignee(.me) }
             if op == .neq, me { return .assignee(.someoneElse) }
-            if op == .eq, let text { return .assignee(.person, name: text) }
+            // A name the line would write differently, or not at all, is kept as it is. An empty one is what
+            // an older build leaves of "assigned to me" saved while signed out: dropped, the list would
+            // show everybody's tasks.
+            if op == .eq, let text { return !text.isEmpty && RuleLine.login(text) == text ? .assignee(.person, name: text) : nil }
             return op == .isSet ? .assignee(.anybody) : op == .notSet ? .assignee(.nobody) : nil
         default: return nil
         }
