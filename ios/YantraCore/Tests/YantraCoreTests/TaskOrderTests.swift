@@ -189,4 +189,20 @@ final class TaskOrderTests: XCTestCase {
         let data = CalendarWidgetBuilder.build(shape: .day, anchor: day, index: ix, rowLimit: 9, today: day, zone: dublin, order: .priorityThenDate)
         XCTAssertEqual(data.columns.first?.rows.map(\.title), ["d", "c", "a", "b"])
     }
+
+    /// A row ticked on screen stays where the finger was, in whatever order the page is in.
+    func testATickedRowHoldsItsPlace() {
+        func n(_ id: String) -> Node {
+            Node(id: id, workspaceId: "", parentId: nil, type: NodeType.task, title: id, rank: "a", done: false, inProgress: false,
+                 indent: 0, systemKey: nil, createdAt: 0)
+        }
+        func ids(_ ticked: [String], _ open: [String], _ drawn: [String]) -> [String] {
+            TaskOrdering.holding(ticked.map(n), in: open.map(n), drawn: drawn).map(\.id)
+        }
+        XCTAssertEqual(ids(["b"], ["a", "c"], ["a", "b", "c"]), ["a", "b", "c"])
+        XCTAssertEqual(ids(["a"], ["b", "c"], ["a", "b", "c"]), ["a", "b", "c"])
+        XCTAssertEqual(ids(["c", "b"], ["a", "d"], ["a", "b", "c", "d"]), ["a", "b", "c", "d"])
+        XCTAssertEqual(ids(["x"], ["a"], ["a"]), ["a", "x"], "one never drawn goes last")
+        XCTAssertEqual(ids([], ["b", "a"], ["a", "b"]), ["b", "a"])
+    }
 }

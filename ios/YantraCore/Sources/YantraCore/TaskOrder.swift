@@ -37,10 +37,6 @@ public enum TaskOrder: String, CaseIterable, Sendable {
         case .asWritten: return "The order on the page; a smart list keeps its own sort"
         }
     }
-
-    /// What a drag on a sorted list page says. The rows are not in file order, so there is nowhere
-    /// for the line to go.
-    public var cannotDrag: String { "Sorted by \(KText.lowercase(label)) — choose “As written” in Settings to arrange by hand" }
 }
 
 /// What a task is ordered by. `due` is the due instant in milliseconds, or nil for none.
@@ -110,6 +106,21 @@ public enum TaskOrdering {
 
     /// The same for a page's own rows, as `WorkspaceIndex.children(of:)` hands them over.
     public static func sort(_ rows: [Node], by order: TaskOrder) -> [Node] { sort(rows, by: order, key: \.orderKey) }
+
+    /// `open` with the rows ticked while the page is up put back where they were in `drawn`, the ids as
+    /// last drawn: after the nearest row above that is still there. A tick must not move the row under
+    /// the finger, and a smart list's finished half comes from a query of its own, at the end.
+    public static func holding(_ ticked: [Node], in open: [Node], drawn: [String]) -> [Node] {
+        var out = open
+        let at = Dictionary(drawn.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { a, _ in a })
+        for row in ticked.sorted(by: { (at[$0.id] ?? .max) < (at[$1.id] ?? .max) }) {
+            guard let place = at[row.id] else { out.append(row); continue }
+            let above = Set(drawn[..<place])
+            let nearest = out.indices.filter { above.contains(out[$0].id) }.max { at[out[$0].id]! < at[out[$1].id]! }
+            out.insert(row, at: nearest.map { $0 + 1 } ?? 0)
+        }
+        return out
+    }
 
     /// The order of one shelf of the rail, and of Someday, which is the undated one: the device's
     /// order, with the deadline standing in for a due where there is none, then the title. As written

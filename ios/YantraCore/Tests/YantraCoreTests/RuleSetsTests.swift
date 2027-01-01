@@ -156,4 +156,29 @@ final class RuleSetsTests: XCTestCase {
         XCTAssertEqual(ruleBrief(.started, [[mine]], names), "Started · Assigned to me")
         XCTAssertEqual(ruleBrief(.open, [[]], names), "")
     }
+
+    func testCurlyQuotesTypedByTheKeyboardAreStraightenedAndATitlesOwnAreNot() {
+        XCTAssertEqual(straightQuotes("#bug “", was: "#bug "), "#bug \"")
+        XCTAssertEqual(straightQuotes("#bug \"photo”", was: "#bug \"photo"), "#bug \"photo\"")
+        XCTAssertEqual(straightQuotes("\"say “hi”\" #bug", was: "\"say “hi”\" #bu"), "\"say “hi”\" #bug")
+        XCTAssertEqual(straightQuotes("", was: "“"), "")
+    }
+
+    // MARK: on this phone
+
+    func testAListsRuleIsNamedFromTheIndex() {
+        var ix = WorkspaceIndex()
+        ix.places = [Place(id: ""), Place(id: "here", slug: "owner/shared")]
+        ix.labels = [LabelDef(id: ":label:bug", name: "bug")]
+        ix.labelRows = [":label:bug": "bug"]
+        ix.labelHues = [":label:bug": LabelHue(color: nil, stamp: 0)]
+        ix.nodes["l1"] = Node(id: "l1", workspaceId: "", parentId: nil, type: NodeType.list, title: "**Home**", rank: "a", done: false,
+                              inProgress: false, indent: 0, systemKey: nil, createdAt: 0)
+        let rule = RuleForm(workspaces: ["there"], lines: [.labels(.any, ["far:label:bug"]), .lists(.none, ["l1", "gone"])])
+        let def = SmartListDef(nodeId: "s", filterJson: FilterJSON.encode(rule.filter(.init(slugs: ["there": "Owner/Shared"]))))
+        XCTAssertEqual(ix.ruleBrief(def), "#bug · Not in Home, a deleted list")
+        // The workspace another phone named is this one's.
+        XCTAssertEqual(ix.ruleForm(def).workspaces, ["here"])
+        XCTAssertEqual(ix.priorityLevels, ["High", "Medium", "Low"])
+    }
 }

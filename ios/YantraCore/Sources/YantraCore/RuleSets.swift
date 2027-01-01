@@ -349,3 +349,37 @@ public func ruleBrief(_ show: RuleForm.Show, _ sets: [[RuleLine]], _ names: Rule
     if said.count > 1 { out.append("Either " + said.map { firstLetter($0) { $0.lowercased() } }.joined(separator: ", or ")) }
     return out.joined(separator: " · ")
 }
+
+// MARK: - a rule as this phone reads it
+
+public extension WorkspaceIndex {
+    /// The workspace's own scale, most pressing first: it is what "at least Medium" counts down.
+    var priorityLevels: [String] {
+        let own = properties.first { $0.id == BuiltIns.priority }?.selectConfig.options.map(\.name) ?? []
+        return own.isEmpty ? RuleForm.defaultPriorities : own
+    }
+
+    /// The names behind a rule's ids. A saved rule may name another workspace's row for a tag shown
+    /// once here, so a label is matched by the tag it spells.
+    var ruleNames: RuleNames {
+        let tags = labelTags
+        return RuleNames(label: { id in (tags.first { $0.id == id } ?? tags.first { LabelCanon.sameTag($0.id, id) })?.name },
+                         list: { id in nodes[id].map(ruleListName) })
+    }
+
+    func ruleListName(_ list: Node) -> String {
+        let words = inlinePlain(list.title ?? "")
+        return KText.isBlank(words) ? "Untitled" : words
+    }
+
+    /// A stored rule, read through this phone's workspaces first: it may name them by another's ids.
+    func ruleForm(_ def: SmartListDef) -> RuleForm {
+        RuleForm(reading: parseFilter(def.filterJson).inPlaces(places), priorities: priorityLevels)
+    }
+
+    /// The line over a smart list's name (`SmartListViewModel.briefOf`).
+    func ruleBrief(_ def: SmartListDef) -> String {
+        let form = ruleForm(def)
+        return YantraCore.ruleBrief(form.show, form.sets, ruleNames)
+    }
+}

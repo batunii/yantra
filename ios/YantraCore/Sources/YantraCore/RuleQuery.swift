@@ -330,3 +330,16 @@ private struct Parser {
         throw Wrong("focus: takes >0, 0, >=30m or <1h.")
     }
 }
+
+/// What was just typed into the rule, with the curly quotes an iPhone's keyboard puts in place of `"`
+/// made straight again, since only a straight one opens a title here. Only in what is new: a title that
+/// holds curly quotes of its own keeps them.
+public func straightQuotes(_ new: String, was old: String) -> String {
+    let a = Array(old), b = Array(new)
+    var head = 0
+    while head < min(a.count, b.count), a[head] == b[head] { head += 1 }
+    var tail = 0
+    while tail < min(a.count, b.count) - head, a[a.count - 1 - tail] == b[b.count - 1 - tail] { tail += 1 }
+    let typed = b[head..<(b.count - tail)].map { $0 == "“" || $0 == "”" ? "\"" : $0 }
+    return String(b[..<head] + typed + b[(b.count - tail)...])
+}
