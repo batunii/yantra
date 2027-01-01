@@ -16,7 +16,8 @@ struct TaskPageView: View {
     @State private var draft = ""
     /// Where the typing is in `draft`, in UTF-16 units — read from each edit, for `#`.
     @State private var caret = 0
-    /// `#words` the open line has made labels of, still in `draft` until it is quiet or saved.
+    /// What the open line has acted on but still shows: finished `#words`, and the "1. " that made it
+    /// a list. Left out when it is saved.
     @State private var closedWords = ClosedLabelWords()
     @State private var titleDraft = ""
     /// The title as the field was filled with it: only a title somebody changed is saved on leaving.
@@ -39,6 +40,8 @@ struct TaskPageView: View {
     @State private var page: PageDoc?
     /// Whether the node has been seen, so its going can be told from a page still loading.
     @State private var seen = false
+    /// The picture opened to be looked at.
+    @State private var viewing: OpenedPicture?
     /// On screen, rather than under a page pushed on top of it.
     @State private var shown = false
 
@@ -79,6 +82,7 @@ struct TaskPageView: View {
             page = model.storeFor(nodeId).readPage(nodeId)
             if node != nil { seen = true } else if seen { leave(); return }
             titleDraft = node?.title ?? ""; titleWas = titleDraft
+            CopiedPictureWatch.shared.look()
         }
         // Leaving with a line or the title open saves it: Back, a tap on a notification, a child page.
         .onDisappear {
@@ -116,13 +120,18 @@ struct TaskPageView: View {
                     }
                     ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
                         BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, editing: $editing, line: $line, draft: $draft, caret: $caret,
-                                 closedWords: $closedWords, focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onOpen: { id in path.append(Route.node(id)) },
+                                 closedWords: $closedWords, focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onSplit: { split(i, $0) },
+                            onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
                     Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture { addBlock(NodeType.paragraph) }
                 }
                 .padding(.leading, Layout.pageMargin).padding(.trailing, 20).padding(.top, 8)
             }
+            // On the page's scroll view and not on the picture: a sync can take the line away while
+            // its picture is being looked at. Not beside `.sheet` on the page either (one
+            // presentation a view, see `PropertyPills`).
+            .fullScreenCover(item: $viewing) { PictureViewer(image: $0.image) }
             labelStrip
             typeBar
         }
@@ -237,6 +246,9 @@ struct TaskPageView: View {
     private var typeBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                // First of all while it is offered: it exists only because something was just copied,
+                // and at the far end of a bar that scrolls it was offered and never seen.
+                PastePictureKey(onPaste: pastePicture)
                 // The kinds, in the Kotlin's order and wearing the Kotlin's marks. Task and Note
                 // carry none on purpose: a task's mark is the checkbox its row already draws, and a
                 // note is the absence of a kind rather than a kind of its own.
@@ -310,6 +322,29 @@ struct TaskPageView: View {
                 model.refusal = "That line changed elsewhere. What you typed is kept as a note."
             }
         }
+    }
+
+    /// Return with words after it: this line is saved without them, and they open on a new one below,
+    /// of the same kind and at the same depth (`NodePageViewModel.splitBlock`).
+    private func split(_ i: Int, _ after: String) {
+        guard editing == i, let held = line else { return }
+        let depth = page?.blocks[safe: held.index]?.indent ?? 0
+        commit(i)
+        addBlock(BlockMarkdown.kindAfterReturn(held.type), text: after, under: held.index, indent: depth)
+    }
+
+    /// A picture tapped: the line being written is saved and the keyboard goes, as a tap on any other
+    /// line does, and the picture opens.
+    private func look(at image: UIImage) {
+        if let e = editing { commit(e) }
+        viewing = OpenedPicture(image: image)
+    }
+
+    /// Delete from a picture's long press.
+    private func remove(_ i: Int, _ b: Block) {
+        let held = LineRef(b, at: i)
+        if let e = editing { commit(e) }
+        model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, line: held) }
     }
 
     /// A sync may have moved the open line: the field goes with it. One that has gone is closed, and
@@ -395,13 +430,39 @@ struct TaskPageView: View {
         }
     }
 
-    private func addBlock(_ type: String) {
+    /// The picture on the clipboard, put where the typing is: an item on a list line, and the typing
+    /// goes on to a new line after it (`WorkspaceWriter.pastePicture`). With no line open it goes at
+    /// the end, as one from the library does.
+    private func pastePicture(_ raw: Data?) {
+        Task {
+            let bytes = await Task.detached(priority: .userInitiated) { raw.flatMap(ImageImport.prepare) }.value
+            guard let bytes else { model.refusal = "Couldn't paste that image"; return }
+            guard let at = editing else { addImage(bytes); return }
+            commit(at)
+            let id = UUID().uuidString.lowercased()
+            var next: Int?
+            model.write {
+                model.storeFor(nodeId).writeImage(id, bytes)
+                next = try model.writerFor(nodeId).pastePicture(id, on: nodeId, at: at)
+            }
+            let fresh = model.storeFor(nodeId).readPage(nodeId)
+            page = fresh
+            if let next, let b = fresh?.blocks[safe: next] { startTyping(on: b, at: next) }
+        }
+    }
+
+    /// The typing starts on a line just made.
+    private func startTyping(on b: Block, at i: Int) {
+        line = LineRef(b, at: i); editing = i; draft = b.text ?? ""; caret = draft.utf16.count; closedWords.reset(); focus = i
+    }
+
+    private func addBlock(_ type: String, text: String = "", under: Int? = nil, indent: Int = 0) {
         // Under the open line: read before saving it, which closes it.
-        let after = editing
+        let after = under ?? editing
         if let e = editing { commit(e) }
         var newIndex = (page?.blocks.count ?? 0)
         model.write {
-            _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: type, text: "", afterIndex: after)
+            _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: type, text: text, afterIndex: after, indent: indent)
             newIndex = after.map { $0 + 1 } ?? newIndex
         }
         let fresh = model.storeFor(nodeId).readPage(nodeId)
@@ -409,7 +470,7 @@ struct TaskPageView: View {
         if type == NodeType.ink {
             if let inkId = fresh?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
         } else if let b = fresh?.blocks[safe: newIndex] {
-            line = LineRef(b, at: newIndex); editing = newIndex; draft = ""; caret = 0; closedWords.reset(); focus = newIndex
+            startTyping(on: b, at: newIndex)
         }
     }
 
@@ -417,10 +478,8 @@ struct TaskPageView: View {
     /// when it stops being one.
     private func convert(_ i: Int, to type: String) {
         guard editing == i, let held = line else { return }
-        // A tap on the type bar, not typing: the field can take the attached words out now.
-        let settled = closedWords.take(from: draft, caret: caret)
-        if settled.text != draft { draft = settled.text; caret = settled.caret }
-        let text = draft
+        // Written without what is waiting to leave, and the field left as it is: it is still open.
+        let text = closedWords.taken(from: draft, caret: caret).text
         model.write {
             guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: type, text: text) else { return }
             line = now
@@ -461,6 +520,11 @@ struct BlockRow: View {
     var focus: FocusState<Int?>.Binding
     let onBegin: () -> Void
     let onCommit: () -> Void
+    /// Return with these words after it.
+    let onSplit: (String) -> Void
+    let onDelete: () -> Void
+    /// A picture tapped.
+    let onView: (UIImage) -> Void
     let onOpen: (String) -> Void
     /// Where an event line with no id of its own goes: the calendar, on its day. One with an id opens
     /// its own page, as it does from a list and as Android's `EventBlockRow` does on a page.
@@ -470,39 +534,20 @@ struct BlockRow: View {
         HStack(alignment: .top, spacing: 10) {
             Spacer().frame(width: CGFloat(block.indent) * 20)
             switch block {
-            case let .task(t):
-                // A line written by hand has no id; the index knows it by its place.
-                let n = model.index.nodes[t.id.isEmpty ? WorkspaceIndex.blockId(pageId: pageId, index: index) : t.id]
-                YantraCheckbox(state: t.status == .done ? .done : t.status == .inProgress ? .inProgress : .open, size: 23) {
-                    if let n { model.toggleDone(n) }
-                }.padding(.top, 10)
-                field(placeholder: "New task", font: Face.text(15, .medium), color: t.status == .done ? y.dim : y.ink, padding: 10)
-                if !t.id.isEmpty {
-                    Button { onOpen(t.id) } label: {
-                        HStack(spacing: 4) {
-                            let kids = model.index.openChildCount(t.id)
-                            if kids > 0 { Text("\(kids)").font(Face.mono(11)).foregroundStyle(y.dim) }
-                            YantraIcon(mark: .forward, size: YantraIcons.small, tint: y.dim)
-                        }.padding(.top, 12)
-                    }.buttonStyle(.plain)
-                    .accessibilityLabel("Open task")
-                }
-            case .heading:
-                field(placeholder: "Heading", font: Face.text(16, .heavy), color: y.ink, padding: 14)
-            case .bullet:
-                Text("•").font(Face.text(15)).foregroundStyle(y.secondary).frame(width: 22, alignment: .trailing).padding(.top, 6)
-                item
-            case .numbered:
-                Text("\(ordinal).").font(Face.text(14.5)).foregroundStyle(y.secondary).frame(width: 22, alignment: .trailing).padding(.top, 6)
-                item
-            case .prose:
-                field(placeholder: "Write something…", font: Face.text(14.5), color: y.ink, padding: 9)
+            case .task, .heading, .bullet, .numbered, .prose:
+                // One branch for every kind of writing, so a line that changes kind while it is typed
+                // on ("1. " makes a note a numbered line) keeps its field. A branch each gave it a new
+                // one, and the keys typed while the keyboard moved across were lost.
+                leading
+                words
+                trailing
             case let .ink(id, _, _):
                 // On the page itself, no card: a sketch is one of the ways a page is written, not
                 // an attachment behind a thumbnail.
                 InkBlockPreview(inkId: id) { onOpen(id) }.padding(.vertical, 4)
             case let .image(uri, _, _):
-                ImageBlock(uri: uri).padding(.vertical, 6)
+                ImageBlock(uri: uri, onView: onView).padding(.vertical, 6)
+                    .contextMenu { deleteKey }
             case let .event(e):
                 // An event has no box to tick — it is not finished, it simply passes — so the row
                 // leads with when rather than with a checkbox. It opens its own page, where its
@@ -528,92 +573,131 @@ struct BlockRow: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(isEditing ? y.accent.opacity(0.05) : .clear))
     }
 
-    /// How long the field must be still before a finished `#word` leaves it (`ClosedLabelWords`).
-    /// Long enough that a burst of typing is never cut into; Return or leaving the line takes the
-    /// words at once.
-    static let quietBeforeWordsLeave: TimeInterval = 0.6
+    /// What stands in front of a line's words: a task's box, a list's marker.
+    @ViewBuilder
+    private var leading: some View {
+        switch block {
+        case let .task(t):
+            // A line written by hand has no id; the index knows it by its place.
+            let n = model.index.nodes[t.id.isEmpty ? WorkspaceIndex.blockId(pageId: pageId, index: index) : t.id]
+            YantraCheckbox(state: t.status == .done ? .done : t.status == .inProgress ? .inProgress : .open, size: 23) {
+                if let n { model.toggleDone(n) }
+            }.padding(.top, 10)
+        case .bullet: listMarker("•", font: Face.text(15))
+        case .numbered: listMarker("\(ordinal).", font: Face.text(14.5))
+        default: EmptyView()
+        }
+    }
 
-    /// What a keystroke meant besides its letter: a marker that changes the line's kind
-    /// (`BlockMarkdown`), a space or Enter that finishes a `#label` on a task, or Enter alone.
+    /// Not drawn beside a marker still in the field: it stays there until the line is saved
+    /// (`ClosedLabelWords`), and "1. 1. milk" is what that looked like.
+    private func listMarker(_ text: String, font: Font) -> some View {
+        let inField = isEditing && closedWords.showsMarker(of: block.nodeType)
+        return Text(text).font(font).foregroundStyle(y.secondary).frame(width: 22, alignment: .trailing).padding(.top, 6)
+            .opacity(inField ? 0 : 1).accessibilityHidden(inField)
+    }
+
+    /// The words themselves. A list item that is exactly one picture embed shows the picture until it
+    /// is opened to edit.
+    @ViewBuilder
+    private var words: some View {
+        if !isEditing, let picture = listPicture {
+            ImageBlock(uri: picture, onView: onView, onMissing: onBegin).padding(.vertical, 6)
+                // Android's long press selects the line. Here a tap used to open it for editing, and
+                // now opens the picture, so the line's own keys are under the long press.
+                .contextMenu {
+                    Button("Edit line", action: onBegin)
+                    deleteKey
+                }
+        } else {
+            field(placeholder: look.placeholder, font: look.font, color: look.color, padding: look.padding)
+        }
+    }
+
+    private var listPicture: String? {
+        switch block {
+        case .bullet, .numbered: return ImageEmbed.idOf(block.text)
+        default: return nil
+        }
+    }
+
+    private var deleteKey: some View { Button("Delete", role: .destructive, action: onDelete) }
+
+    /// How each kind of line is set.
+    private var look: (placeholder: String, font: Font, color: Color, padding: CGFloat) {
+        switch block {
+        case let .task(t): return ("New task", Face.text(15, .medium), t.status == .done ? y.dim : y.ink, 10)
+        case .heading: return ("Heading", Face.text(16, .heavy), y.ink, 14)
+        case .bullet, .numbered: return ("List item", Face.text(14.5), y.ink, 6)
+        default: return ("Write something…", Face.text(14.5), y.ink, 9)
+        }
+    }
+
+    /// The way into a task's own page.
+    @ViewBuilder
+    private var trailing: some View {
+        if case let .task(t) = block, !t.id.isEmpty {
+            Button { onOpen(t.id) } label: {
+                HStack(spacing: 4) {
+                    let kids = model.index.openChildCount(t.id)
+                    if kids > 0 { Text("\(kids)").font(Face.mono(11)).foregroundStyle(y.dim) }
+                    YantraIcon(mark: .forward, size: YantraIcons.small, tint: y.dim)
+                }.padding(.top, 12)
+            }.buttonStyle(.plain)
+            .accessibilityLabel("Open task")
+        }
+    }
+
+    /// What a change to the field meant besides its letters: a marker that says what the line is
+    /// (`BlockMarkdown`), a space or Return that finishes a `#label` on a task, or Return alone.
+    ///
+    /// **Nothing here sets the field's text while the line stays open.** Keys can be queued below
+    /// SwiftUI where this cannot see them, and a text set under them replaces them (`ClosedLabelWords`,
+    /// run 52642720402). What was acted on waits in `closedWords` and is left out when the line is saved.
     private func typed(_ old: String, _ new: String) {
-        // Every change counts, this line's or not: a quiet-moment removal asked for before it is stale.
-        closedWords.edited()
         // `draft` is shared by every line: a change that is another line being loaded into it is not
         // typing here, and must not turn this line into something else.
-        guard editing == index, let held = line else { return }
+        guard editing == index, var held = line else { return }
+        closedWords.edited(from: old, to: new, at: ProcessInfo.processInfo.systemUptime)
+        defer { closedWords.handled(at: ProcessInfo.processInfo.systemUptime) }
         let at = CaptureParse.caretAfter(before: old, after: new)
         caret = at
-        if let become = BlockMarkdown.typed(old: old, new: new, currentType: held.type) {
-            draft = become.rest
-            caret = become.rest.utf16.count
+        if let become = closedWords.markerTyped(from: old, to: new, currentType: held.type), become.type != held.type {
+            let rest = OneLine.spaces(closedWords.taken(from: new, caret: at).text)
             model.write {
-                guard let now = try model.writerFor(pageId).convertBlock(pageId: pageId, line: held, to: become.type, text: become.rest) else { return }
+                guard let now = try model.writerFor(pageId).convertBlock(pageId: pageId, line: held, to: become.type, text: rest) else { return }
+                // At once: a change to the index looks for the open line by what this says it is.
                 line = now
+                held = now
             }
-            // A new kind of line is a new field, so the keyboard is asked back into it.
+            // The field is the same one (see `body`); this only puts the keyboard back if it went.
             DispatchQueue.main.async { focus.wrappedValue = index }
-            return
         }
-        // A finished `#word` becomes a label now; the word itself is not taken out of the field
-        // here. Setting the text from this handler replaced keys typed after it (run 52642720402:
-        // ` !High` and Return lost behind `#pets `), so it waits in `closedWords` and leaves the
-        // text as it is when the field goes quiet or the line is saved.
-        if held.type == NodeType.task, !held.id.isEmpty,
-           let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
-            var attached = false
-            model.write { try model.writerFor(pageId).attachLabel(held.id, name, known: model.index); attached = true }
-            // The word leaves the title only once the label is on the task.
-            if attached { closedWords.closed(name, near: span.location) }
-        } else if held.type == NodeType.task, !held.id.isEmpty,
-                  let closed = CaptureParse.labelsClosedByInsertion(before: old, after: new) {
-            // Several keystrokes in one change: see `labelsClosedByInsertion`.
-            var attached = false
-            model.write {
-                let writer = model.writerFor(pageId)
-                for name in closed.names { try writer.attachLabel(held.id, name, known: model.index) }
-                attached = true
-            }
-            if attached { for name in closed.names { closedWords.closed(name, near: at) } }
-        }
-        if !closedWords.isEmpty { takeWordsWhenQuiet(held) }
-        // A line is one line of the file. Return — wherever the caret is — closes it, as Return at
-        // the end always has; a pasted break becomes a space. (Android splits the line at the caret,
-        // P1 in docs/IOS_PARITY.md, still to come.)
-        if OneLine.hasBreak(new) {
-            let breaks = new.unicodeScalars.filter { OneLine.hasBreak(String($0)) }.count
-            let typedReturn = !OneLine.hasBreak(old) && breaks == 1
-                && (new.hasSuffix("\n") || new.utf16.count == old.utf16.count + 1)
-            if typedReturn {
-                draft = String(String.UnicodeScalarView(new.unicodeScalars.filter { !OneLine.hasBreak(String($0)) }))
-                onCommit()
+        let enter = BlockMarkdown.returnTyped(old: old, new: new)
+        if held.type == NodeType.task, !held.id.isEmpty {
+            var finished: [(name: String, near: Int)] = []
+            if let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
+                finished = [(name, span.location)]
             } else {
-                draft = OneLine.spaces(new)
+                // Several keystrokes in one change. What follows a Return is the next line's.
+                finished = CaptureParse.labelsClosedByInsertion(before: old, after: new, inBurst: closedWords.inBurst)
+                    .filter { $0.near < (enter?.at ?? Int.max) }
+            }
+            for word in finished {
+                // Each on its own: one refused must not leave another attached and still in the title.
+                var attached = false
+                model.write { try model.writerFor(pageId).attachLabel(held.id, word.name, known: model.index); attached = true }
+                if attached { closedWords.closed(word.name, near: word.near) }
             }
         }
-    }
-
-    /// Takes the finished words out once nothing has been typed for a moment, from the text as it
-    /// is then. Any change after this was asked for makes it stale (`ClosedLabelWords.settle`).
-    private func takeWordsWhenQuiet(_ held: LineRef) {
-        let mark = closedWords.edits
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.quietBeforeWordsLeave) {
-            guard editing == index, line?.id == held.id,
-                  let settled = closedWords.settle(draft, caret: caret, ifStill: mark),
-                  settled.text != draft else { return }
-            draft = settled.text
-            caret = settled.caret
-        }
-    }
-
-    /// The text of a bullet or numbered line: a line that is exactly one picture embed shows the
-    /// picture until it is tapped to edit.
-    @ViewBuilder
-    private var item: some View {
-        if !isEditing, let picture = ImageEmbed.idOf(block.text) {
-            ImageBlock(uri: picture).padding(.vertical, 6).onTapGesture(perform: onBegin)
-        } else {
-            field(placeholder: "List item", font: Face.text(14.5), color: y.ink, padding: 6)
-        }
+        // A line is one line of the file. Return closes it, and with words after the caret those go
+        // to a new line under it, as on Android. (At the end Android opens an empty one; P1 in
+        // docs/IOS_PARITY.md.) Breaks pasted several at a time are left in the field and saved as
+        // spaces.
+        guard let enter else { return }
+        let parts = closedWords.returned(new, at: enter.at)
+        draft = parts.before
+        if let after = parts.after { onSplit(after) } else { onCommit() }
     }
 
     @ViewBuilder
@@ -1002,6 +1086,10 @@ func eventWhen(_ t: EventTime) -> String {
 /// block that drew from anywhere else would show something the repository does not contain.
 struct ImageBlock: View {
     let uri: String
+    /// A tap on the picture, which hands it over already decoded.
+    let onView: (UIImage) -> Void
+    /// A tap where the picture should be, when its file is not here.
+    var onMissing: (() -> Void)? = nil
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
 
@@ -1032,23 +1120,46 @@ struct ImageBlock: View {
         if !looked {
             Color.clear.frame(height: 96)
         } else if let image {
-            Image(uiImage: image)
-                .resizable().scaledToFit()
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius))
-                .overlay(RoundedRectangle(cornerRadius: Layout.cardRadius).stroke(y.tileBorder, lineWidth: 1))
-                .accessibilityLabel("Image")
+            // A Button, not a tap gesture: this page carries a UIKit swipe, and a SwiftUI tap beside a
+            // representable is the one that loses (see `InkBlockPreview`).
+            Button { onView(image) } label: {
+                Image(uiImage: image)
+                    .resizable().scaledToFit()
+                    .frame(maxWidth: Self.width(of: image.size))
+                    .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Layout.cardRadius).stroke(y.tileBorder, lineWidth: 1))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel("Image")
+            .accessibilityHint("Open picture")
+            .accessibilityIdentifier("picture.open.\(uri)")
+        } else if let onMissing {
+            Button(action: onMissing) { missing }.buttonStyle(.plain)
         } else {
-            // A line whose file is missing says so. Drawing nothing would make a block that is
-            // plainly in the file look like a blank in the page.
-            RoundedRectangle(cornerRadius: Layout.cardRadius).fill(y.surfaceHigh)
-                .frame(height: 96)
-                .overlay(
-                    VStack(spacing: 6) {
-                        YantraIcon(mark: .image, size: YantraIcons.medium, tint: y.dim)
-                        Text("Picture not in this workspace").font(Face.text(11.5)).foregroundStyle(y.dim)
-                    }
-                )
+            missing
         }
+    }
+
+    /// The tallest a picture is drawn on a page, `PICTURE_MAX_HEIGHT`: a phone screenshot at full
+    /// width is a screen tall, and a page of them was all picture. The whole picture still shows,
+    /// never cropped. Held by its width, which a scrolling page does propose; it proposes no height.
+    private static let tallest: CGFloat = 320
+    private static func width(of size: CGSize) -> CGFloat {
+        size.width > 0 && size.height > 0 ? tallest * size.width / size.height : .infinity
+    }
+
+    private var missing: some View {
+        // A line whose file is missing says so. Drawing nothing would make a block that is
+        // plainly in the file look like a blank in the page.
+        RoundedRectangle(cornerRadius: Layout.cardRadius).fill(y.surfaceHigh)
+            .frame(height: 96)
+            .overlay(
+                VStack(spacing: 6) {
+                    YantraIcon(mark: .image, size: YantraIcons.medium, tint: y.dim)
+                    Text("Picture not in this workspace").font(Face.text(11.5)).foregroundStyle(y.dim)
+                }
+            )
     }
 }

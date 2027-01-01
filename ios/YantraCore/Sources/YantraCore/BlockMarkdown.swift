@@ -31,6 +31,59 @@ public enum BlockMarkdown {
         new.utf16.count > old.utf16.count ? match(new, currentType: currentType) : nil
     }
 
+    /// The text left once the marker is eaten, when `new` starts with the marker of the kind an
+    /// *empty* line already is, or nil (`BlockMarkdown.startsEmptyAgain`).
+    ///
+    /// On an empty "1." line, typing "1. " is starting the list, not writing a number into it: it
+    /// stayed as text and the line read "1. 1. gh". With words already on the line the marker is
+    /// still just typing; see `match`.
+    public static func startsEmptyAgain(old: String, new: String, currentType: String) -> String? {
+        let s = Array(new.unicodeScalars), was = Array(old.unicodeScalars)
+        guard let (length, type) = marker(s), type == currentType else { return nil }
+        // Empty apart from the marker being typed: "1" then "." then the space arrives one key at a
+        // time, so by the space the line already holds "1.".
+        guard was.count <= length, s[..<length].starts(with: was) else { return nil }
+        return String(String.UnicodeScalarView(s[length...]))
+    }
+
+    /// Where Enter landed: the UTF-16 index in `new` of a line break the keyboard just added, or nil.
+    ///
+    /// Looked for in the span that actually changed, the text between what the two values share at
+    /// the start and at the end, and not only at the first changed character. A keyboard often makes
+    /// Enter one edit with a correction to the word before it (an automatic space, an autocorrect),
+    /// so the first change was that and not the break (`BlockMarkdown.enterAt`).
+    public static func enterAt(old: String, new: String) -> Int? {
+        let a = Array(old.utf16), b = Array(new.utf16), lf = UInt16(0x0A)
+        guard b.filter({ $0 == lf }).count > a.filter({ $0 == lf }).count else { return nil }
+        let changed = TextChange(a, b)
+        return (changed.head..<(b.count - changed.tail)).first { b[$0] == lf }
+    }
+
+    /// The Return in a change to a line, as the text before it and the text after it, or nil when
+    /// there is none to act on.
+    ///
+    /// Found wherever it is in the change, not only at its end: SwiftUI hands keys that arrive close
+    /// together over as one change, so `milk`, Return, `B` can come as `\nB`, and that Return was
+    /// read as a pasted break and lost. Exactly one new break is a Return. More than one is a paste
+    /// of several lines, whose breaks become spaces when the line is saved (`OneLine`).
+    public static func returnTyped(old: String, new: String) -> (before: String, after: String, at: Int)? {
+        func breaks(_ s: String) -> Int { s.unicodeScalars.filter(OneLine.isBreak).count }
+        guard breaks(new) == breaks(old) + 1, let at = enterAt(old: old, new: new) else { return nil }
+        let parts = split(new, at: at)
+        return (parts.before, parts.after, at)
+    }
+
+    /// `text` on either side of the one unit at `at`.
+    public static func split(_ text: String, at: Int) -> (before: String, after: String) {
+        let units = Array(text.utf16)
+        guard units.indices.contains(at) else { return (text, "") }
+        return (String(decoding: units[..<at], as: UTF16.self), String(decoding: units[(at + 1)...], as: UTF16.self))
+    }
+
+    /// What Return makes below a line: another of its kind, or a note under a heading, since what
+    /// follows a heading is body text (`NodePageViewModel.splitBlock`).
+    public static func kindAfterReturn(_ type: String) -> String { type == NodeType.heading ? NodeType.paragraph : type }
+
     /// `#{1,4} `, `[-*+] `, `\d+[.)] ` and `\[[ xX]?] `, with Java's ASCII `\d`.
     private static func marker(_ s: [Unicode.Scalar]) -> (Int, String)? {
         func at(_ i: Int) -> Unicode.Scalar? { i < s.count ? s[i] : nil }
@@ -43,5 +96,22 @@ public enum BlockMarkdown {
         guard at(0) == "[" else { return nil }
         let box = at(1) == " " || at(1) == "x" || at(1) == "X" ? 2 : 1
         return at(box) == "]" && at(box + 1) == " " ? (box + 2, NodeType.task) : nil
+    }
+}
+
+/// What one edit to a text left alone: how much the two values share at the start, and at the end of
+/// what remains. Everything between is the change. In UTF-16 units.
+struct TextChange {
+    let head: Int
+    let tail: Int
+
+    init(_ a: [UInt16], _ b: [UInt16]) {
+        let shortest = min(a.count, b.count)
+        var h = 0
+        while h < shortest, a[h] == b[h] { h += 1 }
+        var t = 0
+        while t < shortest - h, a[a.count - 1 - t] == b[b.count - 1 - t] { t += 1 }
+        head = h
+        tail = t
     }
 }

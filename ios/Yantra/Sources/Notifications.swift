@@ -119,7 +119,13 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
             }
         }
         center.removePendingNotificationRequests(withIdentifiers: gone)
-        for request in requests { try? await center.add(request) }
+        // Permission can be taken away between planning and here. A refusal is only missed unless it is
+        // written down, as Android's receiver does; the code and a count, never the words.
+        var refused = 0, code = 0
+        for request in requests {
+            do { try await center.add(request) } catch { refused += 1; code = (error as NSError).code }
+        }
+        if refused > 0 { Diagnostics.log("reminder.refused", ["count": refused, "code": code]) }
 
         let shown = await center.deliveredNotifications().map { n in
             let info = n.request.content.userInfo

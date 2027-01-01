@@ -85,15 +85,17 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
     /// A subtask typed on a task's page. What the grammar does there, pinned down.
     ///
     /// A task's page is a document on both platforms: no capture bar, and a line typed into it is
-    /// saved as typed — `rename`, not `captureTask` (`Repos.kt`'s `renamed`). The one thing taken
-    /// out is a `#tag` finished by a space, which the row makes a label as you type
-    /// (`CaptureParse.labelClosedBy`, as Android's `NodePageScreen`). `!High` and "tomorrow" stay
-    /// words: a new subtask has an id, the format reads tokens only after it, and Android does the
-    /// same. (Written in September as "the format takes `!priority` off"; that held while new
-    /// subtasks had no id.) Typed in one go, this test found that SwiftUI hands quick keystrokes
-    /// over in batches (`CaptureParse.labelsClosedByInsertion`).
-    /// It also found keys lost behind a finished `#tag` (`ClosedLabelWords`).
-    func testASubtaskKeepsItsWordsAndTheFormatTakesItsTokens() {
+    /// saved as typed. Android's row calls `rename`, which writes the title and nothing else
+    /// (`renamed` in Repos.kt), not `captureTask`. The one thing taken out is a `#tag` finished by a
+    /// space, which the row makes a label as you type (`CaptureParse.labelClosedBy`, as Android's
+    /// `NodePageScreen`). `!High` and "tomorrow" stay words of the title: a new subtask has an id, and
+    /// the format reads tokens only after it, on both. (Called "…TheFormatTakesItsTokens" in
+    /// September, when new subtasks had no id and the format did take `!High`.)
+    ///
+    /// Typed in one go, this test found that SwiftUI hands quick keystrokes over in batches
+    /// (`CaptureParse.labelsClosedByInsertion`), and keys lost behind a finished `#tag`
+    /// (`ClosedLabelWords`).
+    func testASubtaskKeepsItsWordsAndOnlyAFinishedTagLeavesThem() {
         launch(route: "open:\(Fixture.plainTaskId)")
         let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
         XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
@@ -102,8 +104,8 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
                         || app.textViews["New task"].exists, "the new subtask has nowhere to type")
         // In one go, at XCUITest's forty keys a second. Run 52642720402 lost " !High" and the Return
-        // here when the space after `#pets` rewrote the field; the word now waits for a still
-        // field or the save (`ClosedLabelWords`).
+        // here when the space after `#pets` rewrote the field; the word now waits for the save
+        // (`ClosedLabelWords`).
         app.typeText("Call the vet tomorrow #pets !High\n")
 
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -114,7 +116,7 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
             .matching(NSPredicate(format: "label == %@", "Call the vet tomorrow !High")).firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 5), "the subtask's title is not its words without the finished #tag")
 
-        // The tokens are not lost, only unseen on the line: the subtask's own page carries them.
+        // The tag is not lost: the subtask's own page carries it. `!High` is a word there too.
         launch(route: "open:\(Fixture.plainTaskId)", reset: false)
         XCTAssertTrue(line.waitForExistence(timeout: 8))
         let frame = line.frame
@@ -153,9 +155,12 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         XCTAssertTrue(el("task.label.home").exists, "#home did not become a label")
     }
 
-    /// Without Return, a finished tag leaves the field once typing stops, and the words typed after
-    /// it stay: the removal is worked out from the field as it is then.
-    func testAFinishedTagLeavesTheFieldWhenTypingStops() {
+    /// A finished tag stays in the field for as long as the line is open, and leaves when it is saved.
+    ///
+    /// It used to leave after a 0.6 s pause. Setting a field's text while it has the keyboard can
+    /// replace keys the app has not been shown yet, and no pause is long enough to be sure, so it is
+    /// never done: the label is on the task at once, the word goes with the save.
+    func testAFinishedTagStaysInTheFieldUntilTheLineIsSaved() {
         launch(route: "open:\(Fixture.plainTaskId)")
         let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
         XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
@@ -163,18 +168,34 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
                         || app.textViews["New task"].exists, "the new subtask has nowhere to type")
         app.typeText("Walk the dog #pets today")
+        Thread.sleep(forTimeInterval: 1.5)
+        let reading = NSPredicate(format: "value == %@", "Walk the dog #pets today")
+        XCTAssertTrue(app.textViews.matching(reading).firstMatch.exists || app.textFields.matching(reading).firstMatch.exists,
+                      "the field was rewritten while it was being typed in")
 
-        let reading = NSPredicate(format: "value == %@", "Walk the dog today")
-        let field = app.textViews.matching(reading).firstMatch
-        let single = app.textFields.matching(reading).firstMatch
-        let deadline = Date().addingTimeInterval(6)
-        while !field.exists && !single.exists && Date() < deadline { _ = field.waitForExistence(timeout: 0.5) }
-        XCTAssertTrue(field.exists || single.exists, "the finished #pets did not leave the field, or a key was lost")
-
-        app.typeText("\n")
+        app.typeText(" soon\n")
         let line = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Walk the dog today")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 5), "the line was not saved as it read")
+            .matching(NSPredicate(format: "label == %@", "Walk the dog today soon")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the finished #pets did not leave with the save, or a key was lost")
+    }
+
+    /// Keys typed after pauses of every length round the old 0.6 s are kept, in order.
+    func testKeysAfterAPauseBehindAFinishedTagAreKept() {
+        launch(route: "open:\(Fixture.plainTaskId)")
+        let taskKey = app.buttons.matching(NSPredicate(format: "label == %@", "Task")).firstMatch
+        XCTAssertTrue(taskKey.waitForExistence(timeout: 8), "no Task key on the page")
+        taskKey.tap()
+        XCTAssertTrue(app.textFields["New task"].waitForExistence(timeout: 5)
+                        || app.textViews["New task"].exists, "the new subtask has nowhere to type")
+        app.typeText("Walk #pets ")
+        for (pause, word) in [(0.45, "one "), (0.5, "two "), (0.55, "three "), (0.6, "four "), (0.65, "five ")] {
+            Thread.sleep(forTimeInterval: pause)
+            app.typeText(word)
+        }
+        app.typeText("end\n")
+        let line = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Walk one two three four five end")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "a key typed after a pause was lost or landed elsewhere")
     }
 
     /// An event written on a list is on the list — the fixture's Groceries holds two.

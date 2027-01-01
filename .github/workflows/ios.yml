@@ -49,40 +49,41 @@ jobs:
     name: Simulator — UI tests (${{ matrix.shard }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
-    timeout-minutes: 45
+    # Screenshots (8) and tests (32) on shard `a`, plus the build and a slow boot. At 45 a slow build
+    # could get the job cancelled, and its artifacts with it.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - shard: a
             shots: true
-            # YantraUITests.swift and WalkthroughUITests.swift.
-            select: >-
-              -only-testing:YantraUITests/HomeUITests -only-testing:YantraUITests/TaskUITests
-              -only-testing:YantraUITests/CalendarUITests -only-testing:YantraUITests/LayoutUITests
-              -only-testing:YantraUITests/SettingsUITests -only-testing:YantraUITests/FocusUITests
-              -only-testing:YantraUITests/ArchiveUITests -only-testing:YantraUITests/SignInUITests
-              -only-testing:YantraUITests/InkUITests -only-testing:YantraUITests/DeepLinkUITests
-              -only-testing:YantraUITests/ListLookUITests -only-testing:YantraUITests/ReminderUITests
-              -only-testing:YantraUITests/SmartListBuilderUITests -only-testing:YantraUITests/NowPlayerUITests
-              -only-testing:YantraUITests/WalkthroughUITests -only-testing:YantraUITests/TimerUITests
-              -only-testing:YantraUITests/GroupUITests
           - shard: b
             shots: false
-            # Everything else, less the two live suites: they need a GitHub token and a human.
-            select: >-
-              -skip-testing:YantraUITests/HomeUITests -skip-testing:YantraUITests/TaskUITests
-              -skip-testing:YantraUITests/CalendarUITests -skip-testing:YantraUITests/LayoutUITests
-              -skip-testing:YantraUITests/SettingsUITests -skip-testing:YantraUITests/FocusUITests
-              -skip-testing:YantraUITests/ArchiveUITests -skip-testing:YantraUITests/SignInUITests
-              -skip-testing:YantraUITests/InkUITests -skip-testing:YantraUITests/DeepLinkUITests
-              -skip-testing:YantraUITests/ListLookUITests -skip-testing:YantraUITests/ReminderUITests
-              -skip-testing:YantraUITests/SmartListBuilderUITests -skip-testing:YantraUITests/NowPlayerUITests
-              -skip-testing:YantraUITests/WalkthroughUITests -skip-testing:YantraUITests/TimerUITests
-              -skip-testing:YantraUITests/GroupUITests
-              -skip-testing:YantraUITests/SyncLiveTests -skip-testing:YantraUITests/TwoDeviceSyncTests
+    env:
+      # Shard `a` runs these, shard `b` everything else, so a new suite always lands in one. Written
+      # once: a name misspelt in one of two lists ran in both shards or in neither.
+      # They are the suites of YantraUITests.swift and WalkthroughUITests.swift.
+      SHARD_A: >-
+        HomeUITests TaskUITests CalendarUITests LayoutUITests SettingsUITests FocusUITests
+        ArchiveUITests SignInUITests InkUITests DeepLinkUITests ListLookUITests ReminderUITests
+        SmartListBuilderUITests NowPlayerUITests WalkthroughUITests TimerUITests GroupUITests
+      # The two live suites need a GitHub token and a human.
+      NEVER: SyncLiveTests TwoDeviceSyncTests
     steps:
       - uses: actions/checkout@v4
+      - name: Choose this shard's suites
+        run: |
+          flag=${{ matrix.shard == 'a' && '-only-testing' || '-skip-testing' }}
+          select=""
+          for suite in $SHARD_A; do select="$select $flag:YantraUITests/$suite"; done
+          if [ "${{ matrix.shard }}" = b ]; then
+            for suite in $NEVER; do select="$select -skip-testing:YantraUITests/$suite"; done
+          fi
+          for suite in $SHARD_A $NEVER; do
+            grep -rqE "class $suite *:" ios/UITests || { echo "::error::no UI test class called $suite"; exit 1; }
+          done
+          echo "SELECT=$select" >> "$GITHUB_ENV"
       - name: Start an iPhone simulator booting
         run: |
           xcodebuild -version
@@ -120,7 +121,8 @@ jobs:
           # MeetingUITests writes a real event from the runner, which asks for calendars; the app
           # reads them. A system alert over the runner is not one the test can answer.
           for b in ie.shoonya.yantra ie.shoonya.yantra.uitests.xctrunner; do
-            xcrun simctl privacy "$UDID" grant calendar "$b" || true
+            xcrun simctl privacy "$UDID" grant calendar "$b" \
+              || echo "::warning::calendar access was not granted to $b: expect a hung calendar alert"
           done
           nohup xcrun simctl spawn "$UDID" log stream --style compact --level debug \
             --predicate 'process == "Yantra"' > sim-app.log 2>&1 &
@@ -141,15 +143,17 @@ jobs:
           -resultBundlePath ../UITests.xcresult
           -parallel-testing-enabled NO
           -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 180
-          ${{ matrix.select }}
+          $SELECT
           | tee ../uitests.log | grep -E "Test Case|error:|Executed|\*\* TEST" ; exit ${PIPESTATUS[0]}
       - name: Summarise the UI test results
         if: always()
         run: |
           pkill -f 'log stream' || true
-          # The app's own diagnostics file (ids, counts, outcomes; no content), from its Documents.
-          data=$(xcrun simctl get_app_container "$UDID" ie.shoonya.yantra data 2>/dev/null) && \
-            cp -R "$data/Documents" app-documents 2>/dev/null || true
+          # The app's own diagnostics file (ids, counts, outcomes; no content). That one file by
+          # name: this repository is public, and so is what it uploads.
+          data=$(xcrun simctl get_app_container "$UDID" ie.shoonya.yantra data) \
+            && cp "$data/Documents/yantra-diagnostics.jsonl" . \
+            || echo "::warning::no diagnostics file from the app"
           [ -d UITests.xcresult ] || { echo "no result bundle"; exit 0; }
           xcrun xcresulttool get test-results summary --path UITests.xcresult > uitests-summary.json || true
           xcrun xcresulttool get test-results tests --path UITests.xcresult > uitests-tests.json || true
@@ -186,7 +190,7 @@ jobs:
             uitests-results.txt
             uitests-summary.json
             uitests-tests.json
-            app-documents/
+            yantra-diagnostics.jsonl
             Yantra*.ips
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
@@ -196,7 +200,10 @@ jobs:
           path: UITests.xcresult
           if-no-files-found: ignore
       - name: Fail if a screen or the UI tests failed
-        if: steps.screens.outcome == 'failure' || steps.uitests.outcome != 'success'
+        # Anything but success: a step that is cancelled at its time limit has not passed. Shard `b`
+        # takes no screenshots, so there the step is skipped. `always()`, or a cancelled step before
+        # this one would skip the check.
+        if: always() && ((matrix.shots && steps.screens.outcome != 'success') || steps.uitests.outcome != 'success')
         run: |
           echo "screens: ${{ steps.screens.outcome }}, UI tests: ${{ steps.uitests.outcome }}"
           exit 1

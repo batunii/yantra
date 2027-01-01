@@ -102,20 +102,45 @@ final class LabelDraftTests: XCTestCase {
 
     /// SwiftUI hands keystrokes that come close together over as one change; each is still asked.
     func testSeveralCharactersAtOnceCloseTheLabelsTheyFinish() {
-        let r = CaptureParse.labelsClosedByInsertion(before: "Call the vet", after: "Call the vet #pets !High\n")
-        XCTAssertEqual(r?.names, ["pets"])
-        XCTAssertEqual(r?.text, "Call the vet !High\n")
-        XCTAssertEqual(r?.caret, "Call the vet !High\n".utf16.count)
+        func closed(_ before: String, _ after: String, inBurst: Bool = true) -> [(name: String, near: Int)] {
+            CaptureParse.labelsClosedByInsertion(before: before, after: after, inBurst: inBurst)
+        }
+        /// What is saved once the words go, as the page does it.
+        func saved(_ after: String, _ found: [(name: String, near: Int)], caret: Int) -> (text: String, caret: Int) {
+            ClosedLabelWords.without(found.map { .init(name: $0.name, near: $0.near) }, in: after, caret: caret)
+        }
+        let line = "Call the vet #pets !High\n"
+        let r = closed("Call the vet", line)
+        XCTAssertEqual(r.map(\.name), ["pets"])
+        XCTAssertEqual(r.map(\.near), [13])
+        XCTAssertEqual(saved(line, r, caret: line.utf16.count).text, "Call the vet !High\n")
+        XCTAssertEqual(saved(line, r, caret: line.utf16.count).caret, "Call the vet !High\n".utf16.count)
         // Two labels, typed in the middle: the text after the caret is untouched.
-        let m = CaptureParse.labelsClosedByInsertion(before: "a  z", after: "a #b #c  z")
-        XCTAssertEqual(m?.names, ["b", "c"])
-        XCTAssertEqual(m?.text, "a  z")
-        XCTAssertEqual(m?.caret, 2)
-        // A suggestion that completes the word and adds its space.
-        XCTAssertEqual(CaptureParse.labelsClosedByInsertion(before: "x #pe", after: "x #pets ")?.text, "x ")
-        // Nothing finished, one character, or not an insertion: nil, and the one-key rule decides.
-        XCTAssertNil(CaptureParse.labelsClosedByInsertion(before: "x", after: "x #pets"))
-        XCTAssertNil(CaptureParse.labelsClosedByInsertion(before: "#pets", after: "#pets "))
-        XCTAssertNil(CaptureParse.labelsClosedByInsertion(before: "#pets abc", after: "#pets xyz w"))
+        let m = closed("a  z", "a #b #c  z")
+        XCTAssertEqual(m.map(\.name), ["b", "c"])
+        XCTAssertEqual(m.map(\.near), [2, 5])
+        XCTAssertEqual(saved("a #b #c  z", m, caret: 8).text, "a  z")
+        XCTAssertEqual(saved("a #b #c  z", m, caret: 8).caret, 2)
+        // A suggestion that completes the word and adds its space, typing or after a pause.
+        for inBurst in [true, false] {
+            let s = closed("x #pe", "x #pets ", inBurst: inBurst)
+            XCTAssertEqual(s.map(\.name), ["pets"])
+            XCTAssertEqual(saved("x #pets ", s, caret: 8).text, "x ")
+        }
+        // Nothing finished, one character, or not an insertion: none, and the one-key rule decides.
+        XCTAssertTrue(closed("x", "x #pets").isEmpty)
+        XCTAssertTrue(closed("#pets", "#pets ").isEmpty)
+        XCTAssertTrue(closed("#pets abc", "#pets xyz w").isEmpty)
+    }
+
+    /// Pasted or dictated words keep their `#words`, as on Android (fable-ios-delta F4).
+    func testPastedWordsAreNotTypedTags() {
+        func closed(_ before: String, _ after: String) -> [String] {
+            CaptureParse.labelsClosedByInsertion(before: before, after: after, inBurst: false).map(\.name)
+        }
+        XCTAssertEqual(closed("", "fix #123 and #124 before release"), [])
+        XCTAssertEqual(closed("see ", "see #123 "), [])
+        XCTAssertEqual(closed("x #pe", "x #pets and more"), [], "the space is not the last thing inserted")
+        XCTAssertEqual(closed("x #pe", "x #pets #home "), [], "more than the word being written")
     }
 }

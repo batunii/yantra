@@ -22,4 +22,25 @@ final class WidgetQuickAddUITests: YantraUITestCase {
                       "the new task is not on the list the widget belongs to")
         XCTAssertTrue(app.staticTexts[Fixture.list].exists, "quick add from the list's widget did not open that list")
     }
+
+    /// The widget tapped again with a task half typed: the sheet stays, and so do the words.
+    func testASecondLinkDoesNotThrowAwayAHalfTypedTask() {
+        let app = launch(route: "home")
+        open("yantra://quickadd/\(Fixture.listId)")
+        let field = app.textFields["New task"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the quick add sheet did not open")
+        field.tap()
+        field.typeText("Half a tho")
+        open("yantra://quickadd/\(Fixture.listId)")
+        // Long enough for a sheet to have gone and another come.
+        Thread.sleep(forTimeInterval: 2)
+        let typed = app.textFields.matching(NSPredicate(format: "value == %@", "Half a tho")).firstMatch
+        XCTAssertTrue(typed.exists, "the second link replaced the sheet and the words with it")
+    }
+
+    private func open(_ link: String) {
+        XCUIDevice.shared.system.open(URL(string: link)!)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Open"].waitForExistence(timeout: 3) { springboard.buttons["Open"].tap() }
+    }
 }
