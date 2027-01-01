@@ -267,7 +267,7 @@ private extension RuleLine {
             case .onOrBefore: text = f + "<=" + day(d.day)
             case .after: text = f + ">" + day(d.day)
             case .onOrAfter: text = f + ">=" + day(d.day)
-            case .between: text = f + day(d.day) + ".." + day(d.until)
+            case .between: text = "\(f)\(day(d.day))..\(day(d.until))"
             }
             return [RuleWord(text, .date)]
         case let .priority(op, levels):
@@ -298,7 +298,9 @@ private extension RuleLine {
             case .someoneElse: text = "@others"
             }
             return [RuleWord(text, .person)]
-        case let .title(text, not): return [RuleWord((not ? "-" : "") + "\"" + KText.trim(text) + "\"", .plain)]
+        case let .title(text, not):
+            let sign = not ? "-" : ""
+            return [RuleWord("\(sign)\"\(KText.trim(text))\"", .plain)]
         case let .started(v): return [RuleWord(v ? "is:started" : "-is:started", .status)]
         case let .subtasks(op):
             switch op {

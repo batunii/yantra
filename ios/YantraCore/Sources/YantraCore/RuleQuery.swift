@@ -340,6 +340,14 @@ public func straightQuotes(_ new: String, was old: String) -> String {
     while head < min(a.count, b.count), a[head] == b[head] { head += 1 }
     var tail = 0
     while tail < min(a.count, b.count) - head, a[a.count - 1 - tail] == b[b.count - 1 - tail] { tail += 1 }
-    let typed = b[head..<(b.count - tail)].map { $0 == "“" || $0 == "”" ? "\"" : $0 }
-    return String(b[..<head] + typed + b[(b.count - tail)...])
+    // In steps with their types written out: as one expression Xcode's compiler gives up on it.
+    let end = b.count - tail
+    let straight: Character = "\""
+    let typed: [Character] = b[head..<end].map { (c: Character) -> Character in
+        c == "“" || c == "”" ? straight : c
+    }
+    var out = String(b[..<head])
+    out.append(contentsOf: typed)
+    out.append(contentsOf: b[end...])
+    return out
 }
