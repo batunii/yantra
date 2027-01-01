@@ -171,7 +171,7 @@ private fun ArchivedRow(task: ArchivedTask, list: String, modifier: Modifier = M
         )
     }
     ie.shoonya.yantra.ui.components.TaskRowBody(
-        taskId = task.id,
+        taskId = task.line,
         title = androidx.compose.ui.text.AnnotatedString(Links.plain(task.title).ifBlank { "Untitled task" }),
         style = MaterialTheme.typography.bodyLarge.copy(
             fontSize = ie.shoonya.yantra.ui.theme.YantraType.row,
