@@ -510,4 +510,43 @@ final class CapturedDuringAdoptionTests: XCTestCase {
         XCTAssertNil(b.engine.loadBase())
         XCTAssertEqual(remote.counter, 1)
     }
+
+    /// An ordinary pass does not hold the lock while it saves the base, so a page can be deleted between
+    /// being listed and being put on the disk. That is an edit for the next pass, not a failure of this one.
+    func testAPageDeletedWhileTheBaseIsSavedDoesNotFailTheSync() async throws {
+        let (a, b) = try await ends()
+        _ = try await b.engine.adoptRemote()
+        defer { AtomicFile.settling = { _ in } }
+        for pushes in [false, true] {
+            let id = try (pushes ? b : a).writer.createTopLevel(type: NodeType.list, title: "New")
+            if !pushes { let sent = await a.engine.sync(); XCTAssertNil(sent.error) }
+            AtomicFile.settling = { urls in
+                if urls.contains(where: { $0.lastPathComponent == "\(id).md" }) { try? b.writer.deletePage(id) }
+            }
+            let r = await b.engine.sync()
+            AtomicFile.settling = { _ in }
+            XCTAssertNil(r.error, "pushes: \(pushes)")
+            XCTAssertNil(b.page(id))
+            XCTAssertEqual(b.engine.loadBase()?.commit, remote.head)
+            let next = await b.engine.sync()
+            XCTAssertNil(next.error)
+            XCTAssertNil(remote.commits[remote.head!]!["pages/\(id).md"], "the deletion was not sent")
+        }
+    }
+
+    /// Anything else that stops a file reaching the disk does fail it, and the base is as it was.
+    func testAFileThatCannotBePutOnTheDiskStillFailsTheSync() async throws {
+        try XCTSkipIf(geteuid() == 0, "root opens anything")
+        let (a, b) = try await ends()
+        _ = try await b.engine.adoptRemote()
+        let id = try a.writer.createTopLevel(type: NodeType.list, title: "New")
+        let sent = await a.engine.sync()
+        XCTAssertNil(sent.error)
+        let agreed = b.engine.loadBase()?.commit, file = b.store.pageFile(id).path
+        AtomicFile.settling = { _ in try? FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file) }
+        defer { AtomicFile.settling = { _ in } }
+        let r = await b.engine.sync()
+        XCTAssertNotNil(r.error)
+        XCTAssertEqual(b.engine.loadBase()?.commit, agreed)
+    }
 }

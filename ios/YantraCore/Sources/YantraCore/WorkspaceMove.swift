@@ -232,7 +232,8 @@ public enum WorkspaceMove {
         let store: WorkspaceStore
         private var made: [URL] = []
         private var replaced: [(file: URL, was: Data)] = []
-        private var wrote: [URL: String] = [:]
+        /// What has to be there before anything goes: what was written, and what was there already.
+        private var needed: [URL: String] = [:]
 
         init(store: WorkspaceStore) { self.store = store }
 
@@ -242,7 +243,7 @@ public enum WorkspaceMove {
                 if !made.contains(file) { replaced.append((file, was)) }
             } else { made.append(file) }
             try store.write(file, bytes)
-            wrote[file] = gitBlobSha(bytes)
+            needed[file] = gitBlobSha(bytes)
         }
 
         /// The files. One that is there already says the same (`clashes`) and is left alone, but for
@@ -251,6 +252,8 @@ public enum WorkspaceMove {
             for file in load.files {
                 guard let bytes = try load.source.contents(of: file.url) else { throw Refused(reason: "a file of it has gone") }
                 let there = store.beside(file.url), old = try store.contents(of: there)
+                // Left by a move that was killed, perhaps a moment ago, and never put on the disk.
+                if let old { needed[there] = gitBlobSha(old) }
                 if !file.topmost {
                     if old == nil { try write(there, bytes) }
                     continue
@@ -268,7 +271,10 @@ public enum WorkspaceMove {
             if try store.contents(of: file) == nil { made.append(file) }
             guard try writer.openPage(targetId), var page = store.ownPage(targetId) else { throw noList }
             let next = WorkspaceWriter.arrivals(page.blocks, lines)
-            if next == page.blocks { return }
+            if next == page.blocks {
+                if let old = try store.contents(of: file) { needed[file] = gitBlobSha(old) }
+                return
+            }
             page.blocks = next
             try write(store.pageFile(page.id), Data(PageCodec.encode(writer.stamped(page)).utf8))
         }
@@ -282,12 +288,13 @@ public enum WorkspaceMove {
             }
         }
 
-        /// Returns only when everything written is on the disk and reads back as what was written.
+        /// Returns only when everything needed is on the disk, with the folders that name it, and reads
+        /// back as what it should be.
         func settle() throws {
-            let files: [URL] = Array(wrote.keys)
-            guard let any = files.first else { return }
-            try AtomicFile.settle(files + [any.deletingLastPathComponent()])
-            for (file, sha) in wrote {
+            // Pages, strokes and pictures are all in `pages/` (`beside`).
+            let paths: [String] = needed.keys.map { "pages/" + $0.lastPathComponent }
+            try AtomicFile.settle(AtomicFile.places(paths, under: store.root))
+            for (file, sha) in needed {
                 guard try store.contents(of: file).map(gitBlobSha) == sha else { throw Refused(reason: "not moved: a copy did not reach the disk") }
             }
         }

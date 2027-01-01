@@ -83,6 +83,32 @@ final class SafeMoveTests: NothingLostCase {
         }
     }
 
+    /// Every file the other workspace is to hold, and every folder that names one, before anything goes
+    /// from here. Also the copies an earlier move left when it was killed, which are not written again.
+    func testEverythingACopyNeedsIsOnTheDiskBeforeAnythingIsRemoved() throws {
+        defer { AtomicFile.settling = { _ in } }
+        for way in ways {
+            for again in [false, true] {
+                let e = try ends(), before = all(e.from), what = "\(way.name), again: \(again)"
+                if again { try way.go(e); try putBack(before, in: e.from) }
+                var settled: [String] = [], gone = false
+                AtomicFile.settling = { urls in
+                    settled += urls.map(\.standardizedFileURL.path)
+                    if self.all(e.from) != before { gone = true }
+                }
+                try way.go(e)
+                AtomicFile.settling = { _ in }
+                let to = e.to
+                let files = [to.pageFile(e.target), to.pageFile(e.task), to.pageFile(e.child), to.inkFile(e.ink), to.imageFile("pic")]
+                for url in files + [to.pagesDir, to.root] {
+                    XCTAssertTrue(settled.contains(url.standardizedFileURL.path), "\(url.lastPathComponent), \(what)")
+                }
+                XCTAssertFalse(gone, what)
+                assertMoved(e, what)
+            }
+        }
+    }
+
     func testAMoveThatDiedHalfWayIsFinishedByAskingAgainWithOneLineAndNotTwo() throws {
         for way in ways {
             let e = try ends(), here = all(e.from)

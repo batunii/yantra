@@ -802,7 +802,7 @@ keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste"
 Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/android-paths-and-moves` (08f13cd,
 398d165, 8d69fdc) pointed at the same code here. All but 5, 18 and 23 were reproduced by tests that failed first
 (18 is tested only through the decision in the core; 23 and 31 cannot be tested here, and 33 was found by reading). Core:
-945 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
+974 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
 (`swiftc -parse`).**
 
 | # | Fault | Now |
@@ -841,6 +841,8 @@ Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/and
 | 31 | A new token was put in the Keychain by deleting the old one first | The old one is replaced in place |
 | 32 | A workspace that had lost only its manifest stopped syncing for good, and the phone's own was given a second starter set | The manifest is put back as it was last agreed. With nothing to put it back from, a new one is written and nothing else |
 | 33 | `closeLine` said where a line went from a page read before the write | From the write itself |
+| 34 | A move between workspaces that finished one killed a moment earlier trusted its copies without putting them on the disk, and then deleted the originals. The workspace's own folder, which names `pages/`, was not put there either | Every file the other workspace is to hold, written now or already there, with `pages/` and the folder above it, before anything is removed |
+| 35 | A page deleted while a sync was saving its base failed that sync | It is passed over, and its deletion goes up on the next one. Any other error still fails the sync |
 
 **The rule for a line that looks the same** (both apps, 1 January 2027): a line is removed, or not written, only when its
 id proves that it is safe elsewhere. Otherwise both are kept. So after a crash a line with no id can be there twice: one

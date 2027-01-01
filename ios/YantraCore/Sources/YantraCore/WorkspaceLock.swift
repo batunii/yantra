@@ -111,19 +111,27 @@ public enum AtomicFile {
     /// On an iPhone `fsync` hands the bytes to the drive, which may keep them in a cache of its own;
     /// `F_FULLFSYNC` empties that, all of it, so once is enough. A file system without it has only the
     /// plain one.
+    ///
+    /// One that has gone is passed over: a sync does not hold the workspace's lock here, and a page can be
+    /// deleted meanwhile. Put the folders after the files, as `places` does, and that deletion is on the
+    /// disk too. Anything else that is wrong is thrown.
     static func settle(_ urls: [URL]) throws {
         settling(urls)
-        for (i, url) in urls.enumerated() {
+        var last: Int32 = -1
+        defer { if last >= 0 { close(last) } }
+        for url in urls {
             let fd = open(url.path, O_RDONLY | O_CLOEXEC)
-            if fd < 0 { throw posixError(url) }
-            defer { close(fd) }
+            if fd < 0 {
+                if errno == ENOENT { continue }
+                throw posixError(url)
+            }
+            if last >= 0 { close(last) }
+            last = fd
             if fsync(fd) != 0 { throw posixError(url) }
-            #if canImport(Darwin)
-            if i == urls.count - 1 { _ = fcntl(fd, F_FULLFSYNC) }
-            #else
-            _ = i
-            #endif
         }
+        #if canImport(Darwin)
+        if last >= 0 { _ = fcntl(last, F_FULLFSYNC) }
+        #endif
     }
 
     /// The files at `paths` under `root` that are there, and every folder from each up to `root`.
