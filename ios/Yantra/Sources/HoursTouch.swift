@@ -136,7 +136,10 @@ struct HoursTouch: UIViewRepresentable {
 
         func gestureRecognizer(_ g: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            // Nor beside the tap on this very surface: lifting after a hold would be a tap as well, and
+            // one touch would mark a range and put a task down in it.
             !(other is UIPanGestureRecognizer) && !(other is UILongPressGestureRecognizer)
+                && !(other is UITapGestureRecognizer)
         }
     }
 }

@@ -450,6 +450,7 @@ struct DayColumn: View {
             // nothing to change your mind. With nothing in hand it puts the picked-out block down: a
             // selection that survived a tap on the bare day would be a mode to remember being in.
             onTap: { down in
+                guard !hands.ateTouch else { return }
                 hands.selected = nil
                 guard cal.placing != nil else { return }
                 onPlace(at(TimelineLayout.dropMinute(offset: down, hourHeight: hourHeight)), nil)
