@@ -516,6 +516,9 @@ class WorkspaceStore(
                 is ie.shoonya.yantra.data.format.ImageRef -> imageFile(b.uri).delete()
                 is ie.shoonya.yantra.data.format.TaskRef ->
                     if (pageFile(b.id).exists()) deletePage(b.id, seen)
+                // An event's notes are a page of their own, as a task's are.
+                is ie.shoonya.yantra.data.format.EventRef ->
+                    if (pageFile(b.id).exists()) deletePage(b.id, seen)
                 else -> Unit
             }
         }

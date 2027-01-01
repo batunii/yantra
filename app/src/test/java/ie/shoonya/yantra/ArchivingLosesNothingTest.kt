@@ -2,6 +2,7 @@ package ie.shoonya.yantra
 
 import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.format.Block
+import ie.shoonya.yantra.data.format.EventRef
 import ie.shoonya.yantra.data.format.PageCodec
 import ie.shoonya.yantra.data.format.Prose
 import ie.shoonya.yantra.data.format.TaskRef
@@ -263,5 +264,35 @@ class ArchivingLosesNothingTest {
         assertEquals(2, w.restoreAllArchived())
         assertEquals(listOf("two", "one", "three"), live("list"))
         assertEquals(emptyList<String>(), archived("list"))
+    }
+
+    // ---- an event's notes ----
+
+    @Test fun `deleting a page takes the notes of the events on it`() = runBlocking {
+        val list = list()
+        val task = w.addBlock(list, NodeType.TASK, "task")
+        byHand(task, NodeType.TASK, list, "@ 2026-12-22T10:00/2026-12-22T11:00 Standup ^meeting")
+        assertTrue("the line is an event", s.readPage(task)!!.blocks.single() is EventRef)
+        byHand("meeting", NodeType.EVENT, task, "what was said")
+
+        w.removeBlock(task)
+
+        assertFalse(s.pageFile(task).exists())
+        assertFalse("nothing names it any more", s.pageFile("meeting").exists())
+    }
+
+    @Test fun `a task moved to another workspace leaves no notes of its events behind`() = runBlocking {
+        val b = WorkspaceStore(File(tmp.root, "b"), "b").also { it.scaffold("B", 1_787_000_000_000L) }
+        val wb = WorkspaceWriter(b, index, "test", null)
+        val to = wb.createTopLevel(NodeType.LIST, "To")
+        val list = list()
+        val task = w.addBlock(list, NodeType.TASK, "task")
+        byHand(task, NodeType.TASK, list, "@ 2026-12-22T10:00/2026-12-22T11:00 Standup ^meeting")
+        byHand("meeting", NodeType.EVENT, task, "what was said")
+
+        assertEquals(1, w.moveLinesTo(wb, listOf(task), to))
+
+        assertEquals(listOf("what was said"), words(b.pageFile("meeting")))
+        assertFalse("the original still syncs from where it was", s.pageFile("meeting").exists())
     }
 }
