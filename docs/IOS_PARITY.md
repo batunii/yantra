@@ -1023,7 +1023,7 @@ Ordered by what it costs a person using both apps side by side.
 | P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
 | P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
 | P7 done `5345102` (chips not drawn) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
-| P8 | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
+| P8 lines chosen: written, not compiled on a Mac; text across blocks not started | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `C/LineChoice.swift`, `S/LineChoosing.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
 | P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
 | P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
@@ -1141,9 +1141,31 @@ type and not how anything looks or feels.
   points, 14 points a frame at most). `RowLifter` is the finger. `WorkspaceWriter.moveRow` writes once, on
   letting go, and the line takes what is indented under it. If the page is no longer the one the line was picked
   up from, nothing is written and the app says so. Nothing is written when the system takes the touch away.
-- On a page: tasks and sketches. Writing is not carried, as on Android. On a list: its open tasks; a smart list
+- On a page: tasks, sketches and pictures. Writing is not carried, as on Android. On a list: its open tasks; a smart list
   is not arranged by hand. A list in another order than As written lifts the row, leaves it, and says why.
 - Different from Android: a hold in the words of the **open** line stays iOS's own (caret, Paste), so that line
   is carried from its edge or after Done. Lifting any line saves and closes the open one; Android keeps it open.
   The handle shows only while a line is carried.
 - **Needs a hand:** the hold beside a scroll and beside a row's swipe; the ticks; the page running at its edges.
+
+**P8, several lines chosen**
+
+- Hold a task, sketch or picture and let go: the page is choosing, with that one ticked. Every row then steps
+  right and a tap ticks it, notes too. The top says how many, with a way out and Select all; the bottom has
+  Move to…, Copy, Done and Delete, dimmed where they do not apply. A list does the same with its open and its
+  shown finished rows. A smart list does not, as on Android. With words selected in the open line, **Whole
+  page** chooses every line.
+- `LineChoice` and `ChosenLines` (core, tested) hold the choice, what may be done to it, and the words. Every
+  change goes through `WorkspaceWriter`'s calls for several lines with what the screen held, so a line that a
+  sync changed is left alone, and the app says some were.
+- Different from Android: a choice stays on a note when a sync puts lines above it (Android knows it by its
+  number, and the tick moves to another line). The swipe from the edge leaves choosing first, as Android's Back.
+- A picture's long press was a menu with Delete and, on a list item, Edit line. It is this now, as on Android,
+  so Delete asks first, and the words of a picture's own line are not edited.
+- Finished rows of a list are held to be chosen and are not carried; Android carries them too.
+- **Left out whole: text selected across blocks** (Copy · Cut · Delete · Highlight · Underline over part of
+  several lines). Only the open line is a text view; the rest are drawn by SwiftUI, which does not say which
+  letter is under a finger. It needs every line of the page in one UIKit text view, or a second drawing of each
+  line to measure. Its core (`copyTextRange`, `editTextRange`) is done and tested.
+- **Needs a hand:** the hold on a picture before a scroll; choosing with VoiceOver; a picture copied here and
+  pasted into another app.

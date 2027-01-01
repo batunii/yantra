@@ -37,7 +37,9 @@ struct BackSwipeEnabler: UIViewControllerRepresentable {
             // stack wedged in a transition it can never finish. Nor while a push or pop is still
             // animating: an edge swipe that lands mid-transition is the other known way to wedge it.
             guard let nav else { return false }
-            return nav.viewControllers.count > 1 && nav.transitionCoordinator == nil
+            guard nav.viewControllers.count > 1, nav.transitionCoordinator == nil else { return false }
+            if let first = BackSwipe.first { first(); return false }
+            return true
         }
 
         /// Never alongside another recognizer. A row's swipe-to-mark and an edge swipe both start
@@ -75,4 +77,9 @@ extension View {
     func backSwipe() -> some View {
         background(BackSwipeEnabler().frame(width: 0, height: 0).accessibilityHidden(true))
     }
+}
+
+/// What a swipe from the edge does instead of leaving, while a screen is in a mode of its own.
+enum BackSwipe {
+    static var first: (() -> Void)?
 }

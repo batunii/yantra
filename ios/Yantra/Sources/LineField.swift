@@ -34,6 +34,8 @@ struct LineField: UIViewRepresentable {
     let onComposing: (String, Int) -> Void
     /// Backspace with nothing on the line.
     let onBackspace: () -> Void
+    /// Words selected on the line, and an empty range when none are any more.
+    let onSelect: (NSRange) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -74,7 +76,22 @@ struct LineField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var owner: LineField
+        private var selected = NSRange(location: 0, length: 0)
         init(_ owner: LineField) { self.owner = owner }
+
+        /// A turn later: the field is also changed while SwiftUI is drawing the page, where what is set
+        /// is thrown away. A caret moving is not a selection, and says nothing.
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            var now = textView.selectedRange
+            // What a composition has under it is the keyboard's and not chosen.
+            if now.length == 0 || textView.markedTextRange != nil { now = NSRange(location: 0, length: 0) }
+            guard now != selected else { return }
+            selected = now
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.selected == now else { return }
+                self.owner.onSelect(now)
+            }
+        }
 
         func textViewDidChange(_ textView: UITextView) {
             guard let view = textView as? LineTextView else { return }

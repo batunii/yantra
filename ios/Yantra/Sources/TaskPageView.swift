@@ -45,6 +45,10 @@ struct TaskPageView: View {
     /// The row being carried to another place on the page, and the page as it was picked up from.
     @State private var lifter = RowLifter()
     @State private var lifted: [Block] = []
+    /// The lines chosen, while lines are being chosen (`LineChoice`).
+    @State private var choice = LineChoice()
+    /// The words selected in the open line.
+    @State private var chosenWords = NSRange(location: 0, length: 0)
     /// The task whose page this one is being left for.
     @State private var opening: String?
     /// The page as last read. Reading and parsing the file in `body` did it on every keystroke; it
@@ -121,7 +125,7 @@ struct TaskPageView: View {
         }
         // `$index` publishes before the new value is stored, so the new value is the one handed in.
         .onReceive(model.$index) { ix in
-            page = model.storeFor(nodeId).readPage(nodeId)
+            take(model.storeFor(nodeId).readPage(nodeId))
             // The numbers of the lines under the finger are those of a page that has gone.
             if lifter.carrying, page?.blocks != lifted { lifter.cancel() }
             guard ix.nodes[nodeId] != nil else {
@@ -135,6 +139,7 @@ struct TaskPageView: View {
             // when the index is the new one.
             if arrived { DispatchQueue.main.async { bringBack() } }
         }
+        .backLeavesFirst(choice.on) { choice.stop() }
     }
 
     /// The task or event has gone — deleted from its own sheet, or by a sync — so the page closes.
@@ -152,30 +157,27 @@ struct TaskPageView: View {
         DispatchQueue.main.async { if !path.isEmpty { path.removeLast() } }
     }
 
+    /// The page as it is now. What was chosen on it goes with its lines.
+    private func take(_ fresh: PageDoc?) {
+        choice.follow(from: page, to: fresh)
+        page = fresh
+    }
+
     private var document: some View {
         VStack(spacing: 0) {
             band
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     let blocks = page?.blocks ?? []
+                    let names: [String] = page.map(WorkspaceWriter.lineIds) ?? []
                     if blocks.isEmpty {
                         Button { addBlock(NodeType.paragraph) } label: {
                             Text("Write something…").font(Face.text(14.5)).foregroundStyle(y.dim).padding(.vertical, 12)
                         }.buttonStyle(.plain)
                     }
-                    VStack(alignment: .leading, spacing: 0) { ForEach(rows(blocks)) { row in
-                        let i = row.index, b = row.block
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
-                                 draft: draft, caret: caret, closedWords: closedWords, field: field, said: said,
-                                 onBegin: { lifter.tap { begin(i, b) } }, onTyped: { typed($0, $1, caret: $2, pasted: $3) },
-                                 onComposing: { draft = $0; caret = $1 }, onBackspace: mergeBack,
-                            onDelete: { remove(i, b) },
-                            onView: { image in lifter.tap { look(at: image) } },
-                            onOpen: { id in lifter.tap { opening = id; path.append(Route.node(id)) } },
-                            onOpenCalendar: { day in lifter.tap { path.append(Route.calendar(day.description)) } },
-                            tap: lifter.tap)
-                            .liftable("\(i)", lifter, grip: Self.hold(b) != nil)
-                    } }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(rows(blocks)) { row in lineRow(row, blocks, name: names[row.index]) }
+                    }
                     .carriesRows(lifter, liftRules(blocks))
                     Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture(perform: writeBelow)
                 }
@@ -185,9 +187,32 @@ struct TaskPageView: View {
             // its picture is being looked at. Not beside `.sheet` on the page either (one
             // presentation a view, see `PropertyPills`).
             .fullScreenCover(item: $viewing) { PictureViewer(image: $0.image) }
-            labelStrip
-            typeBar
+            if choice.on, let page {
+                ChoiceBar(page: page, choice: $choice, onPage: true)
+            } else {
+                labelStrip
+                typeBar
+            }
         }
+    }
+
+    /// One line. `name` is what the index calls it, which is what it is chosen by.
+    private func lineRow(_ row: Row, _ blocks: [Block], name: String) -> some View {
+        let i = row.index, b = row.block
+        let line = BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
+                            draft: draft, caret: caret, closedWords: closedWords, field: field, said: said,
+                            onBegin: { lifter.tap { begin(i, b) } },
+                            onTyped: { typed($0, $1, caret: $2, pasted: $3) },
+                            onComposing: { draft = $0; caret = $1 }, onBackspace: mergeBack,
+                            onView: { image in lifter.tap { look(at: image) } },
+                            onOpen: { id in lifter.tap { opening = id; path.append(Route.node(id)) } },
+                            onOpenCalendar: { day in lifter.tap { path.append(Route.calendar(day.description)) } },
+                            onSelect: { chosenWords = $0 },
+                            tap: lifter.tap)
+        return line
+            .tickable(choice.on, picked: choice.ids.contains(name),
+                      name: ChosenLines.name(of: b) { model.index.title(of: $0) }) { lifter.tap { choice.flip(name) } }
+            .liftable("\(i)", lifter, grip: Self.hold(b) != nil)
     }
 
     /// Which row a line is drawn in. The open line has one of its own wherever it is, so its field is
@@ -221,14 +246,39 @@ struct TaskPageView: View {
     private static func hold(_ b: Block) -> TimeInterval? {
         switch b {
         case .task, .ink: return LiftRules.row
-        default: return nil
+        // A picture as a list item is a picture to the hand.
+        default: return b.picture == nil ? nil : LiftRules.picture
         }
     }
 
     private func liftRules(_ blocks: [Block]) -> LiftRules {
         LiftRules(keys: blocks.indices.map { "\($0)" },
                   hold: { key in Int(key).flatMap { blocks[safe: $0] }.flatMap(Self.hold) },
-                  begin: pickUp, drop: putDown, held: { _ in }, sorted: nil)
+                  begin: pickUp, drop: putDown, held: choose, sorted: nil)
+    }
+
+    /// Held and let go where it was: lines are being chosen now, this one first. The open line was saved
+    /// as it was picked up, and nothing is written on the page until this is over.
+    private func choose(_ key: String) {
+        guard let page, let i = Int(key), let id = WorkspaceWriter.lineIds(page)[safe: i] else { return }
+        putKeyboardAway()
+        choice.held(id)
+    }
+
+    /// Each line is a field of its own, so Select all stops at the one the caret is in. This takes the
+    /// page, where Copy, Delete and Move to… reach all of it.
+    private func chooseWholePage() {
+        if let e = editing, case .refused = commit(e) { return }
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        putKeyboardAway()
+        choice.start(all: fresh.map(WorkspaceWriter.lineIds) ?? [])
+    }
+
+    /// The title's too, which is saved.
+    private func putKeyboardAway() {
+        if titleDraft != titleWas { commitTitle() }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     /// The line being written is saved first: what moves is the file's lines, and it may be one of them.
@@ -237,7 +287,7 @@ struct TaskPageView: View {
         let mine = LineRef(b, at: i), shown = page?.blocks, writing = editing != nil
         if let e = editing, case .refused = commit(e) { return nil }
         let fresh = model.storeFor(nodeId).readPage(nodeId)
-        page = fresh
+        take(fresh)
         lifted = fresh?.blocks ?? []
         guard let at = mine.find(in: lifted) else { return nil }
         return ("\(at)", writing || lifted != shown)
@@ -250,7 +300,7 @@ struct TaskPageView: View {
         let wrote = model.write { came = try model.writerFor(nodeId).moveRow(pageId: nodeId, from: from, to: to, of: lifted) }
         if wrote, came == .changed { model.refusal = "This page changed meanwhile, so the line stays where it was" }
         // At once, with the row let go: the index is a turn behind.
-        page = model.storeFor(nodeId).readPage(nodeId)
+        take(model.storeFor(nodeId).readPage(nodeId))
         return false
     }
 
@@ -311,7 +361,9 @@ struct TaskPageView: View {
 
     private var band: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            if choice.on, let page {
+                ChoiceHeader(choice: $choice, shown: WorkspaceWriter.lineIds(page))
+            } else { HStack {
                 NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
                 Spacer()
                 if let n = node, n.type == NodeType.task {
@@ -331,7 +383,7 @@ struct TaskPageView: View {
                     YantraIcon(mark: .more, size: YantraIcons.medium, tint: y.secondary).frame(width: 38, height: 38).background(Circle().fill(y.ink.opacity(0.05)))
                 }
                 .accessibilityLabel("More")
-            }
+            } }
             // With a line open the band folds to its title, one line of it: on a small phone the
             // full band, the type bar and the keyboard left no room for the line being typed.
             let compact = editing != nil
@@ -413,6 +465,10 @@ struct TaskPageView: View {
                 // First of all while it is offered: it exists only because something was just copied,
                 // and at the far end of a bar that scrolls it was offered and never seen.
                 PastePictureKey(onPaste: pastePicture)
+                // Then what the hand that just selected words is reaching for.
+                if editing != nil, chosenWords.length > 0 {
+                    SelectChip(label: "Whole page", selected: false, action: chooseWholePage)
+                }
                 // The kinds, in the Kotlin's order and wearing the Kotlin's marks. Task and Note
                 // carry none on purpose: a task's mark is the checkbox its row already draws, and a
                 // note is the absence of a kind rather than a kind of its own.
@@ -472,6 +528,8 @@ struct TaskPageView: View {
 
     /// A tap under the last line: the empty line there, or a new one.
     private func writeBelow() {
+        // Nothing is written while lines are being chosen.
+        guard !choice.on else { return }
         settle()
         let blocks = page?.blocks ?? []
         // The open line is asked by its field: it is on the page as it was when it was opened.
@@ -670,15 +728,6 @@ struct TaskPageView: View {
         viewing = OpenedPicture(image: image)
     }
 
-    /// Delete from a picture's long press.
-    private func remove(_ i: Int, _ b: Block) {
-        // Found again by what it is, so it does not matter that saving the open line can put a note
-        // above it.
-        let held = LineRef(b, at: i)
-        if let e = editing, case .refused = commit(e) { return }
-        model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, line: held) }
-    }
-
     /// A sync may have moved the open line: the field goes with it. One that has gone is closed, and
     /// what was typed on it kept.
     private func follow() {
@@ -802,6 +851,7 @@ struct TaskPageView: View {
         let text = b.text ?? ""
         line = LineRef(b, at: i); editing = i
         closedWords.reset(holding: text)
+        chosenWords = NSRange(location: 0, length: 0)
         show(text, caret: at ?? text.utf16.count)
     }
 
@@ -1019,13 +1069,13 @@ struct BlockRow: View {
     let onTyped: (String, String, Int, Bool) -> Void
     let onComposing: (String, Int) -> Void
     let onBackspace: () -> Void
-    let onDelete: () -> Void
     /// A picture tapped.
     let onView: (UIImage) -> Void
     let onOpen: (String) -> Void
     /// Where an event line with no id of its own goes: the calendar, on its day. One with an id opens
     /// its own page, as it does from a list and as Android's `EventBlockRow` does on a page.
     let onOpenCalendar: (LocalDate) -> Void
+    let onSelect: (NSRange) -> Void
     /// Does what a tap asks for, unless the touch was carrying a line (`RowLifter.tap`).
     let tap: (() -> Void) -> Void
 
@@ -1046,7 +1096,6 @@ struct BlockRow: View {
                 InkBlockPreview(inkId: id) { onOpen(id) }.padding(.vertical, 4)
             case let .image(uri, _, _):
                 ImageBlock(uri: uri, onView: onView).padding(.vertical, 6)
-                    .contextMenu { deleteKey }
             case let .event(e):
                 // An event has no box to tick — it is not finished, it simply passes — so the row
                 // leads with when rather than with a checkbox. It opens its own page, where its
@@ -1102,12 +1151,6 @@ struct BlockRow: View {
     private var words: some View {
         if !isEditing, let picture = listPicture {
             ImageBlock(uri: picture, onView: onView, onMissing: onBegin).padding(.vertical, 6)
-                // Android's long press selects the line. Here a tap used to open it for editing, and
-                // now opens the picture, so the line's own keys are under the long press.
-                .contextMenu {
-                    Button("Edit line", action: onBegin)
-                    deleteKey
-                }
         } else {
             writing(look)
         }
@@ -1120,7 +1163,6 @@ struct BlockRow: View {
         }
     }
 
-    private var deleteKey: some View { Button("Delete", role: .destructive, action: onDelete) }
 
     /// How each kind of line is set.
     private var look: Look {
@@ -1159,7 +1201,8 @@ struct BlockRow: View {
             LineField(line: field, text: draft, caret: caret, placeholder: placeholder,
                       font: Face.uiText(look.size, look.weight), color: UIColor(color), dim: UIColor(y.dim),
                       accent: UIColor(y.accentText), said: said,
-                      onTyped: onTyped, onComposing: onComposing, onBackspace: onBackspace)
+                      onTyped: onTyped, onComposing: onComposing, onBackspace: onBackspace,
+                      onSelect: onSelect)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, padding)
         } else {

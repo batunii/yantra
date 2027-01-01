@@ -29,6 +29,11 @@ struct ListView: View {
     @State private var lifter = RowLifter()
     @State private var lifted: PageDoc?
     @State private var liftedRows: [String] = []
+    /// A finished row is held to be chosen. It is not carried.
+    @State private var doneLifter = RowLifter()
+    /// The rows chosen, while rows are being chosen, and the page as they were chosen on.
+    @State private var choice = LineChoice()
+    @State private var chosenOn: PageDoc?
 
     private var node: Node? { model.index.nodes[nodeId] }
 
@@ -73,7 +78,7 @@ struct ListView: View {
         let openRows = openOf(rows)
         let doneRows = doneOf(rows)
         VStack(spacing: 0) {
-            header(rows)
+            header(rows, shown: (openRows + (showDone ? doneRows : [])).map(\.id))
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     if openRows.isEmpty && doneRows.isEmpty {
@@ -89,8 +94,11 @@ struct ListView: View {
                                 if row.type == NodeType.event {
                                     EventBlockRow(node: row) { lifter.tap { path.append(Route.node(row.id)) } }
                                 } else {
-                                    taskRow(row, colours)
+                                    taskRow(row, colours, lifter)
                                 }
+                            }
+                            .tickable(choice.on, picked: choice.ids.contains(row.id), name: name(of: row)) {
+                                lifter.tap { choice.flip(row.id) }
                             }
                             .liftable(row.id, lifter, grip: !isSmart && row.type == NodeType.task)
                         }
@@ -102,7 +110,18 @@ struct ListView: View {
                             Spacer()
                             Button(showDone ? "Hide" : "Show") { withAnimation { showDone.toggle() } }.font(Face.text(12, .bold)).foregroundStyle(y.accentText)
                         }.padding(.top, 18).padding(.bottom, 4)
-                        if showDone { ForEach(doneRows) { row in taskRow(row, colours) } }
+                        if showDone {
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(doneRows) { row in
+                                    taskRow(row, colours, doneLifter)
+                                        .tickable(choice.on, picked: choice.ids.contains(row.id), name: name(of: row)) {
+                                            doneLifter.tap { choice.flip(row.id) }
+                                        }
+                                        .liftable(row.id, doneLifter, grip: false)
+                                }
+                            }
+                            .carriesRows(doneLifter, heldRules(doneRows))
+                        }
                     }
                     Spacer().frame(height: 20)
                 }
@@ -111,7 +130,9 @@ struct ListView: View {
             // Capture is always open — writing something down should never cost a mode — and the
             // player slots in above it, so the field is pinned to the screen edge whatever is or is
             // not running.
-            BottomBar(onOpenNow: { path.append(Route.focus($0.nodeId)) }) {
+            if choice.on, let chosenOn {
+                ChoiceBar(page: chosenOn, choice: $choice, onPage: false)
+            } else { BottomBar(onOpenNow: { path.append(Route.focus($0.nodeId)) }) {
                 if !isSmart || model.index.smartLists[nodeId]?.captureHome != nil {
                     QuickAddBar(text: $capture, placeholder: "Add a task…",
                                 workspaceId: node?.workspaceId ?? "") {
@@ -120,7 +141,7 @@ struct ListView: View {
                         model.capture(capture, into: node); capture = ""
                     }
                 }
-            }
+            } }
         }
         // Pull the list down to sync. The one deliberate, waited-for sync in the app: everything
         // else happens on its own and says so quietly in the chrome. This one is asked for, so it
@@ -147,11 +168,21 @@ struct ListView: View {
         .onReceive(model.$index) { _ in
             if lifter.carrying, page?.blocks != lifted?.blocks { lifter.cancel() }
             lifter.settled()
+            guard choice.on else { return }
+            let now = page
+            choice.follow(from: chosenOn, to: now)
+            chosenOn = now
         }
+        .backLeavesFirst(choice.on) { choice.stop() }
         .sheet(isPresented: $editingRules) { if let n = node { SmartListBuilder(editing: n, path: $path) } }
     }
 
-    private func taskRow(_ row: Node, _ colours: [String: Int64]) -> some View {
+    private func name(of row: Node) -> String {
+        let words = inlinePlain(row.title ?? "") { model.index.title(of: $0) }
+        return words.isEmpty ? "Empty line" : words
+    }
+
+    private func taskRow(_ row: Node, _ colours: [String: Int64], _ lifter: RowLifter) -> some View {
         TaskRow(node: row, showOrigin: isSmart, grammar: grammar, workspaceColour: colours[row.workspaceId],
                 onOpen: { lifter.tap { path.append(Route.node(row.id)) } }, tap: lifter.tap)
     }
@@ -164,8 +195,21 @@ struct ListView: View {
     private func liftRules(_ rows: [Node]) -> LiftRules {
         let tasks: Set<String> = isSmart ? [] : Set(rows.filter { $0.type == NodeType.task }.map(\.id))
         return LiftRules(keys: rows.map(\.id), hold: { tasks.contains($0) ? LiftRules.row : nil },
-                         begin: { key in pickUp(key, rows) }, drop: putDown, held: { _ in },
+                         begin: { key in pickUp(key, rows) }, drop: putDown, held: choose,
                          sorted: model.taskOrder == .asWritten ? nil : saySorted)
+    }
+
+    private func heldRules(_ rows: [Node]) -> LiftRules {
+        LiftRules(keys: rows.map(\.id), hold: { _ in isSmart ? nil : LiftRules.row },
+                  begin: { ($0, false) }, drop: { _, _ in false }, held: choose, sorted: {})
+    }
+
+    /// Held and let go where it was: rows are being chosen now, this one first.
+    private func choose(_ id: String) {
+        guard let now = page else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        chosenOn = now
+        choice.held(id)
     }
 
     /// Put in order by a rule, a list cannot also be put in order by hand.
@@ -197,9 +241,9 @@ struct ListView: View {
         return came == .moved
     }
 
-    private func header(_ allRows: [Node]) -> some View {
+    private func header(_ allRows: [Node], shown: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            if choice.on { ChoiceHeader(choice: $choice, shown: shown) } else { HStack {
                 // Guarded: a second tap landing during the pop, or a link that reset the path, would
                 // otherwise trap on an empty path.
                 NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
@@ -215,7 +259,7 @@ struct ListView: View {
                     }
                     .accessibilityLabel("More")
                 }
-            }
+            } }
             if isSmart {
                 smartBrief
             }

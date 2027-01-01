@@ -808,6 +808,13 @@ public final class WorkspaceWriter {
         page.blocks.indices.map { lineId(page.blocks[$0], page.id, $0) }
     }
 
+    /// A page as a screen holds it, for the calls that change several lines at once.
+    public static func seen(on page: PageDoc) -> [String: LineRef] {
+        var out: [String: LineRef] = [:]
+        for (i, id) in lineIds(page).enumerated() where out[id] == nil { out[id] = LineRef(page.blocks[i], at: i) }
+        return out
+    }
+
     private static func lineId(_ b: Block, _ pageId: String, _ index: Int) -> String {
         switch b {
         case let .task(t) where !t.id.isEmpty: return t.id
@@ -828,7 +835,7 @@ public final class WorkspaceWriter {
     /// the same ids) it is found by what it said, nearest to where it was, each line once. One that
     /// has gone, changed or was never described is left out. Without `seen` the number is believed,
     /// as Android does.
-    private static func positions(_ ids: [String], on page: PageDoc, _ seen: [String: LineRef]?) -> Set<Int> {
+    static func positions(_ ids: [String], on page: PageDoc, _ seen: [String: LineRef]?) -> Set<Int> {
         guard let seen else {
             return Set(ids.compactMap { id in page.blocks.indices.first { KText.same(lineId(page.blocks[$0], page.id, $0), id) } })
         }
