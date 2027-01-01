@@ -731,16 +731,19 @@ class WorkspaceStore(
     }
 
     /**
-     * Moves a page out of the working set. An older one in the archive that says something else is
-     * not written over: see [keepAside].
+     * False when the archive holds a page of this id that says something else, which moving either
+     * one would write over. Another device wrote on a task that was archived here, or the reverse.
      */
+    fun canArchive(pageId: String): Boolean = !pageFile(pageId).exists() || !archivedPageFile(pageId).exists() ||
+        pageFile(pageId).readBytes().contentEquals(archivedPageFile(pageId).readBytes())
+
+    /** Moves a page out of the working set. Nothing happens when that would lose one: [canArchive]. */
     fun moveToArchive(pageId: String) {
         if (refuseWhenAhead("moveToArchive($pageId)")) return
         val from = pageFile(pageId)
-        if (!from.exists()) return
+        if (!from.exists() || !canArchive(pageId)) return
         makeDirectory(archiveDir)
         makeDirectory(File(archiveDir, PAGES))
-        keepAside(pageId)
         // Whole or not at all: a copy cut short would be taken for a different page next time.
         archivedPageFile(pageId).writeBytesAtomically(from.readBytes())
         from.delete()
@@ -751,31 +754,16 @@ class WorkspaceStore(
      * Moves a page back into the working set.
      *
      * One that is live already stays as it is: another device wrote on it after it was archived
-     * here, so it is the newer one. What the archived one says stays in the archive: [keepAside].
+     * here, so it is the newer one. The archived one then stays in the archive, unless they are the
+     * same.
      */
     fun restoreFromArchive(pageId: String) {
         if (refuseWhenAhead("restoreFromArchive($pageId)")) return
-        keepAside(pageId)
         val from = archivedPageFile(pageId)
-        if (!from.exists()) return
+        if (!from.exists() || !canArchive(pageId)) return
         pageFile(pageId).writeBytesAtomically(from.readBytes())
         from.delete()
         pageCache.remove(pageFile(pageId).name)
-    }
-
-    /**
-     * Where a page is both live and archived and the two differ, renames the archived one to
-     * `<id>-2.md`, or the next number that is free. Nothing in the app shows it there, but it is in
-     * the repository, and the id is free again: left under it, it kept its task from ever being
-     * archived.
-     */
-    private fun keepAside(pageId: String) {
-        val live = pageFile(pageId)
-        val old = archivedPageFile(pageId)
-        if (!live.exists() || !old.exists() || live.readBytes().contentEquals(old.readBytes())) return
-        val aside = generateSequence(2) { it + 1 }.map { File(old.parentFile, "$pageId-$it.md") }.first { !it.exists() }
-        java.nio.file.Files.move(old.toPath(), aside.toPath())
-        ie.shoonya.yantra.Trace.warn("workspace", "two different pages for ${ie.shoonya.yantra.Trace.id(pageId)}: the archived one is now ${aside.name}")
     }
 
     // ---- images ----

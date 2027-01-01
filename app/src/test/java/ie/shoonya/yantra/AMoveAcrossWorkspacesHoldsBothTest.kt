@@ -4,6 +4,7 @@ import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.format.Block
 import ie.shoonya.yantra.data.format.Bullet
 import ie.shoonya.yantra.data.format.Heading
+import ie.shoonya.yantra.data.format.ImageRef
 import ie.shoonya.yantra.data.format.PageCodec
 import ie.shoonya.yantra.data.format.Prose
 import ie.shoonya.yantra.data.format.TaskRef
@@ -298,7 +299,7 @@ class AMoveAcrossWorkspacesHoldsBothTest {
         return task
     }
 
-    @Test fun `what is under a task is not doubled by asking again`() = runBlocking {
+    @Test fun `what is under a task stays under it when asked again, and is there twice rather than not at all`() = runBlocking {
         for (indexNames in listOf("a", "b")) {
             val from = wa.createTopLevel(NodeType.LIST, "From")
             val to = wb.createTopLevel(NodeType.LIST, "To")
@@ -309,7 +310,7 @@ class AMoveAcrossWorkspacesHoldsBothTest {
 
             assertEquals(1, wa.moveLinesTo(wb, listOf(task), to))
 
-            assertEquals(listOf("task", "  a note", "  ·", "added in B since"), words(b, to))
+            assertEquals(listOf("task", "  a note", "  ·", "  a note", "  ·", "added in B since"), words(b, to))
             assertEquals(listOf("stays"), words(a, from))
             assertFalse(a.hasImage("pic"))
             assertTrue(b.hasImage("pic"))
@@ -329,42 +330,23 @@ class AMoveAcrossWorkspacesHoldsBothTest {
 
         assertEquals(1, wa.moveLinesTo(wb, listOf(task), to))
 
-        assertEquals(listOf("task", "  a note", "  ·", "  a later note", "  a note", "added in B since"), words(b, to))
+        assertEquals(listOf("task", "  a note", "  ·", "  a note", "  a later note", "  a note", "  ·", "added in B since"), words(b, to))
         assertEquals(listOf("stays"), words(a, from))
     }
 
-    @Test fun `lines with no id are not doubled by asking again`() = runBlocking {
-        for (kind in listOf(NodeType.HEADING, NodeType.IMAGE)) {
-            val from = wa.createTopLevel(NodeType.LIST, "From")
-            val to = wb.createTopLevel(NodeType.LIST, "To")
-            wa.writeImage("photo", byteArrayOf(1, 2))
-            wa.addBlock(from, kind, "photo")
-            if (kind == NodeType.HEADING) listOf("x", "y").forEach { wa.addBlock(from, NodeType.BULLET, it, indent = 1) }
-            wb.addBlock(to, NodeType.TASK, "in B before")
-            dieHalfWay("$from~0", to, "a", many = true)
-            val after = words(b, to)
-
-            assertEquals(1, wa.moveLinesTo(wb, listOf("$from~0"), to))
-
-            assertEquals(after, words(b, to))
-            assertEquals(emptyList<String>(), words(a, from))
-            b.imageFile("photo").delete()
-        }
-    }
-
-    /**
-     * Nothing tells a line of words that a stopped move left there from one that was there before and
-     * says the same, and the second is the common one. So it arrives: once more after a stop.
-     */
-    @Test fun `a single line of words arrives even where one says the same`() = runBlocking {
+    @Test fun `a line with no id arrives even on a page that says the same already`() = runBlocking {
         val from = wa.createTopLevel(NodeType.LIST, "From")
         val to = wb.createTopLevel(NodeType.LIST, "To")
-        wa.addBlock(from, NodeType.BULLET, "milk")
-        wb.addBlock(to, NodeType.BULLET, "milk")
+        for ((w, page) in listOf(wa to from, wb to to)) {
+            w.writeImage("photo", byteArrayOf(1, 2))
+            w.editPage(page) { it.copy(blocks = listOf(ImageRef("photo"), Heading("shop"), Bullet("milk", 1), Bullet("eggs", 1))) }
+        }
 
-        assertEquals(1, wa.moveLinesTo(wb, listOf("$from~0"), to))
+        assertEquals(2, wa.moveLinesTo(wb, listOf("$from~0", "$from~1"), to))
 
-        assertEquals(listOf("milk", "milk"), words(b, to))
+        assertEquals(listOf("·", "shop", "  milk", "  eggs").let { it + it }, words(b, to))
+        assertTrue(b.hasImage("photo"))
+        assertEquals(emptyList<String>(), words(a, from))
     }
 
     @Test fun `a copy edited since a move died half way is not overwritten by asking again`() = runBlocking {

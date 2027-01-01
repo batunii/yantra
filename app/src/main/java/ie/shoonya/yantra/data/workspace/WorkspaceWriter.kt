@@ -43,6 +43,14 @@ import java.util.UUID
  * title, its status, its indent, its position, its due date, its labels — all of those live on the
  * line, so changing any of them rewrites the parent's page and nothing else. Only creating,
  * deleting and re-homing touch two.
+ *
+ * **What is taken away, and on what proof.** Archiving, putting back and moving write a line in its
+ * new place before they take it from the old one, so stopping between the two leaves it in both, and
+ * doing it again finds it there. A line is left out, or an older copy of it replaced, only when it
+ * has an id and that id is there already. That two lines say the same is no proof that they are one:
+ * a page may well say "milk" twice. So a line without an id — typed by hand, or anything that is not
+ * a task, an event or a drawing, pictures included — is always written, and **may be there twice
+ * after a stop**. Somebody can delete the second; nobody can get back one that was dropped.
  */
 class WorkspaceWriter internal constructor(
     private val store: WorkspaceStore,
@@ -526,45 +534,21 @@ class WorkspaceWriter internal constructor(
     /**
      * [page]'s lines with [lines] at the end, **less whatever a move that died half way put there**.
      *
-     * Decided a run at a time, a run being a line and what is indented under it, because only its
-     * head can be relied on to have an id. If the head is on the page already, what is under it here
-     * is matched against what is under it there: a note or a picture that arrived with it is not
-     * added again, and one put under it since goes in after the rest rather than being left out —
-     * everything in [lines] is about to be struck where it came from.
-     *
-     * A head with no id is known only by all of [lines] standing there together: anywhere if one of
-     * them has an id or a picture, which nothing else would have, and otherwise only several of them
-     * at the very end, where a move puts them. **One line of words alone does arrive twice** after a
-     * move that died, because a page that already says "milk" is the ordinary case, and not adding
-     * the second would be losing it.
+     * That is a line with an id, saying the same as the one here with that id; any other arrives, for
+     * the reason the class gives. Decided a run at a time, a run being a line and what is indented
+     * under it: if the head is on the page already, what is still to come goes in under it.
      */
     private fun withArrivals(page: PageDoc, lines: List<Block>): List<Block> {
-        val together = java.util.Collections.lastIndexOfSubList(
-            page.blocks.map { PageCodec.encodeBlock(it) }, lines.map { PageCodec.encodeBlock(it) },
-        )
-        val atTheEnd = together + lines.size == page.blocks.size
-        if (together >= 0 && (lines.any { it is ImageRef || identityOf(it) != null } || lines.size > 1 && atTheEnd)) return page.blocks
-
         val out = page.blocks.toMutableList()
-        fun there() = out.mapNotNullTo(HashSet()) { asArrived(it) }
         var i = 0
         while (i < lines.size) {
             val run = lines.subList(i, BlockRuns.end(lines, i))
             i += run.size
-            val had = there()
-            val head = asArrived(run[0])
-            val at = if (head == null) -1 else out.indexOfFirst { asArrived(it) == head }
-            if (at < 0) {
-                out += run.filter { asArrived(it).let { said -> said == null || said !in had } }
-                continue
-            }
-            val end = BlockRuns.end(out, at)
-            val shift = out[at].indent - run[0].indent
-            fun said(b: Block, by: Int) = PageCodec.encodeBlock(withIndent(b, b.indent + by))
-            val under = out.subList(at, end).mapTo(ArrayList()) { said(it, 0) }
-            // `remove` takes one each time, so a line said twice here and once there is added once.
-            val missing = run.filterNot { under.remove(said(it, shift)) || asArrived(it).let { id -> id != null && id in had } }
-            out.addAll(end, missing.map { withIndent(it, it.indent + shift) })
+            val had = out.mapNotNullTo(HashSet()) { asArrived(it) }
+            val coming = run.filter { asArrived(it).let { said -> said == null || said !in had } }
+            val at = asArrived(run[0])?.let { head -> out.indexOfFirst { asArrived(it) == head } } ?: -1
+            if (at < 0) out += coming
+            else out.addAll(BlockRuns.end(out, at), coming.map { withIndent(it, it.indent + out[at].indent - run[0].indent) })
         }
         return out
     }
@@ -1325,7 +1309,9 @@ class WorkspaceWriter internal constructor(
      *
      * Each step only once the one before it is on disk: the line in the archive, then gone from its
      * page, then the task's own page. So a sweep that stops anywhere leaves a line in two places or
-     * a page without one, never a line or a page in none, and the next sweep finishes it.
+     * a page without one, never a line or a page in none, and the next sweep finishes it: a task's
+     * line takes the place of any the archive of its list has with that id. A task whose page is in
+     * the archive already and says something else stays where it is.
      *
      * What leaves is known by its place on the page and not by its id. A line written by hand has no
      * id, nothing here gives it one, and "every line with that id" was then every other such line.
@@ -1342,22 +1328,20 @@ class WorkspaceWriter internal constructor(
                 // Read again: it may have gone to the archive with the line that names it, and
                 // writing it then would bring it back with no line.
                 val page = ownPage(pageId) ?: return@forEach
-                if (finishSweep(page.id, unnamed[page.id].orEmpty())) changed()
+                finishSweep(page.id, unnamed[page.id].orEmpty(), changed)
 
                 val (leaving, staying) = page.blocks.withIndex().partition { (i, b) ->
                     b is TaskRef && b.status == TaskStatus.DONE &&
                         b.doneAt != null && b.doneAt < before &&
                         !hasUnfinishedChildren(blockIdOf(b, page.id, page.blocks, i)) &&
-                        (b.id.isEmpty() || named[b.id] == 1)
+                        (b.id.isEmpty() || named[b.id] == 1 && mayArchive(b.id))
                 }
                 if (leaving.isEmpty()) return@forEach
                 val tasks = leaving.map { it.value as TaskRef }
 
-                // One that is there already was put there by a sweep that stopped, so each in the
-                // archive answers for one here: `remove` takes one each time.
-                val had = store.readArchivedLines(page.id)
-                val spare = had.toMutableList()
-                store.writeArchivedLines(page.id, had + tasks.map { PageCodec.encodeBlock(it) }.filterNot { spare.remove(it) })
+                val ids = tasks.mapNotNullTo(HashSet()) { it.id.ifEmpty { null } }
+                val had = store.readArchivedLines(page.id).filterNot { (PageCodec.decodeBlock(it) as? TaskRef)?.id in ids }
+                store.writeArchivedLines(page.id, had + tasks.map { PageCodec.encodeBlock(it) })
                 changed()
                 store.writePage(
                     page.copy(
@@ -1381,10 +1365,12 @@ class WorkspaceWriter internal constructor(
     private suspend fun telling(steps: suspend (changed: () -> Unit) -> Unit) {
         var changed = false
         val stopped = runCatching { steps { changed = true } }.exceptionOrNull()
-        val untold = if (!changed) null else runCatching { refreshIndex(Change.STRUCTURAL) }.exceptionOrNull()
-        if (changed) onChange(Change.STRUCTURAL)
+        // Also for a caller that has gone away, as in [finishMove].
+        val untold = if (!changed) null else withContext(NonCancellable) {
+            runCatching { refreshIndex(Change.STRUCTURAL) }.exceptionOrNull().also { onChange(Change.STRUCTURAL) }
+        }
         if (untold != null) indexOwed = true      // so leaving the app tries again — see [flushIndex]
-        if (stopped != null && untold != null && untold !== stopped) stopped.addSuppressed(untold)
+        if (untold != null) stopped?.addSuppressed(untold)
         (stopped ?: untold)?.let { throw it }
     }
 
@@ -1393,12 +1379,17 @@ class WorkspaceWriter internal constructor(
      * archive: a sweep stopped between the two. Not one with open work on it, which came from
      * another device since.
      */
-    private suspend fun finishSweep(pageId: String, unnamed: List<PageDoc>): Boolean {
-        if (unnamed.isEmpty()) return false
+    private suspend fun finishSweep(pageId: String, unnamed: List<PageDoc>, changed: () -> Unit) {
+        if (unnamed.isEmpty()) return
         val archived = store.readArchivedLines(pageId).mapNotNullTo(HashSet()) { (PageCodec.decodeBlock(it) as? TaskRef)?.id }
-        val left = unnamed.filter { it.id in archived && !hasUnfinishedChildren(it.id) }
-        left.forEach { store.moveToArchive(it.id) }
-        return left.isNotEmpty()
+        unnamed.filter { it.id in archived && !hasUnfinishedChildren(it.id) && mayArchive(it.id) }.forEach {
+            changed()
+            store.moveToArchive(it.id)
+        }
+    }
+
+    private fun mayArchive(id: String): Boolean = store.canArchive(id).also {
+        if (!it) ie.shoonya.yantra.Trace.warn("archive", "not archived: a different page for ${ie.shoonya.yantra.Trace.id(id)} is in the archive")
     }
 
     /**
@@ -1407,39 +1398,34 @@ class WorkspaceWriter internal constructor(
      * Finishing something is not the same as being finished with it, so this exists and is not a
      * convenience: an archive you cannot come back from is a delete with a longer name.
      *
-     * [which] are ids, or whole lines as the archive holds them: a line written by hand has no id,
-     * and two with one id may say different things. Lines that are the same in every word are put
-     * back together, because after that nothing could say which of them had been.
+     * [which] are ids, or whole lines as the archive holds them: a line written by hand has no id.
      *
      * The steps of [archiveFinished] the other way: the task's own page, then its line, and the
-     * archive lets go last. Asked again after stopping part-way, it does not put a line back twice.
-     *
-     * **An id goes to one line.** To one that is live if there is one, or else to the last that
-     * was archived. Any other comes back with its words and without the id, as a line written by
-     * hand would be: dropping it could lose the only copy of something, and two lines with one id
-     * are a task the index shows once and the sweep never takes.
+     * archive lets go last. **A task that is on a page here already, or whose own page is here and
+     * says something else, is left as it is, here and in the archive**: which of the two is right is
+     * not for this to settle. Returns how many came back.
      */
     suspend fun restoreArchived(pageId: String, which: Set<String>): Int = locked {
         val page = ownPage(pageId) ?: return@locked 0
-        val (coming, staying) = store.readArchivedLines(pageId).map { it to PageCodec.decodeBlock(it) }
-            .partition { (line, b) -> b is TaskRef && (line in which || b.id.isNotEmpty() && b.id in which) }
+        val live = store.readPages().flatMap { it.blocks }.mapNotNullTo(HashSet()) { (it as? TaskRef)?.id }
+        val (coming, staying) = store.readArchivedLines(pageId).map { it to PageCodec.decodeBlock(it) }.partition { (line, b) ->
+            if (b !is TaskRef) false
+            else if (b.id.isEmpty()) line in which
+            else if (line !in which && b.id !in which) false
+            // `add` is false for one that is live, and for a second in the archive with the same id.
+            else (store.canArchive(b.id) && live.add(b.id)).also {
+                if (!it) ie.shoonya.yantra.Trace.warn("archive", "not put back: ${ie.shoonya.yantra.Trace.id(b.id)} is here already, or a different page for it is")
+            }
+        }
         if (coming.isEmpty()) return@locked 0
-
-        fun said(t: TaskRef) = PageCodec.encodeBlock(t)
-        // One with an id that a stopped sweep archived twice is one line. Two without may well be two.
-        val tasks = coming.map { it.second as TaskRef }.distinctBy { if (it.id.isEmpty()) Any() else said(it) }
-        val owner = (tasks + page.blocks.filterIsInstance<TaskRef>()).associate { it.id to said(it) }
-        val elsewhere = store.readPages().filter { it.id != pageId }.flatMap { it.blocks }.mapNotNullTo(HashSet()) { (it as? TaskRef)?.id }
-        val here = page.blocks.mapTo(ArrayList()) { PageCodec.encodeBlock(it) }
-        val back = tasks.map { if (it.id.isEmpty() || owner[it.id] == said(it) && it.id !in elsewhere) it else it.copy(id = "") }
-            .filterNot { here.remove(said(it)) }
+        val tasks = coming.map { it.second as TaskRef }
 
         telling { changed ->
             changed()
             tasks.forEach { store.restoreFromArchive(it.id) }
             store.writePage(
                 page.copy(
-                    blocks = page.blocks + back,
+                    blocks = page.blocks + tasks,
                     modifiedAt = Instant.ofEpochMilli(now()),
                     device = device,
                 )
@@ -1457,7 +1443,8 @@ class WorkspaceWriter internal constructor(
      *
      * The escape hatch, and the reason archiving can be offered at all before there is a screen for
      * browsing it: whatever happens, one action undoes the whole thing. A feature that moves your
-     * work needs a way back that requires no understanding of where it went.
+     * work needs a way back that requires no understanding of where it went. What is here already
+     * stays in the archive as well: see [restoreArchived].
      */
     suspend fun restoreAllArchived(): Int = withContext(Dispatchers.IO) {
         var restored = 0
@@ -1488,11 +1475,6 @@ class WorkspaceWriter internal constructor(
         val row = index.node(nodeId) ?: return null
         if (row.workspaceId == store.id) return row.parentId
         return store.readPages().firstOrNull { indexOfBlock(it, nodeId) >= 0 }?.id
-    }
-
-    /** Those of [nodeIds] that are the id of a line here. Asks the files, not the index: see [homeHere]. */
-    internal suspend fun holding(nodeIds: Set<String>): Set<String> = withContext(Dispatchers.IO) {
-        store.readPages().flatMap { it.blocks }.mapNotNullTo(HashSet()) { b -> identityOf(b)?.takeIf { it in nodeIds } }
     }
 
     private fun blockOf(type: String, id: String, text: String, indent: Int, author: String? = null): Block = when (type) {

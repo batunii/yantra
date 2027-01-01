@@ -35,7 +35,7 @@ class AMoveThroughTheAppTest {
 
     private val files = FileIndex()
     /** Told what each question to the index was answered with. */
-    private var onAnswer: (String, NodeEntity?) -> Unit = { _, _ -> }
+    @Volatile private var onAnswer: (String, NodeEntity?) -> Unit = { _, _ -> }
     private val index = object : IndexPort by files {
         override suspend fun node(id: String) = files.node(id).also { onAnswer(id, it) }
     }
@@ -72,28 +72,48 @@ class AMoveThroughTheAppTest {
     }
 
     @Test fun `a move that died half way is finished from the workspace the index shows it in`() = runBlocking {
-        for (many in listOf(false, true)) for (elsewhere in listOf(false, true)) {
+        for (many in listOf(false, true)) {
             val from = a.createTopLevel(NodeType.LIST, "From")
             val to = b.createTopLevel(NodeType.LIST, "To")
-            val other = b.createTopLevel(NodeType.LIST, "Other")
             val task = a.addBlock(from, NodeType.TASK, "task")
             a.addBlock(task, NodeType.TASK, "child")
-            suspend fun ask() = (if (elsewhere) other else to).let {
-                if (many) assertEquals(1, ws.moveNodes(listOf(task), it)) else ws.moveAcross(task, it)
-            }
+            suspend fun ask() = if (many) { ws.moveNodes(listOf(task), to); Unit } else ws.moveAcross(task, to)
             assertTrue(runCatching { a.moveLineTo(b, task, to) { error("killed") } }.isFailure)
 
-            // Opened last, B has the row: the app shows the task where it was going. Asking for the
-            // same place finishes the move, and asking for another finishes it and goes on there.
+            // Opened last, B has the row: the app shows the task where it was going, so asking is a
+            // move within B. It changes nothing, and what is left in A is left.
             ws.reindexAll()
             assertEquals("b", index.node(task)?.workspaceId)
             ask()
+            assertEquals(listOf("task") to listOf("task"), titles("a", from) to titles("b", to))
 
-            assertEquals(emptyList<String>() to listOf("task"), titles("a", from) to titles("b", if (elsewhere) other else to))
-            assertEquals(if (elsewhere) emptyList() else listOf("task"), titles("b", to))
+            // The next write in A brings its copy back into view, and then asking finishes it.
+            a.addBlock(from, NodeType.TASK, "other")
+            assertEquals("a", index.node(task)?.workspaceId)
+            ask()
+            assertEquals(listOf("other") to listOf("task"), titles("a", from) to titles("b", to))
             assertEquals(listOf("child"), titles("b", task))
             assertFalse(ws.store("a")!!.pageFile(task).exists())
+        }
+    }
+
+    /** The same id with the same words is not proof that a move died: a shared file can name any id. */
+    @Test fun `a move within one workspace leaves the same line in another alone`() = runBlocking {
+        for (many in listOf(false, true)) {
+            val inA = a.createTopLevel(NodeType.LIST, "In A")
+            val from = b.createTopLevel(NodeType.LIST, "From")
+            val to = b.createTopLevel(NodeType.LIST, "To")
+            val task = b.addBlock(from, NodeType.TASK, "task")
+            b.addBlock(task, NodeType.TASK, "child")
+            a.editPage(inA) { it.copy(blocks = ws.store("b")!!.readPage(from)!!.blocks) }
+            ws.store("a")!!.let { it.writePage(ws.store("b")!!.readPage(task)!!.copy(parent = inA)) }
+            ws.reindexAll()
             assertEquals("b", index.node(task)?.workspaceId)
+
+            if (many) assertEquals(1, ws.moveNodes(listOf(task), to)) else ws.moveAcross(task, to)
+
+            assertEquals(listOf("task"), titles("b", to))
+            assertEquals(listOf("task") to listOf("child"), titles("a", inA) to titles("a", task))
         }
     }
 

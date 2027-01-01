@@ -10,7 +10,12 @@ import ie.shoonya.yantra.data.format.TaskStatus
 import ie.shoonya.yantra.data.workspace.IndexPort
 import ie.shoonya.yantra.data.workspace.WorkspaceStore
 import ie.shoonya.yantra.data.workspace.WorkspaceWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -166,7 +171,10 @@ class ArchivingLosesNothingTest {
             w.archiveFinished(before)
 
             assertEquals(step, listOf("open"), live(list))
-            assertEquals("$step: once, not twice", listOf("done") + typed, archived(list))
+            // The task once. A line with no id at least once: a stop after the archive was written
+            // leaves those in it, and nothing says that they are the ones on the page.
+            val twice = if (step == "the page") typed else emptyList()
+            assertEquals(step, twice + "done" + typed, archived(list))
             assertFalse("$step: no page left with no line", s.pageFile(task).exists())
             assertEquals(step, listOf("its note"), words(s.archivedPageFile(task)))
         }
@@ -206,35 +214,77 @@ class ArchivingLosesNothingTest {
         assertEquals(1, watched.archiveFinished(before))
     }
 
+    @Test fun `a sweep that is finished only part-way, or for nobody, is still told`() = runBlocking {
+        var said = 0
+        val port = object : IndexPort by index {
+            // A rebuild in Room is a suspension point, which is where a cancelled caller stops.
+            override suspend fun rebuild(store: WorkspaceStore): List<String> { yield(); return index.rebuild(store) }
+        }
+        val watched = WorkspaceWriter(s, port, "test", null) { said++ }
+        // Two tasks whose lines have gone to the archive and whose pages have not.
+        byHand("list", NodeType.LIST, null)
+        s.writeArchivedLines("list", listOf("p1", "p2").onEach { byHand(it, NodeType.TASK, "list") }.map { "- [x] $it ^$it done:2026-01-01" })
+        val stuck = broken(s.archivedPageFile("p2").also { it.parentFile!!.mkdirs() })
+
+        fails { watched.archiveFinished(before) }
+        assertFalse("one had moved", s.pageFile("p1").exists())
+        assertEquals(1, said)
+
+        stuck.delete()
+        val leaving = WorkspaceWriter(s, object : IndexPort by port {
+            override suspend fun children(parentId: String) = index.children(parentId).also { currentCoroutineContext().job.cancel() }
+        }, "test", null) { said++ }
+        launch(Dispatchers.IO) { leaving.archiveFinished(before) }.join()
+        assertFalse(s.pageFile("p2").exists())
+        assertEquals(2, said)
+        assertEquals("the index knows", null, index.node("p2"))
+    }
+
     @Test fun `a task whose older notes are in the archive is not archived over them`() = runBlocking {
         val list = list()
         val task = finished(list, "done", "newer")
         s.archivedPageFile(task).also { it.parentFile!!.mkdirs() }
             .writeText(s.pageFile(task).readText().replace("newer", "older"))
 
-        assertEquals(1, w.archiveFinished(before))
+        assertEquals(0, w.archiveFinished(before))
 
-        assertEquals(listOf("newer"), words(s.archivedPageFile(task)))
-        assertEquals("the older ones are beside them", listOf("older"), words(s.archivedPageFile("$task-2")))
+        assertEquals(listOf("done"), live(list))
+        assertEquals(listOf("newer"), live(task))
+        assertEquals(listOf("older"), words(s.archivedPageFile(task)))
     }
 
     // ---- putting back ----
 
-    @Test fun `putting a task back does not replace a page that is live`() = runBlocking {
+    @Test fun `a task that is here already, or whose page is, is left as it is and so is the archive`() = runBlocking {
         val list = list()
+        val other = list()
         val task = finished(list, "done", "archived")
         w.archiveFinished(before)
+        val line = s.readArchivedLines(list)
+        val page = s.archivedPageFile(task).readText()
+        suspend fun nothingChanges(why: String) {
+            val lists = listOf(list, other, task).map { s.pageFile(it).takeIf { f -> f.exists() }?.readText() }
+            assertEquals(why, 0, w.restoreArchived(list, setOf(task)))
+            assertEquals(why, 0, w.restoreArchived(list, line.toSet()))
+            assertEquals(why, lists, listOf(list, other, task).map { s.pageFile(it).takeIf { f -> f.exists() }?.readText() })
+            assertEquals(why, line to page, s.readArchivedLines(list) to s.archivedPageFile(task).readText())
+        }
+
         byHand(task, NodeType.TASK, list, "- [x] newer ^n")
-
-        assertEquals(1, w.restoreArchived(list, setOf(task)))
-
-        assertEquals(listOf("done"), live(list))
+        nothingChanges("another device wrote on its page")
+        s.restoreFromArchive(task)
+        s.moveToArchive(task)
+        nothingChanges("nor does the store write one over the other, whoever asks")
         assertEquals(listOf("newer"), live(task))
-        assertEquals("and the archived one is kept", listOf("archived"), words(s.archivedPageFile("$task-2")))
+        s.pageFile(task).delete()
+        for (on in listOf(list, other)) for (words in listOf("done", "done, but not quite")) {
+            byHand(on, NodeType.LIST, null, "- [ ] $words ^$task")
+            nothingChanges("$words, on ${if (on == list) "its list" else "another"}")
+            byHand(on, NodeType.LIST, null)
+        }
 
-        assertEquals("nor is the task kept on its list for good", 1, w.archiveFinished(before))
-        assertEquals(listOf("newer"), words(s.archivedPageFile(task)))
-        assertEquals(listOf("archived"), words(s.archivedPageFile("$task-2")))
+        assertEquals("and once it is not, it comes back", 1, w.restoreArchived(list, setOf(task)))
+        assertEquals(listOf("done") to listOf("archived"), live(list) to live(task))
     }
 
     @Test fun `a full disk at any step of putting back loses nothing, and asking again finishes it`() = runBlocking {
@@ -259,48 +309,48 @@ class ArchivingLosesNothingTest {
             assertEquals("$step: the note is somewhere", listOf("its note"), live(task).ifEmpty { words(s.archivedPageFile(task)) })
 
             stuck.delete()
-            assertEquals(step, 4, w.restoreArchived(list, these))
+            // Where the line was back before it stopped, the task is here and stays as it is, and a
+            // line with no id comes again: nothing says it is the one that did.
+            val back = step == "the archive"
+            assertEquals(step, if (back) 3 else 4, w.restoreArchived(list, these))
 
-            assertEquals("$step: once, not twice", listOf("done") + typed, live(list))
+            assertEquals(step, listOf("done") + typed + if (back) typed else emptyList(), live(list))
             assertEquals(step, listOf("its note"), live(task))
             assertFalse(step, s.archivedPageFile(task).exists())
-            assertEquals(step, listOf("other"), archived(list))
+            assertEquals(step, (if (back) listOf("done") else emptyList()) + "other", archived(list))
+            if (back) {
+                w.archiveFinished(before)
+                assertEquals("the next sweep settles it", 1, archived(list).count { it == "done" })
+            }
             w.removeBlock(list)     // put back, it is still long finished, and the next sweep takes it
         }
     }
 
-    @Test fun `a task archived twice with different words comes back as both, and only one has the id`() = runBlocking {
+    @Test fun `a task changed after a sweep stopped is in the archive once, as it is now`() = runBlocking {
         val list = list()
         val task = finished(list, "done", "its note")
-        // The sweep stops with the line in the archive and on the page, and then it is retitled.
         val stuck = broken(s.pageFile(list))
         fails { w.archiveFinished(before) }
         stuck.delete()
-        w.editTask(task) { it.copy(title = "done properly") }
+        w.editTask(task) { it.copy(title = "done properly", doneAt = long.plusDays(1)) }
+
         assertEquals(1, w.archiveFinished(before))
-        assertEquals(listOf("done", "done properly"), archived(list))
 
-        assertEquals(2, w.restoreArchived(list, setOf(task)))
-
-        assertEquals(listOf("done", "done properly"), live(list))
-        assertEquals("the later one is the task", listOf("", task), s.readPage(list)!!.blocks.map { (it as TaskRef).id })
-        assertEquals(listOf("its note"), live(task))
-        assertEquals("and both can be archived again", 2, w.archiveFinished(before))
-        assertEquals(emptyList<String>(), live(list))
-        assertFalse(s.pageFile(task).exists())
+        assertEquals(listOf("done properly"), archived(list))
+        assertEquals(1, w.restoreArchived(list, setOf(task)))
+        assertEquals(listOf("done properly") to listOf("its note"), live(list) to live(task))
     }
 
-    @Test fun `one of those is put back alone when it is the one asked for`() = runBlocking {
-        val list = list()
-        s.writeArchivedLines(list, listOf("- [x] old words ^t done:2026-01-01", "- [x] new words ^t done:2026-01-01"))
+    @Test fun `a hand-written line like one that was archived long ago is archived too`() = runBlocking {
+        byHand("list", NodeType.LIST, null, "- [x] milk done:2026-01-01")
+        assertEquals(1, w.archiveFinished(before))
+        byHand("list", NodeType.LIST, null, "- [x] milk done:2026-01-01")
+        assertEquals(1, w.archiveFinished(before))
+        assertEquals(listOf("milk", "milk"), archived("list"))
 
-        assertEquals(1, w.restoreArchived(list, setOf("- [x] new words ^t done:2026-01-01")))
-        assertEquals(listOf("new words") to listOf("old words"), live(list) to archived(list))
-        assertEquals(1, w.restoreArchived(list, setOf("- [x] old words ^t done:2026-01-01")))
-
-        assertEquals(listOf("new words", "old words"), live(list))
-        assertEquals(listOf("t", ""), s.readPage(list)!!.blocks.map { (it as TaskRef).id })
-        assertEquals(emptyList<String>(), archived(list))
+        byHand("list", NodeType.LIST, null, "- [x] milk done:2026-01-01")
+        assertEquals(2, w.restoreAllArchived())
+        assertEquals(listOf("milk", "milk", "milk"), live("list"))
     }
 
     @Test fun `putting one hand-written line back leaves the others archived`() = runBlocking {
@@ -313,35 +363,15 @@ class ArchivingLosesNothingTest {
         assertEquals(listOf("one", "three"), archived("list"))
     }
 
-    @Test fun `a task that is on its list again keeps what it says, and the archived line comes beside it`() = runBlocking {
-        val list = list()
-        val task = finished(list, "done")
-        w.archiveFinished(before)
-        byHand(list, NodeType.LIST, null, "- [ ] done, but not quite ^$task")
-
-        assertEquals(1, w.restoreArchived(list, setOf(task)))
-
-        assertEquals(listOf("done, but not quite", "done"), live(list))
-        assertEquals(listOf(task, ""), s.readPage(list)!!.blocks.map { (it as TaskRef).id })
-        assertEquals(emptyList<String>(), archived(list))
-
-        // The same when it is on some other list by now.
-        val other = list()
-        s.writeArchivedLines(other, listOf("- [x] done ^$task done:2026-01-01"))
-        assertEquals(1, w.restoreArchived(other, setOf(task)))
-        assertEquals(listOf(""), s.readPage(other)!!.blocks.map { (it as TaskRef).id })
-    }
-
-    @Test fun `a line an older build archived twice comes back once`() = runBlocking {
+    @Test fun `a task an older build archived twice comes back once`() = runBlocking {
         val list = list()
         val task = finished(list, "done")
         w.archiveFinished(before)
         s.writeArchivedLines(list, s.readArchivedLines(list) + s.readArchivedLines(list))
 
-        w.restoreArchived(list, setOf(task))
+        assertEquals(1, w.restoreArchived(list, setOf(task)))
 
-        assertEquals(listOf("done"), live(list))
-        assertEquals(emptyList<String>(), archived(list))
+        assertEquals(listOf("done") to listOf("done"), live(list) to archived(list))
     }
 
     @Test fun `hand-written lines come back from the archive`() = runBlocking {
