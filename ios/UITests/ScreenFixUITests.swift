@@ -85,7 +85,10 @@ final class ScreenFixUITests: YantraUITestCase {
         XCTAssertEqual(smart.value as? String, "1", "the smart list switch did not turn on")
         app.textFields.firstMatch.tap()
         app.typeText("Due soon\n")
-        assertExists(el("smart.addCondition"), "Done made a plain list instead of opening the builder")
+        assertExists(el("smart.more"), "Done made a plain list instead of opening the builder")
+        // A new rule has every common question on the page, unasked, and no set to choose between.
+        assertExists(el("smart.add.When"), "the builder does not offer When")
+        XCTAssertFalse(el("smart.addTo.0").exists, "a rule of one set was drawn as several")
     }
 
     /// F30: a list is renamed and deleted from its row, as on Android.
