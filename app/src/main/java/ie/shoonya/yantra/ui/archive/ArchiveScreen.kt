@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -144,7 +144,10 @@ fun ArchiveScreen(nav: NavHostController) {
                         Spacer(Modifier.height(8.dp))
                     }
                 }
-                items(group.tasks, key = { "${group.pageId}-${it.id}" }) { task ->
+                // The list throws on two rows with one key, and lines written by hand have no id.
+                itemsIndexed(group.tasks, key = { i, it ->
+                    "${group.pageId}-${it.id}" + if (group.tasks.indexOfFirst { t -> t.id == it.id } == i) "" else "-$i"
+                }) { _, task ->
                     // Put back, the row fades and the ones under it close the gap.
                     ArchivedRow(task, group.listTitle, arrives(fadeIn = settled)) { restore(group, task) }
                 }

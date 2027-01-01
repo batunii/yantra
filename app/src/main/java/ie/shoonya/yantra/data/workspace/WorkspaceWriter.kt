@@ -1419,36 +1419,75 @@ class WorkspaceWriter internal constructor(
      *
      * A finished task whose subtasks are *not* finished stays put. Archiving it would take its
      * children out of the working set with it, and unfinished work must never leave by accident.
+     *
+     * Each step only once the one before it is on disk: the line in the archive, then gone from its
+     * page, then the task's own page. So a sweep that stops anywhere leaves a line in two places or
+     * a page without one, never a line or a page in none, and the next sweep finishes it.
+     *
+     * What leaves is known by its place on the page and not by its id. A line written by hand has no
+     * id, nothing here gives it one, and "every line with that id" was then every other such line.
      */
     suspend fun archiveFinished(before: java.time.LocalDate): Int = locked {
         var moved = 0
-        store.readPages().forEach { page ->
-            val leaving = page.blocks.filterIsInstance<TaskRef>().filter { t ->
-                t.status == TaskStatus.DONE &&
-                    t.doneAt != null && t.doneAt < before &&
-                    !hasUnfinishedChildren(t.id)
-            }
-            if (leaving.isEmpty()) return@forEach
+        var changed = false
+        val pages = store.readPages()
+        // How many lines say each id. One copied by hand carries the id along, and the page is then
+        // that line's too.
+        val named = pages.flatMap { it.blocks }.filterIsInstance<TaskRef>().groupingBy { it.id }.eachCount()
+        val unnamed = pages.filter { it.type == NodeType.TASK && it.id !in named }.groupBy { it.parent }
+        try {
+            pages.map { it.id }.forEach { pageId ->
+                // Read again: it may have gone to the archive with the line that names it, and
+                // writing it then would bring it back with no line.
+                val page = ownPage(pageId) ?: return@forEach
+                if (finishSweep(page.id, unnamed[page.id].orEmpty())) changed = true
 
-            val lines = leaving.map { PageCodec.encodeBlock(it) }
-            store.writeArchivedLines(page.id, store.readArchivedLines(page.id) + lines)
-            leaving.forEach { store.moveToArchive(it.id) }
+                val (leaving, staying) = page.blocks.withIndex().partition { (i, b) ->
+                    b is TaskRef && b.status == TaskStatus.DONE &&
+                        b.doneAt != null && b.doneAt < before &&
+                        !hasUnfinishedChildren(blockIdOf(b, page.id, page.blocks, i)) &&
+                        store.canArchive(b.id) && (b.id.isEmpty() || named[b.id] == 1)
+                }
+                if (leaving.isEmpty()) return@forEach
+                val tasks = leaving.map { it.value as TaskRef }
 
-            val ids = leaving.mapTo(HashSet()) { it.id }
-            store.writePage(
-                page.copy(
-                    blocks = page.blocks.filterNot { it is TaskRef && it.id in ids },
-                    modifiedAt = Instant.ofEpochMilli(now()),
-                    device = device,
+                val had = store.readArchivedLines(page.id)
+                // One with an id that is there already was put there by a sweep that stopped.
+                val lines = tasks.map { it.id to PageCodec.encodeBlock(it) }
+                    .filter { (id, line) -> id.isEmpty() || line !in had }
+                    .map { it.second }
+                store.writeArchivedLines(page.id, had + lines)
+                store.writePage(
+                    page.copy(
+                        blocks = staying.map { it.value },
+                        modifiedAt = Instant.ofEpochMilli(now()),
+                        device = device,
+                    )
                 )
-            )
-            moved += leaving.size
-        }
-        if (moved > 0) {
-            refreshIndex(Change.STRUCTURAL)
-            onChange(Change.STRUCTURAL)
+                changed = true
+                moved += tasks.size
+                tasks.forEach { store.moveToArchive(it.id) }
+            }
+        } finally {
+            if (changed) {
+                refreshIndex(Change.STRUCTURAL)
+                onChange(Change.STRUCTURAL)
+            }
         }
         moved
+    }
+
+    /**
+     * Takes away those of [unnamed], pages no line names, whose line went from [pageId] to the
+     * archive: a sweep stopped between the two. Not one with open work on it, which came from
+     * another device since.
+     */
+    private suspend fun finishSweep(pageId: String, unnamed: List<PageDoc>): Boolean {
+        if (unnamed.isEmpty()) return false
+        val archived = store.readArchivedLines(pageId).mapNotNullTo(HashSet()) { (PageCodec.decodeBlock(it) as? TaskRef)?.id }
+        val left = unnamed.filter { it.id in archived && store.canArchive(it.id) && !hasUnfinishedChildren(it.id) }
+        left.forEach { store.moveToArchive(it.id) }
+        return left.isNotEmpty()
     }
 
     /**
@@ -1456,25 +1495,34 @@ class WorkspaceWriter internal constructor(
      *
      * Finishing something is not the same as being finished with it, so this exists and is not a
      * convenience: an archive you cannot come back from is a delete with a longer name.
+     *
+     * The steps of [archiveFinished] the other way: the task's own page, then its line, and the
+     * archive lets go last. Asked again after stopping part-way, it does not put a line back twice;
+     * one whose task is on the page and says something else stays in the archive.
      */
     suspend fun restoreArchived(pageId: String, taskIds: Set<String>): Int = locked {
-        val archived = store.readArchivedLines(pageId)
-        if (archived.isEmpty()) return@locked 0
+        val decoded = store.readArchivedLines(pageId).map { it to PageCodec.decodeBlock(it) }
+        val page = ownPage(pageId) ?: return@locked 0
+        val here = page.blocks.filterIsInstance<TaskRef>().filter { it.id.isNotEmpty() }
+            .associate { it.id to PageCodec.encodeBlock(it) }
 
-        val decoded = archived.map { it to PageCodec.decodeBlock(it) }
-        val coming = decoded.filter { (_, b) -> b is TaskRef && b.id in taskIds }
+        val (coming, staying) = decoded.partition { (_, b) ->
+            b is TaskRef && b.id in taskIds && (b.id !in here || here[b.id] == PageCodec.encodeBlock(b))
+        }
         if (coming.isEmpty()) return@locked 0
 
-        val page = loadPage(pageId) ?: return@locked 0
+        // A line a stopped sweep archived twice is one line. Two with no id may well be two.
+        val back = coming.map { it.second as TaskRef }.filter { it.id !in here }
+            .distinctBy { if (it.id.isEmpty()) Any() else it }
+        coming.forEach { (_, b) -> store.restoreFromArchive((b as TaskRef).id) }
         store.writePage(
             page.copy(
-                blocks = page.blocks + coming.map { it.second },
+                blocks = page.blocks + back,
                 modifiedAt = Instant.ofEpochMilli(now()),
                 device = device,
             )
         )
-        coming.forEach { (_, b) -> (b as? TaskRef)?.let { store.restoreFromArchive(it.id) } }
-        store.writeArchivedLines(pageId, decoded.filterNot { it in coming }.map { it.first })
+        store.writeArchivedLines(pageId, staying.map { it.first })
 
         refreshIndex(Change.STRUCTURAL)
         onChange(Change.STRUCTURAL)

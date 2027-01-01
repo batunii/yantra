@@ -720,23 +720,38 @@ class WorkspaceStore(
         dir.mkdirs()
     }
 
-    /** Moves a page out of the working set, or back into it. */
+    /**
+     * False when the archive holds a page of this id that says something else, which archiving the
+     * live one would write over. That is what putting a task back leaves when both were there.
+     */
+    fun canArchive(pageId: String): Boolean = !pageFile(pageId).exists() || !archivedPageFile(pageId).exists() ||
+        pageFile(pageId).readBytes().contentEquals(archivedPageFile(pageId).readBytes())
+
+    /** Moves a page out of the working set. Nothing happens when that would lose one: [canArchive]. */
     fun moveToArchive(pageId: String) {
         if (refuseWhenAhead("moveToArchive($pageId)")) return
         val from = pageFile(pageId)
-        if (!from.exists()) return
+        if (!from.exists() || !canArchive(pageId)) return
         makeDirectory(archiveDir)
         makeDirectory(File(archiveDir, PAGES))
-        from.copyTo(archivedPageFile(pageId), overwrite = true)
+        // Whole or not at all: a copy cut short would be taken for a different page next time.
+        archivedPageFile(pageId).writeBytesAtomically(from.readBytes())
         from.delete()
         pageCache.remove(from.name)
     }
 
+    /**
+     * Moves a page back into the working set.
+     *
+     * One that is live already stays as it is: another device wrote on it after it was archived
+     * here, so it is the newer one. The archived one then stays in the archive, unless they are the
+     * same.
+     */
     fun restoreFromArchive(pageId: String) {
         if (refuseWhenAhead("restoreFromArchive($pageId)")) return
         val from = archivedPageFile(pageId)
-        if (!from.exists()) return
-        from.copyTo(pageFile(pageId), overwrite = true)
+        if (!from.exists() || !canArchive(pageId)) return
+        pageFile(pageId).writeBytesAtomically(from.readBytes())
         from.delete()
         pageCache.remove(pageFile(pageId).name)
     }
