@@ -2,7 +2,7 @@ import SwiftUI
 import YantraCore
 
 /// What the sheet is open on: one chip of one set, or one of the rule-wide questions.
-private struct RuleTarget: Equatable {
+private struct RuleTarget: Equatable, Identifiable {
     enum Ask: Equatable { case status, place, add, more, chip(ChipKind?) }
     var set = 0
     /// Nil until the line says something and is put on the page.
@@ -10,6 +10,29 @@ private struct RuleTarget: Equatable {
     var ask: Ask = .status
     /// Which opening this is, so a sheet's own state starts fresh each time.
     var opening = UUID()
+    /// The sheet it is drawn on. From "Add" to what is added is another opening on the same sheet.
+    var id = UUID()
+}
+
+/// The name over a chip's sheet. It remembers the one it was first drawn with, for the UI tests: they look
+/// once the page is still, and by then a wrong first name has faded away.
+private struct RuleSheetTitle: View {
+    let words: String
+    @State private var first: String
+    @Environment(\.y) private var y
+
+    init(_ words: String) {
+        self.words = words
+        _first = State(initialValue: words)
+    }
+
+    var body: some View {
+        Text(words).font(Face.display(22)).foregroundStyle(y.ink)
+            .accessibilityIdentifier("smart.sheet.title")
+        #if DEBUG
+            .accessibilityValue(CommandLine.arguments.contains("-uitest") ? first : "")
+        #endif
+    }
 }
 
 /// The rule as chips, for everyone: no simple mode and pro mode, one builder that grows — `RuleChips` in
@@ -34,7 +57,9 @@ struct RuleChips: View {
     @Environment(\.y) private var y
 
     @State private var target = RuleTarget()
-    @State private var sheetUp = false
+    /// The sheet that is up, as it was opened. It is handed its first target, because state only the sheet
+    /// reads is a frame behind when it is first drawn, and the sheet came up as "Status" and then changed.
+    @State private var sheet: RuleTarget?
     /// "Type instead": the rule as words in a field, read back into chips as it is typed.
     @State private var typing: String?
     /// What the words stand for, settled when typing starts.
@@ -44,10 +69,10 @@ struct RuleChips: View {
         Group {
             if let text = typing { typedRule(text) } else { chips }
         }
-        .sheet(isPresented: $sheetUp, onDismiss: {
+        .sheet(item: $sheet, onDismiss: {
             // Not when another chip was pressed while the sheet was going: it points at a place in `sets`.
-            if !sheetUp { sets = pruned(sets) }
-        }) { asking }
+            if sheet == nil { sets = pruned(sets) }
+        }) { opened in asking(target.id == opened.id ? target : opened) }
     }
 
     // MARK: the page
@@ -68,15 +93,24 @@ struct RuleChips: View {
     }
 
     private func ask(_ what: RuleTarget.Ask, set: Int = 0, index: Int? = nil) {
-        target = RuleTarget(set: set, index: index, ask: what)
-        sheetUp = true
+        show(RuleTarget(set: set, index: index, ask: what))
+    }
+
+    private func show(_ next: RuleTarget) {
+        var next = next
+        if let sheet { next.id = sheet.id } else { sheet = next }
+        target = next
     }
 
     /// Opens a kind nothing asks about yet. One whose first state is already a condition ("assigned to
     /// me") is added by that; the others are added by the first thing chosen.
     private func open(_ kind: ChipKind, in set: Int) {
-        ask(.chip(kind), set: set)
-        if ChipKind.addedOnOpen.contains(kind) { put(kind.blank) }
+        var next = RuleTarget(set: set, ask: .chip(kind))
+        if ChipKind.addedOnOpen.contains(kind), sets.indices.contains(set) {
+            next.index = sets[set].count
+            sets[set].append(kind.blank)
+        }
+        show(next)
     }
 
     /// Writes `line` where the sheet points — a new chip when it has no place yet — and points there.
@@ -273,12 +307,12 @@ struct RuleChips: View {
 
     // MARK: the sheet
 
-    private var line: RuleLine? {
+    private func line(_ target: RuleTarget) -> RuleLine? {
         guard let at = target.index, sets.indices.contains(target.set), sets[target.set].indices.contains(at) else { return nil }
         return sets[target.set][at]
     }
 
-    private var title: String {
+    private func title(_ target: RuleTarget) -> String {
         switch target.ask {
         case .status: return "Status"
         case .place: return "Look in"
@@ -289,23 +323,22 @@ struct RuleChips: View {
         }
     }
 
-    private var asking: some View {
+    private func asking(_ target: RuleTarget) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Face.display(22)).foregroundStyle(y.ink).padding(.bottom, 14)
-                .accessibilityIdentifier("smart.sheet.title")
+            RuleSheetTitle(title(target)).padding(.bottom, 14)
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) { asked }
+                VStack(alignment: .leading, spacing: 14) { asked(target) }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .id(target.opening)
                     .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
             HStack(spacing: 10) {
-                if line != nil {
+                if line(target) != nil {
                     YantraButton(label: "Remove", tone: .quiet) { remove() }
                         .accessibilityIdentifier("smart.sheet.remove")
                 }
-                YantraButton(label: "Show \(count)", tone: .soft) { sheetUp = false }
+                YantraButton(label: "Show \(count)", tone: .soft) { sheet = nil }
                     .accessibilityIdentifier("smart.sheet.done")
             }
             .padding(.top, 10)
@@ -320,11 +353,11 @@ struct RuleChips: View {
             sets[target.set].remove(at: at)
         }
         target.index = nil
-        sheetUp = false
+        sheet = nil
     }
 
     @ViewBuilder
-    private var asked: some View {
+    private func asked(_ target: RuleTarget) -> some View {
         switch target.ask {
         case .status:
             YFlow(spacing: 8) {
@@ -337,8 +370,9 @@ struct RuleChips: View {
         case .place:
             places
         case .add, .more:
-            offers
+            offers(target)
         case let .chip(kind):
+            let line = self.line(target)
             if let line, line.kind == nil {
                 Text(line.chipWords(names)).font(Face.text(15, .bold)).foregroundStyle(y.ink)
                 QuietText("Made elsewhere, so it has no chips of its own. It is kept exactly as it is; remove it to change it.")
@@ -369,7 +403,7 @@ struct RuleChips: View {
     }
 
     @ViewBuilder
-    private var offers: some View {
+    private func offers(_ target: RuleTarget) -> some View {
         let present = sets.indices.contains(target.set) ? sets[target.set].compactMap(\.kind) : []
         let adding = target.ask == .add
         let offer = adding ? ChipKind.common.filter { !present.contains($0) } + ChipKind.more : ChipKind.more
