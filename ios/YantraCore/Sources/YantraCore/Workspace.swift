@@ -299,13 +299,23 @@ public final class WorkspaceStore: @unchecked Sendable {
     public static func decodeText(_ d: Data) -> String { String(decoding: d, as: UTF8.self) }
 
     /// Every page directly inside `pages/`, sorted by file name so two devices index in one order.
-    public func readPages() -> [PageDoc] {
+    public func readPages() -> [PageDoc] { pageNames().compactMap(readPage) }
+    private func pageNames() -> [String] {
         let names = ((try? fm.contentsOfDirectory(atPath: pagesDir.path)) ?? []).filter { name in
             var dir: ObjCBool = false
             return name.hasSuffix(".md") && fm.fileExists(atPath: pagesDir.appendingPathComponent(name).path, isDirectory: &dir) && !dir.boolValue
         }.sorted { Array($0.utf16).lexicographicallyPrecedes(Array($1.utf16)) }
-        return names.compactMap { readPage(String($0.dropLast(3))) }
+        return names.map { String($0.dropLast(3)) }
     }
+    /// The page `id` names, when its file says it is that page: one that can be written back.
+    ///
+    /// A file copied or edited by hand, or by whoever shares the repository, can carry the `id:` of
+    /// another page. `savePage` writes to the file the page's own id names, so saving this one would
+    /// write over the other. It is shown, and left for a person to put right: nothing is written to
+    /// it, and the lines on it are not looked for on the page it claims to be.
+    func ownPage(_ id: String) -> PageDoc? { readPage(id).flatMap { $0.id == id ? $0 : nil } }
+    func ownPages() -> [PageDoc] { pageNames().compactMap(ownPage) }
+
     public func savePage(_ page: PageDoc) throws { try write(pageFile(page.id), Data(PageCodec.encode(page).utf8)) }
     public func writePage(_ page: PageDoc) { try? savePage(page) }
 
@@ -326,7 +336,8 @@ public final class WorkspaceStore: @unchecked Sendable {
     private func deletePage(_ id: String, seen: inout Set<String>, pictures: inout [String]) {
         if isReadOnly { return }
         guard seen.insert(id).inserted else { return }
-        if let p = readPage(id) {
+        // What a file says another page holds is that page's.
+        if let p = ownPage(id) {
             for b in p.blocks {
                 if let uri = b.picture { pictures.append(uri) }
                 switch b {

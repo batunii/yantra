@@ -730,8 +730,9 @@ keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste"
 ## Moves and writes that lose nothing (1 January 2027)
 
 Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/android-paths-and-moves` (08f13cd,
-398d165, 8d69fdc) pointed at the same code here. Faults 1 to 4 were reproduced by tests that failed first. Core: 793 tests
-(760 + 33), 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed (`swiftc -parse`).**
+398d165, 8d69fdc) pointed at the same code here. Faults 1 to 4 and 6 to 9 were reproduced by tests that failed first. Core,
+with `ios/076-order-lists` merged in: 857 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
+(`swiftc -parse`).**
 
 | # | Fault | Now |
 |---|---|---|
@@ -741,6 +742,10 @@ Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/and
 | 3 | `isFileName` allowed control characters and any length | Android's rule, read from `conformance/ids/file-names.json`. It also looks at scalars, because to Swift a slash with an accent is not `"/"`. Sync's temporary name no longer contains the file's own, or the longest allowed id could not be synced |
 | 4 | An event's notes page did not go with the task holding it | It goes, with its drawings. What is removed is exactly the list of what was copied |
 | 5 | The GitHub token survived deleting the app | `FirstLaunch`: no marker, no workspace and no preferences is a new install, and Yantra's Keychain items go before anything reads them. Any sign of earlier use is an update, and stays signed in |
+| 6 | A sync took a file it could not read for a deleted one, and pushed the deletion | The sync stops, pushes nothing and names the file. The same for a folder that cannot be listed, a workspace whose folder has gone, and a file that turns up unreadable during the pass (it was written over). Removing a workspace counts such a file as not yet pushed |
+| 7 | Adopting a repository deleted what was written while it was being fetched | `Adoption` compares with what was here when the decision was made. A line added to the Inbox goes to the repository's Inbox with everything under it; any other page made or changed stays, with the pages it is on; labels, properties and focus lines are added to the repository's files. It goes up on the next sync |
+| 8 | A page whose file says it is a page of the other workspace, moved there | The move already copied to the file's own name, so that page was not written over at once, but there were then two pages with one id and the next edit wrote over the real one. Refused now, as on Android (6a0b8be), for a page at any depth and for the list moved to |
+| 9 | A line added to a page whose file says it is another page was saved to that other page | `WorkspaceStore.ownPage`: nothing is written to such a page, and the app says why. By the same route, moving or deleting a line on it took the line at the same number from the other page, deleting a label wrote it over the other page, and deleting its task deleted what the other page held |
 
 Found on the way and fixed: a page or drawing that is there but cannot be read was taken for no file, left out of the
 copy, and deleted (now it stops the move, or is carried as bytes); archiving a finished line with no `^id` removed
@@ -751,9 +756,11 @@ Not fixed:
 
 - **The share sheet used before the app is first opened** makes a workspace, so that reinstall looks like an update and
   the token stays. The rule asked for errs that way.
-- **Adopting a repository** fetches everything first and stops at a failed write before it deletes, so this fault is not
-  there. But it deletes what the repository lacks without looking again, so a task captured during the fetch is lost.
-- **A sync takes a file it cannot read for a deleted one** (`SyncEngine.files`) and would push the deletion.
+- **A sync stays stopped while a file cannot be read.** Before the first unlock after a restart that passes by itself; a
+  damaged file needs a person.
+- **A page whose file says it is another page** is shown and cannot be edited until its `id:` is put right. Ticking or
+  editing a line on it says the task is not in this workspace; deleting a selection on it does nothing. A page with no
+  `id:` at all is taken for the one its file names, and can be edited; Android refuses that one too.
 - Deleting (not moving) a task leaves the pages of events under it, as on Android.
 - A paragraph moved by itself has no id, so if that move is killed half way and repeated, it arrives twice, as on Android.
 

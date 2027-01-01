@@ -32,7 +32,10 @@ public final class WorkspaceWriter {
     public func editPage(_ pageId: String, change: Change = .edit, _ transform: (PageDoc) -> PageDoc) throws -> Bool {
         try guardWritable()
         lock.lock(); defer { lock.unlock() }
-        guard let page = store.readPage(pageId) else { return false }
+        guard let page = store.ownPage(pageId) else {
+            if store.readPage(pageId) != nil { throw Misfiled() }
+            return false
+        }
         let next = transform(page)
         if next == page { return false }
         try save(next)
@@ -67,14 +70,16 @@ public final class WorkspaceWriter {
     /// This used to write `type: task` whatever the line was, so the first note added under an event
     /// made a page that called the event a task.
     private func ensurePage(_ id: String, parent: String, type: String) throws {
-        if store.readPage(id) == nil {
+        if store.ownPage(id) == nil {
+            // A file that is there is never started again: it says it is another page, or cannot be read.
+            if try store.contents(of: store.pageFile(id)) != nil { throw Misfiled() }
             try store.savePage(PageDoc(id: id, type: type, parent: parent, title: nil, modifiedAt: Date(), device: device, blocks: []))
         }
     }
 
     /// Which page holds the task or event line with this id, and what kind of line it is.
     public func locateLine(_ id: String) -> (page: String, type: String)? {
-        for p in store.readPages() {
+        for p in store.ownPages() {
             for b in p.blocks {
                 if case let .task(t) = b, t.id == id { return (p.id, NodeType.task) }
                 if case let .event(e) = b, e.id == id { return (p.id, NodeType.event) }
@@ -108,18 +113,20 @@ public final class WorkspaceWriter {
         }
         // A task's page is created lazily when it first holds a block. If the target is a task (or
         // an event) with no page yet, make one under its home page.
-        if store.readPage(pageId) == nil {
+        if store.ownPage(pageId) == nil {
             guard let (home, kind) = locateLine(pageId) else { throw ReadOnly(formatVersion: -2) }
             try ensurePage(pageId, parent: home, type: kind)
         }
         var index = -1
-        try editPage(pageId, change: .structural) { page in
+        let added = try editPage(pageId, change: .structural) { page in
             var p = page
             let at = afterIndex.map { min($0 + 1, p.blocks.count) } ?? p.blocks.count
             p.blocks.insert(block, at: at)
             index = at
             return p
         }
+        // It can go between the two: a repository adopted, or a sync.
+        if !added { throw NotHere(what: "page", id: pageId) }
         if id.isEmpty { id = WorkspaceIndex.blockId(pageId: pageId, index: index) }
         return id
     }
@@ -168,21 +175,22 @@ public final class WorkspaceWriter {
                                          external: external, color: color, location: location,
                                          reminderMin: reminderMin, labels: labels, attendees: attendees,
                                          priority: priority, indent: indent))
-        if store.readPage(pageId) == nil {
+        if store.ownPage(pageId) == nil {
             guard let (home, kind) = locateLine(pageId) else { throw ReadOnly(formatVersion: -2) }
             try ensurePage(pageId, parent: home, type: kind)
         }
-        try editPage(pageId, change: .structural) { page in
+        let added = try editPage(pageId, change: .structural) { page in
             var p = page
             p.blocks.insert(block, at: afterIndex.map { min($0 + 1, p.blocks.count) } ?? p.blocks.count)
             return p
         }
+        if !added { throw NotHere(what: "page", id: pageId) }
         return id
     }
 
     /// Which page holds an event's line, and the line's index.
     public func locate(eventId: String) -> (String, Int)? {
-        for p in store.readPages() {
+        for p in store.ownPages() {
             if let i = p.blocks.firstIndex(where: { if case let .event(e) = $0 { return e.id == eventId }; return false }) { return (p.id, i) }
         }
         return nil
@@ -289,12 +297,12 @@ public final class WorkspaceWriter {
     /// `notOn`, for a move that stopped half way: the line is on the page it goes to as well.
     private func locate(taskId: String, notOn: String?) -> (String, Int)? {
         guard !taskId.isEmpty else { return nil }
-        for p in store.readPages() where p.id != notOn {
+        for p in store.ownPages() where p.id != notOn {
             if let i = p.blocks.firstIndex(where: { if case let .task(t) = $0 { return t.id == taskId }; return false }) { return (p.id, i) }
         }
         if let cut = taskId.lastIndex(of: "~"), let i = Int(taskId[taskId.index(after: cut)...]) {
             let pageId = String(taskId[..<cut])
-            if pageId != notOn, let blocks = store.readPage(pageId)?.blocks, blocks.indices.contains(i),
+            if pageId != notOn, let blocks = store.ownPage(pageId)?.blocks, blocks.indices.contains(i),
                case let .task(t) = blocks[i], t.id.isEmpty { return (pageId, i) }
         }
         return nil
@@ -554,7 +562,7 @@ public final class WorkspaceWriter {
     /// Every page, not just the task's own: a sitting lives beside the task's line, and a task that
     /// has been moved leaves its sittings on the page it came from.
     func dropSittings(for taskId: String) throws {
-        for page in store.readPages() {
+        for page in store.ownPages() {
             guard page.blocks.contains(where: { if case let .event(e) = $0 { return e.forTaskId == taskId }; return false })
             else { continue }
             try editPage(page.id, change: .structural) { doc in
@@ -668,6 +676,11 @@ public final class WorkspaceWriter {
         public var description: String { "no \(what) with id \(id) in this workspace" }
     }
 
+    /// A page whose file says it is another page: see `WorkspaceStore.ownPage`.
+    public struct Misfiled: Error, CustomStringConvertible {
+        public let description = "Not saved: this page's file says it is another page"
+    }
+
     /// A move whose destination is not in this writer's workspace.
     public struct MoveRefused: Error, CustomStringConvertible {
         public let reason: String
@@ -679,11 +692,12 @@ public final class WorkspaceWriter {
         // One hold of the lock from finding the line to removing it, or a sync in between moves the
         // lines and another one is taken. Written there before it is taken from here, as `reparent` does.
         try locked {
-            guard store.readPage(listId) != nil else {
+            guard store.ownPage(listId) != nil else {
+                if store.readPage(listId) != nil { throw Misfiled() }
                 throw MoveRefused(reason: "that list is in another workspace")
             }
             guard let (home, i) = locate(taskId: taskId, notOn: listId),
-                  let line = store.readPage(home)?.blocks[safeIndex: i] else { return }
+                  let line = store.ownPage(home)?.blocks[safeIndex: i] else { return }
             try rehome([Leaving(page: home, at: [i], lines: [line.strippingRaw], heads: 1)], to: listId)
         }
     }
@@ -770,12 +784,12 @@ public final class WorkspaceWriter {
     func pick(_ nodeIds: [String], _ targetId: String?, _ seen: [String: LineRef]?) -> [Leaving] {
         // The destination first, so a line that is on another page too is known by that one: a move
         // that stopped half way left it on both.
-        let pages = store.readPages().sorted { $0.id == targetId && $1.id != targetId }
+        let pages = store.ownPages().sorted { $0.id == targetId && $1.id != targetId }
         let home = homes(pages, seen)
         var pinned = Set<String>(), up = targetId
         while let id = up, pinned.insert(id).inserted { up = home[id] ?? store.readPage(id)?.parent }
         return byHomePage(nodeIds.filter { !pinned.contains($0) }, home).compactMap { group in
-            guard group.page != targetId, let page = store.readPage(group.page) else { return nil }
+            guard group.page != targetId, let page = store.ownPage(group.page) else { return nil }
             var at = Set<Int>(), lines: [Block] = [], heads = 0
             // In the page's order, so a line already inside a run that is going is seen as such.
             for from in Self.positions(group.ids, on: page, seen).sorted() {
@@ -793,18 +807,23 @@ public final class WorkspaceWriter {
     /// Makes sure `parentId` can be written to: a list, a page, or a task or event that has never
     /// held anything and so has no file yet.
     func openPage(_ parentId: String) throws -> Bool {
-        if store.readPage(parentId) != nil { return true }
+        if store.ownPage(parentId) != nil { return true }
         guard let (home, type) = locateLine(parentId) else { return false }
         try ensurePage(parentId, parent: home, type: type)
-        return store.readPage(parentId) != nil
+        return store.ownPage(parentId) != nil
     }
 
     // MARK: the halves of a move, for `WorkspaceMove`, which holds the lock across all of them
 
     func locked<T>(_ body: () throws -> T) rethrows -> T { try lock.withLock(body) }
 
-    /// Whether lines can be put on `parentId`: it has a page, or can be given one.
-    func canOpen(_ parentId: String) -> Bool { store.readPage(parentId) != nil || locateLine(parentId) != nil }
+    /// Whether lines can be put on `parentId`: it has a page, or can be given one. Throws when its file
+    /// says it is another page.
+    func canOpen(_ parentId: String) throws -> Bool {
+        if store.ownPage(parentId) != nil { return true }
+        if store.readPage(parentId) != nil { throw Misfiled() }
+        return locateLine(parentId) != nil
+    }
 
     /// The lines onto `targetId`, then the pages they own (their `parent`), then off where they were.
     /// The caller holds the lock. One that fails before a line has been taken puts the rest back.
@@ -842,7 +861,7 @@ public final class WorkspaceWriter {
     /// Takes lines off their page, by number. The caller holds the lock and has just read the numbers.
     func strike(_ leaving: Leaving) throws {
         // Read again: the pages the moved lines own have been written since.
-        guard var page = store.readPage(leaving.page) else { return }
+        guard var page = store.ownPage(leaving.page) else { return }
         page.blocks = page.blocks.enumerated().filter { !leaving.at.contains($0.offset) }.map(\.element)
         try save(page)
     }
@@ -869,7 +888,7 @@ public final class WorkspaceWriter {
             return nil
         })
         if gone.isEmpty { return }
-        for var page in store.readPages() {
+        for var page in store.ownPages() {
             let kept = page.blocks.filter { b in
                 if case let .event(e) = b, let task = e.forTaskId { return !gone.contains(task) }
                 return true
@@ -898,7 +917,7 @@ public final class WorkspaceWriter {
         try guardWritable()
         lock.lock(); defer { lock.unlock() }
         let picked = pick(nodeIds, targetId, seen)
-        if picked.isEmpty || !canOpen(targetId) { return 0 }
+        if try picked.isEmpty || !canOpen(targetId) { return 0 }
         try rehome(picked, to: targetId)
         return picked.reduce(0) { $0 + $1.heads }
     }
@@ -919,8 +938,8 @@ public final class WorkspaceWriter {
         var removed: [Block] = []
         // Also when a later page could not be written: the earlier ones have changed.
         defer { if !removed.isEmpty { onChange(.structural) } }
-        for group in byHomePage(nodeIds, homes(store.readPages(), seen)) {
-            guard var page = store.readPage(group.page) else { continue }
+        for group in byHomePage(nodeIds, homes(store.ownPages(), seen)) {
+            guard var page = store.ownPage(group.page) else { continue }
             let at = Self.positions(group.ids, on: page, seen)
             if at.isEmpty { continue }
             let gone = at.sorted().map { page.blocks[$0] }
@@ -948,8 +967,8 @@ public final class WorkspaceWriter {
         try guardWritable()
         lock.lock(); defer { lock.unlock() }
         var ticked = 0
-        for group in byHomePage(nodeIds, homes(store.readPages(), seen)) {
-            guard var page = store.readPage(group.page) else { continue }
+        for group in byHomePage(nodeIds, homes(store.ownPages(), seen)) {
+            guard var page = store.ownPage(group.page) else { continue }
             var here = 0
             for i in Self.positions(group.ids, on: page, seen) {
                 guard case var .task(t) = page.blocks[i], t.status != .done else { continue }
@@ -974,8 +993,8 @@ public final class WorkspaceWriter {
     private func copy(_ nodeIds: [String], seen: [String: LineRef]?) -> String {
         lock.lock(); defer { lock.unlock() }
         var out = ""
-        for group in byHomePage(nodeIds, homes(store.readPages(), seen)) {
-            guard let page = store.readPage(group.page) else { continue }
+        for group in byHomePage(nodeIds, homes(store.ownPages(), seen)) {
+            guard let page = store.ownPage(group.page) else { continue }
             let at = Self.positions(group.ids, on: page, seen).sorted()
             let text = PageText.clipboard(at.map { page.blocks[$0] })
             if !text.isEmpty { out += text + "\n" }
@@ -986,8 +1005,8 @@ public final class WorkspaceWriter {
     /// Both ends of a range on the one page they must share, or nil.
     private func resolveRange(_ startId: String, _ startOffset: Int, _ endId: String, _ endOffset: Int, _ seen: [String: LineRef]?)
         -> (page: PageDoc, from: PageText.Point, to: PageText.Point)? {
-        let home = homes(store.readPages(), seen)
-        guard let id = home[startId], home[endId] == id, let page = store.readPage(id),
+        let home = homes(store.ownPages(), seen)
+        guard let id = home[startId], home[endId] == id, let page = store.ownPage(id),
               let i = Self.position(of: startId, on: page, seen), let j = Self.position(of: endId, on: page, seen) else { return nil }
         if let seen {
             // Every line from one end to the other must be the one the screen saw, words and all: the
@@ -1134,7 +1153,7 @@ public final class WorkspaceWriter {
         func matches(_ s: String) -> Bool { KText.same(LabelCanon.key(s), LabelCanon.key(name)) }
         try store.saveLabels(store.readLabels().filter { !matches($0.name) })
         var stripped = 0
-        for page in store.readPages() {
+        for page in store.ownPages() {
             var touched = false
             var p = page
             p.blocks = page.blocks.map { b in
@@ -1163,9 +1182,9 @@ public final class WorkspaceWriter {
         var moved = 0
         defer { if moved > 0 { onChange(.structural) } }
         try locked {
-            for id in store.readPages().map(\.id) {
+            for id in store.ownPages().map(\.id) {
                 // Read again: it may have gone to the archive with the line that names it.
-                guard var page = store.readPage(id) else { continue }
+                guard var page = store.ownPage(id) else { continue }
                 var leaving: [TaskRef] = [], kept: [Block] = []
                 for b in page.blocks {
                     if case let .task(t) = b, t.status == .done, let d = t.doneAt, d < before, !hasUnfinishedChildren(t.id) { leaving.append(t) }
@@ -1193,7 +1212,7 @@ public final class WorkspaceWriter {
         return try locked {
             let decoded = try store.archivedLines(pageId).map { ($0, PageCodec.decodeBlock($0)) }
             let coming = decoded.filter { if case let .task(t) = $0.1 { return taskIds.contains(t.id) }; return false }
-            guard !coming.isEmpty, var page = store.readPage(pageId) else { return 0 }
+            guard !coming.isEmpty, try canOpen(pageId), var page = store.ownPage(pageId) else { return 0 }
             page.blocks += Self.missing(coming.map(\.1), from: page.blocks)
             try save(page)
             changed = true
@@ -1214,7 +1233,7 @@ public final class WorkspaceWriter {
     public func deleteGroup(_ id: String) throws {
         try guardWritable()
         guard store.readPage(id)?.type == NodeType.group else { return }
-        for child in store.readPages() where child.parent == id {
+        for child in store.ownPages() where child.parent == id {
             try editPage(child.id, change: .structural) { var p = $0; p.parent = nil; return p }
         }
         try deletePage(id)

@@ -29,6 +29,7 @@ public enum WorkspaceMove {
     }
 
     private static let noList = Refused(reason: "that list is not in the workspace being moved to")
+    private static let misfiledList = Refused(reason: "not moved: the file of that list says it is another page")
 
     /// One node's line, and the files of it and of everything under it, to a list of another workspace.
     ///
@@ -43,11 +44,11 @@ public enum WorkspaceMove {
             return
         }
         _ = try carry(to: listId, from: source, to: destination) {
-            guard destination.store.readPage(listId) != nil else { throw noList }
+            guard destination.store.ownPage(listId) != nil else { throw destination.store.readPage(listId) == nil ? noList : misfiledList }
             guard let (home, index) = source.writerLocate(nodeId) else {
                 throw Refused(reason: "the task is not where the index says it is")
             }
-            guard let line = source.store.readPage(home)?.blocks[safeIndex: index] else {
+            guard let line = source.store.ownPage(home)?.blocks[safeIndex: index] else {
                 throw Refused(reason: "the task's line has gone")
             }
             return [WorkspaceWriter.Leaving(page: home, at: [index], lines: [line.strippingRaw], heads: 1)]
@@ -78,7 +79,7 @@ public enum WorkspaceMove {
         guard source.store.id != destination.store.id else { return try destination.move(nodeIds, seen: seen, to: targetId) }
         return try carry(to: targetId, from: source, to: destination, afterCopy: afterCopy) {
             let going = source.pick(nodeIds, nil, seen)
-            if !going.isEmpty, !destination.canOpen(targetId) { throw noList }
+            if try !going.isEmpty && !destination.canOpen(targetId) { throw noList }
             return going
         }
     }
@@ -156,7 +157,10 @@ public enum WorkspaceMove {
             let page = source.pageFile(id)
             // The names seen are also what stops a page that is its own descendant.
             guard let bytes = try source.contents(of: page), try add(File(url: page, page: true, topmost: topmost)) else { return }
-            for block in PageCodec.decode(WorkspaceStore.decodeText(bytes)).blocks { try add(block) }
+            let read = PageCodec.decode(WorkspaceStore.decodeText(bytes))
+            // It would be that other page there, beside the real one or instead of it.
+            if WorkspaceStore.isFileName(read.id), read.id != id { throw Refused(reason: "not moved: the file of a page under it says it is another page") }
+            for block in read.blocks { try add(block) }
         }
 
         @discardableResult
@@ -240,7 +244,7 @@ public enum WorkspaceMove {
         mutating func put(_ lines: [Block], on targetId: String, by writer: WorkspaceWriter) throws {
             let file = store.pageFile(targetId)
             if try store.contents(of: file) == nil { made.append(file) }
-            guard try writer.openPage(targetId), var page = store.readPage(targetId) else { throw noList }
+            guard try writer.openPage(targetId), var page = store.ownPage(targetId) else { throw noList }
             let fresh = WorkspaceWriter.missing(lines, from: page.blocks)
             if fresh.isEmpty { return }
             page.blocks += fresh
@@ -250,7 +254,7 @@ public enum WorkspaceMove {
         /// The pages `lines` own, filed under `targetId`.
         mutating func hang(_ lines: [Block], under targetId: String, by writer: WorkspaceWriter) throws {
             for id in lines.compactMap(WorkspaceWriter.ownName) {
-                guard var page = store.readPage(id), page.parent != targetId else { continue }
+                guard var page = store.ownPage(id), page.parent != targetId else { continue }
                 page.parent = targetId
                 try write(store.pageFile(page.id), Data(PageCodec.encode(writer.stamped(page)).utf8))
             }
