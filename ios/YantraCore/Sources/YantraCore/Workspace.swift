@@ -300,6 +300,11 @@ public final class WorkspaceStore: @unchecked Sendable {
 
     /// Every page directly inside `pages/`, sorted by file name so two devices index in one order.
     public func readPages() -> [PageDoc] { pageNames().compactMap(readPage) }
+    /// The same, or nil when one of them is there and cannot be read.
+    func everyPage() -> [PageDoc]? {
+        let names = pageNames().filter(Self.isFileName), pages = names.compactMap(readPage)
+        return pages.count == names.count ? pages : nil
+    }
     private func pageNames() -> [String] {
         let names = ((try? fm.contentsOfDirectory(atPath: pagesDir.path)) ?? []).filter { name in
             var dir: ObjCBool = false
@@ -319,13 +324,13 @@ public final class WorkspaceStore: @unchecked Sendable {
     public func savePage(_ page: PageDoc) throws { try write(pageFile(page.id), Data(PageCodec.encode(page).utf8)) }
     public func writePage(_ page: PageDoc) { try? savePage(page) }
 
-    /// Removes a page, the sidecars its blocks own, every task page beneath it, and — if it was a
+    /// Removes a page, the sidecars its blocks own, every page beneath it, and — if it was a
     /// smart list — its definition.
     ///
     /// Sidecars are named after the *ink block*, not after the page, so deleting only `<page>.ink`
-    /// would leave every stroke on disk with nothing referring to it. Child **task** pages go too
-    /// (event pages do not, as on Android). `seen` is the cycle guard: a malformed workspace can
-    /// name a page as its own descendant, and following it would recurse until the stack ran out.
+    /// would leave every stroke on disk with nothing referring to it. The pages of its tasks go too, and
+    /// those of its events, which hold their notes. `seen` is the cycle guard: a malformed workspace
+    /// can name a page as its own descendant, and following it would recurse until the stack ran out.
     public func deletePage(_ id: String) {
         var seen = Set<String>(), pictures: [String] = []
         deletePage(id, seen: &seen, pictures: &pictures)
@@ -343,6 +348,7 @@ public final class WorkspaceStore: @unchecked Sendable {
                 switch b {
                 case let .ink(inkId, _, _): try? fm.removeItem(at: inkFile(inkId))
                 case let .task(t): if fm.fileExists(atPath: pageFile(t.id).path) { deletePage(t.id, seen: &seen, pictures: &pictures) }
+                case let .event(e): if fm.fileExists(atPath: pageFile(e.id).path) { deletePage(e.id, seen: &seen, pictures: &pictures) }
                 default: break
                 }
             }
@@ -452,15 +458,25 @@ public final class WorkspaceStore: @unchecked Sendable {
         try write(archiveFile(pageId), Data((lines.joined(separator: "\n") + "\n").utf8))
     }
     public func writeArchivedLines(_ pageId: String, _ lines: [String]) { try? saveArchivedLines(pageId, lines) }
+    /// False when the archive holds a page of this id that says something else, which archiving the live
+    /// one would write over, or when that cannot be told. Putting a task back leaves two when both
+    /// were there.
+    func canArchive(_ pageId: String) -> Bool {
+        do {
+            guard let live = try contents(of: pageFile(pageId)) else { return true }
+            return try contents(of: archivedPageFile(pageId)).map { $0 == live } ?? true
+        } catch { return false }
+    }
+    /// Moves a page out of the working set. Nothing happens when that would lose one: `canArchive`.
     public func moveToArchive(_ pageId: String) throws {
-        if isReadOnly || !fm.fileExists(atPath: pageFile(pageId).path) { return }
+        if isReadOnly || !fm.fileExists(atPath: pageFile(pageId).path) || !canArchive(pageId) { return }
         try fm.createDirectory(at: archiveDir.appendingPathComponent("pages"), withIntermediateDirectories: true)
         try AtomicFile.rename(pageFile(pageId), to: archivedPageFile(pageId))
     }
     /// A page that is live, because another device wrote on it after it was archived here, is the
-    /// newer one and stays; the archived one then stays where it is too. Android replaces it.
+    /// newer one and stays; the archived one then stays where it is too, unless they are the same.
     public func restoreFromArchive(_ pageId: String) throws {
-        if isReadOnly || !fm.fileExists(atPath: archivedPageFile(pageId).path) || fm.fileExists(atPath: pageFile(pageId).path) { return }
+        if isReadOnly || !fm.fileExists(atPath: archivedPageFile(pageId).path) || !canArchive(pageId) { return }
         try AtomicFile.rename(archivedPageFile(pageId), to: pageFile(pageId))
     }
 

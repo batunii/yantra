@@ -730,8 +730,8 @@ keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste"
 ## Moves and writes that lose nothing (1 January 2027)
 
 Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/android-paths-and-moves` (08f13cd,
-398d165, 8d69fdc) pointed at the same code here. Faults 1 to 4 and 6 to 9 were reproduced by tests that failed first. Core,
-with `ios/076-order-lists` merged in: 857 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
+398d165, 8d69fdc) pointed at the same code here. Faults 1 to 4 and 6 to 13 were reproduced by tests that failed first. Core,
+with `ios/076-order-lists` merged in: 870 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
 (`swiftc -parse`).**
 
 | # | Fault | Now |
@@ -746,6 +746,10 @@ with `ios/076-order-lists` merged in: 857 tests, 18 opt-in skipped, 0 failures o
 | 7 | Adopting a repository deleted what was written while it was being fetched | `Adoption` compares with what was here when the decision was made. A line added to the Inbox goes to the repository's Inbox with everything under it; any other page made or changed stays, with the pages it is on; labels, properties and focus lines are added to the repository's files. It goes up on the next sync |
 | 8 | A page whose file says it is a page of the other workspace, moved there | The move already copied to the file's own name, so that page was not written over at once, but there were then two pages with one id and the next edit wrote over the real one. Refused now, as on Android (6a0b8be), for a page at any depth and for the list moved to |
 | 9 | A line added to a page whose file says it is another page was saved to that other page | `WorkspaceStore.ownPage`: nothing is written to such a page, and the app says why. By the same route, moving or deleting a line on it took the line at the same number from the other page, deleting a label wrote it over the other page, and deleting its task deleted what the other page held |
+| 10 | Deleting a page left the pages of the events on it, which went on syncing | They go, as on Android since 792ea5a; so does the page of an event deleted by itself, and of time set aside for a task that is deleted |
+| 11 | Archiving a task wrote its page over a different one already in the archive | `canArchive`, as on Android since b5dab9c: the task stays on its list |
+| 12 | A sweep that stopped before the task's page moved was never finished, and the page stayed live with no line | The next sweep finishes it (`finishSweep`), unless the page has open work on it. Putting back is page, line, archive, and can be asked for again: a line comes back once, and one whose task is on the list and says something else stays in the archive |
+| 13 | Archiving a line whose `^id` another line also has took the page from both | Such a task stays where it is |
 
 Found on the way and fixed: a page or drawing that is there but cannot be read was taken for no file, left out of the
 copy, and deleted (now it stops the move, or is carried as bytes); archiving a finished line with no `^id` removed
@@ -761,17 +765,13 @@ Not fixed:
 - **A page whose file says it is another page** is shown and cannot be edited until its `id:` is put right. Ticking or
   editing a line on it says the task is not in this workspace; deleting a selection on it does nothing. A page with no
   `id:` at all is taken for the one its file names, and can be edited; Android refuses that one too.
-- Deleting (not moving) a task leaves the pages of events under it, as on Android.
+- **Nothing is archived in a workspace while one of its pages cannot be read**, since that page may hold the other line
+  of an id. The next sweep tries again. Android skips the page. The sweep here also looks for open work in the files,
+  because the index it is given is from before the lock.
 - A paragraph moved by itself has no id, so if that move is killed half way and repeated, it arrives twice, as on Android.
 
-**For Android** (not changed from here):
-
-- Moving a task whose page holds an event with notes: `subtreeFiles` copies the event's page, but the removal is
-  `deletePage`, whose `when` has no `EventRef` case. The original stays in the workspace that was left, with no line
-  naming it, and is still pushed from there. If the copy is then edited, moving the task back is refused by `clashAt`.
-- `archiveFinished` filters with `it.id in ids`, so a finished line with no id (`""`) takes every other line with no id
-  off the page, and only the finished one is in the archive.
-- `restoreFromArchive` copies over a live page (`overwrite = true`).
+**For Android:** the three faults described here before (an event's page left behind by a move, every line with no id
+archived with one, a live page replaced by the archived one) are fixed there in b5dab9c and 792ea5a.
 
 ## Android 0.7.6: task order, the smart-list builder, label colours (1 January 2027)
 
