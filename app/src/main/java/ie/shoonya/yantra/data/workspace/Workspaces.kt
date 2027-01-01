@@ -179,16 +179,16 @@ class Workspaces internal constructor(
         // glance.
         //
         // `from` is the workspace the index shows the node in, which is the copy on screen. Where a
-        // move died half way there are two and one row. If the row is the destination's, this is a
-        // move within it and the other copy stays; once the index shows that one, asking again from
-        // there finishes the move.
-        val from = awaitPresent { index.node(nodeId) }?.workspaceId
+        // move died half way there are two and one row; see [leftBehind].
+        val node = awaitPresent { index.node(nodeId) }
             ?: return Trace.warn("move", "no node ${Trace.id(nodeId)} to move")
+        val from = node.workspaceId
         val to = awaitPresent { index.node(newParent) }?.workspaceId
             ?: return Trace.warn("move", "no list ${Trace.id(newParent)} to move into")
         if (from == to) {
             val writer = writers[from]
                 ?: return Trace.warn("move", "no writer for workspace '${from}'")
+            node.parentId?.let { leftBehind(listOf(nodeId), to)[nodeId]?.moveLineTo(writer, nodeId, it) }
             writer.reparent(nodeId, newParent)
             return
         }
@@ -236,6 +236,11 @@ class Workspaces internal constructor(
         var moved = 0
         byWorkspace.forEach { (from, ids) ->
             if (from == to) {
+                leftBehind(ids, to).forEach { (id, writer) ->
+                    val home = index.node(id)?.parentId ?: return@forEach
+                    val finished = writer.moveLinesTo(destWriter, listOf(id), home)
+                    if (home == targetId) moved += finished
+                }
                 moved += destWriter.moveLines(ids, targetId)
                 return@forEach
             }
@@ -246,6 +251,16 @@ class Workspaces internal constructor(
         }
         return moved
     }
+
+    /**
+     * Those of [nodeIds] that are also a line in a workspace other than [here], and that workspace:
+     * what a move to [here] that died half way leaves. The index has one row for the two, so once it
+     * shows the copy, asking again is a move within [here] and would leave the original where it was.
+     * That is finished first, onto the page the copy is on; if the copy has been edited since, it is
+     * refused and logged.
+     */
+    private suspend fun leftBehind(nodeIds: List<String>, here: String): Map<String, WorkspaceWriter> =
+        writers.filterKeys { it != here }.values.flatMap { w -> w.holding(nodeIds.toSet()).map { it to w } }.toMap()
 
     /** Applies any index rebuild a deferred edit still owes. The app going to the background. */
     suspend fun flushIndexes() = writers.values.forEach { it.flushIndex() }

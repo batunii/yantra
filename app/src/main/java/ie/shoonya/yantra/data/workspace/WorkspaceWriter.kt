@@ -422,79 +422,6 @@ class WorkspaceWriter internal constructor(
         }
     }
 
-    /** Re-homes a page: its own frontmatter moves, and so does the line that points at it. */
-    /**
-     * Takes a line off its page and hands it back — CALENDAR_PLAN.md §28.
-     *
-     * Half of [reparent], separated because a move to another workspace cannot use the whole of it:
-     * the destination page lives in a different store, and one writer only has the one. The node's
-     * own files are deliberately left where they are — the caller copies them across first and
-     * removes them afterwards, so a failure in the middle leaves two copies rather than none.
-     */
-    /**
-     * The line as it reads, without touching it.
-     *
-     * Split from [dropLine] so a move can write the copy **before** destroying the original. Taking
-     * and returning in one step meant the only copy of a line lived in a local variable between two
-     * file writes, and a node that is nothing but a line — which every meeting tapped off a
-     * calendar is — had nowhere else to be. See [Workspaces.moveAcross].
-     */
-    suspend fun peekLine(nodeId: String): Block? = locked {
-        val home = homePageOf(nodeId) ?: return@locked null
-        val page = loadPage(home) ?: return@locked null
-        page.blocks.getOrNull(indexOfBlock(page, nodeId))
-    }
-
-    /** Removes the line, once somebody else holds a copy. True when there was one to remove. */
-    suspend fun dropLine(nodeId: String): Boolean = locked {
-        val home = homePageOf(nodeId) ?: return@locked false
-        val page = loadPage(home) ?: return@locked false
-        val at = indexOfBlock(page, nodeId)
-        if (at < 0) return@locked false
-        store.writePage(
-            page.copy(
-                blocks = page.blocks.filterIndexed { i, _ -> i != at },
-                modifiedAt = Instant.ofEpochMilli(now()), device = device,
-            )
-        )
-        refreshIndex(Change.STRUCTURAL)
-        onChange(Change.STRUCTURAL)
-        true
-    }
-
-    /** Puts a line at the end of a page, and points the page it owns at its new home. */
-    /**
-     * Writes the line onto a page here. **False when it did not land**, which the caller has to
-     * know before removing the original.
-     *
-     * It used to return nothing and swallow the case: `loadPage(parentId)?.let { … }` quietly did
-     * nothing when the destination could not be read, and the caller — having already taken the
-     * line out of the source — carried on to delete the files.
-     */
-    suspend fun putLine(block: Block, parentId: String, nodeId: String): Boolean = locked {
-        if (!ensurePage(parentId)) return@locked false
-        val target = loadPage(parentId) ?: return@locked false
-        store.writePage(
-            target.copy(
-                blocks = target.blocks + block,
-                modifiedAt = Instant.ofEpochMilli(now()), device = device,
-            )
-        )
-        loadPage(nodeId)?.let {
-            store.writePage(it.copy(parent = parentId, modifiedAt = Instant.ofEpochMilli(now()), device = device))
-        }
-        refreshIndex(Change.STRUCTURAL)
-        onChange(Change.STRUCTURAL)
-        true
-    }
-
-    /** Removes a node's own files, after its line has been taken somewhere else. */
-    suspend fun dropFiles(nodeId: String) = locked {
-        store.deletePage(nodeId)
-        refreshIndex(Change.STRUCTURAL)
-        onChange(Change.STRUCTURAL)
-    }
-
     // ---- moves to another workspace ----
 
     /**
@@ -604,8 +531,20 @@ class WorkspaceWriter internal constructor(
      * is matched against what is under it there: a note or a picture that arrived with it is not
      * added again, and one put under it since goes in after the rest rather than being left out —
      * everything in [lines] is about to be struck where it came from.
+     *
+     * A head with no id is known only by all of [lines] standing there together: anywhere if one of
+     * them has an id or a picture, which nothing else would have, and otherwise only several of them
+     * at the very end, where a move puts them. **One line of words alone does arrive twice** after a
+     * move that died, because a page that already says "milk" is the ordinary case, and not adding
+     * the second would be losing it.
      */
     private fun withArrivals(page: PageDoc, lines: List<Block>): List<Block> {
+        val together = java.util.Collections.lastIndexOfSubList(
+            page.blocks.map { PageCodec.encodeBlock(it) }, lines.map { PageCodec.encodeBlock(it) },
+        )
+        val atTheEnd = together + lines.size == page.blocks.size
+        if (together >= 0 && (lines.any { it is ImageRef || identityOf(it) != null } || lines.size > 1 && atTheEnd)) return page.blocks
+
         val out = page.blocks.toMutableList()
         fun there() = out.mapNotNullTo(HashSet()) { asArrived(it) }
         var i = 0
@@ -823,43 +762,6 @@ class WorkspaceWriter internal constructor(
         // file does not read as its page, has nowhere to put them.
         if (picked.isEmpty() || !appendLines(picked.flatMap { it.lines }, targetId)) return@locked 0
         picked.forEach { strike(it) }
-        refreshIndex(Change.STRUCTURAL)
-        onChange(Change.STRUCTURAL)
-        picked.sumOf { it.heads }
-    }
-
-    /**
-     * What [moveLines] would carry, without carrying it. The first half of a move to another
-     * workspace, which has to copy files across between reading the lines and removing them.
-     */
-    suspend fun peekLines(nodeIds: List<String>, targetId: String? = null): List<Block> =
-        locked { pick(nodeIds, targetId).flatMap { it.lines } }
-
-    /** Puts [blocks] at the end of [parentId] in one write. The receiving half of a move across. */
-    suspend fun putLines(blocks: List<Block>, parentId: String) = locked {
-        if (blocks.isEmpty()) return@locked
-        appendLines(blocks, parentId)
-        refreshIndex(Change.STRUCTURAL)
-        onChange(Change.STRUCTURAL)
-    }
-
-    /**
-     * Takes the lines [peekLines] reported off their pages, and removes the files they own — after
-     * the other workspace has its copies. One write per page that loses a line.
-     */
-    suspend fun dropLines(nodeIds: List<String>): Int = locked {
-        val picked = pick(nodeIds, null)
-        if (picked.isEmpty()) return@locked 0
-        picked.forEach { strike(it) }
-        picked.flatMap { it.lines }.forEach { b ->
-            when (b) {
-                is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
-                is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
-                is InkRef -> store.deletePage(b.id)
-                is ImageRef -> if (!store.isAhead) store.imageFile(b.uri).delete()
-                else -> Unit
-            }
-        }
         refreshIndex(Change.STRUCTURAL)
         onChange(Change.STRUCTURAL)
         picked.sumOf { it.heads }
@@ -1126,6 +1028,7 @@ class WorkspaceWriter internal constructor(
         )
     }
 
+    /** Re-homes a page: its own frontmatter moves, and so does the line that points at it. */
     suspend fun reparent(nodeId: String, newParent: String?) = locked {
         // The new home may be a task that has never held anything and so has no file yet — or one that
         // is not in this workspace any more, and then the line stays where it is.
@@ -1585,6 +1488,11 @@ class WorkspaceWriter internal constructor(
         val row = index.node(nodeId) ?: return null
         if (row.workspaceId == store.id) return row.parentId
         return store.readPages().firstOrNull { indexOfBlock(it, nodeId) >= 0 }?.id
+    }
+
+    /** Those of [nodeIds] that are the id of a line here. Asks the files, not the index: see [homeHere]. */
+    internal suspend fun holding(nodeIds: Set<String>): Set<String> = withContext(Dispatchers.IO) {
+        store.readPages().flatMap { it.blocks }.mapNotNullTo(HashSet()) { b -> identityOf(b)?.takeIf { it in nodeIds } }
     }
 
     private fun blockOf(type: String, id: String, text: String, indent: Int, author: String? = null): Block = when (type) {

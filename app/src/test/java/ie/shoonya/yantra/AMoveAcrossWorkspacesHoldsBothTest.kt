@@ -2,6 +2,8 @@ package ie.shoonya.yantra
 
 import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.format.Block
+import ie.shoonya.yantra.data.format.Bullet
+import ie.shoonya.yantra.data.format.Heading
 import ie.shoonya.yantra.data.format.PageCodec
 import ie.shoonya.yantra.data.format.Prose
 import ie.shoonya.yantra.data.format.TaskRef
@@ -65,6 +67,8 @@ class AMoveAcrossWorkspacesHoldsBothTest {
         "  ".repeat(it.indent) + when (it) {
             is TaskRef -> it.title
             is Prose -> it.text
+            is Heading -> it.text
+            is Bullet -> it.text
             else -> "·"
         }
     }
@@ -325,9 +329,42 @@ class AMoveAcrossWorkspacesHoldsBothTest {
 
         assertEquals(1, wa.moveLinesTo(wb, listOf(task), to))
 
-        assertEquals(listOf("task", "  a note", "  ·", "  a later note", "  a note", "added in B since").sorted(), words(b, to).sorted())
-        assertEquals("they are under the task", "added in B since", words(b, to).last())
+        assertEquals(listOf("task", "  a note", "  ·", "  a later note", "  a note", "added in B since"), words(b, to))
         assertEquals(listOf("stays"), words(a, from))
+    }
+
+    @Test fun `lines with no id are not doubled by asking again`() = runBlocking {
+        for (kind in listOf(NodeType.HEADING, NodeType.IMAGE)) {
+            val from = wa.createTopLevel(NodeType.LIST, "From")
+            val to = wb.createTopLevel(NodeType.LIST, "To")
+            wa.writeImage("photo", byteArrayOf(1, 2))
+            wa.addBlock(from, kind, "photo")
+            if (kind == NodeType.HEADING) listOf("x", "y").forEach { wa.addBlock(from, NodeType.BULLET, it, indent = 1) }
+            wb.addBlock(to, NodeType.TASK, "in B before")
+            dieHalfWay("$from~0", to, "a", many = true)
+            val after = words(b, to)
+
+            assertEquals(1, wa.moveLinesTo(wb, listOf("$from~0"), to))
+
+            assertEquals(after, words(b, to))
+            assertEquals(emptyList<String>(), words(a, from))
+            b.imageFile("photo").delete()
+        }
+    }
+
+    /**
+     * Nothing tells a line of words that a stopped move left there from one that was there before and
+     * says the same, and the second is the common one. So it arrives: once more after a stop.
+     */
+    @Test fun `a single line of words arrives even where one says the same`() = runBlocking {
+        val from = wa.createTopLevel(NodeType.LIST, "From")
+        val to = wb.createTopLevel(NodeType.LIST, "To")
+        wa.addBlock(from, NodeType.BULLET, "milk")
+        wb.addBlock(to, NodeType.BULLET, "milk")
+
+        assertEquals(1, wa.moveLinesTo(wb, listOf("$from~0"), to))
+
+        assertEquals(listOf("milk", "milk"), words(b, to))
     }
 
     @Test fun `a copy edited since a move died half way is not overwritten by asking again`() = runBlocking {
