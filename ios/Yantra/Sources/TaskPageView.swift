@@ -484,7 +484,8 @@ struct TaskPageView: View {
         guard let e = editing, let held = line else { return }
         settle()
         let text = closedWords.taken(from: draft, caret: caret).text
-        guard text != held.text else { return }
+        // Back to what the line says: words kept from before that are given up, not for the next opening.
+        guard text != held.text else { forgetKept(); return }
         var now: LineRef?
         editing = nil; line = nil
         let wrote = model.write { now = try model.writerFor(nodeId).saveOpenLine(pageId: nodeId, line: held, text: text) }
