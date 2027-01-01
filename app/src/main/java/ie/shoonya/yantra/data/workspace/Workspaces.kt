@@ -55,6 +55,9 @@ class Workspaces(
         // built-in field added since. Filling those in on open is the only migration this format
         // needs: the file is the truth, and the truth simply has one more line in it now.
         else {
+            // First, before anything is written through one: a link checked out by a build that still
+            // made them. See GitRepo.withoutLinks.
+            store.flattenLinks()
             store.ensureBuiltInProperties()
             store.upgradeFormat()
             // Every workspace made before the `.tmp` suffix was declared to git has a directory

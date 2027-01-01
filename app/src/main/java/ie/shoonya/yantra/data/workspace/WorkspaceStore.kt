@@ -260,6 +260,31 @@ class WorkspaceStore(
     }
 
     /**
+     * Turns every symbolic link in the working tree into a plain file holding the link's target,
+     * which is what git itself leaves where links are off. Returns how many there were.
+     *
+     * A link is a path somebody else chose. One committed as `pages/x.md` read another workspace's
+     * page into this one, and one committed as `archive` sent this workspace's finished tasks there.
+     * [ie.shoonya.yantra.data.sync.GitRepo] no longer checks links out; this is for a copy that was
+     * checked out before.
+     */
+    fun flattenLinks(): Int {
+        val links = ArrayList<java.nio.file.Path>()
+        root.listFiles().orEmpty().filter { it.name != ".git" }.forEach { top ->
+            // Does not go through a link, so what one points at is never looked at.
+            java.nio.file.Files.walk(top.toPath()).use { all ->
+                all.filter { java.nio.file.Files.isSymbolicLink(it) }.forEach { links.add(it) }
+            }
+        }
+        links.forEach { link ->
+            val target = java.nio.file.Files.readSymbolicLink(link).toString()
+            java.nio.file.Files.delete(link)
+            link.toFile().writeText(target)
+        }
+        return links.size
+    }
+
+    /**
      * The fixed fields every workspace has, and the only defs the app ever writes.
      *
      * One list rather than one per caller: [scaffold] lays them down for a new directory and
