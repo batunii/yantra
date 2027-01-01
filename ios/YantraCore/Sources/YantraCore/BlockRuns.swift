@@ -43,10 +43,15 @@ public enum BlockRuns {
     /// ended up *in that list*. The file has every line. The row is put back in front of the shown
     /// line it was dropped in front of, and after the last shown line when dropped at the bottom.
     public static func slotAmong(_ blocks: [Block], from: Int, to: Int, shown: (Block) -> Bool) -> Int {
+        slotAmong(blocks, from: from, to: to) { shown(blocks[$0]) }
+    }
+
+    /// The same, asked of each line by its number: what is drawn can depend on more than the line.
+    static func slotAmong(_ blocks: [Block], from: Int, to: Int, shownAt: (Int) -> Bool) -> Int {
         guard blocks.indices.contains(from) else { return to }
         // Both lists without the line itself: the space `to` is counted in.
         let others = blocks.indices.filter { $0 != from }
-        let seen = others.filter { shown(blocks[$0]) }
+        let seen = others.filter(shownAt)
         let at = max(to, 0)
         if at < seen.count { return others.firstIndex(of: seen[at])! }
         guard let last = seen.last else { return 0 }

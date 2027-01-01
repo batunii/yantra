@@ -648,6 +648,33 @@ public final class WorkspaceWriter {
         try moveBlock(pageId: pageId, from: from, to: to, shown: document ? nil : BlockRuns.shownOnListPage)
     }
 
+    /// What came of letting a carried row go.
+    public enum Dropped: Equatable, Sendable {
+        case moved
+        /// Where it was, or among its own children.
+        case unchanged
+        /// The page is not the one that was on the screen. Nothing was written.
+        case changed
+    }
+
+    /// The same, for a page that was on the screen as `seen` while the row was carried. The numbers mean
+    /// lines of that page, so they are used on no other.
+    ///
+    /// `shown`, when only some of the lines were drawn: which they were, and `to` is counted in them.
+    public func moveRow(pageId: String, from: Int, to: Int, among shown: [Int]? = nil, of seen: [Block]) throws -> Dropped {
+        var came = Dropped.changed
+        _ = try editPage(pageId, change: .structural) { page in
+            guard page.blocks == seen, seen.indices.contains(from) else { return page }
+            let drawn = shown.map(Set.init)
+            let slot = drawn.map { rows in BlockRuns.slotAmong(seen, from: from, to: to, shownAt: rows.contains) } ?? to
+            var p = page
+            p.blocks = BlockRuns.normalized(BlockRuns.move(seen, from: from, to: slot))
+            came = p.blocks == seen ? .unchanged : .moved
+            return p
+        }
+        return came
+    }
+
     public func writeInk(_ nodeId: String, _ strokes: [Data]) throws {
         try guardWritable()
         try locked { try store.saveInk(nodeId, strokes) }
@@ -774,6 +801,11 @@ public final class WorkspaceWriter {
             if let cut = id.lastIndex(of: "~"), pages.contains(where: { KText.same($0.id, String(id[..<cut])) }) { home[id] = String(id[..<cut]) }
         }
         return home
+    }
+
+    /// What the index calls each line of a page, in order.
+    public static func lineIds(_ page: PageDoc) -> [String] {
+        page.blocks.indices.map { lineId(page.blocks[$0], page.id, $0) }
     }
 
     private static func lineId(_ b: Block, _ pageId: String, _ index: Int) -> String {

@@ -272,8 +272,8 @@ promises.
     (`SmartListScreen.kt:370`).
 - **Batch 4, the core of the task page.** The screens for these are still not written, except markdown as you
   type (above).
-  - P5: nothing to wire until lines can be dragged (P4). A list page calls `moveRow(pageId:from:to:)` with
-    indices counted in the rows it shows; `moveBlock` takes indices into the whole page.
+  - P5: wired with P4, through `moveRow(pageId:from:to:among:of:)`, which writes only when the page is still
+    the one the row was picked up from.
   - P7: the Highlight and Underline chips call `Markdown.isMarked` (lit or not) and `Markdown.toggleMark`
     (new text and selection), both in UTF-16 offsets. Now, without new code: a title holding `==x==` or
     `<u>x</u>` should read `x` in widgets, notifications and the player.
@@ -983,7 +983,7 @@ fixed here and not there:
 **Left out**
 
 - The list widget that scrolls to 20 rows: an iOS widget cannot scroll.
-- The message on dragging a row in a sorted list: list pages here have no drag to reorder (P4).
+- The message on dragging a row in a sorted list: done since, with P4.
 - Holding a label in the picker to delete it everywhere (not part of these commits; iPhone never had it).
 - The rail's shelf for the day being planned (not part of these commits).
 
@@ -1019,7 +1019,7 @@ Ordered by what it costs a person using both apps side by side.
 | P1 written, not compiled (Android merges back only from an empty line, and so does this) | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
 | P2 written, not compiled | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
 | P3 core done `6b6c1d2`; wired `f861715`; the field no longer rewritten, not compiled | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
-| P4 | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `S/TaskPageView.swift` | L | eyes |
+| P4 written, not compiled on a Mac | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `C/RowLift.swift`, `S/RowLifter.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
 | P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
 | P7 done `5345102` (chips not drawn) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
@@ -1087,7 +1087,7 @@ Ordered by what it costs a person using both apps side by side.
   event rows and MeetingHeader; row salience; tap-to-place from the rail; calendar swipe; pull to refresh
   (Home and lists); NetworkPulse; multiple workspaces; Add a workspace; "already has tasks / Keep both";
   started tasks first in smart lists; link tap.
-- **Still missing:** group long-press (H5); list long-press, partly done (H5); reorder (P4); split and merge
+- **Still missing:** group long-press (H5); list long-press, partly done (H5); split and merge
   (P1); markdown as you type (P3); caret hand-off (P2); inline markdown (P6); `[[` on pages and "Links to"
   (P10); deadline and property pills, PropertySheet (P11); access token (W3); not-on-device banner, rule
   description, DONE open (S4); PickForRange (C3); block drag and resize (C1); header fold (L4); stats (R6, R7).
@@ -1127,3 +1127,23 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 - Sync: the device flow's final approval step, and whether a real token refresh works with `client_id` alone.
 - Release: free personal signing cannot grant App Groups, so widgets and the share extension read another
   container on such a build; `yantra://` links have no Universal Links (deliberate).
+
+## The task page and lists: lines carried, chosen, marked and linked (2027-01-01)
+
+P4, P8, P6, P10 and P11 against Android's `NodePageScreen.kt`. Nothing here has been built on a Mac yet: the
+changed screens were type-checked on Linux against stand-ins for SwiftUI and UIKit, which finds a wrong name or
+type and not how anything looks or feels.
+
+**P4, a line carried to another place**
+
+- `RowLift` (core, tested) is the arithmetic: which row is under the finger, when two change places (the
+  leading edge past the neighbour's middle), and how fast the page goes along near its edges (the last 72
+  points, 14 points a frame at most). `RowLifter` is the finger. `WorkspaceWriter.moveRow` writes once, on
+  letting go, and the line takes what is indented under it. If the page is no longer the one the line was picked
+  up from, nothing is written and the app says so. Nothing is written when the system takes the touch away.
+- On a page: tasks and sketches. Writing is not carried, as on Android. On a list: its open tasks; a smart list
+  is not arranged by hand. A list in another order than As written lifts the row, leaves it, and says why.
+- Different from Android: a hold in the words of the **open** line stays iOS's own (caret, Paste), so that line
+  is carried from its edge or after Done. Lifting any line saves and closes the open one; Android keeps it open.
+  The handle shows only while a line is carried.
+- **Needs a hand:** the hold beside a scroll and beside a row's swipe; the ticks; the page running at its edges.

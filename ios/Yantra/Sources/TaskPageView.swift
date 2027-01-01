@@ -42,6 +42,9 @@ struct TaskPageView: View {
     @State private var confirmingLineDelete = false
     /// The field of the open line (`LineField`).
     @State private var field = OpenLine()
+    /// The row being carried to another place on the page, and the page as it was picked up from.
+    @State private var lifter = RowLifter()
+    @State private var lifted: [Block] = []
     /// The task whose page this one is being left for.
     @State private var opening: String?
     /// The page as last read. Reading and parsing the file in `body` did it on every keystroke; it
@@ -111,10 +114,16 @@ struct TaskPageView: View {
         }
         // Out of sight the app can be closed without another word. `.inactive` comes first on the way
         // out, and also over Control Center, where a save does no harm.
-        .onChange(of: phase) { _, now in if now != .active { saveOpenLine() } }
+        .onChange(of: phase) { _, now in
+            guard now != .active else { return }
+            lifter.cancel()
+            saveOpenLine()
+        }
         // `$index` publishes before the new value is stored, so the new value is the one handed in.
         .onReceive(model.$index) { ix in
             page = model.storeFor(nodeId).readPage(nodeId)
+            // The numbers of the lines under the finger are those of a page that has gone.
+            if lifter.carrying, page?.blocks != lifted { lifter.cancel() }
             guard ix.nodes[nodeId] != nil else {
                 if seen, shown { leave() }
                 return
@@ -154,15 +163,20 @@ struct TaskPageView: View {
                             Text("Write something…").font(Face.text(14.5)).foregroundStyle(y.dim).padding(.vertical, 12)
                         }.buttonStyle(.plain)
                     }
-                    ForEach(rows(blocks)) { row in
+                    VStack(alignment: .leading, spacing: 0) { ForEach(rows(blocks)) { row in
                         let i = row.index, b = row.block
                         BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
                                  draft: draft, caret: caret, closedWords: closedWords, field: field, said: said,
-                                 onBegin: { begin(i, b) }, onTyped: { typed($0, $1, caret: $2, pasted: $3) },
+                                 onBegin: { lifter.tap { begin(i, b) } }, onTyped: { typed($0, $1, caret: $2, pasted: $3) },
                                  onComposing: { draft = $0; caret = $1 }, onBackspace: mergeBack,
-                            onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in opening = id; path.append(Route.node(id)) },
-                            onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
-                    }
+                            onDelete: { remove(i, b) },
+                            onView: { image in lifter.tap { look(at: image) } },
+                            onOpen: { id in lifter.tap { opening = id; path.append(Route.node(id)) } },
+                            onOpenCalendar: { day in lifter.tap { path.append(Route.calendar(day.description)) } },
+                            tap: lifter.tap)
+                            .liftable("\(i)", lifter, grip: Self.hold(b) != nil)
+                    } }
+                    .carriesRows(lifter, liftRules(blocks))
                     Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture(perform: writeBelow)
                 }
                 .padding(.leading, Layout.pageMargin).padding(.trailing, 20).padding(.top, 8)
@@ -178,10 +192,66 @@ struct TaskPageView: View {
 
     /// Which row a line is drawn in. The open line has one of its own wherever it is, so its field is
     /// the same field when Return moves it to the next line, and the keyboard stays (`LineField`).
-    private enum RowID: Hashable { case open, at(Int) }
+    ///
+    /// A sketch or a picture goes by its own name while there is one of it: it keeps what it has loaded
+    /// when the lines round it move.
+    private enum RowID: Hashable { case open, at(Int), named(String) }
     private struct Row: Identifiable { let id: RowID; let index: Int; let block: Block }
     private func rows(_ blocks: [Block]) -> [Row] {
-        blocks.enumerated().map { Row(id: $0.offset == editing ? .open : .at($0.offset), index: $0.offset, block: $0.element) }
+        let names: [String?] = blocks.map { b in
+            switch b {
+            case let .ink(id, _, _): return "ink " + id
+            case let .image(uri, _, _): return "image " + uri
+            default: return nil
+            }
+        }
+        var times: [String: Int] = [:]
+        for name in names.compactMap({ $0 }) { times[name, default: 0] += 1 }
+        return blocks.enumerated().map { i, b in
+            var id = RowID.at(i)
+            if i == editing { id = .open } else if let name = names[i], times[name] == 1 { id = .named(name) }
+            return Row(id: id, index: i, block: b)
+        }
+    }
+
+    // MARK: carrying a line
+
+    /// How long a line is held to be picked up, or nil for writing, which stays where it is: a page full
+    /// of handles is noise, and a hold on words means the words (`PageRow.draggable`).
+    private static func hold(_ b: Block) -> TimeInterval? {
+        switch b {
+        case .task, .ink: return LiftRules.row
+        default: return nil
+        }
+    }
+
+    private func liftRules(_ blocks: [Block]) -> LiftRules {
+        LiftRules(keys: blocks.indices.map { "\($0)" },
+                  hold: { key in Int(key).flatMap { blocks[safe: $0] }.flatMap(Self.hold) },
+                  begin: pickUp, drop: putDown, held: { _ in }, sorted: nil)
+    }
+
+    /// The line being written is saved first: what moves is the file's lines, and it may be one of them.
+    private func pickUp(_ key: String) -> (key: String, wait: Bool)? {
+        guard let i = Int(key), let b = page?.blocks[safe: i] else { return nil }
+        let mine = LineRef(b, at: i), shown = page?.blocks, writing = editing != nil
+        if let e = editing, case .refused = commit(e) { return nil }
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        lifted = fresh?.blocks ?? []
+        guard let at = mine.find(in: lifted) else { return nil }
+        return ("\(at)", writing || lifted != shown)
+    }
+
+    /// One write, and the line takes what is indented under it (`WorkspaceWriter.moveRow`).
+    private func putDown(_ key: String, _ to: Int) -> Bool {
+        guard let from = Int(key) else { return false }
+        var came = WorkspaceWriter.Dropped.changed
+        let wrote = model.write { came = try model.writerFor(nodeId).moveRow(pageId: nodeId, from: from, to: to, of: lifted) }
+        if wrote, came == .changed { model.refusal = "This page changed meanwhile, so the line stays where it was" }
+        // At once, with the row let go: the index is a turn behind.
+        page = model.storeFor(nodeId).readPage(nodeId)
+        return false
     }
 
     /// `#` in a task's row: the tags it could mean, and the typed word as a new one —
@@ -956,6 +1026,8 @@ struct BlockRow: View {
     /// Where an event line with no id of its own goes: the calendar, on its day. One with an id opens
     /// its own page, as it does from a list and as Android's `EventBlockRow` does on a page.
     let onOpenCalendar: (LocalDate) -> Void
+    /// Does what a tap asks for, unless the touch was carrying a line (`RowLifter.tap`).
+    let tap: (() -> Void) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -1008,7 +1080,7 @@ struct BlockRow: View {
             // A line written by hand has no id; the index knows it by its place.
             let n = model.index.nodes[t.id.isEmpty ? WorkspaceIndex.blockId(pageId: pageId, index: index) : t.id]
             YantraCheckbox(state: t.status == .done ? .done : t.status == .inProgress ? .inProgress : .open, size: 23) {
-                if let n { model.toggleDone(n) }
+                if let n { tap { model.toggleDone(n) } }
             }.padding(.top, 10)
         case .bullet: listMarker("•", font: Face.text(15))
         case .numbered: listMarker("\(ordinal).", font: Face.text(14.5))
