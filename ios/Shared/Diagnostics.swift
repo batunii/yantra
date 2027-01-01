@@ -2,6 +2,7 @@ import Foundation
 #if canImport(UIKit)
 import UIKit
 #endif
+import YantraCore
 
 /// A record of what the app actually did, kept on the device so it can be read afterwards.
 ///
