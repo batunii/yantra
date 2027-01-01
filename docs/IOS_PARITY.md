@@ -776,7 +776,7 @@ archived with one, a live page replaced by the archived one) are fixed there in 
 ## Android 0.7.6: task order, the smart-list builder, label colours (1 January 2027)
 
 Branch `ios/076-order-lists`, on `ios/parity-0.7.6` at 3c34144. The other half of Android's 4ead5d7..1d7090c. Core: 801
-tests, 18 opt-in skipped, 0 failures on Linux. **The app files and UI tests have not been compiled or run on a Mac.**
+tests, 18 opt-in skipped, 0 failures on Linux (879 on 5c7a71b, after the review's fixes). **The app files and UI tests have not been compiled or run on a Mac.**
 All are parsed (`swiftc -parse`); the builder's three files and the label picker were also type-checked on Linux
 against a small stand-in for SwiftUI, which catches a wrong call into YantraCore and not a wrong one into SwiftUI.
 
@@ -807,11 +807,36 @@ orders in `meta/views-random.json` and `calendar/week-random.json`. Larger runs 
   finished task in another half would move it from under the finger.
 - "New tasks land in" starts on this phone's own Inbox. Android takes the first list, which with a shared workspace open
   can be somebody else's.
+  Editing a list changes its home only when one is chosen; Android gives a list that has none the first list.
+- "Type instead" holds every part of the rule that its own words would not bring back as it was (`TypedRule`), shown as
+  `{…}`, one to a part, for as long as the field is open. So two parts that read alike stay two, and a list stays itself
+  beside another of the same name. Typed by hand, a name two lists share is refused.
+- Save is off while the typed words do not read, since what would be saved is the rule before them.
+- A clause the builder would write back differently is kept as it is: an assignee that is empty or has an `@` or spaces,
+  a title that is empty or has spaces round it, open beside done, one workspace beside another.
+- A length too long to hold (`focus:>=99999999999m`) is refused, not read as no time at all.
+- The days field takes 1 (tomorrow) and 0 (today), and is never rewritten while it is typed in.
 - An iPhone keyboard types curly quotes; in "Type instead" they are made straight, since only those open a title.
 - "Recent" labels in the builder are those on the pages changed last: the files hold no time for a label.
 - `due:in-99999999999-days` crashes Android; here it is a word rules do not know.
 - On a calendar day, an event sharing a task's minute keeps its place, and the tasks trade only among their own slots.
   Android's comparison there is not consistent with itself. With no such event the two agree.
+
+**Faults in Android's builder** found by comparing (`fable-ios-smartlists.md`), each losing or changing a rule but 7, all
+fixed here and not there:
+
+1. `SmartListBuilder.kt`, `raws = … associateBy`: kept clauses are found by the words they show. With two that read alike,
+   any key pressed in "Type instead" makes both the last one. A `}` in the words ends the piece early.
+2. The same place, `lists.firstOrNull`: a rule on the second of two lists with one name moves to the first. A list called
+   "Milk, eggs" is read as the two lists Milk and eggs.
+3. Save stays on while the typed words do not read, and saves the rule from before them.
+4. `RuleForm.kt`: an assignee of `""` is dropped, and the list shows everybody's tasks; `@bob` and titles with spaces round
+   them are rewritten; of open and done the last is kept; two workspaces that must both hold become either.
+5. `NumberField`: clearing 7 and typing 14 gives 24, because the days are held to 2 or more and written back.
+6. `RuleQuery.kt`, `minutes`: a length too long to hold is 0, which every task has. `due:in-99999999999-days` ends the app.
+7. Not a loss, but "Type instead" refuses the rule as it stands: any status, with "is started" alone as its first set; or an
+   or-chip alone in one set of several.
+8. Opening and saving a list with no home gives it the first list as one.
 
 **Left out**
 
@@ -823,7 +848,8 @@ orders in `meta/views-random.json` and `calendar/week-random.json`. Larger runs 
 **For the owner:** the Version row reads `Info.plist`, which says 1.0, while `project.yml` says `MARKETING_VERSION`
 0.1.0. Neither is Android's number.
 
-**UI tests.** `SmartListBuilderUITests` is rewritten: the form it drove is gone. Its old "saving keeps the hidden clause"
+**UI tests.** `SmartListBuilderUITests` is rewritten: the form it drove is gone. It checks which set each chip is in, and
+opens a rule with parts made elsewhere (`-uitest-kept-rule`). Its old "saving keeps the hidden clause"
 test relaunched with a reset, so it looked at a fresh fixture and could not fail; the new one relaunches without.
 `ScreenFixUITests` looks for the new builder. New: `TaskOrderUITests` (the default order, As written, the version).
 
