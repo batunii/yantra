@@ -26,6 +26,10 @@ public struct ClosedLabelWords: Equatable {
     /// The marker at the very start of the field that the line's kind was read from. Empty for none.
     public private(set) var marker = ""
     private var markerKind = ""
+    /// The marker as it was before the last one was recorded, for a write that is then refused.
+    private var markerBefore = "", kindBefore = ""
+    /// Whether the line has been empty since it was opened, so that what is in it was typed just now.
+    private var beganEmpty = true
     /// Whether the last change came straight after the one before it. Keys typed close together are
     /// batched into one change; a paste comes after a pause, from a menu.
     public private(set) var inBurst = false
@@ -46,6 +50,7 @@ public struct ClosedLabelWords: Equatable {
         inBurst = handledAt.map { now - $0 < Self.burst } ?? false
         let a = Array(old.utf16), b = Array(new.utf16)
         if !b.starts(with: marker.utf16) { marker = "" }
+        if new.isEmpty || Self.dropping(marker, from: old).isEmpty { beganEmpty = true }
         guard !words.isEmpty else { return }
         let change = TextChange(a, b), moved = b.count - a.count
         words = words.compactMap { w in
@@ -75,22 +80,41 @@ public struct ClosedLabelWords: Equatable {
     /// without the marker, which is then left out of everything saved. Ask after `edited`.
     ///
     /// The kind is `currentType` when the marker was typed on an empty line that already is that
-    /// kind ("1. " on an empty "1."): nothing to convert, only a marker not to keep.
+    /// kind ("1. " on an empty "1."): nothing to convert, only a marker not to keep. Not on a line
+    /// opened with words in it: a numbered line saved as "2." keeps its "2." when a space is typed.
+    ///
+    /// The marker is recorded here, before the line has changed kind. Say so with `markerRefused` if
+    /// that write then fails.
     public mutating func markerTyped(from old: String, to new: String, currentType: String) -> BlockMarkdown.Become? {
         // Android's field no longer holds the marker, so the rule is asked about the text without it.
         let was = Self.dropping(marker, from: old), now = Self.dropping(marker, from: new)
         guard now.utf16.count > was.utf16.count else { return nil }
         let become = BlockMarkdown.typed(old: was, new: now, currentType: currentType)
-            ?? BlockMarkdown.startsEmptyAgain(old: was, new: now, currentType: currentType).map { .init(type: currentType, rest: $0) }
+            ?? (beganEmpty ? BlockMarkdown.startsEmptyAgain(old: was, new: now, currentType: currentType) : nil)
+                .map { .init(type: currentType, rest: $0) }
         guard let become else { return nil }
         let eaten = new.utf16.count - become.rest.utf16.count
+        markerBefore = marker; kindBefore = markerKind
         marker = String(decoding: Array(new.utf16)[..<eaten], as: UTF16.self)
         markerKind = become.type
         return become
     }
 
     /// A new line, or one closed without saving: what waited here is no longer this field's.
-    public mutating func reset() { words = []; marker = ""; inBurst = false; handledAt = nil }
+    /// `text` is what the line says as it is opened.
+    public mutating func reset(holding text: String = "") {
+        self = ClosedLabelWords()
+        beganEmpty = text.isEmpty
+    }
+
+    /// The line did not become what its marker says: the write was refused, or the line has gone.
+    /// The marker is words again, and is saved with the rest. It was left out, so the line lost it
+    /// without becoming a list.
+    public mutating func markerRefused() {
+        // Empty when the line was saved meanwhile: nothing of it is waiting.
+        guard !marker.isEmpty else { return }
+        marker = markerBefore; markerKind = kindBefore
+    }
 
     /// The text to save: the marker and the words taken out, whatever has been typed since.
     public mutating func take(from text: String, caret: Int) -> (text: String, caret: Int) {
@@ -107,11 +131,18 @@ public struct ClosedLabelWords: Equatable {
 
     /// Return was pressed at `at` in `text`: what to save on this line, and what goes to a new one
     /// under it, or nil when nothing was after it. Whatever waited here is taken out of both.
-    public mutating func returned(_ text: String, at: Int) -> (before: String, after: String?) {
+    ///
+    /// The first `typed` units after the break came in the same change as it (`BlockMarkdown.returnTyped`).
+    /// `stood` is the new line without them: the words that were there already.
+    public mutating func returned(_ text: String, at: Int, typed: Int = 0) -> (before: String, after: String?, stood: String) {
         // The caret rides along, so the break is found again once the words in front of it have gone.
         let rest = take(from: text, caret: at)
         let parts = BlockMarkdown.split(rest.text, at: rest.caret)
-        return KText.isBlank(parts.after) ? (parts.before + parts.after, nil) : (parts.before, parts.after)
+        if KText.isBlank(parts.after) {
+            let spaces = parts.after.unicodeScalars.filter { !OneLine.isBreak($0) }
+            return (parts.before + String(String.UnicodeScalarView(spaces)), nil, "")
+        }
+        return (parts.before, parts.after, String(decoding: parts.after.utf16.dropFirst(typed), as: UTF16.self))
     }
 
     /// Whether the field is showing the marker of a line of this kind, so the row need not draw it too.

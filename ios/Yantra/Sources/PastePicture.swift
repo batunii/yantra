@@ -41,12 +41,12 @@ final class CopiedPictureWatch: ObservableObject {
     /// not told of a copy made there.
     func look() {
         guard UIApplication.shared.applicationState == .active else { return }
-        let board = UIPasteboard.general, count = board.changeCount
+        let board = UIPasteboard.general
         var now = seen
-        if now.count != count {
-            now.looked(count: count, hasPicture: board.hasImages, at: Date())
-            seen = now
-        }
+        // Told every time, not only when the number is new: after a restart it may be an old one.
+        now.looked(count: board.changeCount, hasPicture: board.hasImages, at: Date(),
+                   uptime: ProcessInfo.processInfo.systemUptime)
+        seen = now
         expiry?.cancel()
         let left = now.timeLeft(at: Date())
         if offers != (left != nil) { offers = left != nil }

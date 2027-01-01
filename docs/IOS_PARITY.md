@@ -676,8 +676,10 @@ kind (`BlockRow.body`): a new field for each kind lost the keys typed while the 
 
 **Return** is found anywhere in a batch of keys. With words after the caret it splits the line, as Android does; the
 new line's caret is at its end (Android's is at its start, P2). At the end of a line it still closes it, where
-Android opens an empty one (P1). Exactly one break in a change is a Return, so pasting two lines makes two, as on
-Android; more than one break stays in the field and is saved as spaces.
+Android opens an empty one (P1), so keys typed straight on after a Return at the end of a line have no line to go to.
+Exactly one break in a change is a Return, so pasting two lines makes two, as on Android; more than one break stays in
+the field and is saved as spaces. In a run of typed keys two or three breaks are as many Returns, and what was typed
+after each is read as typing on the new line: its tags, its marker and its own Return count (`TaskPageView.typed`).
 
 **Pasted words are not typed tags.** SwiftUI does not say what an insertion was. A change that comes within a second
 of the app finishing with the last one is keys that were batched, and every tag in it counts. After a pause, only the
@@ -707,6 +709,24 @@ permission and a chip of our own would ask every time. The system writes its lab
 | F8 | Yes | `YantraLink.routeForLog`: a route the app knows, or "other" |
 | F9 | Yes, all five | 60 minutes; anything but success fails the job; one list of suites, each checked to exist; the diagnostics file alone is uploaded; failed grants are warned about |
 | F10 | Yes | The subtask test is renamed and its comments say what it asserts; `!High` staying in a row's title is confirmed in Kotlin (`renamed` writes the title only, Repos.kt:729); `labelsClosedByInsertion` returns only what the app uses; the clock test takes "1 second" and whole minutes |
+
+**The review of the port (fable-ios-port, F1 to F10 without F5)**
+
+| # | Held? | What was done |
+|---|---|---|
+| F1 | Yes | `ClosedLabelWords.markerRefused`: a marker whose write was refused, or whose line had gone, is words again and is saved |
+| F2 | Yes for paste, split, and a new line or picture under the open one. No for Delete, which finds its line again by what it is | Closing a line can put a note on the page, or find the line moved. `WorkspaceWriter.closeLine` says where the words are now, and what goes under them uses that |
+| F3 | Yes | The tests ask the type bar what kind the open line is before Return, and look for the number on the new row |
+| F4 | Yes | The second link names another list and a third opens a page under the sheet: the task is filed in the first list, and the page is there |
+| F6 | The first test would have failed had the press detached the label, but it also chose a colour | A test that holds a label, chooses nothing, and finds it still on the task |
+| F7 | Yes, both | A Return no longer counts as the key before a paste; keys that came with it are read on the new line |
+| F8 | Yes. Android has it too: a numbered line saved as "2." is emptied by typing a space after it | On iPhone the rule is only for a line that has been empty since it was opened |
+| F9 | Yes | A picture under a number that had none, or an uptime lower than last time, is a new copy. Left: the same number, a picture both times, in a phone on for longer than before |
+| F10 | Yes | UI tests for Return in the middle of a line, keys typed straight after it, Delete on a picture, and Paste. `milk`, Return, `eggs and bread`, Return in one go cannot be asserted while Return at the end closes the line (P1); the core holds it for keys that come as one change |
+
+Core after it: 879 tests, 18 opt-in skipped, 0 failures on Linux. The page's typing and line functions were also lifted
+out of `TaskPageView.swift` and run on Linux against stand-ins for SwiftUI's state. The screens themselves and the UI
+tests are only parsed.
 
 **The privacy policy against the iPhone app.** `docs/PRIVACY.md` is written for Android and both apps link to it. True
 on both: no collection, sync only to your repository, pictures shrunk with their metadata removed, `by:` only in

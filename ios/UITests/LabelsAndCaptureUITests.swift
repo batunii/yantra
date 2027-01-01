@@ -43,6 +43,34 @@ final class LabelsAndCaptureUITests: YantraUITestCase {
         XCTAssertTrue(el("task.row.Water the plants").label.contains("home"), "the label did not land")
     }
 
+    /// A long press on a label opens its colours and does nothing else. The pill listens for a tap,
+    /// which takes the label off, and for a press; the press must not count as both. Nothing is chosen,
+    /// so a label put back by choosing a colour cannot hide that it had gone.
+    func testALongPressOnALabelLeavesItOnTheTask() {
+        launch(route: "open:\(Fixture.listId)")
+        XCTAssertTrue(captureField.waitForExistence(timeout: 8))
+        captureField.tap()
+        captureField.typeText("Hold me #errands\n")
+        XCTAssertTrue(app.staticTexts["Hold me"].waitForExistence(timeout: 8))
+        app.staticTexts["Hold me"].tap()
+
+        let pill = el("task.label.errands")
+        XCTAssertTrue(pill.waitForExistence(timeout: 8), "no label pill on the task page")
+        let colour = pill.value as? String
+        pill.press(forDuration: 1.0)
+        let choice = app.buttons["No colour"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "a long press did not open the colours")
+        // Above the sheet, which closes it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(choice.waitForNonExistence(timeout: 5), "the colours did not close")
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "holding the label took it off the task")
+        XCTAssertEqual(pill.value as? String, colour, "closing the colours changed the label's")
+
+        launch(route: "open:\(Fixture.listId)", reset: false)
+        XCTAssertTrue(app.staticTexts["Hold me"].waitForExistence(timeout: 8))
+        XCTAssertTrue(el("task.row.Hold me").label.contains("errands"), "the label was taken off the task on disk")
+    }
+
     /// A long press recolours a label; a tap still takes it off. And the choice outlives the app.
     func testALabelCanBeRecolouredAndMadeNeutral() {
         launch(route: "open:\(Fixture.listId)")

@@ -146,6 +146,28 @@ final class ConvertBlockTests: XCTestCase {
         XCTAssertEqual(store.readPage(list)?.blocks.count, 3)
     }
 
+    /// Closing a line can move it or put a note above it, so what goes under it is placed by where it
+    /// is afterwards and not by where it was opened (fable-ios-port F2).
+    func testClosingALineSaysWhereItsWordsAreNow() throws {
+        try put("one", "- two", "three")
+        let held = open(1)
+        XCTAssertEqual(try writer.closeLine(pageId: list, line: held, text: "two, typed"), .saved(at: 1))
+        // A line arrives above it.
+        let again = open(1)
+        try arrives("new above")
+        XCTAssertEqual(try writer.closeLine(pageId: list, line: again, text: "two again"), .saved(at: 2))
+        XCTAssertEqual(store.readPage(list)?.blocks.compactMap(\.text), ["new above", "one", "two again", "three"])
+        // Taken away meanwhile: what was typed is a note, and that is where it is.
+        let gone = open(2)
+        try writer.removeBlock(pageId: list, index: 2)
+        XCTAssertEqual(try writer.closeLine(pageId: list, line: gone, text: "kept"), .kept(at: 2))
+        XCTAssertEqual(store.readPage(list)?.blocks.compactMap(\.text), ["new above", "one", "kept", "three"])
+        XCTAssertEqual(try writer.closeLine(pageId: list, line: gone, text: gone.text), .gone)
+        // Opened far down a page that is short now.
+        XCTAssertEqual(try writer.closeLine(pageId: list, line: LineRef(.bullet("last"), at: 40), text: "last, edited"), .kept(at: 4))
+        XCTAssertEqual(store.readPage(list)?.blocks.last?.text, "last, edited")
+    }
+
     func testALineLeftAsItWasKeepsATitleChangedElsewhere() throws {
         try put("- [ ] Old name ^t1")
         let held = open(0)

@@ -20,12 +20,21 @@ public struct CopiedPicture: Codable, Equatable, Sendable {
     public private(set) var count: Int?
     /// When a picture was first seen under that number. Nil when it holds none.
     public private(set) var seenAt: Date?
+    /// How long the phone had been on when last looked at.
+    private var uptime: TimeInterval?
 
     public init() {}
 
-    /// The clipboard as it is now.
-    public mutating func looked(count: Int, hasPicture: Bool, at now: Date) {
-        guard count != self.count else { return }
+    /// The clipboard as it is now. `uptime` is how long the phone has been on.
+    ///
+    /// The number starts again at zero when the phone does, so a new copy can land on the one stored
+    /// and would not be offered. An uptime lower than last time says so, and so does a picture under
+    /// a number that had none. Left: the same number again, a picture both times, in a phone on for
+    /// longer than it had been before.
+    public mutating func looked(count: Int, hasPicture: Bool, at now: Date, uptime: TimeInterval? = nil) {
+        let restarted = uptime.map { $0 < self.uptime ?? 0 } ?? false
+        self.uptime = uptime ?? self.uptime
+        guard count != self.count || restarted || hasPicture != (seenAt != nil) else { return }
         self.count = count
         seenAt = hasPicture ? now : nil
     }

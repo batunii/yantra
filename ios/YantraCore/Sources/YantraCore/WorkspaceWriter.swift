@@ -460,27 +460,58 @@ public final class WorkspaceWriter {
     /// Words left as they were write nothing, so a title changed elsewhere meanwhile stays.
     @discardableResult
     public func editBlockText(pageId: String, line: LineRef, text: String) throws -> Bool {
+        try saveWords(pageId: pageId, line: line, text: text) != nil
+    }
+
+    /// Where the line was found, or nil.
+    private func saveWords(pageId: String, line: LineRef, text: String) throws -> Int? {
         let text = OneLine.spaces(text)
-        var found = false
+        var at: Int?
         try editPage(pageId) { page in
             var p = page
-            guard let i = line.find(in: p.blocks) else { return p }
-            found = true
+            at = line.find(in: p.blocks)
+            guard let i = at else { return p }
             if text != line.text { p.blocks[i] = p.blocks[i].withText(text) }
             return p
         }
-        return found
+        return at
+    }
+
+    /// What closing a line came to, and where its words are on the page now.
+    public enum Closed: Equatable, Sendable {
+        case saved(at: Int)
+        /// The line has been changed or taken away: what was typed is a note here instead.
+        case kept(at: Int)
+        /// The same, with nothing typed to keep.
+        case gone
+
+        public var at: Int? {
+            switch self {
+            case let .saved(at), let .kept(at): return at
+            case .gone: return nil
+            }
+        }
     }
 
     /// Closes an open line. When it has been changed or taken away meanwhile, what was typed is kept
-    /// as a note where it was: neither written over another line nor lost. False in that case.
-    public func commitLine(pageId: String, line: LineRef, text: String) throws -> Bool {
+    /// as a note where it was: neither written over another line nor lost.
+    ///
+    /// So closing one can put a line on the page, and the line closed may have moved. Anything then
+    /// put beside it goes by the place returned here, never by the one it was opened at.
+    public func closeLine(pageId: String, line: LineRef, text: String) throws -> Closed {
         let text = OneLine.spaces(text)
-        if try editBlockText(pageId: pageId, line: line, text: text) { return true }
+        if let at = try saveWords(pageId: pageId, line: line, text: text) { return .saved(at: at) }
         // A page that has gone is not made again for it.
-        if text != line.text, !KText.isBlank(text), store.readPage(pageId) != nil {
-            _ = try addBlock(to: pageId, type: NodeType.paragraph, text: text, afterIndex: line.index - 1)
-        }
+        guard text != line.text, !KText.isBlank(text), let page = store.readPage(pageId) else { return .gone }
+        // `addBlock` puts it after this one, or at the end of a page that is shorter now.
+        let above = line.index - 1
+        _ = try addBlock(to: pageId, type: NodeType.paragraph, text: text, afterIndex: above)
+        return .kept(at: min(above + 1, page.blocks.count))
+    }
+
+    /// `closeLine`, for a caller that only asks whether the line was there.
+    public func commitLine(pageId: String, line: LineRef, text: String) throws -> Bool {
+        if case .saved = try closeLine(pageId: pageId, line: line, text: text) { return true }
         return false
     }
 

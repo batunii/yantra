@@ -66,4 +66,31 @@ final class CopiedPictureTests: XCTestCase {
         XCTAssertNil(later.timeLeft(at: at(600)))
         XCTAssertNil(c.timeLeft(at: at(-3600)))
     }
+
+    /// The clipboard's number starts again when the phone does, so a new copy can land on the one
+    /// stored (fable-ios-port F9).
+    func testACopyAfterARestartIsOfferedThoughItsNumberIsTheSame() {
+        // Words had that number before.
+        var words = CopiedPicture()
+        words.looked(count: 7, hasPicture: false, at: start, uptime: 100)
+        words.looked(count: 7, hasPicture: true, at: at(600), uptime: 700)
+        XCTAssertEqual(words.timeLeft(at: at(600)), 120)
+        // Another picture had it: the phone has been up for less time than it had been then.
+        var picture = CopiedPicture()
+        picture.looked(count: 7, hasPicture: true, at: start, uptime: 9000)
+        picture.looked(count: 7, hasPicture: true, at: at(600), uptime: 40)
+        XCTAssertEqual(picture.timeLeft(at: at(600)), 120)
+        picture.looked(count: 7, hasPicture: true, at: at(900), uptime: 340)
+        XCTAssertNil(picture.timeLeft(at: at(900)), "the same picture was offered twice")
+        // And a picture's number that now belongs to words offers nothing.
+        picture.looked(count: 7, hasPicture: false, at: at(910), uptime: 20)
+        XCTAssertNil(picture.timeLeft(at: at(910)))
+    }
+
+    /// What an earlier version stored is still read: the same picture is not offered afresh.
+    func testWhatWasStoredBeforeTheUptimeWasKeptIsRead() throws {
+        var old = try JSONDecoder().decode(CopiedPicture.self, from: Data(#"{"count":7,"seenAt":0}"#.utf8))
+        old.looked(count: 7, hasPicture: true, at: start, uptime: 50)
+        XCTAssertNil(old.timeLeft(at: start))
+    }
 }
