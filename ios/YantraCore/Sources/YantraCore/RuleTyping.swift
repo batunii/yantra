@@ -33,7 +33,8 @@ public struct TypedRule {
                   read[0][0].asksTheSame(as: line) else { return nil }
             return said
         }
-        let said = sets.filter { !$0.isEmpty }
+        // A chip with nothing chosen yet is still there while its sheet slides away. It asks nothing.
+        let said = sets.map { $0.filter(\.saysSomething) }.filter { !$0.isEmpty }
         let written = said.map { set -> String in
             let pieces = set.map { line -> String in
                 // Brackets go one deep, and here the set has its own.

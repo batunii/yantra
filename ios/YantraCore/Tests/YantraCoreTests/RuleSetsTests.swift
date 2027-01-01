@@ -190,6 +190,15 @@ final class RuleSetsTests: XCTestCase {
         }
     }
 
+    /// A chip with nothing chosen yet, still there while its sheet slides away, asks nothing and says nothing.
+    func testAChipWithNothingChosenIsNotInTheWords() {
+        for blank in [RuleLine.labels(.any, []), .title(""), .priority(.isOne, [])] {
+            XCTAssertEqual(TypedRule(.open, [[bug, blank]], context(), names).text, "is:open #bug")
+            XCTAssertEqual(TypedRule(.open, [[blank], [bug]], context(), names).text, "is:open #bug")
+        }
+        XCTAssertEqual(TypedRule(.open, [[.labels(.any, [])]], context(), names).text, "is:open")
+    }
+
     func testTypingByHandIsForgivingAboutCaseAndBrackets() {
         XCTAssertEqual(readRule("is:open overdue OR !HIGH due:week", context()), .read(.open, [[overdue], [high, week]]))
         XCTAssertEqual(readRule("~napkinos", context()), .read(.all, [[.lists(.any, ["l2"])]]))
