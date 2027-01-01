@@ -202,14 +202,29 @@ private struct DayPicker: View {
     let day: DayRef
     let onPick: (DayRef) -> Void
     @State private var calendar = false
+    /// Counting days: 1 for "in … days", -1 for "… days ago", 0 for neither. Its own state, because 1 and 0
+    /// are days with names, and the field must not go away, or refuse them, on the way to typing 14.
+    @State private var counting: Int
+
+    init(day: DayRef, onPick: @escaping (DayRef) -> Void) {
+        self.day = day
+        self.onPick = onPick
+        _counting = State(initialValue: day.rel == .day && day.n > 1 ? 1 : day.rel == .day && day.n < -1 ? -1 : 0)
+    }
 
     private static let near: [DayRef] = [.today, .days(1), .days(-1)]
     private static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private static let ends: [DayRef] = [DayRef(rel: .weekStart), DayRef(rel: .weekEnd), DayRef(rel: .weekStart, n: 1),
                                          DayRef(rel: .weekEnd, n: 1), DayRef(rel: .monthStart), DayRef(rel: .monthEnd)]
 
-    private var counted: Bool { day.rel == .day && (day.n > 1 || day.n < -1) }
-    private func pick(_ d: DayRef) { calendar = false; onPick(d) }
+    private func pick(_ d: DayRef) { calendar = false; counting = 0; onPick(d) }
+    /// What was counted stays when the direction changes; from a day with a name it starts at a week.
+    private func count(_ way: Int) {
+        let n = day.rel == .day && abs(day.n) > 1 ? abs(day.n) : 7
+        calendar = false
+        counting = way
+        onPick(.days(way * n))
+    }
     private func short(_ d: DayRef) -> String {
         let words = dayWords(d)
         return words.hasPrefix("the ") ? String(words.dropFirst(4)) : words
@@ -220,15 +235,18 @@ private struct DayPicker: View {
             ForEach(Self.near.indices, id: \.self) { i in chip(dayWords(Self.near[i]), Self.near[i]) }
             ForEach(Self.weekdays.indices, id: \.self) { i in chip(Self.weekdays[i], .weekday(i + 1)) }
             ForEach(Self.ends.indices, id: \.self) { i in chip(short(Self.ends[i]), Self.ends[i]) }
-            SelectChip(label: "in … days", selected: counted && day.n > 0) { pick(.days(counted ? abs(day.n) : 7)) }
-            SelectChip(label: "… days ago", selected: counted && day.n < 0) { pick(.days(counted ? -abs(day.n) : -7)) }
+            SelectChip(label: "in … days", selected: counting > 0) { count(1) }
+                .accessibilityIdentifier("smart.day.in")
+            SelectChip(label: "… days ago", selected: counting < 0) { count(-1) }
+                .accessibilityIdentifier("smart.day.ago")
             SelectChip(label: day.date != nil ? dayWords(day) : "a date", selected: day.date != nil || calendar) {
                 withAnimation { calendar.toggle() }
             }
             .accessibilityIdentifier("smart.day.date")
         }
-        if counted, !calendar {
-            NumberField(value: abs(day.n), placeholder: "Days") { n in onPick(.days(day.n < 0 ? -max(n, 2) : max(n, 2))) }
+        if counting != 0, !calendar {
+            // As typed: 1 is tomorrow and 0 is today, and the rule says so.
+            NumberField(value: abs(day.n), placeholder: "Days") { n in onPick(.days(counting * n)) }
         }
         if calendar {
             SmallMonth(selected: day.date.flatMap { LocalDate($0) }) { pick(.on($0)) }
@@ -236,7 +254,7 @@ private struct DayPicker: View {
     }
 
     private func chip(_ label: String, _ d: DayRef) -> some View {
-        SelectChip(label: label, selected: day == d) { pick(d) }
+        SelectChip(label: label, selected: counting == 0 && day == d) { pick(d) }
             .accessibilityIdentifier("smart.day.\(label)")
     }
 }
@@ -291,7 +309,9 @@ private struct SmallMonth: View {
     }
 }
 
-/// A count. Its own text, so the field can be emptied on the way to typing a different number.
+/// A count. Its own text, so the field can be emptied on the way to typing a different number. What is typed
+/// is never written back: `onValue` must take the number as it is, so the value only ever differs from the
+/// text when something other than the field changed it, such as a chip for the same thing.
 private struct NumberField: View {
     let value: Int
     let placeholder: String
@@ -305,7 +325,8 @@ private struct NumberField: View {
         .keyboardType(.numberPad)
         .frame(width: 132)
         .onAppear { text = String(value) }
-        .onChange(of: value) { _, now in if !text.isEmpty, Int(text) != now { text = String(now) } }
+        .onChange(of: value) { _, now in if Int(text) != now { text = String(now) } }
+        .accessibilityIdentifier("smart.number")
     }
 }
 

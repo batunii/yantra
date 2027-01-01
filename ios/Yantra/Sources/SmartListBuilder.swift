@@ -27,6 +27,10 @@ struct SmartListBuilder: View {
     /// What the rule finds right now, so one that finds nothing is seen before it is saved.
     @State private var found: [Node] = []
     @State private var loaded = false
+    /// Why the words in "Type instead" don't read as a rule, while they don't.
+    @State private var typedWrong: String?
+    /// The new list's page once it exists, so a second try at Save writes its rule and not another page.
+    @State private var made: String?
 
     init(editing: Node? = nil, path: Binding<NavigationPath>, initialName: String = "") {
         self.editing = editing
@@ -37,7 +41,8 @@ struct SmartListBuilder: View {
     /// Those filed in groups too, as `allListsOnce`.
     private var lists: [Node] { model.index.allLists.filter { $0.type == NodeType.list } }
     private var old: SmartListDef? { editing.flatMap { model.index.smartLists[$0.id] } }
-    private var named: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// Not while the typed words don't read: what would be saved is the rule before them.
+    private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && typedWrong == nil }
     private var fromNewerYantra: Bool {
         sets.joined().contains { line in
             if case .raw(.unknown) = line { return true }
@@ -52,14 +57,14 @@ struct SmartListBuilder: View {
                 VStack(alignment: .leading, spacing: 26) {
                     RuleField(text: $name, placeholder: "Name — e.g. This week")
                         .accessibilityIdentifier("smart.name")
-                    RuleChips(form: $form, sets: $sets, lists: lists, count: found.count)
+                    RuleChips(form: $form, sets: $sets, lists: lists, count: found.count, typedWrong: $typedWrong)
                     if fromNewerYantra {
                         QuietText("One condition was written by a newer Yantra. It is kept exactly as it is, and until this phone is updated it filters nothing here.")
                             .accessibilityIdentifier("smart.newerNote")
                     }
                     RuleMatches(tasks: found)
                     if !lists.isEmpty { home }
-                    YantraButton(label: editing == nil ? "Create smart list" : "Save changes", tone: .soft, enabled: named) { save() }
+                    YantraButton(label: editing == nil ? "Create smart list" : "Save changes", tone: .soft, enabled: canSave) { save() }
                         .accessibilityIdentifier("smart.create")
                 }
                 .padding(.horizontal, Layout.pageMargin).padding(.top, 8).padding(.bottom, 36)
@@ -86,7 +91,7 @@ struct SmartListBuilder: View {
                 Text("Save").font(Face.text(15, .bold)).foregroundStyle(y.accentText)
                     .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!named).opacity(named ? 1 : 0.5)
+            .buttonStyle(.plain).disabled(!canSave).opacity(canSave ? 1 : 0.5)
             .accessibilityIdentifier("smart.save")
         }
         .padding(.leading, Layout.pageMargin).padding(.trailing, 8).padding(.top, 14).padding(.bottom, 10)
@@ -131,8 +136,10 @@ struct SmartListBuilder: View {
         loaded = true
         // This phone's own Inbox before the first list there is: with a shared workspace open the first may
         // be somebody else's, and a private task would be filed there unasked.
-        homeId = old?.homeParentId ?? model.index.node(systemKey: SystemKey.inbox)?.id ?? lists.first?.id
+        homeId = model.index.node(systemKey: SystemKey.inbox)?.id ?? lists.first?.id
         if let old {
+            // As it is, nowhere included, and a list that is not on this phone: only a choice changes it.
+            homeId = old.homeParentId
             form = model.index.ruleForm(old)
             sets = form.sets
         }
@@ -154,7 +161,7 @@ struct SmartListBuilder: View {
     }
 
     private func save() {
-        guard named else { return }
+        guard canSave else { return }
         let title = name.trimmingCharacters(in: .whitespaces)
         let before = old
         // Refused, the page stays up with everything still on it.
@@ -165,8 +172,12 @@ struct SmartListBuilder: View {
             if let e = editing {
                 id = e.id
                 try writer.renamePage(id, title)
+            } else if let page = made {
+                id = page
+                try writer.renamePage(id, title)
             } else {
                 id = try writer.createTopLevel(type: NodeType.smartList, title: title)
+                made = id
             }
             try writer.writeSmartList(rule.definition(replacing: before, nodeId: id, homeParentId: homeId, saving: saving))
             if editing == nil { path.append(Route.smart(id)) }

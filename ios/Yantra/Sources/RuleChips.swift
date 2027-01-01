@@ -27,6 +27,9 @@ struct RuleChips: View {
     @Binding var sets: [[RuleLine]]
     let lists: [Node]
     let count: Int
+    /// Why the typed words don't read, or nil. The builder's, because what is saved is the last rule that
+    /// did, and that is not what the field says.
+    @Binding var typedWrong: String?
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
 
@@ -34,13 +37,17 @@ struct RuleChips: View {
     @State private var sheetUp = false
     /// "Type instead": the rule as words in a field, read back into chips as it is typed.
     @State private var typing: String?
-    @State private var typedWrong: String?
+    /// What the words stand for, settled when typing starts.
+    @State private var context: QueryContext?
 
     var body: some View {
         Group {
             if let text = typing { typedRule(text) } else { chips }
         }
-        .sheet(isPresented: $sheetUp, onDismiss: { sets = pruned(sets) }) { asking }
+        .sheet(isPresented: $sheetUp, onDismiss: {
+            // Not when another chip was pressed while the sheet was going: it points at a place in `sets`.
+            if !sheetUp { sets = pruned(sets) }
+        }) { asking }
     }
 
     // MARK: the page
@@ -107,8 +114,7 @@ struct RuleChips: View {
             anotherSet
             words(names)
             WordKey(label: "Type instead") {
-                typedWrong = nil
-                typing = ruleText(ruleWords(form.show, sets, names))
+                startTyping()
             }
             .accessibilityIdentifier("smart.type")
         }
@@ -240,14 +246,21 @@ struct RuleChips: View {
         }
     }
 
+    private func startTyping() {
+        let ix = model.index
+        let known = QueryContext(labels: ix.labelTags.map { (id: $0.id, name: $0.name) },
+                                 lists: lists.map { (id: $0.id, name: ix.ruleListName($0)) }, priorities: priorities)
+        let typed = TypedRule(form.show, sets, known, names)
+        context = typed.context
+        typedWrong = nil
+        typing = typed.text
+    }
+
     private func read(_ raw: String) {
         let text = straightQuotes(raw, was: typing ?? "")
         guard text != typing else { return }
         typing = text
-        let ix = model.index
-        let context = QueryContext(labels: ix.labelTags.map { (id: $0.id, name: $0.name) },
-                                   lists: lists.map { (id: $0.id, name: ix.ruleListName($0)) },
-                                   priorities: priorities, sets: sets, names: names)
+        guard let context else { return }
         switch readRule(text, context) {
         case let .read(show, read):
             typedWrong = nil

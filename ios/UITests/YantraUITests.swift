@@ -826,9 +826,37 @@ final class SmartListBuilderUITests: YantraUITestCase {
     /// A chip by the words on it, which is what a person reads.
     private func chip(_ words: String) -> XCUIElement { app.buttons[words].firstMatch }
 
-    private func openToday(reset: Bool = true) {
-        launch(route: "rules:fixture-today", reset: reset)
+    private func openToday(reset: Bool = true, extra: [String] = []) {
+        launch(route: "rules:fixture-today", extra: extra, reset: reset)
         assertExists(el("smart.status"), "the builder did not come up")
+    }
+
+    /// The chips of each set, in order: which set a condition is in is what decides "or" from "and".
+    private func assertSets(_ sets: [[String]], _ message: String, line: UInt = #line) {
+        for (s, chips) in sets.enumerated() {
+            for (i, words) in chips.enumerated() {
+                let one = el("smart.chip.\(s).\(i)")
+                XCTAssertTrue(one.waitForExistence(timeout: 8), "\(message): set \(s) has no chip \(i), \(words)", line: line)
+                XCTAssertEqual(one.label, words, message, line: line)
+            }
+            XCTAssertFalse(el("smart.chip.\(s).\(chips.count)").exists, "\(message): set \(s) has more than it should", line: line)
+        }
+        XCTAssertFalse(el("smart.chip.\(sets.count).0").exists, "\(message): there is a set too many", line: line)
+        // One set is drawn as a plain page, with no Add of its own.
+        if sets.count > 1 {
+            XCTAssertTrue(el("smart.addTo.\(sets.count - 1)").exists, "\(message): the sets are not drawn apart", line: line)
+        } else {
+            XCTAssertFalse(el("smart.addTo.0").exists, "\(message): one set is drawn as several", line: line)
+        }
+    }
+
+    /// Types at the end of the rule's words, and fails here, saying so, if the caret was somewhere else.
+    private func typeAtTheEnd(_ words: String) {
+        let field = el("smart.typed")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.9)).tap()
+        app.typeText(words)
+        let now = field.value as? String ?? ""
+        XCTAssertTrue(now.hasSuffix(words), "the words did not go at the end of the rule: \(now)")
     }
 
     private func save() {
@@ -843,10 +871,8 @@ final class SmartListBuilderUITests: YantraUITestCase {
         openToday()
         assertExists(chip("Open"), "Today shows open tasks, and the status chip does not say so")
         XCTAssertTrue(el("smart.status").isSelected, "a rule that filters by status does not show it as chosen")
-        assertExists(chip("Due today or earlier"), "the first half of Today's rule is not on the page")
-        assertExists(chip("Deadline today or earlier"), "the second half of Today's rule is not on the page")
         assertExists(el("smart.addTo.0"), "the first set has no Add")
-        assertExists(el("smart.addTo.1"), "the two halves are not two sets")
+        assertSets([["Due today or earlier"], ["Deadline today or earlier"]], "Today is not the two sets it is")
     }
 
     /// Edit one thing, save, and everything else is still in the rule after a real relaunch.
@@ -860,8 +886,9 @@ final class SmartListBuilderUITests: YantraUITestCase {
 
         openToday(reset: false)
         assertExists(chip("Any status"), "the change was not saved")
-        assertExists(chip("Due today or earlier"), "saving an edit dropped the first set")
-        assertExists(chip("Deadline today or earlier"), "saving an edit dropped the second set")
+        // Two sets, not two chips: in one set they would be "and", a different list.
+        assertSets([["Due today or earlier"], ["Deadline today or earlier"]], "saving an edit changed the rest of the rule")
+        XCTAssertEqual(el("smart.words").label, "In words: due:<=today OR deadline:<=today")
     }
 
     func testAConditionCanBeAddedAndRemoved() {
@@ -881,14 +908,64 @@ final class SmartListBuilderUITests: YantraUITestCase {
         XCTAssertTrue(el("smart.chip.0.0").exists, "removing one condition took another with it")
     }
 
-    /// A chip opened and left saying nothing is not a condition, so it does not stay on the page.
-    func testAnotherSetIsDroppedWhenNothingIsAskedInIt() {
+    /// Another set is added by what is asked in it. One nothing is asked in does not stay on the page.
+    func testAnotherSetIsAddedAndDroppedWhenNothingIsAskedInIt() {
         openToday()
         tap("smart.anotherSet", "no way to add a set")
-        assertExists(el("smart.offer.When"), "a new set did not ask what goes in it")
+        tap("smart.offer.When", "a new set did not ask what goes in it")
+        tap("smart.when.Overdue", "Overdue is not offered")
         tap("smart.sheet.done")
-        XCTAssertTrue(el("smart.addTo.2").waitForNonExistence(timeout: 5), "an empty set was left on the page")
-        XCTAssertTrue(el("smart.addTo.1").exists, "dropping the empty set took a real one")
+        let three = [["Due today or earlier"], ["Deadline today or earlier"], ["Overdue"]]
+        assertSets(three, "the new set is not beside the others")
+
+        tap("smart.anotherSet")
+        assertExists(el("smart.offer.When"), "a fourth set did not ask what goes in it")
+        tap("smart.sheet.done")
+        XCTAssertTrue(el("smart.addTo.3").waitForNonExistence(timeout: 5), "an empty set was left on the page")
+        assertSets(three, "dropping the empty set changed the others")
+    }
+
+    /// Clearing 7 and typing 14 is 14: the field is never rewritten under the keys.
+    func testDaysAreCountedAsTyped() {
+        openToday()
+        tap("smart.addTo.0")
+        tap("smart.offer.When")
+        tap("smart.when.Custom", "Custom is not offered")
+        tap("smart.day.in", "a number of days is not offered")
+        let field = el("smart.number")
+        assertExists(field, "no field for how many days")
+        XCTAssertEqual(field.value as? String, "7")
+        field.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "1")
+        XCTAssertEqual(field.value as? String, "1", "the field was rewritten while typing")
+        app.typeText("4")
+        XCTAssertEqual(field.value as? String, "14", "the field was rewritten while typing")
+        tap("smart.sheet.done")
+        assertSets([["Due today or earlier", "Due by in 14 days"], ["Deadline today or earlier"]], "the days are not the ones typed")
+    }
+
+    /// A rule with parts made elsewhere, two of which say the same words: they are shown, said to be kept,
+    /// and still there after the rule is typed in, saved and opened again. That each is still *itself* is
+    /// `RuleSetsTests`' to say, since here they read alike.
+    func testPartsMadeElsewhereAreKept() {
+        let kept = ["A condition written elsewhere", "A condition written elsewhere", "A condition from a newer Yantra"]
+        openToday(extra: ["-uitest-kept-rule"])
+        assertSets([kept], "the parts no chip can draw are not on the page")
+        assertExists(el("smart.newerNote"), "nothing says a part is from a newer Yantra")
+        tap("smart.chip.0.0")
+        assertExists(el("smart.madeElsewhere"), "the chip does not say why it cannot be edited")
+        tap("smart.sheet.done")
+
+        tap("smart.type")
+        assertExists(el("smart.typed"), "nothing to type in")
+        typeAtTheEnd(" !high")
+        XCTAssertFalse(el("smart.wrong").exists, "the rule as it stood does not read")
+        tap("smart.chips")
+        save()
+
+        openToday(reset: false)
+        assertSets([kept + ["High"]], "a part made elsewhere was lost in saving")
+        assertExists(el("smart.newerNote"), "the newer part is no longer known for one")
     }
 
     /// Leaving things out is a tap inside the chip's sheet, and a label can be made from there.
@@ -914,15 +991,14 @@ final class SmartListBuilderUITests: YantraUITestCase {
         let field = el("smart.typed")
         assertExists(field, "nothing to type in")
         XCTAssertTrue((field.value as? String ?? "").hasPrefix("is:open"), "the field does not start with the rule as it is")
-        // At the end of the words, wherever they wrap to.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.9)).tap()
-        app.typeText(" #nosuchlabel")
+        typeAtTheEnd(" #nosuchlabel")
         assertExists(el("smart.wrong"), "a label that does not exist was read as one")
+        XCTAssertFalse(el("smart.save").isEnabled, "Save would save a rule other than the one in the field")
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: " #nosuchlabel".count) + " !high")
         XCTAssertTrue(el("smart.wrong").waitForNonExistence(timeout: 5), "a good rule is still called wrong")
         tap("smart.chips", "no way back to the chips")
-        assertExists(chip("High"), "the typed priority is not a chip")
-        assertExists(chip("Due today or earlier"), "typing one condition lost another")
+        assertSets([["Due today or earlier"], ["Deadline today or earlier", "High"]], "typing one condition changed the others")
+        XCTAssertTrue(el("smart.save").isEnabled, "a rule that reads cannot be saved")
     }
 }
 
