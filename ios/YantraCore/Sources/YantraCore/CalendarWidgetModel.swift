@@ -161,7 +161,8 @@ public enum CalendarWidgetBuilder {
         rowLimit: Int,
         today: LocalDate = .today(),
         locale: Locale = .current,
-        zone: TimeZone = .current
+        zone: TimeZone = .current,
+        order: TaskOrder = .asWritten
     ) -> CalendarWidgetData {
         let days: [LocalDate]
         switch shape {
@@ -177,7 +178,7 @@ public enum CalendarWidgetBuilder {
         let from = min(grid.first!, days.first!)
         let to = max(grid.last!.adding(days: 1), days.last!.adding(days: 15))
         let bucketed = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device,
-                                               from: from, toExclusive: to, zone: zone)
+                                               from: from, toExclusive: to, zone: zone, order: order)
 
         let weekdayFmt = DateFormatter(); weekdayFmt.locale = locale; weekdayFmt.dateFormat = "EEE"
         let nextUpFmt = DateFormatter(); nextUpFmt.locale = locale; nextUpFmt.dateFormat = "EEE d"
@@ -187,13 +188,10 @@ public enum CalendarWidgetBuilder {
         var columns: [WidgetDayColumn] = []
         for d in days {
             // A finished task is still a fact about the day, but it is not what the day is *for*,
-            // so it sorts last rather than being dropped.
-            let items = (bucketed[d] ?? []).sorted { a, b in
-                let ad = { if case let .task(t) = a { return t.done }; return false }()
-                let bd = { if case let .task(t) = b { return t.done }; return false }()
-                if ad != bd { return !ad }
-                return a.sortKey < b.sortKey
-            }
+            // so it goes last rather than being dropped. Each half keeps the day's own order.
+            func done(_ i: DayItem) -> Bool { if case let .task(t) = i { return t.done }; return false }
+            let day = bucketed[d] ?? []
+            let items = day.filter { !done($0) } + day.filter(done)
             let rows = items.prefix(rowLimit).map { row($0, locale: locale) }
             columns.append(WidgetDayColumn(
                 date: d, weekday: weekdayFmt.string(from: d.startOfDay()).uppercased(),

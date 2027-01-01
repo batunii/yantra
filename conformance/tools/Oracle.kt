@@ -703,6 +703,10 @@ fun main(args: Array<String>) {
         "pagemerge" -> write(args[1], PageCase.serializer(), pageCases(args.getOrNull(2)?.toInt() ?: 200))
         // registry <out.json> [cases]
         "registry" -> File(args[1]).writeText(pretty.encodeToString(Labels.serializer(), labels(args.getOrNull(2)?.toInt() ?: 300)) + "\n")
+        // rules <in.json: array of filters> <out.json> [typed rules]
+        "rules" -> File(args[2]).writeText(pretty.encodeToString(RuleCases.serializer(), ruleCases(
+            FilterJson.decodeFromString(ListSerializer(String.serializer()), File(args[1]).readText()), args.getOrNull(3)?.toInt() ?: 1200)) + "\n")
+        "palette" -> File(args[1]).writeText(pretty.encodeToString(PaletteCases.serializer(), paletteCases()) + "\n")
         "words" -> write(args[1], WordCase.serializer(), wordCases())
         // ranks <out.json> [random pairs]
         "ranks" -> File(args[1]).writeText(kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(

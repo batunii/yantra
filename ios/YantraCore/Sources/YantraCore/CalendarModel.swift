@@ -111,6 +111,8 @@ public enum DayItem: Identifiable, Equatable, Sendable {
         /// Minutes blocked out for it, or nil for a moment. What makes it drawable to scale.
         public var durationMin: Int?
         public var sortKey: Int
+        /// What the day's tasks are ordered by among themselves — see `CalendarBucketer.bucket`.
+        public var orderKey: OrderKey?
     }
 
     public var nodeId: String {
@@ -208,7 +210,9 @@ public enum CalendarBucketer {
         listTints: [String: String] = [:],
         from: LocalDate,
         toExclusive: LocalDate,
-        zone: TimeZone = .current
+        zone: TimeZone = .current,
+        /// How tasks at the same hour are ordered among themselves: the device's choice.
+        order: TaskOrder = .asWritten
     ) -> CalendarDays {
         var out: CalendarDays = [:]
 
@@ -331,19 +335,42 @@ public enum CalendarBucketer {
                 title: (t.title?.isEmpty == false ? t.title! : "Untitled"),
                 at: at, hasTime: t.dueHasTime, done: t.done,
                 durationMin: t.due?.duration?.minutes,
-                sortKey: t.dueHasTime ? at.secondOfDay : DayItem.undatedKey)))
+                sortKey: t.dueHasTime ? at.secondOfDay : DayItem.undatedKey,
+                orderKey: t.orderKey)))
         }
 
-        // By the clock, then by the words as they are read — links as their names — in the order
-        // Kotlin's strings compare.
+        // By the clock, since a day is read by it, then by the words as they are read — links as their
+        // names — in the order Kotlin's strings compare.
         return out.mapValues { items in
-            items.map { (item: $0, words: Array(Links.plain($0.title).utf16)) }
+            let byWords = items.map { (item: $0, words: Array(Links.plain($0.title).utf16)) }
                 .sorted {
                     if $0.item.sortKey != $1.item.sortKey { return $0.item.sortKey < $1.item.sortKey }
-                    return $0.words.lexicographicallyPrecedes($1.words)
+                    if $0.words != $1.words { return $0.words.lexicographicallyPrecedes($1.words) }
+                    return $0.item.nodeId < $1.item.nodeId
                 }
                 .map(\.item)
+            return inOrder(byWords, order)
         }
+    }
+
+    /// The tasks at one hour (the untimed ones, mostly) put in the device's order, the one every list
+    /// follows. The words settle what it leaves equal, and everything in `asWritten`: a day gathers
+    /// from many lists, so it has no file order to keep.
+    ///
+    /// They trade places only with each other. An event has no priority to compare, and a rule that
+    /// put tasks by priority but tasks and events by title could go round in a circle.
+    private static func inOrder(_ items: [DayItem], _ order: TaskOrder) -> [DayItem] {
+        guard order != .asWritten else { return items }
+        var out = items, start = 0
+        while start < items.count {
+            var end = start + 1
+            while end < items.count, items[end].sortKey == items[start].sortKey { end += 1 }
+            let places = (start..<end).filter { if case .task = items[$0] { return true }; return false }
+            let tasks = TaskOrdering.sort(places.map { items[$0] }, by: order) { if case let .task(t) = $0 { return t.orderKey }; return nil }
+            for (place, task) in zip(places, tasks) { out[place] = task }
+            start = end
+        }
+        return out
     }
 }
 

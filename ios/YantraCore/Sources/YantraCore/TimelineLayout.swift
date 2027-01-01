@@ -197,23 +197,17 @@ public func railBucket(due: LocalDate?, deadline: LocalDate?, today: LocalDate) 
 ///
 /// Empty shelves are kept so the rail's tabs do not move about as the day goes on. A control whose
 /// buttons change position depending on your data is one you cannot learn.
-public func railShelves(_ tasks: [Node], today: LocalDate = .today(), zone: TimeZone = .current) -> [RailBucket: [Node]] {
+///
+/// Each shelf follows the device's task order (`TaskOrdering.shelf`).
+public func railShelves(_ tasks: [Node], today: LocalDate = .today(), zone: TimeZone = .current,
+                        order: TaskOrder = .asWritten) -> [RailBucket: [Node]] {
     var out: [RailBucket: [Node]] = [:]
     for b in RailBucket.allCases { out[b] = [] }
     for t in tasks {
         let due = t.dueDate.map { LocalDate.of($0) }
         out[railBucket(due: due, deadline: t.deadline, today: today), default: []].append(t)
     }
-    // Soonest first where there is a date to sort by, then alphabetically, so the order is stable
-    // between openings rather than following whatever was last edited.
-    return out.mapValues { list in
-        list.sorted { a, b in
-            let ka = a.dueDate?.timeIntervalSince1970 ?? a.deadline?.startOfDay().timeIntervalSince1970 ?? .greatestFiniteMagnitude
-            let kb = b.dueDate?.timeIntervalSince1970 ?? b.deadline?.startOfDay().timeIntervalSince1970 ?? .greatestFiniteMagnitude
-            if ka != kb { return ka < kb }
-            return (a.title ?? "").lowercased() < (b.title ?? "").lowercased()
-        }
-    }
+    return out.mapValues { TaskOrdering.shelf($0, by: order) }
 }
 
 /// Where a day's ruler opens.

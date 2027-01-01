@@ -4,6 +4,7 @@ package oracle
 // the page, in what order, and what the strip and the headings say.
 
 import ie.shoonya.yantra.data.db.RailTask
+import ie.shoonya.yantra.data.filter.TaskOrder
 import ie.shoonya.yantra.ui.calendar.*
 import ie.shoonya.yantra.ui.format.Dates
 import kotlinx.serialization.Serializable
@@ -18,7 +19,10 @@ import java.util.Locale
 )
 @Serializable data class WeekPending(val key: Long, val section: String?, val title: String, val nodeId: String?)
 /** A task as the rail reads it, in the order its query gives: last changed first. */
-@Serializable data class WeekLoose(val id: String, val title: String, val due: String?, val deadline: String?)
+@Serializable data class WeekLoose(
+    val id: String, val title: String, val due: String?, val deadline: String?,
+    val priority: String? = null, val started: Boolean = false,
+)
 @Serializable data class WeekPlace(val week: String, val day: String?)
 /** What was at the top of the screen: the first line showing, and the run of lines near the edge. */
 @Serializable data class WeekTop(val first: Int, val from: Int, val count: Int)
@@ -28,6 +32,9 @@ import java.util.Locale
     val items: List<WeekItem>,
     val pending: List<WeekPending>,
     val tasks: List<WeekLoose>,
+    /** The phone's task order (`TaskOrder`), and every shelf of the calendar's rail in it. */
+    val order: String,
+    val shelves: Map<String, List<String>>,
     val lines: List<String>,
     val someday: List<String>,
     val heads: List<Int>,
@@ -94,21 +101,25 @@ fun weekCases(count: Int): List<WeekCase> {
             WeekLoose(
                 ids[it], d.pick("Call", "call", "Zed", "éclair", "Éclair", "B", "a", "İ", "\uFF21", "\uD835\uDC00"),
                 if (d.chance(30)) near().toString() else null, if (d.chance(20)) near().toString() else null,
+                if (d.chance(50)) d.pick("High", "high ", "Medium", "Low", "Soon") else null, d.chance(20),
             )
         }
         val rail = tasks.map {
             fun millis(day: String?) = day?.let { s -> LocalDate.parse(s).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
-            RailTask(it.id, it.title, millis(it.due), millis(it.deadline), 0)
+            RailTask(it.id, it.title, millis(it.due), millis(it.deadline), 0, it.priority, it.started)
         }
         val opened = if (d.chance(30)) near() else null
         val written = pending.map { PendingLine(it.key, it.section?.let(LocalDate::parse), it.title, it.nodeId) }
         val lines = dayLines(window, days, written, today, opened)
-        val loose = railShelves(rail, today, ZoneOffset.UTC)[RailBucket.UNDATED].orEmpty()
+        val order = d.pick(*TaskOrder.entries.toTypedArray())
+        val shelves = railShelves(rail, today, ZoneOffset.UTC, order = order)
+        val loose = shelves[RailBucket.UNDATED].orEmpty()
         val someday = somedayLines(loose, written)
         val asked = listOf(today, near(), near(), today.minusWeeks(1))
         val top = List(3) { WeekTop(d.int(lines.size + 2), d.int(lines.size.coerceAtLeast(1)), d.int(3)) }
         WeekCase(
             today.toString(), opened?.toString(), items, pending, tasks,
+            order.name, shelves.entries.associate { (k, v) -> k.name to v.map { it.nodeId } },
             lines.map(::line), someday.map(::line),
             asked.map { headIndex(lines, it) }, asked.map { weekIndex(lines, mondayOf(it)) },
             asked.map { it.toString() }, top,

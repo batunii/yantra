@@ -27,6 +27,8 @@ import java.util.Random
     val filterJson: String,
     val sortJson: String,
     val scopeRootId: String? = null,
+    /** The phone's task order when it was asked (`TaskOrder`). */
+    val order: String,
     val sql: String,
     val args: List<JsonPrimitive>,
     val doneSql: String? = null,
@@ -311,7 +313,7 @@ private fun viewWorlds(worlds: Int, perWorld: Int, scratch: File): List<ViewWorl
         }
 
         val wsIds = ids.toList()
-        val views = List(perWorld) {
+        val views = List(perWorld) { asked ->
             val some = List(1 + d.int(3)) { clause(d, w, 0, wsIds) }
             val filter: Filter = when (d.int(10)) {
                 0, 1, 2, 3 -> Filter.All(listOf(Filter.Type(NodeType.TASK)) + some)
@@ -322,13 +324,15 @@ private fun viewWorlds(worlds: Int, perWorld: Int, scratch: File): List<ViewWorl
             val filterJson = FilterJson.encodeToString(Filter.serializer(), filter)
             val sort = sorts(d)
             val sortJson = FilterJson.encodeToString(ListSerializer(SortSpec.serializer()), sort)
+            // By turns, so the dice fall as they did before there was an order.
+            val order = TaskOrder.entries[asked % TaskOrder.entries.size]
             val scope = if (d.chance(8)) d.of(w.listIds + w.pageTaskIds) else null
             // As SmartListRepository.query and queryCompleted read and compile it.
             val read = parseFilter(filterJson).inPlaces(places)
-            val open = FilterCompiler.compile(scope, read, sort, now, workspaceId = null, viewer = viewer, zone = zone)
-            val done = completedVariant(read)?.let { FilterCompiler.compile(scope, it, emptyList(), now, workspaceId = null, viewer = viewer, zone = zone) }
+            val open = FilterCompiler.compile(scope, read, sort, now, workspaceId = null, viewer = viewer, zone = zone, order = order)
+            val done = completedVariant(read)?.let { FilterCompiler.compile(scope, it, emptyList(), now, workspaceId = null, viewer = viewer, zone = zone, order = order) }
             fun args(list: List<Any>) = list.map { json(it) as JsonPrimitive }
-            ViewAsk(filterJson, sortJson, scope, open.sql, args(open.args), done?.sql, done?.let { args(it.args) })
+            ViewAsk(filterJson, sortJson, scope, order.name, open.sql, args(open.args), done?.sql, done?.let { args(it.args) })
         }
         ViewWorld(zone.id, now, logins, fallback, stores, ViewRows(node, values, labels, links, focus), views)
     }

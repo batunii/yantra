@@ -71,28 +71,33 @@ public extension DayRef {
 /// The read side of a smart list over the in-memory index: what the SQL of `FilterCompiler.kt`
 /// answers over Room's tables, clause for clause. `meta/views-random.json` holds the two together.
 public enum SmartListQuery {
-    /// `SmartListRepository.query`: what the view shows.
-    public static func run(_ def: SmartListDef, in ix: WorkspaceIndex, now: Date = Date(), zone: TimeZone = .current) -> [Node] {
+    /// `SmartListRepository.query`: what the view shows. `order` is the device's, and goes before the
+    /// rule's own sort, which settles only what it leaves equal; as written leaves the rule in charge.
+    public static func run(_ def: SmartListDef, in ix: WorkspaceIndex, now: Date = Date(), zone: TimeZone = .current,
+                           order: TaskOrder = .asWritten) -> [Node] {
         let filter = parseFilter(def.filterJson).inPlaces(ix.places)
-        return ask(filter, scope: def.scopeRootId, sort: def.sort, in: ix, now: now, zone: zone)
+        return ask(filter, scope: def.scopeRootId, sort: def.sort, in: ix, now: now, zone: zone, order: order)
     }
 
-    /// `SmartListRepository.queryCompleted`: the done half, newest first whatever the view sorts by.
+    /// `SmartListRepository.queryCompleted`: the done half, in the device's order and then newest first,
+    /// whatever the view sorts by.
     /// Nil when the rule has no done clause, so `run` already returns both halves.
-    public static func completed(_ def: SmartListDef, in ix: WorkspaceIndex, now: Date = Date(), zone: TimeZone = .current) -> [Node]? {
+    public static func completed(_ def: SmartListDef, in ix: WorkspaceIndex, now: Date = Date(), zone: TimeZone = .current,
+                                 order: TaskOrder = .asWritten) -> [Node]? {
         guard let flipped = completedVariant(parseFilter(def.filterJson).inPlaces(ix.places)) else { return nil }
-        return ask(flipped, scope: def.scopeRootId, sort: [], in: ix, now: now, zone: zone)
+        return ask(flipped, scope: def.scopeRootId, sort: [], in: ix, now: now, zone: zone, order: order)
     }
 
     private static func ask(_ filter: Filter, scope: String?, sort: [SortSpec], in ix: WorkspaceIndex,
-                            now: Date, zone: TimeZone) -> [Node] {
+                            now: Date, zone: TimeZone, order: TaskOrder) -> [Node] {
         let asked = Asked(ix, now: now, zone: zone)
+        let chosen = TaskOrdering.comparator(order)
         var rows: [(node: Node, key: SortKey)] = []
         for n in ix.nodes.values {
             if let scope, !asked.isUnder(n, scope) { continue }
             if asked.test(filter, n) == true { rows.append((n, asked.sortKey(n, sort))) }
         }
-        rows.sort { $0.key.precedes($1.key, sort) }
+        rows.sort { $0.key.precedes($1.key, sort, chosen) }
         return rows.map(\.node)
     }
 }
@@ -125,18 +130,20 @@ private enum Column {
 /// SQLite folds the case of ASCII letters and no others: `NOCASE`, `LIKE` and `lower()`.
 private func fold(_ s: String) -> [UInt8] { s.utf8.map { $0 >= 0x41 && $0 <= 0x5A ? $0 + 32 : $0 } }
 
-/// One row's place: started first, then the view's sort (newest first when it has none), then where
-/// the line sits, so that a tie never moves.
+/// One row's place: started first, then the device's order, then the view's sort (newest first when it
+/// has none), then where the line sits, so that a tie never moves.
 private struct SortKey {
     var inProgress: Bool
+    var task: OrderKey
     var created: Int64
     var columns: [Column?]
     var parent: [UInt8]?
     var rank: [UInt8]
     var id: [UInt8]
 
-    func precedes(_ o: SortKey, _ specs: [SortSpec]) -> Bool {
+    func precedes(_ o: SortKey, _ specs: [SortSpec], _ chosen: ((OrderKey, OrderKey) -> Int)?) -> Bool {
         if inProgress != o.inProgress { return inProgress }
+        if let c = chosen?(task, o.task), c != 0 { return c < 0 }
         // SQLite puts NULL below every value, so `DESC` puts it last.
         func order(_ a: Column?, _ b: Column?) -> Int {
             switch (a, b) {
@@ -370,7 +377,9 @@ private struct Asked {
             case .propText: return s.defId.flatMap { property(n, $0)?.text }.map { .text(Array($0.utf8)) }
             }
         }
-        return SortKey(inProgress: n.inProgress, created: n.createdAt, columns: columns,
+        // What `property_value` holds, so a line that is not a task has neither.
+        let task = OrderKey(started: n.inProgress, priority: property(n, BuiltIns.priority)?.text, due: property(n, BuiltIns.due)?.date)
+        return SortKey(inProgress: n.inProgress, task: task, created: n.createdAt, columns: columns,
                        parent: n.parentId.flatMap { ix.nodes[$0] == nil ? nil : Array($0.utf8) },
                        rank: Array(n.rank.utf8), id: Array(n.id.utf8))
     }

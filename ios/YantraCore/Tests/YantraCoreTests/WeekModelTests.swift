@@ -15,11 +15,11 @@ final class WeekModelTests: XCTestCase {
         var done: Bool?; var hasTime: Bool?; var allDay: Bool?; var forTaskId: String?
     }
     private struct Pending: Decodable { var key: Int64; var section: String?; var title: String; var nodeId: String? }
-    private struct Loose: Decodable { var id: String; var title: String; var due: String?; var deadline: String? }
+    private struct Loose: Decodable { var id: String; var title: String; var due: String?; var deadline: String?; var priority: String?; var started: Bool? }
     private struct At: Decodable, Equatable { var week: String; var day: String? }
     private struct Top: Decodable { var first: Int; var from: Int; var count: Int }
     private struct Case: Decodable {
-        var today: String; var opened: String?; var items: [Item]; var pending: [Pending]; var tasks: [Loose]
+        var today: String; var opened: String?; var items: [Item]; var pending: [Pending]; var tasks: [Loose]; var order: String; var shelves: [String: [String]]
         var lines: [String]; var someday: [String]; var heads: [Int]; var weeks: [Int]; var places: [At?]; var asked: [String]; var top: [Top]
         var window: [String]; var left: String?; var open: [String]; var names: [String]; var withoutSat: [String]
     }
@@ -68,13 +68,19 @@ final class WeekModelTests: XCTestCase {
                                 inProgress: false, indent: 0, systemKey: nil, createdAt: 0,
                                 due: t.due.flatMap { LocalDate($0) }.map { DueSpec(.allDay($0)) }, deadline: t.deadline.flatMap { LocalDate($0) })
                 node.updatedAt = Int64(1000 - at)
+                node.priority = t.priority
+                node.inProgress = t.started ?? false
                 ix.nodes[t.id] = node
             }
-            let someday = WeekModel.somedayLines(WeekModel.someday(ix), pending: pending)
+            let order = try XCTUnwrap(TaskOrder(rawValue: c.order))
+            let someday = WeekModel.somedayLines(WeekModel.someday(ix, order: order), pending: pending)
             var problems: [String] = []
             func check<T: Equatable>(_ what: String, _ got: T, _ want: T) { if got != want { problems.append("\(what)\n   got  \(got)\n   want \(want)") } }
             check("lines", lines.map(line), c.lines)
             check("someday", someday.map(line), c.someday)
+            // Every shelf of the calendar's rail. Equal titles are Android's query order on both sides.
+            let rail = railShelves(Array(ix.nodes.values), today: today, zone: utc.timeZone, order: order)
+            check("shelves", rail.reduce(into: [String: [String]]()) { $0["\($1.key)".uppercased()] = $1.value.map(\.id) }, c.shelves)
             check("window", [window.first!.description, window.last!.description, "\(window.count)"], c.window)
             check("left", WeekModel.leftToday(days[today] ?? []), c.left)
             check("open", window.filter { WeekModel.hasOpen(days[$0] ?? []) }.map(\.description), c.open)

@@ -171,18 +171,11 @@ public enum WeekModel {
         return out
     }
 
-    /// The open tasks with no date and no deadline, as the rail's Undated shelf holds them: by title,
-    /// and among equals the last changed first (`NodeDao.railTasks`, `railShelves`).
-    public static func someday(_ index: WorkspaceIndex) -> [Node] {
-        index.nodes.values
-            .filter { $0.type == NodeType.task && !$0.done && !($0.title ?? "").isEmpty && $0.due == nil && $0.deadline == nil }
-            .map { (node: $0, title: Array(KText.lowercase($0.title ?? "").utf16)) }
-            .sorted {
-                if $0.title != $1.title { return $0.title.lexicographicallyPrecedes($1.title) }
-                if $0.node.updatedAt != $1.node.updatedAt { return $0.node.updatedAt > $1.node.updatedAt }
-                return $0.node.id < $1.node.id
-            }
-            .map(\.node)
+    /// The open tasks with no date and no deadline: the rail's Undated shelf, in its order.
+    public static func someday(_ index: WorkspaceIndex, order: TaskOrder = .asWritten) -> [Node] {
+        TaskOrdering.shelf(index.nodes.values.filter {
+            $0.type == NodeType.task && !$0.done && !($0.title ?? "").isEmpty && $0.due == nil && $0.deadline == nil
+        }, by: order)
     }
 
     /// Every line of Someday: what has no date yet, and one blank line. A task just written on a

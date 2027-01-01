@@ -12,7 +12,7 @@ import XCTest
 final class SmartListViewsTests: XCTestCase {
 
     private struct Store: Decodable { var id: String; var slug: String?; var files: [String: String] }
-    private struct View: Decodable { var filterJson: String; var sortJson: String; var scopeRootId: String?; var ids: [String]; var doneIds: [String]? }
+    private struct View: Decodable { var filterJson: String; var sortJson: String; var scopeRootId: String?; var order: String; var ids: [String]; var doneIds: [String]? }
     private struct World: Decodable {
         var zone: String; var now: Int64; var logins: [String: String]; var fallback: String?
         var stores: [Store]; var views: [View]
@@ -50,11 +50,12 @@ final class SmartListViewsTests: XCTestCase {
             let zone = try XCTUnwrap(TimeZone(identifier: world.zone))
             for (v, view) in world.views.enumerated() {
                 let def = SmartListDef(nodeId: "s", scopeRootId: view.scopeRootId, filterJson: view.filterJson, sortJson: view.sortJson)
-                let ids = SmartListQuery.run(def, in: ix, now: now, zone: zone).map(\.id)
-                let done = SmartListQuery.completed(def, in: ix, now: now, zone: zone)?.map(\.id)
+                let order = try XCTUnwrap(TaskOrder(rawValue: view.order))
+                let ids = SmartListQuery.run(def, in: ix, now: now, zone: zone, order: order).map(\.id)
+                let done = SmartListQuery.completed(def, in: ix, now: now, zone: zone, order: order)?.map(\.id)
                 asked += 1
                 if ids != view.ids || done != view.doneIds {
-                    wrong.append("world \(w) view \(v) \(view.filterJson) \(view.sortJson) scope \(view.scopeRootId ?? "-")\n  got  \(ids) \(done ?? [])\n  want \(view.ids) \(view.doneIds ?? [])")
+                    wrong.append("world \(w) view \(v) \(view.filterJson) \(view.sortJson) scope \(view.scopeRootId ?? "-") \(view.order)\n  got  \(ids) \(done ?? [])\n  want \(view.ids) \(view.doneIds ?? [])")
                 }
             }
         }
