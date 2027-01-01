@@ -127,6 +127,36 @@ public final class WorkspaceWriter {
         return id
     }
 
+    /// Puts a pasted picture where the caret is, and returns the line the caret goes on to
+    /// (`NodePageViewModel.pasteImage`). Nil when there is no such line; nothing is written then.
+    ///
+    /// On a bullet or numbered line it becomes an item of that list, beside the marker and at the
+    /// line's depth; on any other line it is a picture line. Either way it takes the line's place when
+    /// that was empty, so pasting on a fresh "1." puts the picture *at* 1., and a new line of the
+    /// same kind follows it. One write, so the numbering never shows a half-made list.
+    public func pastePicture(_ id: String, on pageId: String, at index: Int) throws -> Int? {
+        var next: Int?
+        try editPage(pageId, change: .structural) { page in
+            guard page.blocks.indices.contains(index) else { return page }
+            var p = page
+            let line = p.blocks[index], depth = line.indent
+            let pair: [Block]
+            switch line {
+            case .bullet: pair = [.bullet(ImageEmbed.of(id), indent: depth), .bullet("", indent: depth)]
+            case .numbered: pair = [.numbered(ImageEmbed.of(id), indent: depth), .numbered("", indent: depth)]
+            default: pair = [.image(uri: id, indent: depth), .prose("", indent: depth)]
+            }
+            let replaceable = [NodeType.paragraph, NodeType.bullet, NodeType.numbered].contains(line.nodeType)
+                && KText.isBlank(line.text ?? "")
+            let at = replaceable ? index : index + 1
+            if replaceable { p.blocks.remove(at: index) }
+            p.blocks.insert(contentsOf: pair, at: at)
+            next = at + 1
+            return p
+        }
+        return next
+    }
+
     // MARK: events
 
     /// Adds an event line to a page. Mints an id, the way a task line gets one.

@@ -99,4 +99,38 @@ final class PictureLineTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target.imageFile("abc")), Data([1, 2, 3]))
         XCTAssertEqual(try Data(contentsOf: target.imageFile("def")), Data([4]))
     }
+
+    // MARK: pasting one (`NodePageViewModel.pasteImage`)
+
+    private func pasted(_ blocks: [Block], at index: Int) throws -> (lines: [String], caret: Int?) {
+        let (store, writer, list) = try workspace()
+        try writer.editPage(list, change: .structural) { var p = $0; p.blocks = blocks; return p }
+        let caret = try writer.pastePicture("pic", on: list, at: index)
+        return (lines(store, list), caret)
+    }
+
+    private func encoded(_ blocks: [Block]) -> [String] { blocks.map { PageCodec.encodeBlock($0) } }
+
+    func testAPictureGoesUnderTheLineWithTheCaretAndANewLineFollows() throws {
+        let r = try pasted([.prose("one"), .prose("two")], at: 0)
+        XCTAssertEqual(r.lines, encoded([.prose("one"), .image(uri: "pic"), .prose(""), .prose("two")]))
+        XCTAssertEqual(r.caret, 2)
+    }
+
+    func testOnAListLineItIsAnItemOfThatListAtItsDepth() throws {
+        let r = try pasted([.numbered("one", indent: 1), .numbered("two", indent: 1)], at: 0)
+        XCTAssertEqual(r.lines, encoded([.numbered("one", indent: 1), .numbered("![[image:pic]]", indent: 1), .numbered("", indent: 1),
+                                 .numbered("two", indent: 1)]))
+        XCTAssertEqual(r.caret, 2)
+    }
+
+    func testItTakesAnEmptyLinesPlaceButNotATasks() throws {
+        let item = try pasted([.bullet("")], at: 0)
+        XCTAssertEqual(item.lines, encoded([.bullet("![[image:pic]]"), .bullet("")]))
+        XCTAssertEqual(item.caret, 1)
+        let task = try pasted([.task(TaskRef(id: "t", title: ""))], at: 0)
+        XCTAssertEqual(task.lines.count, 3, "an empty task is not replaced by a picture")
+        XCTAssertEqual(task.caret, 2)
+        XCTAssertNil(try pasted([.prose("one")], at: 4).caret)
+    }
 }
