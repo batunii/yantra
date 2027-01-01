@@ -34,6 +34,8 @@ public final class SyncEngine {
     /// Shared with every process that writes this workspace; see `WorkspaceLock`.
     let lock: WorkspaceLock
     private let fm = FileManager.default
+    /// What was here when `linkDecision` called it an untouched starter set: what `adoptRemote` may replace.
+    var starter: [String: Data]?
 
     public init(store: WorkspaceStore, transport: GitTransport, device: String, stateDir: URL) {
         self.store = store; self.transport = transport; self.device = device; self.stateDir = stateDir
@@ -113,19 +115,65 @@ public final class SyncEngine {
     /// Only `.git` itself is skipped, not everything whose name begins with it. A prefix test on
     /// `".git"` also skipped `.gitignore`, so a pass read it as deleted here and pushed the deletion;
     /// the next pass pulled it back from Android's copy, and the one after deleted it again, forever.
-    public func localFiles() -> [String: Data] { Self.files(under: store.root) }
+    ///
+    /// **Throws when any of it cannot be read.** A path that is missing here is a deletion to push, so
+    /// a file that is only unreadable (the phone has not been unlocked since it started, say) must
+    /// never be passed over in silence: it would be deleted for everybody.
+    public func localFiles() throws -> [String: Data] {
+        let tree = Self.tree(under: store.root)
+        if let first = tree.unread.first { throw first }
+        return tree.files
+    }
 
-    static func files(under root: URL) -> [String: Data] {
-        let fm = FileManager.default
-        var out: [String: Data] = [:]
-        guard let e = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]) else { return out }
-        let rootPath = root.standardizedFileURL.path
-        for case let url as URL in e {
-            let rel = String(url.standardizedFileURL.path.dropFirst(rootPath.count + 1))
-            if rel.isEmpty || rel == ".git" || rel.hasPrefix(".git/") || rel.hasSuffix(".tmp") { continue }
-            if (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true, let d = try? Data(contentsOf: url) { out[rel] = d }
+    /// Something in a workspace that is there and could not be read.
+    public struct Unreadable: Error, CustomStringConvertible {
+        public let path: String
+        public var description: String { "\(path) could not be read on this phone, so nothing was synced, and nothing was deleted" }
+    }
+
+    /// What is under `root`: the files, and the paths of files and folders that could not be read.
+    static func tree(under root: URL) -> (files: [String: Data], unread: [Unreadable]) {
+        var files: [String: Data] = [:], unread: [Unreadable] = []
+        func walk(_ dir: URL, _ prefix: String) {
+            let names: [String]
+            do { names = try FileManager.default.contentsOfDirectory(atPath: dir.path) } catch {
+                if kind(of: dir) != .nothing { unread.append(Unreadable(path: prefix.isEmpty ? "the workspace" : prefix)) }
+                return
+            }
+            for name in names.sorted() {
+                let url = dir.appendingPathComponent(name), rel = prefix.isEmpty ? name : "\(prefix)/\(name)"
+                if rel == ".git" { continue }
+                switch kind(of: url) {
+                case .folder: walk(url, rel)
+                case _ where rel.hasSuffix(".tmp"): continue
+                case .file:
+                    do { if let d = try read(url, as: rel) { files[rel] = d } } catch { unread.append(Unreadable(path: rel)) }
+                case .unknown: unread.append(Unreadable(path: rel))
+                case .nothing, .other: continue
+                }
+            }
         }
-        return out
+        walk(root, "")
+        return (files, unread)
+    }
+
+    /// The bytes of a file, or nil when there is none. One that is there and cannot be read throws.
+    static func read(_ url: URL, as path: String) throws -> Data? {
+        if let d = try? Data(contentsOf: url) { return d }
+        if kind(of: url) == .nothing { return nil }
+        throw Unreadable(path: path)
+    }
+
+    private enum Kind { case file, folder, other, nothing, unknown }
+
+    private static func kind(of url: URL) -> Kind {
+        var s = stat()
+        guard lstat(url.path, &s) == 0 else { return errno == ENOENT || errno == ENOTDIR ? .nothing : .unknown }
+        switch s.st_mode & S_IFMT {
+        case S_IFREG: return .file
+        case S_IFDIR: return .folder
+        default: return .other
+        }
     }
 
     /// Puts `data` at `path` (nil deletes) **only if the file still holds `expected`** — what this
@@ -140,7 +188,7 @@ public final class SyncEngine {
     func replaceLocal(_ path: String, with data: Data?, ifStill expected: Data?) throws -> Bool {
         let f = store.root.appendingPathComponent(path)
         return try lock.withLock {
-            let current = try? Data(contentsOf: f)
+            let current = try Self.read(f, as: path)
             guard current == expected else { return false }
             if let data {
                 if current != data { try AtomicFile.write(data, to: f) }
@@ -148,16 +196,6 @@ public final class SyncEngine {
                 try fm.removeItem(at: f)
             }
             return true
-        }
-    }
-
-    /// Unconditionally, for adopting a repository — the one case where replacing what is here is the
-    /// point. Still atomic, and still under the lock.
-    func writeLocal(_ path: String, _ data: Data?) throws {
-        let f = store.root.appendingPathComponent(path)
-        try lock.withLock {
-            if let data { try AtomicFile.write(data, to: f) }
-            else if fm.fileExists(atPath: f.path) { try fm.removeItem(at: f) }
         }
     }
 
@@ -188,8 +226,10 @@ public final class SyncEngine {
 
     func pass(message: String) async throws -> Outcome {
         var result = SyncResult()
-        let local = localFiles()
+        let local = try localFiles()
         let base = loadBase()
+        // No folder at all is not a person deleting every task they have.
+        if local.isEmpty, base?.shas.isEmpty == false, !fm.fileExists(atPath: store.root.path) { throw Unreadable(path: "the workspace") }
         let remote = try await transport.head(branch: Self.branch)
 
         // First contact with an empty branch: everything local is the first commit.
@@ -294,6 +334,7 @@ public extension SyncEngine {
     /// worth reading, and matches the domain and code as well as the message: URLSession's reasons are
     /// in its codes, the way JGit's are in its class names. Every branch says what to *do*.
     static func readable(_ error: Error) -> String {
+        if let e = error as? Unreadable { return e.description }
         if let e = error as? SyncError {
             switch e {
             case .pushRefused, .refused, .noRemote: return e.description

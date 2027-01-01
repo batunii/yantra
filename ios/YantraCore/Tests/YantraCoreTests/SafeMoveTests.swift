@@ -9,7 +9,7 @@ class NothingLostCase: ReviewFixCase {
         try FileManager.default.createDirectory(at: URL(fileURLWithPath: file.path + ".tmp"), withIntermediateDirectories: true)
     }
     /// Every file of a workspace, path to bytes.
-    func all(_ s: WorkspaceStore) -> [String: Data] { SyncEngine.files(under: s.root) }
+    func all(_ s: WorkspaceStore) -> [String: Data] { SyncEngine.tree(under: s.root).files }
     /// Puts a workspace's pages back as they were: what a move leaves when it dies after its copies.
     func putBack(_ files: [String: Data], in s: WorkspaceStore) throws {
         for (path, data) in files { try AtomicFile.write(data, to: s.root.appendingPathComponent(path)) }

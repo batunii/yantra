@@ -243,7 +243,7 @@ final class SyncEngineTests: XCTestCase {
         seed(a); await ok(a); await ok(b)
         let names = FileManager.default.enumerator(atPath: b.store.root.path)?.compactMap { $0 as? String } ?? []
         XCTAssertFalse(names.contains { $0.hasSuffix(".tmp") }, "\(names)")
-        XCTAssertEqual(b.engine.localFiles().keys.sorted(), a.engine.localFiles().keys.sorted())
+        XCTAssertEqual(try b.engine.localFiles().keys.sorted(), try a.engine.localFiles().keys.sorted())
     }
 
     // MARK: the base snapshot
@@ -284,7 +284,7 @@ final class SyncEngineTests: XCTestCase {
         let a = Device("a", remote: remote, root: root), b = Device("b", remote: remote, root: root)
         seed(a); await ok(a); await ok(b)
         let fm = FileManager.default
-        for (path, data) in b.engine.localFiles() {
+        for (path, data) in try b.engine.localFiles() {
             let f = b.engine.legacyBlobs.appendingPathComponent(path)
             try fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: f)
@@ -307,10 +307,10 @@ final class SyncEngineTests: XCTestCase {
         seed(a); await ok(a)
         b.store.scaffold(name: "Mine", now: 5)
         WorkspaceSeeder.seed(b.store)
-        let before = b.engine.localFiles()
+        let before = try b.engine.localFiles()
         remote.dropOnBlobRead = 2
         do { _ = try await b.engine.adoptRemote(); XCTFail("the dropped connection went unnoticed") } catch {}
-        XCTAssertEqual(b.engine.localFiles(), before)
+        XCTAssertEqual(try b.engine.localFiles(), before)
         XCTAssertNil(b.engine.loadBase())
     }
 

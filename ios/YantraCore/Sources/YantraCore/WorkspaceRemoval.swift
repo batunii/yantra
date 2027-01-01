@@ -22,15 +22,16 @@ public enum WorkspaceRemoval {
     /// pass that reached the repository. Every file, when there has never been a pass.
     ///
     /// Reads only the disk: no network, no token, so it answers the same in airplane mode and after
-    /// signing out, which are exactly the cases where it matters.
+    /// signing out, which are exactly the cases where it matters. What cannot be read is counted: it
+    /// may be anything.
     public static func unpushedPaths(root: URL, stateDir: URL) -> [String] {
-        let local = SyncEngine.files(under: root).mapValues(gitBlobSha)
+        let tree = SyncEngine.tree(under: root), local = tree.files.mapValues(gitBlobSha), unread = tree.unread.map(\.path)
         let baseFile = stateDir.appendingPathComponent("base.json")
         guard let data = try? Data(contentsOf: baseFile),
               let base = try? JSONDecoder().decode(SyncEngine.Base.self, from: data) else {
-            return local.keys.sorted()
+            return (local.keys + unread).sorted()
         }
-        return Set(local.keys).union(base.shas.keys).filter { local[$0] != base.shas[$0] }.sorted()
+        return Set(local.keys).union(base.shas.keys).filter { local[$0] != base.shas[$0] }.union(unread).sorted()
     }
 
     public static func assess(unpushed: [String], connected: Bool) -> Verdict {
