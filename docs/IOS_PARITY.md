@@ -232,6 +232,19 @@ promises.
     week).
   - **UI tests** were edited for the new row and stats wording (`ios/UITests`). CI does not compile or run
     them, so those edits are unchecked.
+- **The calendar's gestures and pages (C1 to C3), not compiled.** UI tests: `ios/UITests/CalendarHoursUITests.swift`.
+  By hand, on a phone, because a simulator's press is not a thumb's:
+  - Scroll the day from the middle of a block, flick it, and hold a block: the first two scroll, the third lifts it.
+    The hold never also opens the block when the finger comes up.
+  - Hold near each end, and in the middle; then hold without moving, and pull the two rings. Try a 15-minute
+    block, and one that starts at midnight.
+  - Hold somebody else's meeting: nothing lifts. Take a call, or swipe to the app switcher, with a block held: it
+    goes back, and the page's file has not changed.
+  - Turn pages slowly, half way and back, fast several times over, and from the left edge (that one leaves the
+    calendar). Each day opens at its own hour. Pinch, then turn a page.
+  - Turn the month with the grid; the list under it stays on the chosen day.
+  - VoiceOver on a block: the actions move it, and the new hours are spoken.
+
 - **Batch 2 screen code, compiled, never run.** Try each by hand:
   - `ios/Yantra/Sources/SmartListBuilder.swift`, `save()` (F5): make a smart list on Android with a title or
     "has subtasks" rule and a chosen sort; open its rules on iOS, save without touching anything, and diff
@@ -1057,9 +1070,28 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| C1 | Long-press drag to move, edge handles to resize, 15-minute snap, write on release; device events refuse | `a:ui/calendar/TimelineView.kt:685,798-1044` | `S/DayTimeline.swift` | L | eyes |
-| C2 | Month, days and day are pagers; tray chips follow the day, "Still today" under them; strip above the hours holds all-day events only | `a:ui/calendar/CalendarScreen.kt:922`, `DayWithRail.kt:250`, `RailBuckets.kt` | `S/CalendarView.swift`, `S/DayTimeline.swift` | L | eyes |
-| C3 | After marking a range, ask what goes in it (PickForRange) | `CalendarScreen.kt:575-640` | `S/CalendarView.swift` | S | compile |
+| C1 core done `33febd5`; screen `7cd2dc6`, not compiled, not run | Long-press drag to move, edge handles to resize, 15-minute snap, write on release; device events refuse | `a:ui/calendar/TimelineView.kt:685,798-1044` | `S/HoursTouch.swift`, `S/DayTimeline.swift`, `C/BlockDrag.swift` | L | eyes |
+| C2 core done `33febd5`, `71c2c06`; screen `71c2c06`, not compiled, not run | Month, days and day are pagers; tray chips follow the day, "Still today" under them; strip above the hours holds all-day events only | `a:ui/calendar/CalendarScreen.kt:922`, `DayWithRail.kt:250`, `RailBuckets.kt` | `S/Pager.swift`, `S/CalendarView.swift`, `S/DayTimeline.swift`, `C/CalendarNav.swift`, `C/RailTray.swift` | L | eyes |
+| C3 written `a1fe796`, not compiled, not run | After marking a range, ask what goes in it (PickForRange) | `CalendarScreen.kt:575-640` | `S/RangeSheet.swift`, `S/CalendarView.swift` | S | compile |
+
+Checked against Android's own Kotlin by `conformance/calendar/timeline-random.json`: where a drag lands, the
+line it writes, a sitting's line, the strip and the blocks, and the tray's shelves, chips and words.
+
+**Different from Android on purpose:**
+
+- A block dragged to the foot of the day takes the last quarter hour it fits in. Android's snap can run it past
+  midnight, and it leaves the hours for the strip.
+- A drag is measured from where the finger went down. Android drops the part of a minute left over from each touch
+  event, so a slow drag lags behind the finger.
+- A range may be pulled upward as well as down, and one may begin in the last quarter hour of the day.
+- VoiceOver moves a block, or either end of it, by a quarter hour with its actions.
+
+**Android has, the iPhone does not yet:**
+
+- A plain tap on an empty hour starts an event there. On the iPhone it places a task in hand and is otherwise nothing.
+- Tapping a day's heading in the several-days view chooses that day. On the iPhone it opens it.
+- The tray's rows show a task's date and marks under its words (L2).
+- A pinch keeps the hour between the fingers in place. On the iPhone the hours grow from the top.
 
 ### 6. Rows and look
 
@@ -1089,7 +1121,8 @@ Ordered by what it costs a person using both apps side by side.
   started tasks first in smart lists; link tap.
 - **Still missing:** reorder (P4); split and merge
   (P1); markdown as you type (P3); caret hand-off (P2); inline markdown (P6); `[[` on pages and "Links to"
-  (P10); deadline and property pills, PropertySheet (P11); the not-on-device notes in place on the list page (S4); PickForRange (C3); block drag and resize (C1); header fold (L4); stats (R6, R7).
+  (P10); deadline and property pills, PropertySheet (P11); the not-on-device notes in place on the list page (S4);
+  header fold (L4); stats (R6, R7).
 - **Changed on Android since:** reorder now moves children (P4); inline markdown adds marks (P6); the rules
   builder (S2); row grammar (L1); stats cuts and People (R6); the page bar now shows only the parent, as a
   key (`NodePageScreen.kt:1826`; iOS shows the whole trail; add to L4). The September "Props chip, Focus chip,
@@ -1097,6 +1130,8 @@ Ordered by what it costs a person using both apps side by side.
   was not re-read.
 - **Written since, not compiled:** list and group long-press (H5), the accents and icons (L3), the Today
   widget's events (W1), a pasted access token (W3), the always-on focus view (W4).
+- **Written since, not compiled:** block drag and resize (C1), the calendar's pagers and the tray that follows the
+  day (C2), PickForRange (C3).
 - **Written since, compiles, not run:** markdown as you type (P3), stats (R6, R7), row grammar in the app's
   rows (L1).
 
@@ -1113,7 +1148,7 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Green in CI, not yet run; screens written since, compiles, not run.*
 8. **Compile-only wiring:** P10, S4 (one line), S6, S7, C3. *H5 and W3 written, not compiled.*
 9. **From here a simulator is needed:** first run what is written (`docs/MAC_FIRST_HOUR.md`), then the rest of H1,
-   P1-P2, L2-L4, P4, P6, S2, C1-C2.
+   P1-P2, L2-L4, P4, P6, S2 (C1-C2 are written).
 
 ## Could not be determined by reading
 

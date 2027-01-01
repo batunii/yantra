@@ -126,7 +126,7 @@ These cost most of a day between them, and all three look like the test being wr
 
 **A SwiftUI `.gesture` on a view that contains a `UIViewRepresentable` never fires.** The day
 column's tap-to-place was `.gesture(SpatialTapGesture())` on the `ZStack` that holds
-`RangeMarkSurface`. The touch lands on a real `UIView`, and the recogniser SwiftUI would have used
+`HoursTouch` (`RangeMarkSurface` then). The touch lands on a real `UIView`, and the recogniser SwiftUI would have used
 for the ancestor does not get it back — not once, not ever. Nothing in the log, no warning, and the
 banner disappeared for an unrelated reason so even the test looked half-right. Fix: put the tap on
 the same recogniser chain as the rest, in the representable. **If a representable is in the stack,

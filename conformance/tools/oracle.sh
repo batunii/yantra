@@ -232,12 +232,73 @@ LIST="$SRC/../widget/ListWidget.kt"
   echo "}"
 } > "$GEN/Timer.kt"
 
+# The day's hours: what a drag does to a block, what letting go and putting a task down write, and the
+# tray's words. Cut out of the Compose files and the view model, over a writer that holds one page.
+TL="$CAL/TimelineView.kt"
+VM="$CAL/CalendarViewModel.kt"
+TRAY="$CAL/TaskRail.kt"
+WRITER="$SRC/workspace/WorkspaceWriter.kt"
+{ echo "package oracle.timeline"
+  echo "import ie.shoonya.yantra.data.db.RailTask"
+  echo "import ie.shoonya.yantra.data.format.*"
+  echo "import ie.shoonya.yantra.data.workspace.PageMapper"
+  echo "import ie.shoonya.yantra.ui.calendar.*"
+  echo "import java.time.ZoneId"
+  grep -E '^private const val SNAP = ' "$TL"
+  cut_out "$TL" '^enum class Grab [{]' '^}'
+  cut_out "$TL" '^data class DragState[(]' '^[)]$'
+  grep -E '^private fun snap[(]' "$TL"
+  cut_out "$TL" '^private fun DragState[.]stretched[(]' '^}' | sed 's/private fun/fun/'
+  cut_out "$TL" '^private fun DragState[.]snapped[(]' '^}' | sed 's/private fun/fun/'
+  cut_out "$VM" '^private fun ie.shoonya.yantra.data.format.DueSpec.movedTo[(]' '^[)]$'
+  echo "private const val PLACED = 0"
+  echo "class Held<T>(var value: T)"
+  echo "class CalendarModel(var page: PageDoc, private val zone: ZoneId) {"
+  echo "  object viewModelScope { fun launch(body: () -> Unit) = body() }"
+  echo "  private val _armed = Held<RailTask?>(null)"
+  echo "  val container = this; val workspaces = this; val db = this; val nodes = this; val store = this"
+  echo "  val device: String? = null"
+  echo "  fun now() = 0L"
+  echo "  fun eventDao() = this"
+  echo "  fun inboxList() = page.id"
+  echo "  fun writerFor(id: String) = this"
+  # Every task here is on the one page, which is its list.
+  echo "  private fun pageOf(taskId: String): String? = page.id"
+  echo "  fun byId(id: String) = page.blocks.firstOrNull { it is EventRef && it.id == id }"
+  echo "  private fun edit(id: String, transform: (Block) -> Block) {"
+  echo "    page = page.copy(blocks = page.blocks.mapIndexed { i, b -> if (blockIdOf(b, page.id, page.blocks, i) == id) transform(b) else b }) }"
+  echo "  fun editEvent(nodeId: String, change: Int, transform: (EventRef) -> EventRef) = edit(nodeId) { if (it is EventRef) transform(it) else it }"
+  echo "  fun editTask(nodeId: String, change: Int, transform: (TaskRef) -> TaskRef) = edit(nodeId) { if (it is TaskRef) transform(it) else it }"
+  echo "  fun writePage(next: PageDoc) { page = next }"
+  echo "  private fun <T> locked(body: () -> T) = body()"
+  echo "  private fun newId() = \"new\""
+  echo "  private fun ensurePage(id: String) {}"
+  echo "  private fun loadPage(id: String): PageDoc? = page"
+  echo "  private fun refreshIndex(c: Int) {}"
+  echo "  private fun onChange(c: Int) {}"
+  cut_out "$WRITER" '^    suspend fun addEvent[(]' '^        }$' | sed -e 's/suspend fun/fun/' -e 's/Instant[.]of/java.time.Instant.of/' -e 's/Change[.]STRUCTURAL/PLACED/g'
+  cut_out "$WRITER" '^    private fun indexOfBlock[(]' '^    }$'
+  cut_out "$WRITER" '^    private fun blockIdOf[(]' '^        }$'
+  cut_out "$VM" '^    fun createSitting[(]' '^    }$'
+  cut_out "$VM" '^    fun spanTo[(]' '^    }$'
+  echo "}"
+  echo "fun chip(b: RailBucket, shelves: Map<RailBucket, List<RailTask>>, day: java.time.LocalDate, today: java.time.LocalDate): String {"
+  grep -F 'val planningOther = RailBucket.DAY in shelves' "$TRAY"
+  grep -F 'val first = b == RailBucket.TODAY' "$TRAY"
+  grep -F 'val count = shelves[b].orEmpty().size + if (first)' "$TRAY"
+  grep -F 'val name = if (first && planningOther)' "$TRAY" | sed 's/, day)/, day, today)/'
+  grep -F 'label = if (count > 0)' "$TRAY" | sed -e 's/label = /return /' -e 's/,$//'
+  echo "}"
+  cut_out "$TRAY" '^private fun emptyWord[(]' '^}' | sed -e 's/private fun/fun/' -e 's/LocalDate[?][)]/LocalDate?, today: java.time.LocalDate)/' -e 's/shelfName(shelf, day)/shelfName(shelf, day, today)/'
+  cut_out "$TRAY" '^internal fun shelfName[(]' '^}' | sed -e 's/internal fun/fun/' -e 's/LocalDate[?][)]/LocalDate?, today: java.time.LocalDate)/' -e '/val today = /d'
+} > "$GEN/Timeline.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$GEN/TaskOrder.kt" "$SRC/filter/RuleForm.kt" "$SRC/filter/RuleSets.kt" "$SRC/filter/RuleQuery.kt" "$HERE/Rules.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
-  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$GEN/ReminderRow.kt" "$REM/NotificationPlanner.kt" "$GEN/Notify.kt" "$HERE/Notify.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
+  "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$CAL/TimelineLayout.kt" "$GEN/Timeline.kt" "$HERE/Timeline.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$GEN/ReminderRow.kt" "$REM/NotificationPlanner.kt" "$GEN/Notify.kt" "$HERE/Notify.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
   "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt" "$HERE/Small.kt" "$GEN/Today.kt" "$GEN/Timer.kt" "$SRC/../domain/AmbientFrame.kt" "$SRC/../widget/TodayEvents.kt"
 )
 
@@ -288,6 +349,7 @@ case "${1:-fixtures}" in
     run rowmeta "$F/meta/rowmeta.json" 1500
     mkdir -p "$F/calendar"
     run week "$F/calendar/week-random.json" 300
+    run timeline "$F/calendar/timeline-random.json" 600
     mkdir -p "$F/search"
     run search "$F/search/random.json" 150
     mkdir -p "$F/stats"

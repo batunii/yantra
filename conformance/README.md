@@ -38,6 +38,7 @@ not change for iOS; nothing here is written by a modified Android.
 | `capture/label-draft.json` | 1500 random `#` drafts in a row: the word under the caret, what a space or Enter makes of it, the text without it, the tags offered | `tools/oracle.sh` | iOS |
 | `calendar/week-random.json` | 300 random weeks: the lines on the week Home and on Someday and the shelves of the calendar's rail, in the phone's task order, and what the strip and headings say (`tools/Week.kt`) | `tools/oracle.sh` | iOS |
 | `calendar/today-widget.json` | The Today widget: its sections, and the day's events among its tasks, 300 random days | `tools/oracle.sh` | iOS |
+| `calendar/timeline-random.json` | the day's hours: 600 random drags of a block (where it is held, where it lands, the page's lines after), 120 sittings put down for a task, 200 days split into the strip and the blocks, and 200 trays with their shelves, chips and words for another day on screen (`tools/Timeline.kt`; `oracle.sh timeline OUT N` for a bigger run) | `tools/oracle.sh` | iOS |
 | `search/random.json` | 1800 queries over 150 random sets of rows, tags and archive files: what is found, in order, with the marked letters and the snippet (`tools/Search.kt`) | `tools/oracle.sh` | iOS |
 | `stats/random.json` | 100 random focus logs over up to three workspaces: the Focus page's sums, breakdowns and words (`tools/Stats.kt`) | `tools/oracle.sh` | iOS |
 | `stats/ambient-random.json` | 400 random clocks: the number, caption and arc on the always-on focus view | `tools/oracle.sh` | iOS |

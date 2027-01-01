@@ -63,7 +63,7 @@ public enum Dates {
     static func month(_ day: LocalDate, _ locale: Locale) -> String { symbols(locale).shortMonthSymbols[day.month - 1] }
 
     /// 1970-01-01 was a Thursday; the symbol arrays start on Sunday.
-    private static func weekday(_ day: LocalDate, _ locale: Locale, full: Bool = false) -> String {
+    static func weekday(_ day: LocalDate, _ locale: Locale, full: Bool = false) -> String {
         let sunday0 = ((day.epochDay + 4) % 7 + 7) % 7
         let f = symbols(locale)
         return full ? f.weekdaySymbols[sunday0] : f.shortWeekdaySymbols[sunday0]
@@ -85,5 +85,10 @@ public enum Clock {
         let f = DateFormatter()
         f.locale = locale
         return "\(hour % 12 == 0 ? 12 : hour % 12):\(mm) \(hour < 12 ? f.amSymbol ?? "AM" : f.pmSymbol ?? "PM")"
+    }
+
+    /// "09:00 – 10:30", or "9:00 AM – 10:30 AM".
+    public static func range(_ from: Int, _ to: Int, is24: Bool = Clock.phone24, locale: Locale = .current) -> String {
+        format(from, is24: is24, locale: locale) + " – " + format(to, is24: is24, locale: locale)
     }
 }

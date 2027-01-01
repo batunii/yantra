@@ -697,6 +697,8 @@ fun main(args: Array<String>) {
         "stats" -> write(args[1], StatsCase.serializer(), statsCases(args.getOrNull(2)?.toInt() ?: 100))
         "notify" -> write(args[1], NotifyCase.serializer(), notifyCases(args.getOrNull(2)?.toInt() ?: 200))
         "week" -> write(args[1], WeekCase.serializer(), weekCases(args.getOrNull(2)?.toInt() ?: 300))
+        // timeline <out.json> [drags]
+        "timeline" -> File(args[1]).writeText(kotlinx.serialization.json.Json.encodeToString(TimelineCases.serializer(), timelineCases(args.getOrNull(2)?.toInt() ?: 600)) + "\n")
         "rowmeta" -> write(args[1], RowCase.serializer(), rowCases(args.getOrNull(2)?.toInt() ?: 1500))
         "views" -> writeViews(args[1], args[2].toInt(), args[3].toInt())
         "selection" -> write(args[1], SelectionCase.serializer(), selectionCases(args.getOrNull(2)?.toInt() ?: 600))

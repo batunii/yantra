@@ -7,7 +7,7 @@ import XCTest
 /// not it ends up doing anything, and sequencing it behind a `LongPressGesture` does not hand it
 /// back. So the only way to move the timeline was to find the narrow strip of hour labels, which is
 /// not a thing anybody should have to know. Marking a range is a `UILongPressGestureRecognizer` now
-/// — see `RangeMarkSurface`.
+/// — see `HoursTouch`.
 final class CalendarScrollUITests: YantraUITestCase {
 
     /// The day, not the month strip above it.
@@ -55,8 +55,7 @@ final class CalendarScrollUITests: YantraUITestCase {
             .press(forDuration: 0.7,
                    thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.55)))
 
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)
-                        || app.staticTexts["New event"].waitForExistence(timeout: 2),
+        XCTAssertTrue(app.staticTexts["What is this time for?"].waitForExistence(timeout: 8),
                       "holding and dragging did not offer to put anything in the range")
     }
 }

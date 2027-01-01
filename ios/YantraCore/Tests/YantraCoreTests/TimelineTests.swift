@@ -76,10 +76,11 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(d.blocks[0].endMinute - d.blocks[0].startMinute, TimelineLayout.minBlockMinutes)
     }
 
-    func testUndatedTaskGoesToTheBar() {
+    /// A day's tasks without an hour are the tray's to say: the strip is for all-day events only.
+    func testATaskWithNoHourIsInNeitherTheStripNorTheHours() {
         let t = DayItem.task(DayItem.TaskItem(nodeId: "t", title: "t", at: LocalDateTime("2026-09-11T00:00")!,
                                               hasTime: false, done: false, durationMin: nil, sortKey: 0))
-        XCTAssertEqual(layout([t]).allDay.count, 1)
+        XCTAssertEqual(layout([t]), TimelineDay(allDay: [], blocks: []))
     }
 
     // MARK: the span on screen
@@ -114,6 +115,6 @@ final class TimelineTests: XCTestCase {
 
     func testEmptyShelvesAreKeptSoTheTabsDoNotMove() {
         let shelves = railShelves([], today: LocalDate("2026-09-11")!)
-        XCTAssertEqual(Set(shelves.keys), Set(RailBucket.allCases))
+        XCTAssertEqual(Set(shelves.keys), [.today, .soon, .undated, .other])
     }
 }

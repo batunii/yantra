@@ -4,9 +4,14 @@ import YantraCore
 /// What the calendar screen can put in front of you. One sheet, so one value.
 enum CalendarPresentation: Identifiable, Equatable {
     case event(EventSheetTarget)
+    /// A range marked on an empty day, waiting to be told what goes in it.
+    case range(LocalDate, LocalDateTime, LocalDateTime)
 
     var id: String {
-        switch self { case let .event(t): return t.id }
+        switch self {
+        case let .event(t): return t.id
+        case let .range(_, from, to): return "range:\(from):\(to)"
+        }
     }
     static func == (l: CalendarPresentation, r: CalendarPresentation) -> Bool { l.id == r.id }
 }
@@ -37,6 +42,9 @@ final class CalendarModel: ObservableObject {
     @Published var mode: CalendarMode = .day
     @Published var daysAcross: Int = 3
     @Published private(set) var days: CalendarDays = [:]
+    /// Which shelf of the tray is showing: one choice, for the tray and for the sheet that asks what a
+    /// marked range is for.
+    @Published var shelf: RailBucket = .today
     /// How tall an hour is. Remembered on this device — re-pinching on every visit would be worse
     /// than having no zoom at all, which is what makes persisting it the point rather than a nicety.
     ///
@@ -110,8 +118,14 @@ final class CalendarModel: ObservableObject {
         if n.selected != selected { selected = n.selected }
     }
 
-    /// The window currently on screen, which is what the device read is asked for.
-    var window: (LocalDate, LocalDate) { let w = nav.window; return (w.from, w.toExclusive) }
+    // MARK: pages — see `CalendarNav.page`
+
+    var page: Int { nav.page }
+    var pageStep: Int { nav.pageStep }
+    func days(ofPage page: Int) -> [LocalDate] { nav.days(ofPage: page) }
+
+    /// A page somebody pulled in with a finger has settled.
+    func turn(to page: Int) { var n = nav; n.turn(to: page); apply(n) }
 
     /// Several changes in one turn of the run loop — `select` moves the day and the month, a sync
     /// lands while the mode switches — become one rebuild on the next turn. Rebuilding reads
@@ -135,21 +149,28 @@ final class CalendarModel: ObservableObject {
     /// given occurrences and decides which day each lands on, and that decision is the part worth
     /// testing without a device in the room.
     func rebuild(index: WorkspaceIndex, order: TaskOrder, listColor: (String) -> String?) {
-        let (from, to) = window
-        // A month's grid already overhangs both ends; a week or a day is widened so a meeting that
-        // began yesterday still reaches today's all-day bar.
-        let readFrom = from.adding(days: -1), readTo = to.adding(days: 1)
-        let device = CalendarChoice.enabled
-            ? DeviceCalendars.shared.events(from: readFrom.startOfDay(), to: readTo.startOfDay(), calendarIds: CalendarChoice.chosen)
-            : []
         var listTints: [String: String] = [:]
         // Keyed by task, valued by the colour of the list it lives on — the caller walks the
         // ancestors, so what goes in here is the task's own id.
         for n in index.nodes.values where n.type == NodeType.task {
             if let c = listColor(n.id) { listTints[n.id] = c }
         }
-        days = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device,
-                                       listTints: listTints, from: readFrom, toExclusive: readTo, order: order)
+        let nodes = Array(index.nodes.values)
+        var read: CalendarDays = [:]
+        // The pages either side are read with the one on screen, so one coming in under a finger
+        // already has its things on it.
+        for range in nav.reads {
+            // Widened by a day at both ends, so a meeting that began the evening before still
+            // reaches the first day's strip. Only the days asked for are kept.
+            let from = range.from.adding(days: -1), to = range.toExclusive.adding(days: 1)
+            let device = CalendarChoice.enabled
+                ? DeviceCalendars.shared.events(from: from.startOfDay(), to: to.startOfDay(), calendarIds: CalendarChoice.chosen)
+                : []
+            let found = CalendarBucketer.bucket(nodes: nodes, device: device, listTints: listTints,
+                                                from: from, toExclusive: to, order: order)
+            for (day, items) in found where day >= range.from && day < range.toExclusive { read[day] = items }
+        }
+        days = read
     }
 
     func items(_ day: LocalDate) -> [DayItem] { days[day] ?? [] }
@@ -180,6 +201,9 @@ struct CalendarView: View {
     @StateObject private var cal = CalendarModel()
     /// What the screen is presenting, if anything. One value, because there is one sheet.
     @State private var presented: CalendarPresentation?
+    /// What to present once the sheet that is up has gone: one sheet cannot be swapped for another
+    /// while it is still on its way down.
+    @State private var next: CalendarPresentation?
     /// Open by default where it is a column, closed where it is a sheet: a sheet thrown over the
     /// day the moment you arrive would hide the thing you came to look at.
     @State private var railOpen = false
@@ -239,7 +263,7 @@ struct CalendarView: View {
                 // which is the gesture this screen was always meant to have.
                 if railOpen, !wide {
                     Divider().frame(height: 0.5).overlay(y.hairline)
-                    CalendarTaskRail(cal: cal, onClose: { railOpen = false })
+                    CalendarTaskRail(cal: cal, day: cal.selected, onClose: { railOpen = false })
                         .frame(height: railHeight)
                         .transition(.move(edge: .bottom))
                 }
@@ -345,13 +369,42 @@ struct CalendarView: View {
         } message: { item in
             Text(meetingWords(item))
         }
-        .sheet(item: $presented) { what in
+        .sheet(item: $presented, onDismiss: { presented = next; next = nil }) { what in
             switch what {
             case let .event(target):
                 EventSheet(target: target, cal: cal) { refresh() }
+            case let .range(day, from, to):
+                RangeSheet(cal: cal, day: day, from: from, to: to,
+                           onTask: { task in
+                               presented = nil
+                               put(task.id, from, to)
+                           },
+                           onEvent: {
+                               next = .event(.creating(day, (from, to)))
+                               presented = nil
+                           })
             }
         }
 
+    }
+
+    /// A range has been marked. With a task in hand it is that task's, exactly that long; otherwise
+    /// it is a question.
+    private func marked(_ day: LocalDate, _ from: LocalDateTime, _ to: LocalDateTime) {
+        if let held = cal.placing {
+            // Put down only once it is written, as a tap does: a refused one stays in hand.
+            if put(held.id, from, to) { cal.placing = nil }
+        } else {
+            presented = .range(day, from, to)
+        }
+    }
+
+    /// Sets that time aside for a task.
+    @discardableResult
+    private func put(_ taskId: String, _ from: LocalDateTime, _ to: LocalDateTime) -> Bool {
+        let ok = model.schedule(taskId: taskId, from: from, to: to)
+        UINotificationFeedbackGenerator().notificationOccurred(ok ? .success : .error)
+        return ok
     }
 
     /// One of your own events.
@@ -472,7 +525,7 @@ struct CalendarView: View {
             DayTimeline(cal: cal, path: $path, railOpen: railOpen, wide: wide,
                          onOpenEvent: { openEvent($0) },
                          onOpenMeeting: { openMeeting($0) },
-                         onMark: { day, from, to in presented = .event(.creating(day, (from, to))) })
+                         onMark: { day, from, to in marked(day, from, to) })
         }
     }
 }
@@ -567,10 +620,54 @@ struct MonthBar: View {
 
 /// The six-week grid. Every month is six rows whatever its length, so the screen below it does not
 /// jump by a row as you page through the year.
+///
+/// The months either side are beside it and come in under a finger (`Pager`); the weekday letters
+/// above them stay. A month turned that way leaves the chosen day, and its list, alone.
 struct MonthGrid: View {
     @ObservedObject var cal: CalendarModel
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
+    @ScaledMetric(relativeTo: .body) private var cellHeight: CGFloat = 52
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 2) {
+                ForEach(Array(CalendarText.weekdayLetters().enumerated()), id: \.offset) { _, d in
+                    Text(d).font(Face.mono(10, bold: true)).foregroundStyle(y.dim).frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.bottom, 2)
+            room.overlay { months }
+        }
+    }
+
+    /// A pager takes whatever height it is given, so it is given a month's: six rows of a cell,
+    /// measured by the cell itself at the reader's text size.
+    private var room: some View {
+        VStack(spacing: 2) {
+            ForEach(0..<6, id: \.self) { _ in
+                DayCell(day: cal.month, inMonth: true, selected: false, items: [])
+                    .frame(maxWidth: .infinity, minHeight: cellHeight)
+            }
+        }
+        .hidden()
+    }
+
+    private var months: some View {
+        Pager(at: cal.page, step: cal.pageStep, onTurn: { cal.turn(to: $0) }) { page in
+            MonthDays(cal: cal, month: CalendarNav.month(ofPage: page))
+                .environmentObject(model)
+                .environment(\.y, y)
+        }
+    }
+}
+
+/// The forty-two days of one month.
+struct MonthDays: View {
+    @ObservedObject var cal: CalendarModel
+    let month: LocalDate
+    @EnvironmentObject var model: AppModel
 
     /// Putting a carried task down on a month, which has days but no hours.
     ///
@@ -584,9 +681,8 @@ struct MonthGrid: View {
     private func place(on day: LocalDate, taskId: String? = nil) -> Bool {
         guard let id = taskId ?? cal.placing?.id else { return false }
         let start = LocalDateTime(date: day, hour: 9)
-        let total = 9 * 60 + TimelineLayout.defaultSittingMinutes
         let ok = model.schedule(taskId: id, from: start,
-                                to: LocalDateTime(date: day, hour: min(total / 60, 23), minute: total % 60))
+                                to: start.adding(seconds: TimelineLayout.defaultSittingMinutes * 60))
         guard ok else {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             return false
@@ -601,48 +697,44 @@ struct MonthGrid: View {
     @ScaledMetric(relativeTo: .body) private var cellHeight: CGFloat = 52
 
     var body: some View {
+        let grid = monthGrid(month)
         VStack(spacing: 2) {
-            HStack(spacing: 2) {
-                ForEach(Array(CalendarText.weekdayLetters().enumerated()), id: \.offset) { _, d in
-                    Text(d).font(Face.mono(10, bold: true)).foregroundStyle(y.dim).frame(maxWidth: .infinity)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.bottom, 2)
-            let grid = monthGrid(cal.month)
             ForEach(0..<6, id: \.self) { row in
                 HStack(spacing: 2) {
-                    ForEach(0..<7, id: \.self) { col in
-                        let day = grid[row * 7 + col]
-                        DayCell(day: day,
-                                inMonth: day.month == cal.month.month,
-                                selected: day == cal.selected,
-                                items: cal.items(day))
-                            .frame(maxWidth: .infinity, minHeight: cellHeight)
-                            .contentShape(Rectangle())
-                            .onTapGesture { if cal.placing == nil { cal.selected = day } else { place(on: day) } }
-                            // A month cell is a day with no hours in it, so a drop here means the
-                            // day rather than a time — the same answer the tap gives.
-                            .dropDestination(for: CarriedTaskRef.self) { items, _ in
-                                guard let item = items.first else { return false }
-                                return place(on: day, taskId: item.id)
-                            }
-                            // Android's words for the same cell: the whole date, then whether it
-                            // is today and whether anything is on it — never the bare numeral.
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Dates.long(day) + (day == .today() ? ", today" : "")
-                                                + (cal.items(day).isEmpty ? "" : ", has things on it"))
-                            .accessibilityAddTraits(day == cal.selected ? [.isButton, .isSelected] : .isButton)
-                            .accessibilityAction { if cal.placing == nil { cal.selected = day } else { place(on: day) } }
-                            .accessibilityIdentifier("calendar.cell.\(day)")
-                    }
+                    ForEach(0..<7, id: \.self) { col in cell(grid[row * 7 + col]) }
                 }
             }
         }
-        .gesture(DragGesture(minimumDistance: 30).onEnded { g in
-            if g.translation.width < -30 { withAnimation(.snappy) { cal.step(1) } }
-            if g.translation.width > 30 { withAnimation(.snappy) { cal.step(-1) } }
-        })
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func choose(_ day: LocalDate) {
+        if cal.placing == nil { cal.selected = day } else { place(on: day) }
+    }
+
+    /// Android's words for the same cell: the whole date, then whether it is today and whether
+    /// anything is on it — never the bare numeral.
+    private func label(_ day: LocalDate) -> String {
+        Dates.long(day) + (day == .today() ? ", today" : "") + (cal.items(day).isEmpty ? "" : ", has things on it")
+    }
+
+    private func cell(_ day: LocalDate) -> some View {
+        let chosen: Bool = day == cal.selected
+        return DayCell(day: day, inMonth: day.month == month.month, selected: chosen, items: cal.items(day))
+            .frame(maxWidth: .infinity, minHeight: cellHeight)
+            .contentShape(Rectangle())
+            .onTapGesture { choose(day) }
+            // A month cell is a day with no hours in it, so a drop here means the
+            // day rather than a time — the same answer the tap gives.
+            .dropDestination(for: CarriedTaskRef.self) { items, _ in
+                guard let item = items.first else { return false }
+                return place(on: day, taskId: item.id)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label(day))
+            .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { choose(day) }
+            .accessibilityIdentifier("calendar.cell.\(day)")
     }
 }
 

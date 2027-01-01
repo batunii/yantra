@@ -54,6 +54,62 @@ public struct CalendarNav: Equatable, Sendable {
         }
     }
 
+    // MARK: pages
+    //
+    // The view is a pager: the page before and the page after are beside the one on screen, and a
+    // finger pulls them in. A page is a number so the pager need not know what it is showing: the
+    // months since year nought, or the day a run of days begins on.
+
+    public var page: Int {
+        switch mode {
+        case .month: return month.year * 12 + month.month - 1
+        case .week, .day: return window.from.epochDay
+        }
+    }
+
+    /// How far on the next page's number is.
+    public var pageStep: Int { mode == .week ? daysAcross : 1 }
+
+    /// The first of the month a page in the month view shows.
+    public static func month(ofPage page: Int) -> LocalDate {
+        monthAdding(LocalDate(year: 0, month: 1, day: 1), page)
+    }
+
+    /// The days a page in the day or the several-days view shows.
+    public func days(ofPage page: Int) -> [LocalDate] {
+        (0..<(mode == .week ? daysAcross : 1)).map { LocalDate(epochDay: page + $0) }
+    }
+
+    /// A page a finger has pulled in, now that it has settled.
+    ///
+    /// A month leaves the chosen day where it was (`CalendarViewModel.page`), so the list under the
+    /// grid stays what it says it is. Days choose the first of the page, or every other control here
+    /// would act on a day that has gone.
+    public mutating func turn(to page: Int) {
+        guard page != self.page else { return }
+        switch mode {
+        case .month: month = CalendarNav.month(ofPage: page)
+        case .week, .day: select(LocalDate(epochDay: page))
+        }
+    }
+
+    /// What has to be read for all three pages to be full, and the chosen day when it is on none of
+    /// them: half-open ranges, the pages first.
+    public var reads: [(from: LocalDate, toExclusive: LocalDate)] {
+        let from: LocalDate, to: LocalDate
+        switch mode {
+        case .month:
+            from = monthGrid(CalendarNav.monthAdding(month, -1))[0]
+            to = monthGrid(CalendarNav.monthAdding(month, 1))[41].adding(days: 1)
+        case .week, .day:
+            let w = window
+            from = w.from.adding(days: -pageStep)
+            to = w.toExclusive.adding(days: pageStep)
+        }
+        if selected >= from, selected < to { return [(from, to)] }
+        return [(from, to), (selected, selected.adding(days: 1))]
+    }
+
     /// The days on screen, as a half-open range — what the device read is asked for.
     public var window: (from: LocalDate, toExclusive: LocalDate) {
         switch mode {
