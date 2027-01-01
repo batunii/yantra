@@ -152,6 +152,19 @@ enum Face {
         }
     }
 
+    /// `text` for a UIKit view, scaled the same way.
+    static func uiText(_ size: CGFloat, _ weight: Font.Weight = .regular) -> UIFont {
+        let style: UIFont.TextStyle = size >= 20 ? .title3 : size >= 15 ? .body : size >= 12.5 ? .subheadline : .caption1
+        let name: String
+        switch weight {
+        case .bold, .heavy, .black, .semibold: name = "SpaceGroteskLight-Bold"
+        case .medium: name = "SpaceGroteskLight-Medium"
+        default: name = "SpaceGroteskLight-Regular"
+        }
+        let font = UIFont(name: name, size: size) ?? .systemFont(ofSize: size)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+    }
+
     /// Instrument — Space Mono, the focus countdown and eyebrows, nothing else.
     static func mono(_ size: CGFloat, bold: Bool = false) -> Font {
         .custom(bold ? "SpaceMono-Bold" : "SpaceMono-Regular", size: size, relativeTo: size >= 20 ? .title2 : .caption)

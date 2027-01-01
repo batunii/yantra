@@ -674,12 +674,27 @@ Android does not show: `#pets ` stays in the field, and a new list line reads "1
 not draw its own "1." beside it), until Return or leaving the line. A line also keeps one field through a change of
 kind (`BlockRow.body`): a new field for each kind lost the keys typed while the keyboard moved across.
 
-**Return** is found anywhere in a batch of keys. With words after the caret it splits the line, as Android does; the
-new line's caret is at its end (Android's is at its start, P2). At the end of a line it still closes it, where
-Android opens an empty one (P1), so keys typed straight on after a Return at the end of a line have no line to go to.
-Exactly one break in a change is a Return, so pasting two lines makes two, as on Android; more than one break stays in
-the field and is saved as spaces. In a run of typed keys two or three breaks are as many Returns, and what was typed
-after each is read as typing on the new line: its tags, its marker and its own Return count (`TaskPageView.typed`).
+**Return** makes a line, as on Android (`PageLines.afterReturn`, `TaskPageView.typed`): the words after the caret, or
+none, open below on a line of the same kind and depth, a note under a heading, with the caret at the end of it (Android's
+`claimCaret` puts it there too). On an empty bullet or number it leaves the list; on any other empty line it does
+nothing. Backspace on an empty line takes it away and goes on at the end of the line above, unless that is a picture or
+the line is a task with a page (`PageLines.mergesBack`).
+
+**Empty lines** stay while the page is open. On leaving it, those at the end go, and unnamed tasks wherever they are
+(`removeLitter`, Android's `pruneTrailingBlanks`); one between others is a space somebody made. A tap under the page goes
+to an empty last line instead of adding another. Two differences: an unnamed task is kept when its page has notes as well
+as when it has tasks, and when it is being opened, where Android takes it from under the page just opened.
+
+**The open line is one UIKit text view** (`LineField.swift`), and it stays the same one while Return moves it from line
+to line. Keys typed straight after a Return are queued below SwiftUI. One SwiftUI field kept open would still have to be
+emptied for the new line, and SwiftUI does that a turn late, over whatever came meanwhile: the fault of run 52642720402.
+A field for each line leaves a moment with no field. UIKit hands keys over one at a time on the main thread, so the text
+is changed inside the keystroke that asked for it and the next key finds the new line. The row with the open line has one
+identity (`TaskPageView.RowID`), so SwiftUI moves the view and it never stops being the first responder. Nothing is read
+or set while a Japanese, Chinese or accented letter is being composed. Two or three breaks in one change, in a run of
+typing, are still taken one at a time, and what follows each is read on its own line.
+
+Return closed a line before, so the type bar has a **Done** key while one is open. Android uses its back gesture for that.
 
 **Pasted words are not typed tags.** SwiftUI does not say what an insertion was. A change that comes within a second
 of the app finishing with the last one is keys that were batched, and every tag in it counts. After a pause, only the
@@ -722,7 +737,7 @@ permission and a chip of our own would ask every time. The system writes its lab
 | F7 | Yes, both | A Return no longer counts as the key before a paste; keys that came with it are read on the new line |
 | F8 | Yes. Android has it too: a numbered line saved as "2." is emptied by typing a space after it | On iPhone the rule is only for a line that has been empty since it was opened |
 | F9 | Yes | A picture under a number that had none, or an uptime lower than last time, is a new copy. Left: the same number, a picture both times, in a phone on for longer than before |
-| F10 | Yes | UI tests for Return in the middle of a line, keys typed straight after it, Delete on a picture, and Paste. `milk`, Return, `eggs and bread`, Return in one go cannot be asserted while Return at the end closes the line (P1); the core holds it for keys that come as one change |
+| F10 | Yes | UI tests for Return in the middle of a line, keys typed straight after it, Delete on a picture, and Paste. `milk`, Return, `eggs and bread`, Return in one go is in `ReturnKeyUITests`, since Return opens a line |
 
 Core after it: 879 tests, 18 opt-in skipped, 0 failures on Linux. The page's typing and line functions were also lifted
 out of `TaskPageView.swift` and run on Linux against stand-ins for SwiftUI's state. The screens themselves and the UI
@@ -894,8 +909,8 @@ Ordered by what it costs a person using both apps side by side.
 
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
-| P1 partly (Return with words after the caret splits; not compiled) | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
-| P2 | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
+| P1 written, not compiled (Android merges back only from an empty line, and so does this) | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
+| P2 written, not compiled | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
 | P3 core done `6b6c1d2`; wired `f861715`; the field no longer rewritten, not compiled | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
 | P4 | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `S/TaskPageView.swift` | L | eyes |
 | P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |

@@ -215,8 +215,8 @@ final class SplitLineUITests: YantraUITestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "•")).count, 2, "both halves are bullets")
     }
 
-    /// Return and more keys in one go: the line changes and the keyboard moves under them. Where they
-    /// land is not asked: the new line's caret is at its end, where Android's is at its start (P2).
+    /// Return and more keys in one go: the line changes under them. They go to the end of the new line,
+    /// where Android puts the caret too (`claimCaret`, NodePageScreen.kt).
     func testKeysTypedStraightAfterTheReturnAreKept() {
         openWithTheCaretBetweenTheWords()
         app.typeText("\n and bread")
@@ -229,6 +229,7 @@ final class SplitLineUITests: YantraUITestCase {
         func letters(_ text: String) -> String { String(text.filter(\.isLetter).sorted()) }
         XCTAssertTrue(all.contains { letters($0) == letters("strawberries") }, "the first half is not on a line of its own: \(all)")
         XCTAssertTrue(all.contains { letters($0) == letters("marmalade and bread") }, "keys typed after the Return were lost: \(all)")
+        XCTAssertTrue(all.contains { $0.contains("marmalade and bread") }, "the keys are not at the end of the new line: \(all)")
     }
 }
 
