@@ -79,6 +79,9 @@ public enum TodayEvents {
 
     /// The day's events, all-day first and then by the clock. `shown` is the tasks the widget draws: one
     /// that is a sitting for such a task, or the meeting such a task is the note for, is that task's line.
+    ///
+    /// One that began yesterday evening keeps the time it began, and its place: as Android has it, and as the
+    /// week and the calendar widget say it here.
     public static func events(_ day: [DayItem], shown: Set<String>) -> [TodayEvent] {
         func named(_ title: String) -> String { KText.isBlank(title) ? "Untitled" : title }
         return sorted(day, by: \.sortKey).compactMap { item in
