@@ -94,7 +94,7 @@ fun ArchiveScreen(nav: NavHostController) {
 
     fun restore(group: ArchivedGroup, task: ArchivedTask) {
         scope.launch {
-            container.restoreArchived(group.workspaceId, group.pageId, task.id)
+            container.restoreArchived(group.workspaceId, group.pageId, task.line)
             groups = container.archivedItems()
         }
     }
@@ -144,9 +144,9 @@ fun ArchiveScreen(nav: NavHostController) {
                         Spacer(Modifier.height(8.dp))
                     }
                 }
-                // The list throws on two rows with one key, and lines written by hand have no id.
+                // The list throws on two rows with one key, and two lines may say the same.
                 itemsIndexed(group.tasks, key = { i, it ->
-                    "${group.pageId}-${it.id}" + if (group.tasks.indexOfFirst { t -> t.id == it.id } == i) "" else "-$i"
+                    "${group.pageId}-${it.line}" + if (group.tasks.indexOfFirst { t -> t.line == it.line } == i) "" else "-$i"
                 }) { _, task ->
                     // Put back, the row fades and the ones under it close the gap.
                     ArchivedRow(task, group.listTitle, arrives(fadeIn = settled)) { restore(group, task) }
