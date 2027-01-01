@@ -11,7 +11,8 @@ import Foundation
 ///
 /// A second file, `waiting`, says that there is an old sign-in still to be forgotten. It is only ever
 /// left where there was nothing of Yantra's at all, so never for an update, and it goes when the old
-/// sign-in does or when somebody signs in over it. Until then the sign-in is not to be used.
+/// sign-in does or when somebody signs in over it. Until then the sign-in is not to be used. The app's
+/// own file outranks it: where the app has run, an extension that found nothing was mistaken.
 /// - The share sheet can be used before the app is opened, and makes the workspace that would pass
 ///   for an update's. It says so first (`openedByAnExtension`).
 /// - The Keychain can refuse, and by the next launch there is a workspace.
@@ -49,10 +50,8 @@ public struct FirstLaunch {
     /// harm either, since by the next launch there is a workspace.
     @discardableResult
     public func settle(clear: () -> Bool) -> Verdict {
-        if !isWaiting {
-            if FileManager.default.fileExists(atPath: marker.path) { return .seenBefore }
-            if used() { leave(marker); return .update }
-        }
+        if hasRun { signedIn(); return .seenBefore }
+        if !isWaiting, used() { leave(marker); return .update }
         if clear() { leave(marker); signedIn() } else { leave(waiting) }
         return .newInstall
     }
@@ -61,7 +60,10 @@ public struct FirstLaunch {
     public func openedByAnExtension() { if !isWaiting, !used() { leave(waiting) } }
 
     /// Whether the sign-in in the Keychain is one to be forgotten, and not to be used.
-    public var isWaiting: Bool { FileManager.default.fileExists(atPath: waiting.path) }
+    public var isWaiting: Bool { !hasRun && FileManager.default.fileExists(atPath: waiting.path) }
+
+    /// Only the app can tell: an extension has a container of its own, where the file never is.
+    private var hasRun: Bool { FileManager.default.fileExists(atPath: marker.path) }
 
     /// The old sign-in has gone, or a new one is in its place.
     public func signedIn() { try? FileManager.default.removeItem(at: waiting) }

@@ -79,9 +79,10 @@ public extension SyncEngine {
     /// here as this is called. Whatever was written since, in the seconds the fetch takes, is kept
     /// (`Adoption`), differs from the base, and goes up on the next pass.
     ///
-    /// When it throws, what was here is here. Killed half way, it leaves some of each and no base;
-    /// its callers record the repository only once this has returned, so nothing syncs the mixture
-    /// and connecting again asks.
+    /// When it throws, what was here is here, and so is what was agreed with the last repository. Unless
+    /// it throws `NotPutBack`: then, as when it is killed half way, there is some of each and no base.
+    /// Its callers record the repository only once this has returned, and a pass with no base does not
+    /// merge another Inbox, so nothing syncs the mixture and connecting again asks.
     func adoptRemote(replacing seen: [String: Data]? = nil) async throws -> SyncResult {
         var result = SyncResult()
         let before = try seen ?? localFiles()
@@ -100,8 +101,18 @@ public extension SyncEngine {
         let kept = try lock.withLock { () -> Bool in
             let now = try localFiles()
             let want = Adoption(before: before, now: now, theirs: files, workspaceId: store.id).result
-            try AtomicFile.swap(now, for: want, under: store.root) {
-                try saveBase(commit: remote.commit, files: files)
+            // Until all of it is in place, nothing may say what is here.
+            let agreed = try? Data(contentsOf: baseFile)
+            try dropBase()
+            do {
+                try AtomicFile.swap(now, for: want, under: store.root) {
+                    try beforeBase()
+                    try saveBase(commit: remote.commit, files: files)
+                }
+            } catch {
+                try? dropBase()
+                if let agreed, !(error is AtomicFile.NotPutBack) { try? AtomicFile.write(agreed, to: baseFile) }
+                throw error
             }
             return want != files
         }

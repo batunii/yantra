@@ -156,12 +156,24 @@ public final class WorkspaceStore: @unchecked Sendable {
 
     /// `Workspaces.open`: scaffold a directory that is new, and bring one that is not up to date
     /// with what this build writes — the built-in fields added since it was made, the manifest's
-    /// format version, the `.gitignore`. Returns true if it scaffolded.
+    /// format version, the `.gitignore`. Returns true if it scaffolded, which is when a starter set may
+    /// be put in it.
+    ///
+    /// Pages with no manifest are somebody's workspace that has lost one file. It gets that, and is not
+    /// started again: a second Inbox and an empty `labels.json` would go to everybody.
     @discardableResult
     public func open(name: String, now: Int64) -> Bool {
-        if !exists { scaffold(name: name, now: now); return true }
+        if !exists {
+            if !hasPages { scaffold(name: name, now: now); return true }
+            WorkspaceLock(root: root).withLock { if !exists { writeManifest(Manifest(name: name, createdAt: now)) } }
+        }
         upkeep()
         return false
+    }
+
+    /// Whether there is anything in `pages/`, or it cannot be looked at.
+    var hasPages: Bool {
+        fm.fileExists(atPath: pagesDir.path) && (try? fm.contentsOfDirectory(atPath: pagesDir.path))?.isEmpty != true
     }
 
     /// The four catch-ups Android runs every time it opens an existing workspace. Each writes only
@@ -303,8 +315,30 @@ public final class WorkspaceStore: @unchecked Sendable {
     public func readPages() -> [PageDoc] { pageNames().compactMap(readPage) }
     /// The same, or nil when one of them is there and cannot be read.
     func everyPage() -> [PageDoc]? {
-        let names = pageNames().filter(Self.isFileName), pages = names.compactMap(readPage)
-        return pages.count == names.count ? pages : nil
+        var pages: [PageDoc] = []
+        for name in pageNames() where Self.isFileName(name) {
+            guard let page = readPage(name) else { Self.leftUndone("pages/\(name).md"); return nil }
+            pages.append(page)
+        }
+        return pages
+    }
+
+    /// Told the file that could not be read, when something was not done because of it: finished tasks
+    /// stay on their lists, and what a deleted line owned stays on the disk. The app writes it down.
+    public static var leftUndone: (String) -> Void = { _ in }
+
+    /// The drawings that archived pages show, or nil when one of those cannot be read. A task that was
+    /// archived here and written on by another phone has a page in both places.
+    func inkOnArchivedPages() -> Set<String>? {
+        let dir = archiveDir.appendingPathComponent("pages")
+        if !fm.fileExists(atPath: dir.path) { return [] }
+        guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return nil }
+        var ink = Set<String>()
+        for name in names where name.hasSuffix(".md") {
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return nil }
+            for case let .ink(id, _, _) in PageCodec.decode(Self.decodeText(data)).blocks { ink.insert(id) }
+        }
+        return ink
     }
     private func pageNames() -> [String] {
         let names = ((try? fm.contentsOfDirectory(atPath: pagesDir.path)) ?? []).filter { name in
@@ -348,10 +382,10 @@ public final class WorkspaceStore: @unchecked Sendable {
     @discardableResult
     private func drop(_ lines: [Block], page root: String?) -> Set<String> {
         if isReadOnly { return [] }
-        let names = pageNames().filter(Self.isFileName)
-        var pages: [String: PageDoc] = [:]
-        for name in names { pages[name] = readPage(name) }
-        let all = pages.count == names.count
+        var pages: [String: PageDoc] = [:], all = true
+        for name in pageNames() where Self.isFileName(name) {
+            if let page = readPage(name) { pages[name] = page } else { all = false; Self.leftUndone("pages/\(name).md") }
+        }
         func owned(_ blocks: [Block]) -> [String] {
             blocks.compactMap { b in if case .ink = b { return nil }; return WorkspaceWriter.ownName(b) }
         }
@@ -382,10 +416,14 @@ public final class WorkspaceStore: @unchecked Sendable {
 
         var gone: [Block] = lines
         for id in going.sorted() { if let page = pages[id], page.id == id { gone += page.blocks } }
-        for case let .ink(id, _, _) in gone where all && !staying.contains(id) { try? fm.removeItem(at: inkFile(id)) }
+        var ink = going
+        for case let .ink(id, _, _) in gone where all && !staying.contains(id) { ink.insert(id) }
+        ink = ink.filter { fm.fileExists(atPath: inkFile($0).path) }
+        if !ink.isEmpty, let shown = inkOnArchivedPages() {
+            for id in ink where !shown.contains(id) { try? fm.removeItem(at: inkFile(id)) }
+        }
         for id in going {
             try? fm.removeItem(at: pageFile(id))
-            try? fm.removeItem(at: inkFile(id))
             deleteSmartList(id)
         }
         // After the pages, so a line that is going does not count as still naming its picture.

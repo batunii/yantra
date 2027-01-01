@@ -34,6 +34,8 @@ public final class SyncEngine {
     /// Shared with every process that writes this workspace; see `WorkspaceLock`.
     let lock: WorkspaceLock
     private let fm = FileManager.default
+    /// For tests: runs when an adoption has its files in place and nothing says so yet.
+    var beforeBase: () throws -> Void = {}
 
     public init(store: WorkspaceStore, transport: GitTransport, device: String, stateDir: URL) {
         self.store = store; self.transport = transport; self.device = device; self.stateDir = stateDir
@@ -64,7 +66,19 @@ public final class SyncEngine {
         return try? JSONDecoder().decode(Base.self, from: d)
     }
 
-    /// Records the new base. `shas` is the agreed tree; `blobs` supplies content for ids that may not
+    /// Forgets what both sides last agreed on.
+    func dropBase() throws {
+        guard fm.fileExists(atPath: baseFile.path) else { return }
+        try fm.removeItem(at: baseFile)
+        try AtomicFile.settle([stateDir])
+    }
+
+    /// Records the new base. **What it is about to say is here is put on the disk first**: if the power
+    /// goes, a page that was only in memory comes back empty or not at all, and with a base that has
+    /// it that is an edit or a deletion made here, for everybody. The base itself is the last thing
+    /// written. (`objects` need none of this: each is checked against its name when it is read.)
+    ///
+    /// `shas` is the agreed tree; `blobs` supplies content for ids that may not
     /// be stored yet (anything already stored is kept, so an unchanged file costs nothing).
     func saveBase(commit: String, shas: [String: String], blobs: [String: Data]) throws {
         try fm.createDirectory(at: objects, withIntermediateDirectories: true)
@@ -74,7 +88,11 @@ public final class SyncEngine {
             if let data = blobs[sha] ?? legacyBlob(sha, in: shas) { try AtomicFile.write(data, to: f) }
             // Otherwise it is left out, and fetched from the remote by its id when a merge needs it.
         }
+        let old: [String: String] = loadBase()?.shas ?? [:]
+        let moved: Set<String> = Set(shas.keys).union(old.keys).filter { shas[$0] != old[$0] }
+        try AtomicFile.settle(AtomicFile.places(moved.sorted(), under: store.root))
         try AtomicFile.write(try JSONEncoder().encode(Base(commit: commit, shas: shas)), to: baseFile)
+        try AtomicFile.settle([baseFile, stateDir])
         // Only now, with the new base in place, is anything the old one needed safe to remove.
         let keep = Set(shas.values)
         for name in (try? fm.contentsOfDirectory(atPath: objects.path)) ?? [] where !keep.contains(name) {
@@ -224,13 +242,17 @@ public final class SyncEngine {
 
     func pass(message: String) async throws -> Outcome {
         var result = SyncResult()
-        let local = try localFiles()
+        var local = try localFiles()
         let base = loadBase()
         // No folder at all is not a person deleting every task they have.
         if local.isEmpty, base?.shas.isEmpty == false, !fm.fileExists(atPath: store.root.path) { throw Unreadable(path: "the workspace") }
-        // Nor is a folder that has lost the one file every workspace has, and nothing here deletes.
+        // Nor is a folder that has lost the one file every workspace has, and nothing here deletes. It is
+        // put back where that is all that has gone.
         let marker = WorkspaceStore.manifestPath
-        if base?.shas[marker] != nil, local[marker] == nil { throw Unreadable(path: marker) }
+        if base?.shas[marker] != nil, local[marker] == nil {
+            guard Self.restoreManifest(of: store, stateDir: stateDir) else { throw Unreadable(path: marker) }
+            local = try localFiles()
+        }
         let remote = try await transport.head(branch: Self.branch)
 
         // First contact with an empty branch: everything local is the first commit.
@@ -240,6 +262,12 @@ public final class SyncEngine {
             try saveBase(commit: sha, files: local)
             result.committed = true; result.pushed = true
             return Outcome(result: result, retry: false)
+        }
+
+        if base == nil, isAnother(local, than: remote.tree) {
+            // Only a starter set: it was made where a workspace had gone, and the repository has that.
+            guard WorkspaceLink.isPristine(store) else { throw Unrelated() }
+            return Outcome(result: try await adoptRemote(replacing: local), retry: false)
         }
 
         // Nothing moved anywhere.
@@ -312,6 +340,37 @@ public final class SyncEngine {
         return Outcome(result: result, retry: false)
     }
 
+    /// This phone's tasks and the repository's are two workspaces. Merged, everybody would get a second
+    /// Inbox, which is what `linkDecision` is there to prevent.
+    public struct Unrelated: Error, CustomStringConvertible {
+        public let description = "the tasks on this phone are not the ones in the repository. Disconnect it and connect it again, to choose which to keep"
+    }
+
+    /// Whether `local` has an Inbox that a repository with a workspace in it has not. Asked only when
+    /// nothing was ever agreed: one workspace that has lost its base has the same Inbox as before.
+    private func isAnother(_ local: [String: Data], than remote: [String: String]) -> Bool {
+        guard WorkspaceLink.looksLikeAWorkspace(remote.keys) else { return false }
+        return local.contains { path, data in
+            guard remote[path] == nil, path.hasPrefix("pages/"), path.hasSuffix(".md") else { return false }
+            return PageCodec.decode(WorkspaceStore.decodeText(data)).systemKey == SystemKey.inbox
+        }
+    }
+
+    /// Puts back a workspace's manifest, as it was last agreed, when its pages are still there. For
+    /// whoever opens a workspace, before `WorkspaceStore.open` writes one anew; a linked workspace
+    /// without one is not opened at all.
+    @discardableResult
+    public static func restoreManifest(of store: WorkspaceStore, stateDir: URL) -> Bool {
+        guard !store.exists, store.hasPages,
+              let index = try? Data(contentsOf: stateDir.appendingPathComponent("base.json")),
+              let sha = (try? JSONDecoder().decode(Base.self, from: index))?.shas[WorkspaceStore.manifestPath],
+              let was = try? Data(contentsOf: stateDir.appendingPathComponent("objects/\(sha)")), gitBlobSha(was) == sha else { return false }
+        return WorkspaceLock(root: store.root).withLock {
+            if store.exists { return true }
+            return (try? AtomicFile.write(was, to: store.root.appendingPathComponent(WorkspaceStore.manifestPath))) != nil
+        }
+    }
+
     func fetch(_ sha: String?) async throws -> Data? {
         guard let sha else { return nil }
         return try await transport.blob(sha: sha)
@@ -336,6 +395,8 @@ public extension SyncEngine {
     /// in its codes, the way JGit's are in its class names. Every branch says what to *do*.
     static func readable(_ error: Error) -> String {
         if let e = error as? Unreadable { return e.description }
+        if let e = error as? Unrelated { return e.description }
+        if let e = error as? AtomicFile.NotPutBack { return e.description }
         if let e = error as? SyncError {
             switch e {
             case .pushRefused, .refused, .noRemote: return e.description

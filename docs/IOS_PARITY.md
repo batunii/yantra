@@ -766,8 +766,8 @@ keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste"
 
 Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/android-paths-and-moves` (08f13cd,
 398d165, 8d69fdc) pointed at the same code here. All but 5, 18 and 23 were reproduced by tests that failed first
-(18 is tested only through the decision in the core; 23 cannot be tested here). Core, with
-`ios/076-order-lists` merged in: 900 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
+(18 is tested only through the decision in the core; 23 and 31 cannot be tested here, and 33 was found by reading). Core:
+945 tests, 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed
 (`swiftc -parse`).**
 
 | # | Fault | Now |
@@ -798,6 +798,14 @@ Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/and
 | 23 | `fsync` on iOS does not wait for the drive's own cache | `F_FULLFSYNC`, and `fsync` where a file system has none |
 | 24 | A stopped sweep told nobody what it had written; a task reworded before the next was in the archive twice | It tells. The new line takes the place of the older one with its id |
 | 25 | A line with no id could not be put back from the archive, or only with every other one | It is asked for by its exact text |
+| 26 | A writer called with the workspace's lock held waited for ever, and the widgets behind it. No caller does that today | `WorkspaceLock.reentered`: a debug or test build stops and says so, and the whole suite runs that way. A release build writes it in the log and goes on under the lock that is held |
+| 27 | The base could say a file was here that was only in memory: after a power cut, a deletion or an empty page for everybody | `saveBase` puts every file that differs from the last base, and its folders, on the disk first, and writes the base last. An adoption drops the old base before the first rename and puts it back if everything else went back. If something could not be put back there is no base, and `NotPutBack` says so |
+| 28 | A workspace made again after its folder had gone pushed its starter set into the repository still recorded for it: a second Inbox for everybody | With no base, and an Inbox the repository does not have, a pass merges nothing. An untouched starter set takes the repository's tasks; one that was written on asks to be disconnected and connected again, which asks which to keep |
+| 29 | Deleting or moving a task deleted drawings that a page of it in the archive still shows | They stay, and so does every drawing while an archived page cannot be read |
+| 30 | The note of fault 18 counted for more than the app's own marker, so where a folder was away for a moment somebody was signed out | The marker counts for more, and the note goes |
+| 31 | A new token was put in the Keychain by deleting the old one first | The old one is replaced in place |
+| 32 | A workspace that had lost only its manifest stopped syncing for good, and the phone's own was given a second starter set | The manifest is put back as it was last agreed. With nothing to put it back from, a new one is written and nothing else |
+| 33 | `closeLine` said where a line went from a page read before the write | From the write itself |
 
 **The rule for a line that looks the same** (both apps, 1 January 2027): a line is removed, or not written, only when its
 id proves that it is safe elsewhere. Otherwise both are kept. So after a crash a line with no id can be there twice: one
@@ -816,7 +824,11 @@ from the archive replaced a live page.
 Not fixed:
 
 - **Killed in the middle of an adoption** the phone holds some of each. Nothing syncs it, since the repository is recorded
-  only when the adoption has finished, and connecting again asks which to keep.
+  only when the adoption has finished, and connecting again asks which to keep. The same when a failed adoption could not
+  be taken back.
+- **What a deleted line owned, left because a page could not be read,** is not looked for again. The log names the page
+  (`files.unreadable`). Removing it later needs a sweep for files that no line names, which has to be sure that no other
+  phone is about to send the line.
 - **A move between workspaces that stopped, when the screen shows the copy:** moving it again is a move within that
   workspace, and the original stays in the other until a person deletes one. The index has one row for the two.
 - **A task whose live page differs from an archived one of its id** can be neither archived nor put back until a person

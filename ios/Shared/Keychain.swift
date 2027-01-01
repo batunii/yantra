@@ -8,17 +8,21 @@ public enum Keychain {
     static let service = "ie.shoonya.yantra"
     static let group = "group.ie.shoonya.yantra"
 
-    /// False when it could not be put there, and then an older one may still be.
+    /// In the place of what is there, so that one that cannot be put there (the Keychain refuses, a token
+    /// being renewed) does not take the old one with it. False then.
     @discardableResult
     public static func set(_ data: Data, for key: String) -> Bool {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
-        SecItemDelete(q as CFDictionary)
-        var add = q
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        let new: [String: Any] = [kSecValueData as String: data,
+                                  kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        let changed: OSStatus = SecItemUpdate(q as CFDictionary, new as CFDictionary)
+        if changed != errSecItemNotFound { return changed == errSecSuccess }
+        let item: [String: Any] = q.merging(new) { _, b in b }
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
+    /// None while what is there is left from an earlier install.
     public static func get(_ key: String) -> Data? {
+        if firstLaunch.isWaiting { return nil }
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key,
                                 kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var out: CFTypeRef?
@@ -49,13 +53,10 @@ public enum Keychain {
     /// An extension is about to open the workspaces, and may be the first of Yantra's to run here.
     static func extensionOpens() { firstLaunch.openedByAnExtension() }
 
-    /// The signed-in account's token — `Credentials.ACCOUNT` on Android. None while the one there is
-    /// left from an earlier install.
+    /// The signed-in account's token — `Credentials.ACCOUNT` on Android. The only thing Yantra has ever
+    /// kept in the Keychain, so signing in leaves nothing of an earlier install's there.
     public static var accountToken: GitHubAuth.Token? {
-        get {
-            if firstLaunch.isWaiting { return nil }
-            return get("token:@account").flatMap { try? JSONDecoder().decode(GitHubAuth.Token.self, from: $0) }
-        }
+        get { get("token:@account").flatMap { try? JSONDecoder().decode(GitHubAuth.Token.self, from: $0) } }
         set {
             guard let t = newValue, let d = try? JSONEncoder().encode(t) else { return remove("token:@account") }
             if set(d, for: "token:@account") { firstLaunch.signedIn() }
@@ -225,8 +226,7 @@ public enum SyncSettings {
     private static func engine(store: WorkspaceStore, repo: RepoRef, token: String) -> SyncEngine {
         SyncEngine(store: store, transport: GitHubTransport(repo: repo, token: token, login: login),
                    device: login ?? AppGroup.device,
-                   stateDir: AppGroup.container.appendingPathComponent(
-                       "sync/\(store.id.isEmpty ? "local" : store.id)", isDirectory: true))
+                   stateDir: AppGroup.syncState(store.id))
     }
 
     /// One sync pass against the connected repository, if any.

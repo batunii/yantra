@@ -116,9 +116,12 @@ public enum WorkspaceMove {
                 throw error
             }
             changed = true
+            let shown = source.store.inkOnArchivedPages()
             for (leaving, files) in zip(going, owned) {
                 if leaving.page != first.page { try source.strike(leaving) }
-                for file in files where !file.picture { try? FileManager.default.removeItem(at: file.url) }
+                for file in files where !file.picture && (file.page || shown?.contains(file.stem) == false) {
+                    try? FileManager.default.removeItem(at: file.url)
+                }
             }
             // Once every line has gone: another one here may still show the same picture.
             source.store.deleteUnnamedPictures(load.files.filter(\.picture).map { $0.url.deletingPathExtension().lastPathComponent })
@@ -139,7 +142,11 @@ public enum WorkspaceMove {
     /// By name and as bytes, so a drawing this build cannot read is carried as it is. A file that is
     /// there and cannot be read throws.
     fileprivate struct Load {
-        struct File { let url: URL; var page = false, topmost = false, picture = false }
+        struct File {
+            let url: URL
+            var page = false, topmost = false, picture = false
+            var stem: String { url.deletingPathExtension().lastPathComponent }
+        }
 
         let source: WorkspaceStore
         private(set) var files: [File] = []
@@ -277,11 +284,12 @@ public enum WorkspaceMove {
 
         /// Returns only when everything written is on the disk and reads back as what was written.
         func settle() throws {
+            let files: [URL] = Array(wrote.keys)
+            guard let any = files.first else { return }
+            try AtomicFile.settle(files + [any.deletingLastPathComponent()])
             for (file, sha) in wrote {
-                try AtomicFile.settle(file)
                 guard try store.contents(of: file).map(gitBlobSha) == sha else { throw Refused(reason: "not moved: a copy did not reach the disk") }
             }
-            if let any = wrote.keys.first { try AtomicFile.settle(any.deletingLastPathComponent()) }
         }
 
         /// The new files first: on a full disk that is what makes room to put the others back.
