@@ -925,11 +925,11 @@ final class SmartListBuilderUITests: YantraUITestCase {
         assertSets(three, "dropping the empty set changed the others")
     }
 
-    /// Clearing 7 and typing 14 is 14: the field is never rewritten under the keys.
+    /// Clearing 7 and typing 14 is 14: the field is never rewritten under the keys, and 14 is what is saved.
     func testDaysAreCountedAsTyped() {
         openToday()
-        tap("smart.addTo.0")
-        tap("smart.offer.When")
+        // The set has its date already, so Add offers no second When: the date is changed by its own chip.
+        tap("smart.chip.0.0", "the set has no date to change")
         tap("smart.when.Custom", "Custom is not offered")
         tap("smart.day.in", "a number of days is not offered")
         let field = el("smart.number")
@@ -941,7 +941,12 @@ final class SmartListBuilderUITests: YantraUITestCase {
         app.typeText("4")
         XCTAssertEqual(field.value as? String, "14", "the field was rewritten while typing")
         tap("smart.sheet.done")
-        assertSets([["Due today or earlier", "Due by in 14 days"], ["Deadline today or earlier"]], "the days are not the ones typed")
+        let typed = [["Due by in 14 days"], ["Deadline today or earlier"]]
+        assertSets(typed, "the days are not the ones typed")
+        save()
+
+        openToday(reset: false)
+        assertSets(typed, "the days saved are not the ones typed")
     }
 
     /// A rule with parts made elsewhere, two of which say the same words: they are shown, said to be kept,
