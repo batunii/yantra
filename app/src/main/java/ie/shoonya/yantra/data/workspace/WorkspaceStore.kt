@@ -82,8 +82,9 @@ class WorkspaceStore(
         const val FORMAT_VERSION = 2
 
         /**
-         * Whether [id] may be used as a file name: not empty, no `/` (so no absolute path either)
-         * and no `..`.
+         * Whether [id] may be used as a file name: not empty, no `/` (so no absolute path either),
+         * no `..`, no control character and not too long — those last two cannot be a file at all,
+         * and a write to one throws.
          *
          * Every id that becomes a file here — a page's, a task's, an event's, a drawing's, a
          * picture's, a smart list's — is read out of files that anybody sharing the repository can
@@ -92,10 +93,16 @@ class WorkspaceStore(
          * workspace on the same phone. An id that fails this names [NOWHERE] instead, where reads
          * find nothing and writes and deletes do nothing.
          *
-         * The same rule as iOS's `WorkspaceStore.isFileName`, pinned for both in
-         * `conformance/ids/file-names.json`.
+         * Pinned in `conformance/ids/file-names.json`, for iOS's `WorkspaceStore.isFileName` to give
+         * the same answers.
          */
-        fun isFileName(id: String): Boolean = id.isNotEmpty() && '/' !in id && ".." !in id
+        fun isFileName(id: String): Boolean =
+            id.isNotEmpty() && '/' !in id && ".." !in id &&
+                id.none { it.isISOControl() } && id.toByteArray().size <= MAX_ID_BYTES
+
+        /** A file name may be 255 bytes, and the longest thing added to an id is `.json.tmp`. */
+        private const val MAX_ID_BYTES = 240
+
 
         /**
          * What an id that is not a file name resolves to: a path under a device file, so it can
@@ -183,8 +190,10 @@ class WorkspaceStore(
     /** `<dir>/<id>.<ext>`, or [NOWHERE] when [id] is not a file name — see [isFileName]. */
     private fun named(dir: File, id: String, ext: String): File {
         if (isFileName(id)) return File(dir, "$id.$ext")
-        if (refusedIds.add(id)) {
-            ie.shoonya.yantra.Trace.warn("workspace", "refusing id '$id' in workspace '${this.id}': it is not a file name")
+        // Somebody else wrote it, so it is cut short, kept to one line, and not remembered forever.
+        val said = id.take(40).map { if (it.isISOControl()) '?' else it }.joinToString("")
+        if (refusedIds.size < 100 && refusedIds.add(said)) {
+            ie.shoonya.yantra.Trace.warn("workspace", "refusing id '$said' in workspace '${this.id}': it is not a file name")
         }
         return NOWHERE
     }

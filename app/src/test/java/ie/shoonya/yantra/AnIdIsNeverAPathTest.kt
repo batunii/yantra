@@ -3,6 +3,7 @@ package ie.shoonya.yantra
 import ie.shoonya.yantra.data.db.NodeType
 import ie.shoonya.yantra.data.format.ImageRef
 import ie.shoonya.yantra.data.format.InkRef
+import ie.shoonya.yantra.data.format.PageCodec
 import ie.shoonya.yantra.data.format.PageDoc
 import ie.shoonya.yantra.data.format.TaskRef
 import ie.shoonya.yantra.data.workspace.SmartListDef
@@ -32,7 +33,10 @@ import java.time.Instant
  * written by whoever else shares the repository, and each becomes `pages/<id>.<ext>`. An id of
  * `../../<other workspace>/pages/<id>` reached out of the workspace: deleting the line or the page
  * holding it deleted or blanked a file in another workspace on the same phone. The rule is the
- * iOS one, pinned in `conformance/ids/file-names.json` so the two apps answer alike.
+ * pinned in `conformance/ids/file-names.json` so the two apps can answer alike.
+ *
+ * Each test first shows that its id, joined to the directory the way it used to be, does name the
+ * victim ([assertReaches]) — otherwise an untouched victim proves only that the path was wrong.
  */
 class AnIdIsNeverAPathTest {
 
@@ -66,6 +70,24 @@ class AnIdIsNeverAPathTest {
         assertArrayEquals("the file beside them", byteArrayOf(7), victim("json").readBytes())
     }
 
+    /** `<dir>/<id>.<ext>`, unchecked, is the victim: what the store made of an id before the rule. */
+    private fun assertReaches(dir: String, id: String, ext: String) {
+        val joined = File(File(tmp.root, dir), "$id.$ext")
+        assertTrue("$joined is there", joined.exists())
+        assertEquals(victim(ext).canonicalPath, joined.canonicalPath)
+    }
+
+    /** The ids on [page] as anybody reading the file gets them: a path survives being written down. */
+    private fun idsOn(page: String): List<String> =
+        PageCodec.decode(File(tmp.root, "a/pages/$page.md").readText()).blocks.map {
+            when (it) {
+                is InkRef -> it.id
+                is ImageRef -> it.uri
+                is TaskRef -> it.id
+                else -> error("not one of ours: $it")
+            }
+        }
+
     private fun page(id: String, vararg blocks: ie.shoonya.yantra.data.format.Block) = PageDoc(
         id = id, type = NodeType.LIST, parent = null, title = id,
         modifiedAt = Instant.ofEpochMilli(1_787_000_000_000L), device = null, blocks = blocks.toList(),
@@ -88,7 +110,7 @@ class AnIdIsNeverAPathTest {
     @Test fun `an id that is not a file name resolves nowhere inside either workspace`() {
         val root = tmp.root.canonicalPath
         for ((id, ok) in cases) {
-            val files = listOf(a.pageFile(id), a.inkFile(id), a.imageFile(id), a.archiveFile(id), a.archivedPageFile(id))
+            val files = listOf(a.pageFile(id), a.inkFile(id), a.imageFile(id), a.archiveFile(id), a.archivedPageFile(id), a.smartListFile(id))
             for (f in files) {
                 if (ok) assertTrue("'$id' -> $f", f.canonicalPath.startsWith(File(root, "a").path + File.separator))
                 else assertFalse("'$id' -> $f", f.canonicalPath.startsWith(root))
@@ -98,6 +120,9 @@ class AnIdIsNeverAPathTest {
 
     @Test fun `deleting a page leaves another workspace's files alone`() {
         a.writePage(page("list", InkRef(escape), ImageRef(escape), TaskRef(escape, "theirs")))
+
+        assertEquals(listOf(escape, escape, escape), idsOn("list"))
+        for (ext in listOf("md", "ink", "jpg")) assertReaches("a/pages", escape, ext)
 
         a.deletePage("list")
 
@@ -110,15 +135,21 @@ class AnIdIsNeverAPathTest {
         val w = WorkspaceWriter(a, index, "test", null)
         a.writePage(page("list", InkRef(escape), ImageRef(escape), TaskRef(escape, "theirs"), TaskRef("t1", "kept")))
         index.rebuild(a)
+        assertEquals(listOf(escape, escape, escape, "t1"), idsOn("list"))
+        for (ext in listOf("md", "ink", "jpg")) assertReaches("a/pages", escape, ext)
 
-        w.removeLines(listOf(escape))
+        // By its id for the drawing and the task, by its place for the picture, which has none.
+        assertEquals(2, w.removeLines(listOf(escape, "list~1")))
+        assertVictimUntouched()
         w.removeBlock(escape)
 
         assertVictimUntouched()
+        assertEquals(listOf("t1"), idsOn("list"))
     }
 
     @Test fun `a drawing cleared or drawn under a path id does not reach outside`() = runBlocking {
         val w = WorkspaceWriter(a, FileIndex(), "test", null)
+        assertReaches("a/pages", escape, "ink")
 
         w.writeInk(escape, emptyList())
         assertVictimUntouched()
@@ -135,6 +166,8 @@ class AnIdIsNeverAPathTest {
             "---\nid: $escape\ntype: list\nmodified_at: 2026-01-01T00:00:00Z\n---\n- [ ] hello ^h1\n"
         )
 
+        assertEquals(escape, PageCodec.decode(File(tmp.root, "a/pages/x.md").readText()).id)
+        assertReaches("a/pages", escape, "md")
         assertEquals("x", a.readPage("x")?.id)
         assertEquals(listOf("x"), a.readPages().map { it.id }.filter { it == "x" || it == escape })
 
@@ -148,6 +181,7 @@ class AnIdIsNeverAPathTest {
     @Test fun `a move copies nothing from outside the workspace it leaves`() {
         val c = WorkspaceStore(File(tmp.root, "c"), "c").also { it.scaffold("C", 1_787_000_000_000L) }
 
+        for (ext in listOf("md", "ink", "jpg")) assertReaches("a/pages", escape, ext)
         assertEquals(emptyList<File>(), a.subtreeFiles(escape))
         c.adopt(a, escape)
 
@@ -156,18 +190,41 @@ class AnIdIsNeverAPathTest {
     }
 
     @Test fun `a smart list or an archive named by a path does not reach outside`() {
-        // From `a/.yantra/meta/smartlists/` and from `a/archive/`, the same victim.
+        // The same victim, from each directory an id is joined to. They have to exist: a path
+        // through a directory that is not there reaches nothing, whatever the rule.
+        File(tmp.root, "a/archive/pages").mkdirs()
         val fromSmart = "../../../../b/pages/victim"
         val fromArchive = escape
+        val fromArchivedPages = "../../../b/pages/victim"
+        assertReaches("a/.yantra/meta/smartlists", fromSmart, "json")
+        assertReaches("a/archive", fromArchive, "md")
+        assertReaches("a/archive/pages", fromArchivedPages, "md")
 
         a.writeSmartList(SmartListDef(nodeId = fromSmart, filterJson = "{}"))
-        a.deleteSmartList(fromSmart)
-        a.writeArchivedLines(fromArchive, emptyList())
-        a.writeArchivedLines(fromArchive, listOf("- [x] not here ^z"))
-        a.moveToArchive(fromArchive)
-        a.restoreFromArchive(fromArchive)
-
         assertVictimUntouched()
+        a.deleteSmartList(fromSmart)
+        assertVictimUntouched()
+        assertEquals(emptyList<String>(), a.readArchivedLines(fromArchive))
+        a.writeArchivedLines(fromArchive, listOf("- [x] not here ^z"))
+        assertVictimUntouched()
+        a.writeArchivedLines(fromArchive, emptyList())
+        assertVictimUntouched()
+        a.moveToArchive(escape)                     // out of pages/, which would delete it there
+        assertVictimUntouched()
+        a.restoreFromArchive(fromArchivedPages)     // and the same out of archive/pages/
+        assertVictimUntouched()
+    }
+
+    @Test fun `an id too long or too strange to be a file is refused, not thrown at the keyboard`() = runBlocking {
+        val index = FileIndex()
+        val w = WorkspaceWriter(a, index, "test", null)
+        for (id in listOf("x".repeat(300), "a\u0000b")) {
+            a.writePage(page("list", TaskRef(id, "theirs")))
+            assertEquals(listOf(id), idsOn("list"))
+            index.rebuild(a)
+
+            assertEquals("", w.addBlock(id, NodeType.TASK, "a subtask"))
+        }
     }
 
     @Test fun `an empty id names no file either`() = runBlocking {
