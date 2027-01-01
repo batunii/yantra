@@ -83,7 +83,8 @@ final class TimerUITests: YantraUITestCase {
         let clock = focusClock
         XCTAssertTrue(clock.waitForExistence(timeout: 10), "the focus screen shows no clock")
         let first = clockReading(clock)
-        XCTAssertTrue(first.hasSuffix("seconds"), "the clock reads \(first.debugDescription), not a time")
+        // "1 second" and a whole minute are times too.
+        XCTAssertTrue(first.contains("second") || first.contains("minute"), "the clock reads \(first.debugDescription), not a time")
 
         // Long enough that a seconds-resolution clock must have moved.
         let moved = NSPredicate(format: "value != %@", first)

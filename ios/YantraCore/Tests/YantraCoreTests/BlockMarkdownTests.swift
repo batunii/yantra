@@ -43,4 +43,60 @@ final class BlockMarkdownTests: XCTestCase {
         _ = try writer.convertBlock(pageId: page, index: 0, to: b.type, text: b.rest)
         XCTAssertEqual(store.readPage(page)?.blocks.map { PageCodec.encodeBlock($0) }, ["- milk"])
     }
+
+    /// `the marker typed on an empty line of its own kind starts the list` (BlockMarkdownTest.kt).
+    func testTheMarkerTypedOnAnEmptyLineOfItsOwnKindStartsTheList() {
+        func again(_ old: String, _ new: String, _ type: String) -> String? {
+            BlockMarkdown.startsEmptyAgain(old: old, new: new, currentType: type)
+        }
+        XCTAssertEqual(again("", "1. ", NodeType.numbered), "")
+        XCTAssertEqual(again("", "1. gh", NodeType.numbered), "gh")
+        XCTAssertEqual(again("", "- ", NodeType.bullet), "")
+        // With words on the line it is still writing: "1. " after text is not at the start anyway,
+        // and a marker typed into a line that had words before stays.
+        XCTAssertNil(again("x", "1. x", NodeType.numbered))
+        // Another kind's marker is match's business, not this.
+        XCTAssertNil(again("", "- ", NodeType.numbered))
+        XCTAssertNil(again("", "1.", NodeType.numbered))
+        // Typed a key at a time: the space arrives on a line already holding "1.".
+        XCTAssertEqual(again("1.", "1. ", NodeType.numbered), "")
+        XCTAssertEqual(again("-", "- ", NodeType.bullet), "")
+    }
+
+    /// `Enter is found where the keyboard put it` (BlockMarkdownTest.kt).
+    func testEnterIsFoundWhereTheKeyboardPutIt() {
+        func enter(_ old: String, _ new: String) -> Int? { BlockMarkdown.enterAt(old: old, new: new) }
+        // A plain Enter at the end, and in the middle.
+        XCTAssertEqual(enter("gh", "gh\n"), 2)
+        XCTAssertEqual(enter("gh", "g\nh"), 1)
+        // Enter in one edit with a correction to the word before it: the first change is the
+        // corrected letter, the break comes after it.
+        XCTAssertEqual(enter("1. gg", "1. Gg\n"), 5)
+        XCTAssertEqual(enter("1.", "1. \n"), 3)
+        // No new break: not Enter, even if the text already holds one.
+        XCTAssertNil(enter("a\nb", "a\nbc"))
+        XCTAssertNil(enter("gh", "ghi"))
+        // A break added to text that already had one is still found.
+        XCTAssertEqual(enter("a\nb", "a\nb\n"), 3)
+    }
+
+    /// Return batched with the keys around it is still Return (fable-ios-delta F5), and a paste of
+    /// several lines is not.
+    func testReturnIsFoundInABatchOfKeys() {
+        func parts(_ old: String, _ new: String) -> [String]? {
+            BlockMarkdown.returnTyped(old: old, new: new).map { [$0.before, $0.after] }
+        }
+        XCTAssertEqual(parts("Buy", "Buy milk\nB"), ["Buy milk", "B"])
+        XCTAssertEqual(parts("Buy milk", "Buy milk\n"), ["Buy milk", ""])
+        XCTAssertEqual(parts("Buy mlk", "Buy milk \n"), ["Buy milk ", ""])
+        XCTAssertEqual(parts("one two", "one \ntwo"), ["one ", "two"])
+        XCTAssertEqual(parts("\u{1F600}x", "\u{1F600}\nx"), ["\u{1F600}", "x"])
+        // Already holding pasted breaks: the next Return is still one.
+        XCTAssertEqual(parts("a\nb", "a\nb\n"), ["a\nb", ""])
+        XCTAssertNil(parts("", "a\nb\nc"), "several lines pasted")
+        XCTAssertNil(parts("", "a\r\nb"))
+        XCTAssertNil(parts("a", "ab"))
+        XCTAssertEqual(BlockMarkdown.kindAfterReturn(NodeType.heading), NodeType.paragraph)
+        XCTAssertEqual(BlockMarkdown.kindAfterReturn(NodeType.numbered), NodeType.numbered)
+    }
 }

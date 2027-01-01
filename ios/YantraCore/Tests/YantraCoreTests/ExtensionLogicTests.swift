@@ -71,6 +71,13 @@ final class ExtensionLogicTests: XCTestCase {
         XCTAssertNil(YantraLink.id(of: URL(string: "yantra://quickadd")!))
     }
 
+    /// Any app can open a link, so only a route the app knows is written to the log.
+    func testTheLogSaysWhichRouteAndNothingElse() {
+        XCTAssertEqual(YantraLink.routeForLog(URL(string: "yantra://quickadd/abc")!), "quickadd")
+        XCTAssertEqual(YantraLink.routeForLog(URL(string: "yantra://my-bank-pin-is-1234")!), "other")
+        XCTAssertEqual(YantraLink.routeForLog(URL(string: "yantra:open")!), "other")
+    }
+
     // MARK: F16 — rows that fit
 
     func testRowsAreCappedAcrossSectionsBeforeTheView() {

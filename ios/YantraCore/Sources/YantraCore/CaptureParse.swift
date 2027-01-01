@@ -345,41 +345,41 @@ extension CaptureParse {
         return (span, name)
     }
 
-    /// The labels finished by a change that inserted several characters at once.
+    /// The labels finished by a change that inserted several characters at once, each with where its
+    /// `#` is in `after`. Empty when there are none.
     ///
     /// iOS only, with no Kotlin twin: Compose reports every keystroke, but a SwiftUI field hands
     /// over the keystrokes that arrive close together as one change (a quick typist, or XCUITest's
     /// `typeText`, which is how this was found on the simulator), so `labelClosedBy`'s
     /// one-character rule never saw the space after `#pets` in `Call the vet #pets !High`. The
     /// keyboard does the same on purpose: a QuickType suggestion or a swiped word arrives with its
-    /// space in one change. Each inserted character is put through that rule in order, as if typed
-    /// alone. The cost: a paste is not told apart, so pasting `#x ` attaches `x`, where Android
-    /// leaves pasted words alone. Returns the names,
-    /// the text with each finished token taken out as `withoutToken` does, and the caret just after
-    /// the insertion; nil when the change is not one insertion of two or more characters, or
-    /// finishes nothing.
-    public static func labelsClosedByInsertion(before: String, after: String) -> (names: [String], text: String, caret: Int)? {
+    /// space in one change. Each inserted character is put through that rule in order.
+    ///
+    /// Words that were pasted or dictated are not typed tags: `fix #123 and #124 before release`
+    /// pasted into a task must keep its words, as it does on Android. SwiftUI does not say which an
+    /// insertion was, so:
+    /// - `inBurst`, the change came straight after another (`ClosedLabelWords.inBurst`): keys that
+    ///   were batched, and every label they finish counts;
+    /// - otherwise only the keyboard completing the word being written: the `#` was there already,
+    ///   one label is finished, and its space is the last thing inserted.
+    public static func labelsClosedByInsertion(before: String, after: String, inBurst: Bool) -> [(name: String, near: Int)] {
         let a = Array(before.utf16), b = Array(after.utf16)
-        guard b.count >= a.count + 2 else { return nil }
-        var head = 0
-        while head < a.count, a[head] == b[head] { head += 1 }
-        let tail = a.count - head
-        guard b[(b.count - tail)...].elementsEqual(a[head...]) else { return nil }
-        var now = a, names: [String] = []
-        for u in b[head..<(b.count - tail)] {
-            let at = now.count - tail
-            var next = now
-            next.insert(u, at: at)
-            let was = String(decoding: now, as: UTF16.self)
-            if let (span, name) = labelClosedBy(before: was, beforeCaret: at,
-                                                after: String(decoding: next, as: UTF16.self), afterCaret: at + 1) {
-                names.append(name)
-                next = Array(withoutToken(was, span).0.utf16)
-                next.insert(u, at: next.count - tail)
-            }
-            now = next
+        guard b.count >= a.count + 2 else { return [] }
+        let change = TextChange(a, b)
+        guard change.head + change.tail == a.count else { return [] }
+        let end = b.count - change.tail
+        let rest = Array(b[end...])
+        func text(_ upTo: Int) -> String {
+            let units: [UInt16] = Array(b[..<upTo]) + rest
+            return String(decoding: units, as: UTF16.self)
         }
-        return names.isEmpty ? nil : (names, String(decoding: now, as: UTF16.self), now.count - tail)
+        func closed(at: Int) -> (name: String, near: Int)? {
+            labelClosedBy(before: text(at), beforeCaret: at, after: text(at + 1), afterCaret: at + 1).map { ($0.1, $0.0.location) }
+        }
+        if inBurst { return (change.head..<end).compactMap(closed(at:)) }
+        // A `#` that was there before means the insertion finished that one word and no other.
+        guard let word = closed(at: end - 1), word.near < change.head else { return [] }
+        return [word]
     }
 
     /// Where the caret is after an edit, for a field that cannot say (SwiftUI's `TextField` before

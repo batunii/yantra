@@ -12,7 +12,12 @@ struct YantraApp: App {
     init() {
         BackgroundSync.register()
         // Before launching finishes, or a button pressed on a notification that opened the app is lost.
-        MainActor.assumeIsolated { Notifications.shared.install() }
+        MainActor.assumeIsolated {
+            Notifications.shared.install()
+            // From the start, so a picture copied elsewhere is timed from coming back to the app and
+            // not from opening a page later.
+            CopiedPictureWatch.shared.start()
+        }
         Diagnostics.logLaunch()
         Diagnostics.watchForTheEnd()
     }
@@ -61,8 +66,9 @@ struct RootView: View {
     private func follow(_ url: URL) {
         guard url.scheme == "yantra" else { return }
         let first = YantraLink.id(of: url)
-        // Which route arrived, never the id: a link nobody sees followed is otherwise silent.
-        Diagnostics.log("link", ["host": url.host ?? "", "phase": "\(phase)"])
+        // Which route arrived, never the id or a route it does not know: a link nobody sees
+        // followed is otherwise silent.
+        Diagnostics.log("link", ["host": YantraLink.routeForLog(url), "phase": "\(phase)"])
         switch url.host {
         case "open":
             first.map(openNode)
@@ -80,6 +86,9 @@ struct RootView: View {
             // is dropped rather than trusted: this link can come from any app.
             let into = first.flatMap { model.index.nodes[$0] }.flatMap { $0.type == NodeType.list ? $0.id : nil }
             Diagnostics.log("quickadd", ["named": first != nil, "list": into != nil])
+            // A second link while the sheet is open (the widget tapped again, or any app) must not
+            // replace it: each request is a new identity, and the half-typed task would go with it.
+            guard quickAdd == nil else { return }
             quickAdd = QuickAddRequest(into: into)
         default:
             break
