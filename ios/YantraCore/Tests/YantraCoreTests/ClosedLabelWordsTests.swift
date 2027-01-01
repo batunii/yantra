@@ -216,4 +216,99 @@ final class ClosedLabelWordsTests: XCTestCase {
         XCTAssertTrue(w.isEmpty)
         XCTAssertEqual(w.take(from: "- #x ", caret: 5).text, "- #x ")
     }
+
+    // MARK: the second review (fable-ios-port)
+
+    /// The write that makes the line a list can be refused, or find the line gone. The marker is then
+    /// words like any other, and saving keeps it (F1).
+    func testAMarkerWhoseWriteWasRefusedStaysInTheText() {
+        var w = ClosedLabelWords()
+        XCTAssertNotNil(w.markerTyped(from: "1.", to: "1. ", currentType: NodeType.paragraph))
+        w.markerRefused()
+        XCTAssertEqual(w.marker, "")
+        XCTAssertFalse(w.showsMarker(of: NodeType.numbered))
+        // The next key asks again, and this one is written.
+        w.edited(from: "1. ", to: "1. m", at: 0)
+        XCTAssertEqual(w.markerTyped(from: "1. ", to: "1. m", currentType: NodeType.paragraph), .init(type: NodeType.numbered, rest: "m"))
+        XCTAssertEqual(w.taken(from: "1. m", caret: 4).text, "m")
+        w.markerRefused()
+        XCTAssertEqual(w.take(from: "1. milk", caret: 7).text, "1. milk", "the line lost its marker without becoming a list")
+    }
+
+    /// A second marker refused leaves the first, which was written, as it was.
+    func testARefusedSecondMarkerLeavesTheFirst() {
+        var w = ClosedLabelWords()
+        XCTAssertNotNil(w.markerTyped(from: "1.", to: "1. ", currentType: NodeType.paragraph))
+        XCTAssertEqual(w.markerTyped(from: "1. -", to: "1. - ", currentType: NodeType.numbered)?.type, NodeType.bullet)
+        w.markerRefused()
+        XCTAssertTrue(w.showsMarker(of: NodeType.numbered))
+        XCTAssertEqual(w.take(from: "1. - x", caret: 6).text, "- x")
+        // Saved meanwhile: there is nothing to put back on the next line.
+        var c = ClosedLabelWords()
+        _ = c.markerTyped(from: "1.", to: "1. ", currentType: NodeType.paragraph)
+        _ = c.markerTyped(from: "1. -", to: "1. - ", currentType: NodeType.numbered)
+        _ = c.take(from: "1. - ", caret: 5)
+        c.markerRefused()
+        XCTAssertTrue(c.isEmpty)
+    }
+
+    /// A numbered line whose saved words are "2." is not an empty line being started: a space typed
+    /// after them saved it empty (F8).
+    func testWordsSavedBeforeThatLookLikeAMarkerAreKept() {
+        func space(after text: String, _ type: String) -> String {
+            var w = ClosedLabelWords()
+            w.reset(holding: text)
+            w.edited(from: text, to: text + " ", at: 0)
+            XCTAssertNil(w.markerTyped(from: text, to: text + " ", currentType: type), text)
+            return w.take(from: text + " ", caret: 0).text
+        }
+        XCTAssertEqual(space(after: "2.", NodeType.numbered), "2. ")
+        XCTAssertEqual(space(after: "-", NodeType.bullet), "- ")
+        // Emptied first, what is typed then starts it, as on a line that was empty when opened.
+        var w = ClosedLabelWords()
+        w.reset(holding: "2.")
+        for (a, b) in [("2.", ""), ("", "2"), ("2", "2."), ("2.", "2. ")] {
+            w.edited(from: a, to: b, at: 0)
+            let become = w.markerTyped(from: a, to: b, currentType: NodeType.numbered)
+            XCTAssertEqual(become?.rest, b == "2. " ? "" : nil)
+        }
+        // A marker of another kind still changes the line, whatever it held.
+        var n = ClosedLabelWords()
+        n.reset(holding: "-milk")
+        n.edited(from: "-milk", to: "- milk", at: 0)
+        XCTAssertEqual(n.markerTyped(from: "-milk", to: "- milk", currentType: NodeType.paragraph)?.type, NodeType.bullet)
+    }
+
+    /// What was typed after a Return, in the same change, is told from the words that were already
+    /// there, so the new line can be asked about the keys alone (F7).
+    func testReturnTellsTheKeysAfterItFromTheWordsThatFollowed() throws {
+        func parts(_ old: String, _ new: String) throws -> [String?] {
+            var w = ClosedLabelWords()
+            let enter = try XCTUnwrap(BlockMarkdown.returnTyped(old: old, new: new))
+            let r = w.returned(new, at: enter.at, typed: enter.typed)
+            return [r.before, r.after, r.stood]
+        }
+        XCTAssertEqual(try parts("mil", "milk\n#pets "), ["milk", "#pets ", ""])
+        XCTAssertEqual(try parts("milk eggs", "milk\n#pets  eggs"), ["milk", "#pets  eggs", " eggs"])
+        XCTAssertEqual(try parts("milk eggs", "milk\n eggs"), ["milk", " eggs", " eggs"])
+        // A word already taken by a label leaves the words that stood there.
+        var w = ClosedLabelWords()
+        w.closed("home", near: 8)
+        let r = w.returned("a\nb c d #home e", at: 1, typed: 2)
+        XCTAssertEqual([r.before, r.after, r.stood], ["a", "b c d e", "c d e"])
+    }
+
+    /// The new line then reads those keys by its own rules: a finished tag is found, and a paste
+    /// after a Return is not one (F7).
+    func testTheKeysAfterAReturnAreReadOnTheNewLine() {
+        var w = ClosedLabelWords()
+        w.reset(holding: "")
+        w.handled(at: 10)   // typed in the change that has just been handled
+        w.edited(from: "", to: "#pets ", at: 10)
+        XCTAssertTrue(w.inBurst)
+        XCTAssertEqual(CaptureParse.labelsClosedByInsertion(before: "", after: "#pets x ", inBurst: w.inBurst).map(\.name), ["pets"])
+        w.reset(holding: "eggs")
+        w.edited(from: "eggs", to: "eggs #124 and #125 ", at: 10.1)
+        XCTAssertFalse(w.inBurst, "a paste just after Return was read as typing")
+    }
 }

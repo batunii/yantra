@@ -99,4 +99,19 @@ final class BlockMarkdownTests: XCTestCase {
         XCTAssertEqual(BlockMarkdown.kindAfterReturn(NodeType.heading), NodeType.paragraph)
         XCTAssertEqual(BlockMarkdown.kindAfterReturn(NodeType.numbered), NodeType.numbered)
     }
+
+    /// Two Returns in one run of keys are two Returns: "eggs", typed while the first was being saved,
+    /// was glued to "milk" on one line (fable-ios-port F10). A paste is still a paste.
+    func testSeveralReturnsInARunOfKeysAreTakenOneAtATime() {
+        func parts(_ old: String, _ new: String, _ inBurst: Bool) -> [String]? {
+            BlockMarkdown.returnTyped(old: old, new: new, inBurst: inBurst).map { [$0.before, $0.after] }
+        }
+        XCTAssertEqual(parts("mil", "milk\neggs and bread\n", true), ["milk", "eggs and bread\n"])
+        XCTAssertEqual(parts("", "eggs and bread\n", true), ["eggs and bread", ""])
+        XCTAssertNil(parts("mil", "milk\neggs and bread\n", false))
+        XCTAssertNil(parts("", "a\nb\nc\nd\ne", true), "nobody presses Return four times while one key is handled")
+        var w = ClosedLabelWords()
+        let r = w.returned("milk\n\n", at: 4, typed: 1)
+        XCTAssertEqual([r.before, r.after], ["milk", nil], "a break was left in a line being saved")
+    }
 }

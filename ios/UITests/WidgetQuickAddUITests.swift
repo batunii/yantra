@@ -31,11 +31,23 @@ final class WidgetQuickAddUITests: YantraUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8), "the quick add sheet did not open")
         field.tap()
         field.typeText("Half a tho")
-        open("yantra://quickadd/\(Fixture.listId)")
+        // Another list's, so that the task says which of the two links the sheet belongs to.
+        open("yantra://quickadd/fixture-work")
+        // And one that does something while the sheet is up: links come in order by one way, so its page
+        // being there at the end says the one before it came too, and was not merely lost.
+        open("yantra://open/\(Fixture.plainTaskId)")
         // Long enough for a sheet to have gone and another come.
         Thread.sleep(forTimeInterval: 2)
         let typed = app.textFields.matching(NSPredicate(format: "value == %@", "Half a tho")).firstMatch
         XCTAssertTrue(typed.exists, "the second link replaced the sheet and the words with it")
+
+        // Still the first link's sheet: the task is filed in that list.
+        app.buttons["Create task"].tap()
+        XCTAssertTrue(app.staticTexts["Half a tho"].waitForExistence(timeout: 8), "the task was not made")
+        XCTAssertTrue(app.staticTexts[Fixture.list].exists, "the task went to the second link's list")
+        el("nav.back").tap()
+        XCTAssertTrue(el("picture.open.fixture-image").waitForExistence(timeout: 8),
+                      "no link reached the app while the sheet was open, so this test shows nothing")
     }
 
     private func open(_ link: String) {

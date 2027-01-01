@@ -119,8 +119,8 @@ struct TaskPageView: View {
                         }.buttonStyle(.plain)
                     }
                     ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, editing: $editing, line: $line, draft: $draft, caret: $caret,
-                                 closedWords: $closedWords, focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onSplit: { split(i, $0) },
+                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, draft: $draft,
+                                 closedWords: closedWords, focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onTyped: { typed(i, $0, $1) },
                             onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
@@ -309,28 +309,38 @@ struct TaskPageView: View {
         // From the file: the index, and `page` with it, catch up a turn later.
         let at = tapped.find(in: model.storeFor(nodeId).readPage(nodeId)?.blocks ?? []) ?? i
         line = LineRef(b, at: at); editing = at; draft = b.text ?? ""; focus = at
-        caret = draft.utf16.count; closedWords.reset()
+        caret = draft.utf16.count; closedWords.reset(holding: draft)
     }
 
-    private func commit(_ i: Int) {
-        guard editing == i, let held = line else { return }
+    /// Saves and closes the open line. Returns where its words are on the page now, which is not
+    /// always where the line was opened (`WorkspaceWriter.closeLine`): whatever goes under it is put by
+    /// this. Nil when the line has gone and nothing was typed on it.
+    @discardableResult
+    private func commit(_ i: Int) -> Int? {
+        guard editing == i, let held = line else { return nil }
         // The words of labels already attached leave the text as it is now.
         let text = closedWords.take(from: draft, caret: caret).text
         editing = nil; line = nil; focus = nil
+        // Refused, the page is as it was.
+        var closed = WorkspaceWriter.Closed.saved(at: held.index)
         model.write {
-            if try !model.writerFor(nodeId).commitLine(pageId: nodeId, line: held, text: text), text != held.text {
+            closed = try model.writerFor(nodeId).closeLine(pageId: nodeId, line: held, text: text)
+            if case .kept = closed {
                 model.refusal = "That line changed elsewhere. What you typed is kept as a note."
             }
         }
+        return closed.at
     }
 
     /// Return with words after it: this line is saved without them, and they open on a new one below,
     /// of the same kind and at the same depth (`NodePageViewModel.splitBlock`).
     private func split(_ i: Int, _ after: String) {
         guard editing == i, let held = line else { return }
-        let depth = page?.blocks[safe: held.index]?.indent ?? 0
-        commit(i)
-        addBlock(BlockMarkdown.kindAfterReturn(held.type), text: after, under: held.index, indent: depth)
+        // Gone, and nothing was typed on it: they go where it was.
+        let under = commit(i) ?? held.index - 1
+        // From the file, for the reason in `begin`.
+        let depth = model.storeFor(nodeId).readPage(nodeId)?.blocks[safe: under]?.indent ?? 0
+        addBlock(BlockMarkdown.kindAfterReturn(held.type), text: after, under: under, indent: depth)
     }
 
     /// A picture tapped: the line being written is saved and the keyboard goes, as a tap on any other
@@ -342,6 +352,8 @@ struct TaskPageView: View {
 
     /// Delete from a picture's long press.
     private func remove(_ i: Int, _ b: Block) {
+        // Found again by what it is, so it does not matter that saving the open line can put a note
+        // above it.
         let held = LineRef(b, at: i)
         if let e = editing { commit(e) }
         model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, line: held) }
@@ -420,9 +432,8 @@ struct TaskPageView: View {
 
     /// Writes the photo beside the page and puts a line in for it.
     private func addImage(_ bytes: Data) {
-        // Under the open line: read before saving it, which closes it.
-        let after = editing
-        if let e = editing { commit(e) }
+        // Under the open line, where saving it leaves it.
+        let after = editing.flatMap { commit($0) }
         let name = UUID().uuidString.lowercased() + ".jpg"
         model.write {
             try model.storeFor(nodeId).saveImage(String(name.dropLast(4)), bytes)
@@ -437,8 +448,8 @@ struct TaskPageView: View {
         Task {
             let bytes = await Task.detached(priority: .userInitiated) { raw.flatMap(ImageImport.prepare) }.value
             guard let bytes else { model.refusal = "Couldn't paste that image"; return }
-            guard let at = editing else { addImage(bytes); return }
-            commit(at)
+            // A line that has gone is no place to put it.
+            guard let e = editing, let at = commit(e) else { addImage(bytes); return }
             let id = UUID().uuidString.lowercased()
             var next: Int?
             model.write {
@@ -453,25 +464,99 @@ struct TaskPageView: View {
 
     /// The typing starts on a line just made.
     private func startTyping(on b: Block, at i: Int) {
-        line = LineRef(b, at: i); editing = i; draft = b.text ?? ""; caret = draft.utf16.count; closedWords.reset(); focus = i
+        line = LineRef(b, at: i); editing = i; draft = b.text ?? ""; caret = draft.utf16.count; closedWords.reset(holding: draft); focus = i
     }
 
     private func addBlock(_ type: String, text: String = "", under: Int? = nil, indent: Int = 0) {
-        // Under the open line: read before saving it, which closes it.
-        let after = under ?? editing
-        if let e = editing { commit(e) }
-        var newIndex = (page?.blocks.count ?? 0)
-        model.write {
+        // Under the open line, where saving it leaves it.
+        let saved = editing.flatMap { commit($0) }
+        let after = under ?? saved
+        let added = model.write {
             _ = try model.writerFor(nodeId).addBlock(to: nodeId, type: type, text: text, afterIndex: after, indent: indent)
-            newIndex = after.map { $0 + 1 } ?? newIndex
         }
         let fresh = model.storeFor(nodeId).readPage(nodeId)
         page = fresh
+        guard added else { return }
+        // Where `addBlock` put it: under that line, or last.
+        let last = (fresh?.blocks.count ?? 0) - 1
+        let newIndex = after.map { min($0 + 1, last) } ?? last
         if type == NodeType.ink {
             if let inkId = fresh?.blocks[safe: newIndex], case let .ink(id, _, _) = inkId { path.append(Route.ink(id)) }
         } else if let b = fresh?.blocks[safe: newIndex] {
             startTyping(on: b, at: newIndex)
         }
+    }
+
+    // MARK: typing
+
+    /// What a change to the open line's field meant besides its letters: a marker that says what the
+    /// line is (`BlockMarkdown`), a space or Return that finishes a `#label` on a task, or Return alone.
+    ///
+    /// **Nothing here sets the field's text while the line stays open.** Keys can be queued below
+    /// SwiftUI where this cannot see them, and a text set under them replaces them (`ClosedLabelWords`,
+    /// run 52642720402). What was acted on waits in `closedWords` and is left out when the line is saved.
+    private func typed(_ i: Int, _ old: String, _ new: String) {
+        // `draft` is shared by every line: a change that is another line being loaded into it is not
+        // typing here, and must not turn this line into something else.
+        guard editing == i, var held = line else { return }
+        closedWords.edited(from: old, to: new, at: ProcessInfo.processInfo.systemUptime)
+        var closing = false
+        // Not once Return has closed the line: a paste just after it was read as more typing.
+        defer { if !closing { closedWords.handled(at: ProcessInfo.processInfo.systemUptime) } }
+        let at = CaptureParse.caretAfter(before: old, after: new)
+        caret = at
+        if let become = closedWords.markerTyped(from: old, to: new, currentType: held.type), become.type != held.type {
+            let rest = OneLine.spaces(closedWords.taken(from: new, caret: at).text)
+            var became = false
+            model.write {
+                guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: become.type, text: rest) else { return }
+                became = true
+                // At once: a change to the index looks for the open line by what this says it is.
+                line = now
+                held = now
+            }
+            // Refused, or the line has gone: the marker is still words, and is saved as words.
+            if !became { closedWords.markerRefused() }
+            // The field is the same one (see `BlockRow.body`); this only puts the keyboard back if it went.
+            DispatchQueue.main.async { if let e = editing { focus = e } }
+        }
+        let inBurst = closedWords.inBurst
+        let enter = BlockMarkdown.returnTyped(old: old, new: new, inBurst: inBurst)
+        if held.type == NodeType.task, !held.id.isEmpty {
+            var finished: [(name: String, near: Int)] = []
+            if let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
+                finished = [(name, span.location)]
+            } else {
+                // Several keystrokes in one change. What follows a Return is the next line's, and is
+                // asked about there, below.
+                finished = CaptureParse.labelsClosedByInsertion(before: old, after: new, inBurst: inBurst)
+                    .filter { $0.near < (enter?.at ?? Int.max) }
+            }
+            for word in finished {
+                // Each on its own: one refused must not leave another attached and still in the title.
+                var attached = false
+                model.write { try model.writerFor(nodeId).attachLabel(held.id, word.name, known: model.index); attached = true }
+                if attached { closedWords.closed(word.name, near: word.near) }
+            }
+        }
+        // A line is one line of the file. Return closes it, and with words after the caret those go
+        // to a new line under it, as on Android. (At the end Android opens an empty one; P1 in
+        // docs/IOS_PARITY.md.) Breaks pasted several at a time are left in the field and saved as
+        // spaces. A write above may have moved the line, so it is closed where it is now.
+        guard let enter, let here = editing else { return }
+        closing = true
+        let parts = closedWords.returned(new, at: enter.at, typed: enter.typed)
+        draft = parts.before
+        guard let after = parts.after else { commit(here); return }
+        split(here, after)
+        // Keys typed after the Return, in the same run, are typing on the new line: a finished tag, a
+        // marker or another Return among them counts there, where a paste is only words.
+        guard inBurst, enter.typed > 0, let next = editing else { return }
+        // As typed: the file does not keep the spaces at the end of a line.
+        draft = after
+        closedWords.reset(holding: parts.stood)
+        closedWords.handled(at: ProcessInfo.processInfo.systemUptime)
+        typed(next, parts.stood, after)
     }
 
     /// The core's convert keeps a task's id when the line stays a task, and takes its page with it
@@ -510,18 +595,14 @@ struct BlockRow: View {
     let block: Block
     let ordinal: Int
     let isEditing: Bool
-    /// Which line `draft` belongs to now, read when the text changes.
-    @Binding var editing: Int?
-    /// The line `draft` belongs to, which is not `block` once a sync has moved the page's lines.
-    @Binding var line: LineRef?
+    /// The open line's text, shared by every row.
     @Binding var draft: String
-    @Binding var caret: Int
-    @Binding var closedWords: ClosedLabelWords
+    let closedWords: ClosedLabelWords
     var focus: FocusState<Int?>.Binding
     let onBegin: () -> Void
     let onCommit: () -> Void
-    /// Return with these words after it.
-    let onSplit: (String) -> Void
+    /// The field went from one text to another (`TaskPageView.typed`).
+    let onTyped: (String, String) -> Void
     let onDelete: () -> Void
     /// A picture tapped.
     let onView: (UIImage) -> Void
@@ -648,65 +729,13 @@ struct BlockRow: View {
         }
     }
 
-    /// What a change to the field meant besides its letters: a marker that says what the line is
-    /// (`BlockMarkdown`), a space or Return that finishes a `#label` on a task, or Return alone.
-    ///
-    /// **Nothing here sets the field's text while the line stays open.** Keys can be queued below
-    /// SwiftUI where this cannot see them, and a text set under them replaces them (`ClosedLabelWords`,
-    /// run 52642720402). What was acted on waits in `closedWords` and is left out when the line is saved.
-    private func typed(_ old: String, _ new: String) {
-        // `draft` is shared by every line: a change that is another line being loaded into it is not
-        // typing here, and must not turn this line into something else.
-        guard editing == index, var held = line else { return }
-        closedWords.edited(from: old, to: new, at: ProcessInfo.processInfo.systemUptime)
-        defer { closedWords.handled(at: ProcessInfo.processInfo.systemUptime) }
-        let at = CaptureParse.caretAfter(before: old, after: new)
-        caret = at
-        if let become = closedWords.markerTyped(from: old, to: new, currentType: held.type), become.type != held.type {
-            let rest = OneLine.spaces(closedWords.taken(from: new, caret: at).text)
-            model.write {
-                guard let now = try model.writerFor(pageId).convertBlock(pageId: pageId, line: held, to: become.type, text: rest) else { return }
-                // At once: a change to the index looks for the open line by what this says it is.
-                line = now
-                held = now
-            }
-            // The field is the same one (see `body`); this only puts the keyboard back if it went.
-            DispatchQueue.main.async { focus.wrappedValue = index }
-        }
-        let enter = BlockMarkdown.returnTyped(old: old, new: new)
-        if held.type == NodeType.task, !held.id.isEmpty {
-            var finished: [(name: String, near: Int)] = []
-            if let (span, name) = CaptureParse.labelClosedBy(before: old, beforeCaret: at - 1, after: new, afterCaret: at) {
-                finished = [(name, span.location)]
-            } else {
-                // Several keystrokes in one change. What follows a Return is the next line's.
-                finished = CaptureParse.labelsClosedByInsertion(before: old, after: new, inBurst: closedWords.inBurst)
-                    .filter { $0.near < (enter?.at ?? Int.max) }
-            }
-            for word in finished {
-                // Each on its own: one refused must not leave another attached and still in the title.
-                var attached = false
-                model.write { try model.writerFor(pageId).attachLabel(held.id, word.name, known: model.index); attached = true }
-                if attached { closedWords.closed(word.name, near: word.near) }
-            }
-        }
-        // A line is one line of the file. Return closes it, and with words after the caret those go
-        // to a new line under it, as on Android. (At the end Android opens an empty one; P1 in
-        // docs/IOS_PARITY.md.) Breaks pasted several at a time are left in the field and saved as
-        // spaces.
-        guard let enter else { return }
-        let parts = closedWords.returned(new, at: enter.at)
-        draft = parts.before
-        if let after = parts.after { onSplit(after) } else { onCommit() }
-    }
-
     @ViewBuilder
     private func field(placeholder: String, font: Font, color: Color, padding: CGFloat) -> some View {
         if isEditing {
             TextField(placeholder, text: $draft, axis: .vertical)
                 .font(font).foregroundStyle(color).focused(focus, equals: index)
                 .onSubmit(onCommit).submitLabel(.done)
-                .onChange(of: draft) { old, new in typed(old, new) }
+                .onChange(of: draft) { old, new in onTyped(old, new) }
                 .padding(.vertical, padding)
         } else {
             let text = block.text ?? ""

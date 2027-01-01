@@ -66,12 +66,22 @@ public enum BlockMarkdown {
     /// together over as one change, so `milk`, Return, `B` can come as `\nB`, and that Return was
     /// read as a pasted break and lost. Exactly one new break is a Return. More than one is a paste
     /// of several lines, whose breaks become spaces when the line is saved (`OneLine`).
-    public static func returnTyped(old: String, new: String) -> (before: String, after: String, at: Int)? {
+    ///
+    /// `inBurst`, the change is a run of typed keys (`ClosedLabelWords.inBurst`): a few breaks are as
+    /// many Returns, and this is the first. `typed` is how many units after it came with it, before
+    /// the words that were already there.
+    public static func returnTyped(old: String, new: String, inBurst: Bool = false) -> (before: String, after: String, at: Int, typed: Int)? {
         func breaks(_ s: String) -> Int { s.unicodeScalars.filter(OneLine.isBreak).count }
-        guard breaks(new) == breaks(old) + 1, let at = enterAt(old: old, new: new) else { return nil }
+        let added = breaks(new) - breaks(old)
+        guard added == 1 || (inBurst && added > 1 && added <= mostReturns), let at = enterAt(old: old, new: new) else { return nil }
         let parts = split(new, at: at)
-        return (parts.before, parts.after, at)
+        let tail = TextChange(Array(old.utf16), Array(new.utf16)).tail
+        return (parts.before, parts.after, at, new.utf16.count - tail - at - 1)
     }
+
+    /// The most Returns one run of keys is taken to hold. More is a paste made with Command-V straight
+    /// after typing, and each would be a line written on its own.
+    private static let mostReturns = 3
 
     /// `text` on either side of the one unit at `at`.
     public static func split(_ text: String, at: Int) -> (before: String, after: String) {
