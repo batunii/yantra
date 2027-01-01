@@ -208,7 +208,8 @@ class ArchivingLosesNothingTest {
 
         assertEquals("the archive has a line to commit", 1, said)
         assertFalse("what stopped it is the write, not the index: $why", why.message == "no such column")
-        assertEquals(listOf("no such column"), why.suppressed.map { it.message })
+        // With assertions on, as in Gradle, coroutines rethrow a copy, and what was suppressed stays on its cause.
+        assertEquals(listOf("no such column"), listOfNotNull(why, why.cause).flatMap { it.suppressed.toList() }.map { it.message })
         stuck.delete()
         indexBroken = false
         assertEquals(1, watched.archiveFinished(before))
