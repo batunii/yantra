@@ -281,21 +281,41 @@ class WorkspaceStore(
      * page into this one, and one committed as `archive` sent this workspace's finished tasks there.
      * [ie.shoonya.yantra.data.sync.GitRepo] no longer checks links out; this is for a copy that was
      * checked out before.
+     *
+     * **Once per workspace**, since nothing makes another. What says so is a file of its own inside
+     * `.git`, where it is never committed — and not `core.symlinks`, which any opening of the
+     * repository turns off whether or not there are links from before. A link that will not be
+     * flattened is skipped and the walk is done again next time, and so is all of it while a sync or
+     * a move has the files: opening a workspace neither fails nor waits for this.
      */
     fun flattenLinks(): Int {
-        val links = ArrayList<java.nio.file.Path>()
-        root.listFiles().orEmpty().filter { it.name != ".git" }.forEach { top ->
-            // Does not go through a link, so what one points at is never looked at.
-            java.nio.file.Files.walk(top.toPath()).use { all ->
-                all.filter { java.nio.file.Files.isSymbolicLink(it) }.forEach { links.add(it) }
+        val git = File(root, ".git")
+        val done = File(git, "yantra-links-flattened")
+        if (!git.isDirectory || done.exists() || !treeLock.tryLock()) return 0
+        try {
+            var flattened = 0
+            var missed = false
+            fun visit(f: File) {
+                // Asked first, so what a link points at is never looked at.
+                if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                    runCatching {
+                        val target = java.nio.file.Files.readSymbolicLink(f.toPath()).toString()
+                        java.nio.file.Files.delete(f.toPath())
+                        f.writeText(target)
+                    }.onSuccess { flattened++ }.onFailure {
+                        missed = true
+                        ie.shoonya.yantra.Trace.error("workspace", "a link in workspace '$id' could not be flattened", it)
+                    }
+                } else if (f.isDirectory) {
+                    f.listFiles()?.forEach { visit(it) } ?: run { missed = true }
+                }
             }
+            root.listFiles().orEmpty().filter { it.name != ".git" }.forEach { visit(it) }
+            if (!missed) runCatching { done.createNewFile() }
+            return flattened
+        } finally {
+            treeLock.unlock()
         }
-        links.forEach { link ->
-            val target = java.nio.file.Files.readSymbolicLink(link).toString()
-            java.nio.file.Files.delete(link)
-            link.toFile().writeText(target)
-        }
-        return links.size
     }
 
     /**
@@ -681,8 +701,23 @@ class WorkspaceStore(
             archiveFile(pageId).delete()
             return
         }
-        archiveDir.mkdirs()
+        makeDirectory(archiveDir)
         archiveFile(pageId).write(lines.joinToString("\n") + "\n")
+    }
+
+    /**
+     * [dir], made if it is not there. A plain file of that name — somebody committed one, or
+     * committed a link, which is checked out as one — is moved aside rather than deleted, because
+     * every archive would fail on it and it is not ours to throw away.
+     */
+    private fun makeDirectory(dir: File) {
+        if (dir.exists() && !dir.isDirectory) {
+            val aside = generateSequence(1) { it + 1 }
+                .map { File(dir.parentFile, "${dir.name}-was-a-file" + if (it == 1) "" else "-$it") }
+                .first { !it.exists() }
+            dir.renameTo(aside)
+        }
+        dir.mkdirs()
     }
 
     /** Moves a page out of the working set, or back into it. */
@@ -690,7 +725,8 @@ class WorkspaceStore(
         if (refuseWhenAhead("moveToArchive($pageId)")) return
         val from = pageFile(pageId)
         if (!from.exists()) return
-        File(archiveDir, PAGES).mkdirs()
+        makeDirectory(archiveDir)
+        makeDirectory(File(archiveDir, PAGES))
         from.copyTo(archivedPageFile(pageId), overwrite = true)
         from.delete()
         pageCache.remove(from.name)
