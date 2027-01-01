@@ -124,11 +124,17 @@ struct FlowRun<Piece: Hashable, Content: View>: View {
 struct FlowLayout: SwiftUI.Layout {
     var spacing: CGFloat = 0
 
+    /// A piece longer than a whole line wraps inside itself. On one line it ran off the screen.
+    private func size(_ view: LayoutSubview, in width: CGFloat) -> CGSize {
+        let whole = view.sizeThatFits(.unspecified)
+        return whole.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : whole
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = self.size(view, in: width)
             if x + size.width > width, x > 0 { x = 0; y += lineHeight + spacing; lineHeight = 0 }
             x += size.width; lineHeight = max(lineHeight, size.height)
         }
@@ -138,7 +144,7 @@ struct FlowLayout: SwiftUI.Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, lineHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = self.size(view, in: bounds.width)
             if x + size.width > bounds.maxX, x > bounds.minX {
                 x = bounds.minX; y += lineHeight + spacing; lineHeight = 0
             }

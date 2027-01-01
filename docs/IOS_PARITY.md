@@ -418,7 +418,6 @@ reading, and Android was not changed.
 - The player ordered iOS's started tasks by a stamp they all shared. Fixed, `84fa67c`.
 - Link reading in the core went through `NSString`, which on Linux moved a range off a combining mark and left
   a bracket behind, and `Links.draft` was placed wrong after an emoji. Fixed, `5345102`.
-  `ios/Yantra/Sources/LinkSuggestions.swift` `pieces` still cuts with `NSString`; not checked on Apple.
 - `LinkedText` drew a line's words around a link with their markers in. Fixed with P6.
 - The focus screen writes time as `%d:%02d` of whole minutes (`FocusView.swift:83`), past an hour too.
 - **Android loses lines on two moves of several** (`WorkspaceWriter.kt`): `appendLines` writes nothing when
@@ -1181,7 +1180,8 @@ type and not how anything looks or feels.
   it, and a tap on one goes to its task. With words selected in a note, heading or list item, **Highlight** and
   **Underline** come after Whole page; each is lit when the words wear it. A task's title is a name and has
   links only.
-- Lines nobody is writing on are drawn by the same rules. They used to show the words with no emphasis.
+- Lines nobody is writing on are drawn by the same rules. They used to show the words with no emphasis. Words
+  longer than a line, beside a link, ran off the screen and now wrap.
 - Different from Android: a highlight is a wash the height of the line (Android: the lower half) and an
   underline is straight (Android: drawn by hand). In the **open** line a link reads by the label in the file,
   and by its task's name now once it is closed: a UIKit field draws the text it has, and changing it would be
