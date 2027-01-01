@@ -424,7 +424,7 @@ class WorkspaceWriter internal constructor(
             // Both sidecars a block can own. An image left behind is worse than a stray stroke file:
             // it is a megabyte, it is committed, and nothing on any device refers to it again.
             store.inkFile(nodeId).delete()
-            picture?.let { store.imageFile(it).delete() }
+            picture?.let { store.deletePicture(it) }
             refreshIndex(Change.STRUCTURAL)
             onChange(Change.STRUCTURAL)
         }
@@ -689,7 +689,7 @@ class WorkspaceWriter internal constructor(
                             is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
                             is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
                             is InkRef -> store.deletePage(b.id)
-                            is ImageRef -> store.imageFile(b.uri).delete()
+                            is ImageRef -> store.deletePicture(b.uri)
                             else -> Unit
                         }
                     }
@@ -784,7 +784,7 @@ class WorkspaceWriter internal constructor(
                     is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
                     is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
                     is InkRef -> store.deletePage(b.id)
-                    is ImageRef -> if (!store.isAhead) store.imageFile(b.uri).delete()
+                    is ImageRef -> store.deletePicture(b.uri)
                     else -> Unit
                 }
             }
@@ -913,7 +913,7 @@ class WorkspaceWriter internal constructor(
                 is TaskRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
                 is EventRef -> if (b.id.isNotEmpty()) store.deletePage(b.id)
                 is InkRef -> store.deletePage(b.id)
-                is ImageRef -> if (!store.isAhead) store.imageFile(b.uri).delete()
+                is ImageRef -> store.deletePicture(b.uri)
                 else -> Unit
             }
         }

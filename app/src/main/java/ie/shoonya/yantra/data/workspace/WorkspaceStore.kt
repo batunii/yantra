@@ -512,6 +512,7 @@ class WorkspaceStore(
     fun deletePage(id: String, seen: MutableSet<String> = HashSet()) {
         if (refuseWhenAhead("deletePage($id)")) return
         if (!seen.add(id)) return    // a malformed workspace can name a cycle; do not follow it twice
+        val pictures = ArrayList<String>()
         runCatching { PageCodec.decode(pageFile(id).readText()) }.getOrNull()?.blocks?.forEach { b ->
             when (b) {
                 is ie.shoonya.yantra.data.format.InkRef -> {
@@ -520,7 +521,7 @@ class WorkspaceStore(
                 }
                 // Named after the block, like a stroke sidecar: deleting only the page would leave
                 // the picture on disk with nothing referring to it, invisible and committed.
-                is ie.shoonya.yantra.data.format.ImageRef -> imageFile(b.uri).delete()
+                is ie.shoonya.yantra.data.format.ImageRef -> pictures += b.uri
                 is ie.shoonya.yantra.data.format.TaskRef ->
                     if (pageFile(b.id).exists()) deletePage(b.id, seen)
                 // An event's notes are a page of their own, as a task's are.
@@ -533,6 +534,7 @@ class WorkspaceStore(
         inkFile(id).delete()
         pageCache.remove(pageFile(id).name)
         inkCache.remove(inkFile(id).name)
+        pictures.forEach { deletePicture(it) }      // once this page no longer names them
         deleteSmartList(id)
     }
 
@@ -782,6 +784,20 @@ class WorkspaceStore(
     fun writeImage(id: String, bytes: ByteArray) = imageFile(id).writeBytesAtomically(bytes)
 
     fun hasImage(id: String): Boolean = imageFile(id).exists()
+
+    /**
+     * Deletes a picture whose line has gone, unless another line, live or archived, still names it:
+     * two may show the same one. A page that cannot be read may name it, and then it stays as well.
+     */
+    fun deletePicture(id: String) {
+        if (refuseWhenAhead("deletePicture($id)") || !hasImage(id)) return
+        val named = runCatching {
+            listOf(pagesDir, archiveDir, File(archiveDir, PAGES)).filter { it.isDirectory }
+                .flatMap { dir -> dir.listFiles { f -> f.isFile && f.name.endsWith(".md") }!!.asIterable() }
+                .any { ie.shoonya.yantra.data.format.ImageEmbed.of(id) in it.readText() }
+        }.getOrDefault(true)
+        if (!named) imageFile(id).delete()
+    }
 
     // ---- focus ----
 
