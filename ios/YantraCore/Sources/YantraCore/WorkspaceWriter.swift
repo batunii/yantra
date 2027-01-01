@@ -57,7 +57,8 @@ public final class WorkspaceWriter {
     public func createTopLevel(type: String, title: String?, systemKey: String? = nil) throws -> String {
         try guardWritable()
         let id = newId()
-        try store.savePage(PageDoc(id: id, type: type, parent: nil, title: title, systemKey: systemKey, modifiedAt: Date(), device: device, blocks: []))
+        let page = PageDoc(id: id, type: type, parent: nil, title: title, systemKey: systemKey, modifiedAt: Date(), device: device, blocks: [])
+        try locked { try store.savePage(page) }
         onChange(.structural)
         return id
     }
@@ -220,14 +221,15 @@ public final class WorkspaceWriter {
     /// so deleting it leaves the task it was for exactly where it was.
     public func deleteEvent(_ eventId: String) throws {
         guard let (home, _) = locate(eventId: eventId) else { throw NotHere(what: "event", id: eventId) }
+        var gone: Block?
         try editPage(home, change: .structural) { page in
             var p = page
             // Found again inside the edit: the page may have changed since.
             guard let i = p.blocks.firstIndex(where: { if case let .event(e) = $0 { return e.id == eventId }; return false }) else { return p }
-            p.blocks.remove(at: i)
+            gone = p.blocks.remove(at: i)
             return p
         }
-        locked { store.deletePage(eventId) }
+        if let gone { locked { _ = store.dropFiles(of: [gone]) } }
     }
 
     /// Cancels one occurrence of a repeat by writing the tombstone line the series reads, rather
@@ -435,8 +437,8 @@ public final class WorkspaceWriter {
             return p
         }
         if applied, let wasTask {
-            locked { if store.readPage(wasTask)?.blocks.isEmpty != false { store.deletePage(wasTask) } }
-            try dropSittings(for: wasTask)
+            let gone = locked { store.readPage(wasTask)?.blocks.isEmpty != false ? store.dropFiles(of: [block]) : [] }
+            if gone.contains(wasTask) { try dropSittings(for: wasTask) }
         }
         return applied ? id : nil
     }
@@ -530,29 +532,17 @@ public final class WorkspaceWriter {
 
     @discardableResult
     private func removeBlock(pageId: String, index: Int, expecting: Block?) throws -> Bool {
-        var removed = false
-        var removedTask: String?
-        var removedPicture: String?, removedInk: String?, removedEvent: String?
+        var removed: Block?
         try editPage(pageId, change: .structural) { page in
             var p = page
             guard index < p.blocks.count, expecting.map({ $0 == p.blocks[index] }) ?? true else { return p }
-            removed = true
-            if case let .task(t) = p.blocks[index] { removedTask = t.id }
-            if case let .ink(id, _, _) = p.blocks[index] { removedInk = id }
-            if case let .event(e) = p.blocks[index], !e.id.isEmpty { removedEvent = e.id }
-            removedPicture = p.blocks[index].picture
-            p.blocks.remove(at: index)
+            removed = p.blocks.remove(at: index)
             return p
         }
+        guard let line = removed else { return false }
         // The files after the write, which throws when the line is still there.
-        if let ink = removedInk { store.writeInk(ink, []) }
-        if let picture = removedPicture { store.deleteUnnamedPictures([picture]) }
-        if let event = removedEvent { locked { store.deletePage(event) } }
-        if let t = removedTask, !t.isEmpty {
-            store.deletePage(t)
-            try dropSittings(for: t)
-        }
-        return removed
+        for id in locked({ store.dropFiles(of: [line]) }) { try dropSittings(for: id) }
+        return true
     }
 
     /// Removes the time set aside for a task that no longer exists.
@@ -576,13 +566,13 @@ public final class WorkspaceWriter {
                 p.blocks.removeAll { if case let .event(e) = $0 { return e.forTaskId == taskId }; return false }
                 return p
             }
-            locked { dropFiles(of: gone) }
+            locked { _ = store.dropFiles(of: gone) }
         }
     }
 
     public func deletePage(_ id: String) throws {
         try guardWritable()
-        store.deletePage(id)
+        locked { store.deletePage(id) }
         // The other half of the same rule as `removeBlock`: whatever time was set aside for this
         // goes with it, or the calendar keeps drawing a block for something that is not there.
         try dropSittings(for: id)
@@ -614,13 +604,28 @@ public final class WorkspaceWriter {
 
     public func writeInk(_ nodeId: String, _ strokes: [Data]) throws {
         try guardWritable()
-        try store.saveInk(nodeId, strokes)
+        try locked { try store.saveInk(nodeId, strokes) }
         onChange(.ink)
+    }
+
+    public func saveImage(_ id: String, _ bytes: Data) throws {
+        try guardWritable()
+        try locked { try store.saveImage(id, bytes) }
+    }
+
+    public func setArchiveAfterDays(_ days: Int) throws {
+        try guardWritable()
+        try locked {
+            guard var manifest = store.readManifest() else { return }
+            manifest.archiveAfterDays = days
+            try store.saveManifest(manifest)
+        }
+        onChange(.edit)
     }
 
     public func appendFocus(_ line: String, month: String) throws {
         try guardWritable()
-        try store.logFocus(line, month: month)
+        try locked { try store.logFocus(line, month: month) }
         onChange(.edit)
     }
 
@@ -873,27 +878,9 @@ public final class WorkspaceWriter {
         try save(page)
     }
 
-    /// The files of lines that have left the workspace: a task's or an event's page, a drawing's
-    /// strokes, and a picture once no line names it.
-    private func dropFiles(of blocks: [Block]) {
-        for block in blocks {
-            switch block {
-            case let .task(t) where !t.id.isEmpty: store.deletePage(t.id)
-            case let .event(e) where !e.id.isEmpty: store.deletePage(e.id)
-            case let .ink(id, _, _): store.deletePage(id)
-            default: break
-            }
-        }
-        store.deleteUnnamedPictures(blocks.compactMap(\.picture))
-    }
-
     /// The time set aside for tasks that have just been deleted goes with them, as `removeBlock` has
     /// it (`dropSittings`, which is this build's own). The caller holds the lock.
-    private func dropSittings(of blocks: [Block]) throws {
-        let gone = Set(blocks.compactMap { b -> String? in
-            if case let .task(t) = b, !t.id.isEmpty { return t.id }
-            return nil
-        })
+    private func dropSittings(of gone: Set<String>) throws {
         if gone.isEmpty { return }
         for var page in store.ownPages() {
             let kept = page.blocks.filter { b in
@@ -904,7 +891,7 @@ public final class WorkspaceWriter {
             let left = page.blocks.filter { b in !kept.contains(b) }
             page.blocks = kept
             try save(page)
-            dropFiles(of: left)
+            store.dropFiles(of: left)
         }
     }
 
@@ -944,9 +931,9 @@ public final class WorkspaceWriter {
     private func remove(_ nodeIds: [String], seen: [String: LineRef]?) throws -> Int {
         try guardWritable()
         lock.lock(); defer { lock.unlock() }
-        var removed: [Block] = []
+        var removed = 0, orphans = Set<String>()
         // Also when a later page could not be written: the earlier ones have changed.
-        defer { if !removed.isEmpty { onChange(.structural) } }
+        defer { if removed > 0 { onChange(.structural) } }
         for group in byHomePage(nodeIds, homes(store.ownPages(), seen)) {
             guard var page = store.ownPage(group.page) else { continue }
             let at = Self.positions(group.ids, on: page, seen)
@@ -955,11 +942,11 @@ public final class WorkspaceWriter {
             page.blocks = BlockRuns.normalized(page.blocks.enumerated().filter { !at.contains($0.offset) }.map(\.element))
             try save(page)
             // The files second: a stop between leaves an orphaned page, never a line naming nothing.
-            dropFiles(of: gone)
-            removed += gone
+            orphans.formUnion(store.dropFiles(of: gone))
+            removed += gone.count
         }
-        try dropSittings(of: removed)
-        return removed.count
+        try dropSittings(of: orphans)
+        return removed
     }
 
     /// Ticks every open task among `nodeIds`, one write per page: a selection's Done. What is not a
@@ -1077,15 +1064,14 @@ public final class WorkspaceWriter {
         page.blocks = kept
         try save(page)
         defer { onChange(.structural) }
-        dropFiles(of: removed)
-        try dropSittings(of: removed)
+        try dropSittings(of: store.dropFiles(of: removed))
         return true
     }
 
     // MARK: smart lists and labels
 
     public func writeSmartList(_ def: SmartListDef) throws {
-        try guardWritable(); try store.saveSmartList(def); onChange(.structural)
+        try guardWritable(); try locked { try store.saveSmartList(def) }; onChange(.structural)
     }
 
     /// `WorkspaceReconciler.idFor`: a label's id is its workspace and its lowercased name, minted
@@ -1103,16 +1089,19 @@ public final class WorkspaceWriter {
     /// first written with; only the colour is news. A name the file does not have goes at the end.
     public func upsertLabel(_ label: LabelDef) throws {
         try guardWritable()
-        var mine = label
-        mine.id = Self.labelId(workspace: store.id, name: LabelCanon.key(label.name))
-        var had = registry()
-        let key = LabelCanon.key(label.name)
-        if let i = had.firstIndex(where: { KText.same(LabelCanon.key($0.name), key) }) {
-            mine.name = had[i].name; had[i] = mine
-        } else {
-            had.append(mine)
+        try locked {
+            var mine = label
+            mine.id = Self.labelId(workspace: store.id, name: LabelCanon.key(label.name))
+            var had = registry()
+            let key = LabelCanon.key(label.name)
+            if let i = had.firstIndex(where: { KText.same(LabelCanon.key($0.name), key) }) {
+                mine.name = had[i].name; had[i] = mine
+            } else {
+                had.append(mine)
+            }
+            try store.saveLabels(had)
         }
-        try store.saveLabels(had); onChange(.edit)
+        onChange(.edit)
     }
 
     /// The one door a tag is made through — `LabelRepository.getOrCreate`. The name is made one word
@@ -1128,11 +1117,18 @@ public final class WorkspaceWriter {
     public func upsertLabel(_ name: String, color: Int64? = nil, known: WorkspaceIndex? = nil) throws -> String? {
         let word = LabelCanon.wordFor(name)
         if word.isEmpty { return nil }
-        let had = registry()
-        if let known = LabelRegistry.find(had, word) { return known.name }
+        // Without the lock for a tag that is there, which writes nothing; then again with it.
+        if let known = LabelRegistry.find(registry(), word) { return known.name }
         try guardWritable()
-        try store.saveLabels(had + [LabelDef(id: Self.labelId(workspace: store.id, name: LabelCanon.key(word)), name: word,
-                                             color: color ?? (known ?? WorkspaceIndex()).freshColour(for: word, registry: had))])
+        let met: String? = try locked {
+            let had = registry()
+            if let known = LabelRegistry.find(had, word) { return known.name }
+            let id = Self.labelId(workspace: store.id, name: LabelCanon.key(word))
+            let hue = color ?? (known ?? WorkspaceIndex()).freshColour(for: word, registry: had)
+            try store.saveLabels(had + [LabelDef(id: id, name: word, color: hue)])
+            return nil
+        }
+        if let met { return met }
         onChange(.edit)
         return word
     }
@@ -1160,21 +1156,28 @@ public final class WorkspaceWriter {
     public func deleteLabel(_ name: String) throws -> Int {
         try guardWritable()
         func matches(_ s: String) -> Bool { KText.same(LabelCanon.key(s), LabelCanon.key(name)) }
-        try store.saveLabels(store.readLabels().filter { !matches($0.name) })
         var stripped = 0
-        for page in store.ownPages() {
-            var touched = false
-            var p = page
-            p.blocks = page.blocks.map { b in
-                guard case var .task(t) = b, t.labels.contains(where: matches) else { return b }
-                touched = true; stripped += 1
-                // Written from the block, not from the bytes it was read as — those still hold the tag.
-                t.labels.removeAll(where: matches); t.raw = nil
-                return .task(t)
+        defer { if stripped > 0 { onChange(.structural) } }
+        // The lines first: stopped part-way, it is still a label, and can be deleted again.
+        try locked {
+            for page in store.ownPages() {
+                var here = 0
+                var p = page
+                p.blocks = page.blocks.map { b in
+                    guard case var .task(t) = b, t.labels.contains(where: matches) else { return b }
+                    here += 1
+                    // Written from the block, not from the bytes it was read as — those still hold the tag.
+                    t.labels.removeAll(where: matches); t.raw = nil
+                    return .task(t)
+                }
+                if here == 0 { continue }
+                p.modifiedAt = Date(); p.device = device
+                try store.savePage(p)
+                stripped += here
             }
-            if touched { p.modifiedAt = Date(); p.device = device; try store.savePage(p) }
+            try store.saveLabels(store.readLabels().filter { !matches($0.name) })
         }
-        onChange(.structural)
+        if stripped == 0 { onChange(.structural) }
         return stripped
     }
 
@@ -1191,15 +1194,25 @@ public final class WorkspaceWriter {
     /// A task stays when the archive already holds a different page of its id, when its page has open
     /// work on it that the caller's index has not seen, and when its id is on another line too: a line
     /// copied by hand carries the id along, and the page is then that line's as well. While a page
-    /// cannot be read nobody can say which ids those are, so nothing is swept.
+    /// cannot be read nobody can say which ids those are, so nothing is swept. The same goes for a line
+    /// with the id of a list, which is no line's to take.
+    ///
+    /// `hasUnfinishedChildren` is asked with the lock held, and must not take it. The app's looks in its
+    /// index, which is memory.
     public func archiveFinished(before: LocalDate, hasUnfinishedChildren: (String) -> Bool) throws -> Int {
         try guardWritable()
         var moved = 0, changed = false
         defer { if changed { onChange(.structural) } }
         try locked {
             guard let pages = store.everyPage() else { return }
-            let named = pages.flatMap(\.blocks).compactMap(Self.ownName).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
-            let unnamed = Dictionary(grouping: pages.filter { $0.type == NodeType.task && $0.parent != nil && named[$0.id] == nil }, by: { $0.parent! })
+            var named: [String: Int] = [:], standing = Set<String>(), unnamed: [String: [PageDoc]] = [:]
+            for page in pages {
+                if !WorkspaceStore.canBelongToALine(page) { standing.insert(page.id) }
+                for line in page.blocks { if let name = Self.ownName(line) { named[name, default: 0] += 1 } }
+            }
+            for page in pages where page.type == NodeType.task && named[page.id] == nil {
+                if let parent = page.parent { unnamed[parent, default: []].append(page) }
+            }
             func open(_ id: String) -> Bool { hasUnfinishedChildren(id) || hasOpenWork(id) }
 
             for id in pages.map(\.id) {
@@ -1209,14 +1222,18 @@ public final class WorkspaceWriter {
                 var leaving: [TaskRef] = [], kept: [Block] = []
                 for (i, b) in page.blocks.enumerated() {
                     if case let .task(t) = b, t.status == .done, let d = t.doneAt, d < before, !open(Self.lineId(b, id, i)),
-                       t.id.isEmpty || (named[t.id] == 1 && store.canArchive(t.id)) { leaving.append(t) }
+                       t.id.isEmpty || (named[t.id] == 1 && !standing.contains(t.id) && store.canArchive(t.id)) { leaving.append(t) }
                     else { kept.append(b) }
                 }
                 if leaving.isEmpty { continue }
                 // One with an id that is there already was put there by a sweep that stopped here.
                 let had = try store.archivedLines(id)
-                let lines = leaving.map { ($0.id, PageCodec.encodeBlock(.task($0))) }.filter { $0.0.isEmpty || !had.contains($0.1) }
-                try store.saveArchivedLines(id, had + lines.map(\.1))
+                var lines: [String] = had
+                for task in leaving {
+                    let line: String = PageCodec.encodeBlock(.task(task))
+                    if task.id.isEmpty || !had.contains(line) { lines.append(line) }
+                }
+                try store.saveArchivedLines(id, lines)
                 page.blocks = kept
                 try save(page)
                 changed = true

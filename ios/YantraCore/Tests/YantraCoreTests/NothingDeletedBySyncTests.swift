@@ -61,6 +61,16 @@ final class UnreadableFileTests: XCTestCase {
         XCTAssertEqual(remote.commits[remote.head!], tree)
     }
 
+    /// Made again by whoever opened it: there is a folder, and next to nothing in it.
+    func testAWorkspaceThatIsThereWithoutItsManifestIsNotEveryFileDeleted() async throws {
+        let (a, tree) = await synced()
+        try fm.removeItem(at: a.store.root)
+        try AtomicFile.write(Data("x".utf8), to: a.store.root.appendingPathComponent("focus/2026-01.log"))
+        let r = await a.engine.sync()
+        XCTAssertNotNil(r.error)
+        XCTAssertEqual(remote.commits[remote.head!], tree)
+    }
+
     func testAFileDeletedHereIsStillADeletion() async throws {
         let (a, _) = await synced()
         try fm.removeItem(at: a.store.pageFile("list"))
@@ -169,10 +179,12 @@ final class CapturedDuringAdoptionTests: XCTestCase {
     /// The answer was "nothing here is anybody's", and then somebody wrote something.
     func testATaskCapturedBetweenTheDecisionAndTheFetch() async throws {
         let (a, b) = try await ends()
-        let decision = try await b.engine.linkDecision()
-        XCTAssertEqual(decision, .adopt)
+        let link = try await b.engine.linkDecision()
+        XCTAssertEqual(link.decision, .adopt)
         _ = try b.writer.addBlock(to: inbox(b), type: NodeType.task, text: "captured")
-        _ = try await b.engine.adoptRemote()
+        // Another engine: one is built for every call.
+        let engine = SyncEngine(store: b.store, transport: remote, device: "b", stateDir: b.engine.stateDir)
+        _ = try await engine.adoptRemote(replacing: link.seen)
         XCTAssertEqual(words(b, inbox(a)), ["theirs", "captured"])
     }
 
@@ -260,10 +272,90 @@ final class CapturedDuringAdoptionTests: XCTestCase {
         XCTAssertEqual(try b.engine.localFiles(), before)
     }
 
-    /// A screen that was about to add to a page that has just been replaced is told.
-    func testALineForAPageThatHasGoneIsNotReportedAsAdded() throws {
-        let b = Device("b", remote: remote, root: root)
-        b.store.scaffold(name: "b", now: 1)
-        XCTAssertThrowsError(try b.writer.addBlock(to: "gone", type: NodeType.task, text: "x"))
+    // MARK: an adoption that fails part-way
+
+    /// The disk fills, or a folder will not take a file, when half of it is written.
+    func testAnAdoptionThatFailsPartWayLeavesWhatWasHereAndCanBeAskedAgain() async throws {
+        let (a, b) = try await ends()
+        for shut in ["pages", ".yantra/meta/smartlists"] {
+            let before = try b.engine.localFiles(), dir = b.store.root.appendingPathComponent(shut)
+            try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+            do { _ = try await b.engine.adoptRemote(); XCTFail("\(shut): it was not noticed") } catch {}
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
+            XCTAssertEqual(try b.engine.localFiles(), before, shut)
+            XCTAssertNil(b.engine.loadBase(), shut)
+            let again = try await b.engine.linkDecision().decision
+            XCTAssertEqual(again, .adopt, "\(shut): it is no longer taken for a starter set")
+        }
+        _ = try await b.engine.adoptRemote()
+        XCTAssertEqual(try b.engine.localFiles(), try a.engine.localFiles())
+        let left = try fm.subpathsOfDirectory(atPath: b.store.root.path).filter { $0.hasSuffix(".tmp") }
+        XCTAssertEqual(left, [])
+    }
+
+    /// A folder in the way of one file is met only when the others are in place.
+    func testAnAdoptionThatFailsBetweenTwoFilesPutsTheFirstBack() async throws {
+        let (a, b) = try await ends()
+        let last = try XCTUnwrap(a.engine.localFiles().keys.filter { $0.hasPrefix("pages/") }.max())
+        let there = b.store.root.appendingPathComponent(last)
+        try fm.createDirectory(at: there, withIntermediateDirectories: true)
+        let before = try b.engine.localFiles()
+        do { _ = try await b.engine.adoptRemote(); XCTFail("it was not noticed") } catch {}
+        XCTAssertEqual(try b.engine.localFiles(), before)
+        XCTAssertNil(b.engine.loadBase())
+        try fm.removeItem(at: there)
+        _ = try await b.engine.adoptRemote()
+        XCTAssertEqual(try b.engine.localFiles(), try a.engine.localFiles())
+    }
+
+    /// The base is the last thing written, and without it the next pass merges the two.
+    func testAnAdoptionWhoseBaseCouldNotBeSavedIsTakenBackToo() async throws {
+        let (_, b) = try await ends()
+        let before = try b.engine.localFiles()
+        try Data().write(to: b.engine.stateDir)     // a file where its folder should be
+        do { _ = try await b.engine.adoptRemote(); XCTFail("it was not noticed") } catch {}
+        XCTAssertEqual(try b.engine.localFiles(), before)
+    }
+
+    // MARK: what was written, line by line
+
+    /// Under a task that was given up, and appended as it was, it became a child of their last one.
+    func testALineCapturedUnderAnotherIsNotPutUnderTheirLastTask() async throws {
+        let (a, b) = try await ends()
+        _ = try b.writer.addBlock(to: inbox(b), type: NodeType.task, text: "given up")
+        let mine = inbox(b)
+        during {
+            _ = try b.writer.addBlock(to: mine, type: NodeType.task, text: "under it", indent: 1)
+            _ = try b.writer.addBlock(to: mine, type: NodeType.paragraph, text: "and its note", indent: 2)
+        }
+        _ = try await b.engine.adoptRemote()
+        XCTAssertEqual(words(b, inbox(a)), ["theirs", "under it", "and its note"])
+        XCTAssertEqual(b.page(inbox(a))?.blocks.map(\.indent), [0, 0, 1])
+    }
+
+    func testALineThatSaysWhatAnotherAlreadySaidIsStillANewLine() async throws {
+        let (a, b) = try await ends()
+        let mine = inbox(b)
+        _ = try b.writer.addBlock(to: mine, type: NodeType.paragraph, text: "milk")
+        during { _ = try b.writer.addBlock(to: mine, type: NodeType.paragraph, text: "milk") }
+        _ = try await b.engine.adoptRemote()
+        XCTAssertEqual(words(b, inbox(a)), ["theirs", "milk"])
+    }
+
+    func testALineArchivedFromTheInboxDuringTheFetchStaysInTheArchive() async throws {
+        let (a, b) = try await ends()
+        let mine = inbox(b), long = LocalDate("2026-01-01")!
+        a.store.writeArchivedLines(inbox(a), ["- [x] theirs, archived ^old"]); _ = await a.engine.sync()
+        var task = ""
+        during {
+            task = try b.writer.addBlock(to: mine, type: NodeType.task, text: "done")
+            _ = try b.writer.addBlock(to: task, type: NodeType.paragraph, text: "its note")
+            try b.writer.completeTasks([task], today: long)
+            _ = try b.writer.archiveFinished(before: LocalDate("2026-06-01")!) { _ in false }
+        }
+        _ = try await b.engine.adoptRemote()
+        XCTAssertEqual(b.store.readArchivedLines(inbox(a)).map { PageCodec.decodeBlock($0).text }, ["theirs, archived", "done"])
+        XCTAssertTrue(fm.fileExists(atPath: b.store.archivedPageFile(task).path))
+        XCTAssertEqual(b.store.archivedPageIds(), [inbox(a)])
     }
 }

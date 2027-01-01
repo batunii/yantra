@@ -51,6 +51,8 @@ public enum AppGroup {
     /// was linked and the one that is always there. Extensions (the share sheet, widget intents)
     /// want exactly this one and nothing else: they capture into the inbox, which lives here.
     public static func openWorkspace() -> (WorkspaceStore, WorkspaceWriter) {
+        // Before anything is made here: a workspace is how the app's first launch knows an update.
+        if Bundle.main.bundleURL.pathExtension == "appex" { Keychain.extensionOpens() }
         resetIfAsked()
         connectIfAsked()
         sharedIfAsked()
@@ -59,6 +61,9 @@ public enum AppGroup {
         // `Workspaces.open`: scaffold a new directory (and seed it, because this device just made
         // it), or catch an existing one up — built-in properties, format version, `.gitignore`.
         if store.open(name: "Personal", now: Int64(Date().timeIntervalSince1970 * 1000)) {
+            // What it last agreed with a repository was about files that have gone. Kept, it would have
+            // the next sync read them all as deleted here.
+            try? FileManager.default.removeItem(at: container.appendingPathComponent("sync/local"))
             if CommandLine.arguments.contains("-uitest") { UITestFixture.seed(store) }
             else { WorkspaceSeeder.seed(store) }
         }

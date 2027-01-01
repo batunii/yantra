@@ -8,13 +8,15 @@ public enum Keychain {
     static let service = "ie.shoonya.yantra"
     static let group = "group.ie.shoonya.yantra"
 
-    public static func set(_ data: Data, for key: String) {
+    /// False when it could not be put there, and then an older one may still be.
+    @discardableResult
+    public static func set(_ data: Data, for key: String) -> Bool {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
         SecItemDelete(q as CFDictionary)
         var add = q
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
     public static func get(_ key: String) -> Data? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key,
@@ -26,28 +28,38 @@ public enum Keychain {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key] as CFDictionary)
     }
 
+    private static var firstLaunch: FirstLaunch {
+        let own = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return FirstLaunch(own: own, group: AppGroup.container, defaults: AppGroup.defaults, domain: AppGroup.id)
+    }
+
     /// iOS keeps an app's Keychain items when the app is deleted, so the GitHub token came back with a
     /// reinstall. Called once per launch, by the app and before anything else: on the first launch
     /// after an install, every item of Yantra's goes. `FirstLaunch` decides, and someone who is only
     /// updating stays signed in.
     public static func forgetAfterReinstall() {
-        let own = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        // Both, because a build signed without the App Group keeps its workspaces in the app itself.
-        let places = Set([own, AppGroup.container]).map { $0.appendingPathComponent("workspaces") }
-        let defaults = AppGroup.defaults
-        // The app's own keys, not the system's, which `dictionaryRepresentation` mixes in.
-        let kept = Set((defaults.persistentDomain(forName: AppGroup.id) ?? [:]).keys)
-            .union(["github_login", "sync_repo"].filter { defaults.object(forKey: $0) != nil })
-        let verdict = FirstLaunch.settle(marker: own.appendingPathComponent("installed"), workspaces: places, defaults: kept) {
-            SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
+        let verdict = firstLaunch.settle {
+            let all: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+            let status: OSStatus = SecItemDelete(all as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
         }
         if verdict != .seenBefore { Diagnostics.log("install", ["first": verdict == .newInstall]) }
     }
 
-    /// The signed-in account's token — `Credentials.ACCOUNT` on Android.
+    /// An extension is about to open the workspaces, and may be the first of Yantra's to run here.
+    static func extensionOpens() { firstLaunch.openedByAnExtension() }
+
+    /// The signed-in account's token — `Credentials.ACCOUNT` on Android. None while the one there is
+    /// left from an earlier install.
     public static var accountToken: GitHubAuth.Token? {
-        get { get("token:@account").flatMap { try? JSONDecoder().decode(GitHubAuth.Token.self, from: $0) } }
-        set { if let t = newValue, let d = try? JSONEncoder().encode(t) { set(d, for: "token:@account") } else { remove("token:@account") } }
+        get {
+            if firstLaunch.isWaiting { return nil }
+            return get("token:@account").flatMap { try? JSONDecoder().decode(GitHubAuth.Token.self, from: $0) }
+        }
+        set {
+            guard let t = newValue, let d = try? JSONEncoder().encode(t) else { return remove("token:@account") }
+            if set(d, for: "token:@account") { firstLaunch.signedIn() }
+        }
     }
 }
 
@@ -169,15 +181,15 @@ public enum SyncSettings {
         }
         let engine = engine(store: store, repo: repo, token: token)
         return await SyncGate.shared.run(store.id) {
-            let decision: WorkspaceLink.Decision
-            do { decision = try await engine.linkDecision() }
+            let decision: WorkspaceLink.Decision, seen: [String: Data]
+            do { (decision, seen) = try await engine.linkDecision() }
             catch { return (.push, SyncResult(error: SyncEngine.readable(error))) }
 
             switch decision {
             case .ask:
                 return (.ask, SyncResult())
             case .adopt:
-                var r = await adopt(engine, store: store)
+                var r = await adopt(engine, store: store, replacing: seen)
                 if r.error == nil { setRepo(repo, for: store.id); r.pulled = true }
                 return (.adopt, r)
             case .push:
@@ -199,9 +211,9 @@ public enum SyncSettings {
         }
     }
 
-    private static func adopt(_ engine: SyncEngine, store: WorkspaceStore) async -> SyncResult {
+    private static func adopt(_ engine: SyncEngine, store: WorkspaceStore, replacing seen: [String: Data]? = nil) async -> SyncResult {
         do {
-            let r = try await engine.adoptRemote()
+            let r = try await engine.adoptRemote(replacing: seen)
             setStatus(r.error.map { "Not synced: \($0)" } ?? "Joined the repository's tasks", for: store.id)
             return r
         } catch { return SyncResult(error: SyncEngine.readable(error)) }
