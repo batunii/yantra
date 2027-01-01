@@ -667,8 +667,8 @@ public final class WorkspaceWriter {
     public func deletePage(_ id: String) throws {
         try guardWritable()
         try locked {
-            // A list in a group has a line on the group's page. Left there it reads as a task.
-            if let page = store.ownPage(id), !WorkspaceStore.canBelongToALine(page) { try unfile(id, from: page.parent) }
+            // A list in a group has a line on the group's page. Left on any of them it reads as a task.
+            if let page = store.ownPage(id), !WorkspaceStore.canBelongToALine(page) { try unfile(id, keeping: nil) }
             store.deletePage(id)
         }
         // The other half of the same rule as `removeBlock`: whatever time was set aside for this
@@ -1479,17 +1479,26 @@ public final class WorkspaceWriter {
     public func archivedCount() -> Int { store.archivedPageIds().reduce(0) { $0 + store.readArchivedLines($1).count } }
 
     public func renamePage(_ id: String, _ title: String) throws {
-        try editPage(id) { var p = $0; p.title = OneLine.spaces(title); return p }
-        // A list in a group goes by the name on the group's line, where there is one.
-        guard let page = store.ownPage(id), !WorkspaceStore.canBelongToALine(page), let group = page.parent else { return }
-        try editPage(group) { var p = $0
-            guard p.type == NodeType.group else { return p }
-            p.blocks = p.blocks.map { b in
-                guard case var .task(t) = b.strippingRaw, t.id == id else { return b }
-                t.title = OneLine.spaces(title)
-                return .task(t)
+        try guardWritable()
+        let name = OneLine.spaces(title)
+        var changed = false
+        defer { if changed { onChange(.edit) } }
+        // One lock over both, and the group's line first: a list in a group goes by the name there, so the
+        // page alone with the new one would be a rename nobody sees, and one a later move takes back.
+        try locked {
+            guard var page = store.ownPage(id) else {
+                if store.readPage(id) != nil { throw Misfiled() }
+                return
             }
-            return p
+            if !WorkspaceStore.canBelongToALine(page), let parent = page.parent, var group = store.ownPage(parent), group.type == NodeType.group {
+                let blocks: [Block] = group.blocks.map { b in
+                    guard case var .task(t) = b.strippingRaw, t.id == id else { return b }
+                    t.title = name
+                    return .task(t)
+                }
+                if blocks != group.blocks { group.blocks = blocks; try save(group); changed = true }
+            }
+            if page.title != name { page.title = name; try save(page); changed = true }
         }
     }
 
@@ -1521,7 +1530,7 @@ public final class WorkspaceWriter {
             }
             page.parent = groupId
             try save(page)
-            try unfile(id, from: old)
+            try unfile(id, keeping: groupId)
             return true
         }
         if moved { onChange(.structural) }
@@ -1534,14 +1543,16 @@ public final class WorkspaceWriter {
         return nil
     }
 
-    /// Takes the line that files the list `id` off its group's page. The list's own page is what holds
-    /// it, so nothing but its place goes. The caller holds the lock.
-    private func unfile(_ id: String, from groupId: String?) throws {
-        guard let groupId, var group = store.ownPage(groupId), group.type == NodeType.group else { return }
-        let left = group.blocks.filter { Self.ownName($0) != id }
-        if left.count == group.blocks.count { return }
-        group.blocks = left
-        try save(group)
+    /// Takes the lines that file the list `id` off every group's page but `kept`'s: a merge, or a move that
+    /// could not be finished, leaves one on a group the list is no longer in. The id on the line is the
+    /// list's, whose own page is what holds it, so nothing but its place goes. The caller holds the lock.
+    private func unfile(_ id: String, keeping kept: String?) throws {
+        for var group in store.ownPages() where group.type == NodeType.group && group.id != kept {
+            let left = group.blocks.filter { Self.ownName($0) != id }
+            if left.count == group.blocks.count { continue }
+            group.blocks = left
+            try save(group)
+        }
     }
 
     /// Removes a group and keeps what was filed in it: its lists go back to the top level, nothing

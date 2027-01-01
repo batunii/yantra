@@ -128,6 +128,54 @@ final class MoveToGroupTests: NothingLostCase {
         XCTAssertNotNil(s.readPage(g))
     }
 
+    /// A merge keeps a line on a group the list has left. Hidden while the list is there, it would be a task
+    /// called Work once it is not. Every other line stays, and so does one on a page that is no group.
+    func testDeletingAListTakesItsLineOffEveryGroup() throws {
+        let s = store(), w = writer(s), a = try group(w, "A"), b = try group(w, "B"), l = try list(w, "Work"), other = try list(w, "Other")
+        try w.moveToGroup(l, b)
+        let task = TaskRef(id: "real", title: "a task of its own")
+        try w.editPage(a) { var p = $0; p.blocks = [.task(TaskRef(id: l, title: "Work")), .task(task)]; return p }
+        try w.editPage(other) { var p = $0; p.blocks = [.task(TaskRef(id: l, title: "somebody's words"))]; return p }
+        try w.deletePage(l)
+        XCTAssertEqual(filed(s, a).map(\.id), ["real"])
+        XCTAssertEqual(filed(s, b), [])
+        XCTAssertEqual(filed(s, other).map(\.title), ["somebody's words"])
+        XCTAssertEqual(node(s, l)?.parentId, other)
+    }
+
+    func testAMoveTidiesAGroupTheListLeftLongAgo() throws {
+        let s = store(), w = writer(s), a = try group(w, "A"), b = try group(w, "B"), l = try list(w, "Work")
+        try w.editPage(a) { var p = $0; p.blocks = [.task(TaskRef(id: l, title: "Old"))]; return p }
+        try w.moveToGroup(l, b)
+        XCTAssertEqual(filed(s, a), [])
+        XCTAssertEqual(filed(s, b).map(\.title), ["Work"])
+    }
+
+    /// The name that is read is the one that is written first, so what could not be finished is not lost
+    /// when the list moves on.
+    func testARenameThatStopsHalfWayIsNotTakenBack() throws {
+        let s = store(), w = writer(s), g = try group(w), l = try list(w, "Work")
+        try w.moveToGroup(l, g)
+        try failNextWrite(of: s.pageFile(g))
+        XCTAssertThrowsError(try w.renamePage(l, "Office"))
+        XCTAssertEqual(s.readPage(l)?.title, "Work", "not half renamed")
+        XCTAssertEqual(node(s, l)?.title, "Work")
+        try failNextWrite(of: s.pageFile(l))
+        XCTAssertThrowsError(try w.renamePage(l, "Office"))
+        try w.moveToGroup(l, nil)
+        XCTAssertEqual(s.readPage(l)?.title, "Office")
+    }
+
+    /// Android's rule (`Repos.moveToGroup`): another workspace's Inbox is a row like any other, and can be
+    /// filed. Only its name and its deletion are refused.
+    func testAnInboxCanBeFiledAndStaysTheInbox() throws {
+        let s = store(), w = writer(s), g = try group(w), inbox = try w.createTopLevel(type: NodeType.list, title: "Inbox", systemKey: SystemKey.inbox)
+        try w.moveToGroup(inbox, g)
+        XCTAssertEqual(node(s, inbox)?.systemKey, SystemKey.inbox)
+        XCTAssertEqual(node(s, inbox)?.parentId, g)
+        XCTAssertEqual(node(s, inbox)?.title, "Inbox")
+    }
+
     func testDeletingTheGroupKeepsTheNameItsLineHeld() throws {
         let s = store(), w = writer(s), g = try group(w), l = try list(w, "Work"), t = try task(w, l, "kept")
         try w.moveToGroup(l, g)
