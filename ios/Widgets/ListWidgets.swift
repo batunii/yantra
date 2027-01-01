@@ -235,7 +235,7 @@ struct TodayBody: View {
             return title.isEmpty ? "Untitled" : title
         case let .event(e):
             guard let time = e.time else { return e.title }
-            return Clock.format(time) + " " + e.title
+            return YantraCore.Clock.format(time) + " " + e.title
         }
     }
 }
@@ -317,7 +317,7 @@ struct EventRow: View {
             Circle().stroke(p.dim, lineWidth: box * 1.7 / 24).frame(width: box * 6.3 / 24, height: box * 6.3 / 24)
                 .frame(width: box, height: box)
             if let time = event.time {
-                Text(Clock.format(time)).font(SharedFace.text(metaSize, bold: true)).foregroundStyle(p.dim).lineLimit(1).fixedSize()
+                Text(YantraCore.Clock.format(time)).font(SharedFace.text(metaSize, bold: true)).foregroundStyle(p.dim).lineLimit(1).fixedSize()
             }
             Text(event.title).font(SharedFace.text(titleSize)).foregroundStyle(event.ours ? p.ink : p.secondary).lineLimit(1)
             Spacer(minLength: 0)

@@ -36,7 +36,7 @@ jobs:
       - run: >
           xcodebuild -project Yantra.xcodeproj -scheme Yantra
           -destination 'generic/platform=iOS Simulator' -configuration Debug
-          CODE_SIGNING_ALLOWED=NO build
+          -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO build
         working-directory: ios
 
   # Manual runs only (`gh workflow run ios.yml --ref <branch>`), so pushes to other branches are
