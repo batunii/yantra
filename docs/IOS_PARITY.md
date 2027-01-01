@@ -399,7 +399,7 @@ was not changed.
   follows the sigma (115 of 20,000 random names). What an Android phone does was not checked.
 - Swift's `==` takes composed and decomposed accents as equal. The page merge now compares the bytes too;
   other comparisons on iOS were not looked at.
-- A cross-workspace move on iOS does not copy event pages; Android's `subtreeFiles` does.
+- A cross-workspace move on iOS does not copy event pages; Android's `subtreeFiles` does. (Fixed since: "Moves and writes that lose nothing".)
 - The focus log's month came from `Calendar.current`, so a phone set to a non-Gregorian calendar would name
   the file differently. Fixed, with every `LocalDate` (see "Faults a review of this code found").
 - The device field is `UIDevice.current.name`, which is just "iPhone" without the entitlement for the owner's
@@ -726,6 +726,45 @@ changed here, for the owner to decide before an App Store release:**
 
 **To try on a phone:** the pinch (a hand lands one finger first); typing "1. " and "- " fast and with a Japanese
 keyboard; Paste after copying in Photos and in Safari, and that no "Allow Paste" appears; the long press on a picture.
+
+## Moves and writes that lose nothing (1 January 2027)
+
+Branch `ios/safe-moves`, on `ios/parity-0.7.6`. The review of Android's `fix/android-paths-and-moves` (08f13cd,
+398d165, 8d69fdc) pointed at the same code here. Faults 1 to 4 were reproduced by tests that failed first. Core: 793 tests
+(760 + 33), 18 opt-in skipped, 0 failures on Linux. **The app files are only parsed (`swiftc -parse`).**
+
+| # | Fault | Now |
+|---|---|---|
+| 1 | `WorkspaceStore` swallowed write errors, so on a full disk a move deleted originals whose copies were never made | Writes throw (`NotSaved`, which says "the phone is out of storage"). A move copies, puts the line down, flushes and reads back every file it wrote, and only then takes anything away. A failure before that puts both workspaces back byte for byte |
+| 1 | The same pattern elsewhere | Fixed: archive and restore, deleting a drawing, a selection or a range, convert, deleting a group, moves within a workspace, the `pomodoro/` log, and the writer's fallback that deleted the target before copying over it. An edit, a drawing, a picture or a session that could not be saved now says so; the `write...` names that stay silent are for seeding and tests |
+| 2 | A move wrote over files of the same name, and undo did not restore them | Android's `clashAt`: refused before anything is copied. Repeating a half-finished move finishes it, with one line |
+| 3 | `isFileName` allowed control characters and any length | Android's rule, read from `conformance/ids/file-names.json`. It also looks at scalars, because to Swift a slash with an accent is not `"/"`. Sync's temporary name no longer contains the file's own, or the longest allowed id could not be synced |
+| 4 | An event's notes page did not go with the task holding it | It goes, with its drawings. What is removed is exactly the list of what was copied |
+| 5 | The GitHub token survived deleting the app | `FirstLaunch`: no marker, no workspace and no preferences is a new install, and Yantra's Keychain items go before anything reads them. Any sign of earlier use is an update, and stays signed in |
+
+Found on the way and fixed: a page or drawing that is there but cannot be read was taken for no file, left out of the
+copy, and deleted (now it stops the move, or is carried as bytes); archiving a finished line with no `^id` removed
+every other line with no id from the page; a finished subtask archived after its task left a page behind; restoring
+from the archive replaced a live page.
+
+Not fixed:
+
+- **The share sheet used before the app is first opened** makes a workspace, so that reinstall looks like an update and
+  the token stays. The rule asked for errs that way.
+- **Adopting a repository** fetches everything first and stops at a failed write before it deletes, so this fault is not
+  there. But it deletes what the repository lacks without looking again, so a task captured during the fetch is lost.
+- **A sync takes a file it cannot read for a deleted one** (`SyncEngine.files`) and would push the deletion.
+- Deleting (not moving) a task leaves the pages of events under it, as on Android.
+- A paragraph moved by itself has no id, so if that move is killed half way and repeated, it arrives twice, as on Android.
+
+**For Android** (not changed from here):
+
+- Moving a task whose page holds an event with notes: `subtreeFiles` copies the event's page, but the removal is
+  `deletePage`, whose `when` has no `EventRef` case. The original stays in the workspace that was left, with no line
+  naming it, and is still pushed from there. If the copy is then edited, moving the task back is refused by `clashAt`.
+- `archiveFinished` filters with `it.id in ids`, so a finished line with no id (`""`) takes every other line with no id
+  off the page, and only the finished one is in the archive.
+- `restoreFromArchive` copies over a live page (`overwrite = true`).
 
 ## Missing, by area
 
