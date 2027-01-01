@@ -19,7 +19,7 @@ final class CalendarHoursUITests: YantraUITestCase {
         heading.swipeLeft()
         waitFor(heading, "label BEGINSWITH 'Tomorrow'", "the heading's swipe did not go to tomorrow")
         XCTAssertTrue(block.waitForExistence(timeout: 8), "\(warned) is not on tomorrow's hours")
-        let timeline = app.scrollViews["calendar.timeline"]
+        let timeline = app.scrollViews["calendar.timeline"].firstMatch
         for _ in 0..<6 where !block.isHittable { timeline.swipeUp(velocity: .slow) }
         XCTAssertTrue(block.isHittable, "\(warned) cannot be scrolled to")
         expectHours("9:00", "9:20", "the block does not start where the fixture put it")
@@ -116,5 +116,81 @@ final class CalendarHoursUITests: YantraUITestCase {
         markARange()
         app.buttons["Something else — make an event"].tap()
         XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 8), "the event sheet did not open")
+    }
+
+    // MARK: turning pages
+
+    /// The hours are pulled sideways and tomorrow comes in, and the tray under them is tomorrow's:
+    /// its first chip, its task, and today's own still there beneath.
+    func testTheTrayFollowsTheDayThatWasTurnedTo() {
+        launch(route: "calendar", extra: ["-calmode", "day", "-calrail"])
+        let timeline = app.scrollViews["calendar.timeline"].firstMatch
+        XCTAssertTrue(timeline.waitForExistence(timeout: 8), "the day's hours never came up")
+        XCTAssertTrue(chip("Today").waitForExistence(timeout: 5), "the tray's first chip is not today's")
+
+        let right = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        right.press(forDuration: 0.05, thenDragTo: timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+        waitFor(heading, "label BEGINSWITH 'Tomorrow'", "pulling the hours leftward did not bring tomorrow in")
+
+        XCTAssertTrue(chip("Tomorrow").waitForExistence(timeout: 5), "the tray did not follow the day")
+        XCTAssertFalse(chip("Today").exists, "today has a chip of its own beside tomorrow's")
+        chip("Tomorrow").tap()
+        XCTAssertTrue(app.staticTexts["Still today"].waitForExistence(timeout: 5),
+                      "today's tasks are out of reach while planning tomorrow")
+    }
+
+    private func chip(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+    }
+
+    /// The strip over the hours is for all-day events. A task's own hour is a block, and one without
+    /// an hour is the tray's.
+    func testAnAllDayEventIsOverTheHoursOnItsOwnDayOnly() {
+        launch(route: "calendar", extra: ["-calmode", "day"])
+        XCTAssertTrue(words(Fixture.allDayEvent).waitForExistence(timeout: 8), "the all-day event is not over the hours")
+        heading.swipeLeft()
+        waitFor(heading, "label BEGINSWITH 'Tomorrow'", "the heading's swipe did not go to tomorrow")
+        XCTAssertTrue(words(Fixture.allDayEvent).waitForNonExistence(timeout: 5), "today's all-day event followed to tomorrow")
+    }
+
+    private func words(_ said: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@", said)).firstMatch
+    }
+
+    /// A month is pulled in by the grid, and the list under it still says what is on the day chosen.
+    func testTurningTheMonthLeavesTheChosenDaysList() {
+        launch(route: "calendar", extra: ["-calmode", "month"])
+        let item = el("calendar.item.\(Fixture.event)")
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "today's list is not under the grid")
+        let month = heading.label
+        let cell = el("calendar.cell.\(Self.isoToday())")
+        XCTAssertTrue(cell.waitForExistence(timeout: 5), "today is not in the grid")
+        // From one side of the grid to the other, at today's row.
+        let window = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+        let height = cell.frame.midY, width = app.windows.firstMatch.frame.width
+        window.withOffset(CGVector(dx: width * 0.9, dy: height))
+            .press(forDuration: 0.05, thenDragTo: window.withOffset(CGVector(dx: width * 0.15, dy: height)))
+        XCTAssertTrue(el("calendar.today").waitForExistence(timeout: 5), "pulling the grid did not turn the month")
+        XCTAssertNotEqual(heading.label, month, "the heading still names the month that was left")
+        XCTAssertTrue(item.exists, "turning the month changed the chosen day's list")
+    }
+
+    /// One pull, one page, and back again: the page before the one that was come from is still it.
+    func testPagesComeInOrderBothWays() {
+        launch(route: "calendar", extra: ["-calmode", "day"])
+        XCTAssertTrue(heading.waitForExistence(timeout: 8), "the calendar never appeared")
+        let timeline = app.scrollViews["calendar.timeline"].firstMatch
+        let left = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let right = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        right.press(forDuration: 0.05, thenDragTo: left)
+        waitFor(heading, "label BEGINSWITH 'Tomorrow'", "one pull leftward is not tomorrow")
+        left.press(forDuration: 0.05, thenDragTo: right)
+        waitFor(heading, "label BEGINSWITH 'Today'", "and one back is not today")
+        left.press(forDuration: 0.05, thenDragTo: right)
+        waitFor(heading, "label BEGINSWITH 'Yesterday'", "and one more is not yesterday")
+        tap("calendar.today")
+        waitFor(heading, "label BEGINSWITH 'Today'", "the Today key did not come back")
+        right.press(forDuration: 0.05, thenDragTo: left)
+        waitFor(heading, "label BEGINSWITH 'Tomorrow'", "after the Today key, the next page is not tomorrow")
     }
 }

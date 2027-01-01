@@ -6,6 +6,7 @@ import YantraCore
 /// Named `DayTimeline` rather than `TimelineView`, which is SwiftUI's own.
 struct DayTimeline: View {
     @ObservedObject var cal: CalendarModel
+    @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Binding var path: NavigationPath
     let railOpen: Bool
@@ -17,18 +18,11 @@ struct DayTimeline: View {
     /// A range marked on an empty day, waiting to be told what goes in it.
     let onMark: (LocalDate, LocalDateTime, LocalDateTime) -> Void
 
-    private var days: [LocalDate] {
-        cal.mode == .day ? [cal.selected] : TimelineLayout.span(cal.selected, cal.daysAcross)
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             // Yield the width the rail needs rather than pushing it off the edge: a vertical
             // ScrollView will happily take every point offered, and the rail is a fixed column.
-            page(days)
-                .frame(maxWidth: .infinity)
-                // Swipe the pane itself to the day before or the day after, as Android does.
-                .pageOnSwipe { step in withAnimation(.snappy) { cal.step(step) } }
+            pages.frame(maxWidth: .infinity)
             if railOpen, wide {
                 Divider().frame(width: 0.5).overlay(y.hairline)
                 CalendarTaskRail(cal: cal, day: cal.selected).frame(width: 248)
@@ -36,9 +30,17 @@ struct DayTimeline: View {
         }
     }
 
-    private func page(_ days: [LocalDate]) -> some View {
-        DayPage(cal: cal, days: days, onOpenEvent: onOpenEvent, onOpenMeeting: onOpenMeeting,
-                onOpenNode: { path.append(Route.node($0)) }, onMark: onMark)
+    /// The day before and the day after are beside this one and come in under a finger, hours,
+    /// headings, strip and all.
+    private var pages: some View {
+        Pager(at: cal.page, step: cal.pageStep, onTurn: { cal.turn(to: $0) }) { page in
+            DayPage(cal: cal, days: cal.days(ofPage: page), onOpenEvent: onOpenEvent, onOpenMeeting: onOpenMeeting,
+                    onOpenNode: { path.append(Route.node($0)) }, onMark: onMark)
+                .environmentObject(model)
+                .environment(\.y, y)
+        }
+        // A page's number means something else in another view of the days, so that is another pager.
+        .id("\(cal.mode.rawValue)\(cal.daysAcross)")
     }
 }
 
