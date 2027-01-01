@@ -84,51 +84,23 @@ struct LinkSuggestions: View {
 /// without any file but its own being rewritten, which is the whole reason the label is a fallback
 /// rather than the answer.
 struct LinkedText: View {
-    let text: String
-    var font: Font = Face.text(15)
-    var color: Color?
+    let pieces: [InlineLook.Piece]
+    let paint: InlinePaint
     let open: (String) -> Void
 
-    @EnvironmentObject var model: AppModel
-    @Environment(\.y) private var y
-
     var body: some View {
-        let links = Links.links(text)
-        if links.isEmpty {
-            Text(inlinePlain(text) { model.index.title(of: $0) }).font(font).foregroundStyle(color ?? y.ink)
-        } else {
-            // Laid out as a run of pieces rather than one attributed string, because a tap has to
-            // know *which* link it landed on and an AttributedString's link handling would take the
-            // tap out of the app and into a URL.
-            FlowRun(pieces: pieces(links)) { piece in
-                switch piece {
-                case let .words(s):
-                    Text(s).font(font).foregroundStyle(color ?? y.ink)
-                case let .link(label, id):
-                    Text(label).font(font).foregroundStyle(y.accentText)
-                        .underline(true, pattern: .solid)
-                        .onTapGesture { open(id) }
-                        .accessibilityIdentifier("link.\(label)")
-                }
+        // Laid out as a run of pieces rather than one attributed string, because a tap has to know
+        // *which* link it landed on and an AttributedString's link handling would take the tap out of
+        // the app and into a URL.
+        FlowRun(pieces: pieces) { piece in
+            if let id = piece.link {
+                Text(paint.text(piece))
+                    .onTapGesture { open(id) }
+                    .accessibilityIdentifier("link.\(piece.text)")
+            } else {
+                Text(paint.text(piece))
             }
         }
-    }
-
-    enum Piece: Hashable { case words(String), link(String, String) }
-
-    private func pieces(_ links: [Links.Link]) -> [Piece] {
-        let ns = text as NSString
-        var out: [Piece] = []
-        var at = 0
-        for l in links {
-            if l.range.location > at {
-                out.append(.words(ns.substring(with: NSRange(location: at, length: l.range.location - at))))
-            }
-            out.append(.link(model.index.title(of: l.targetId).map { inlinePlain($0) } ?? l.label, l.targetId))
-            at = l.range.location + l.range.length
-        }
-        if at < ns.length { out.append(.words(ns.substring(from: at))) }
-        return out
     }
 }
 
@@ -152,11 +124,17 @@ struct FlowRun<Piece: Hashable, Content: View>: View {
 struct FlowLayout: SwiftUI.Layout {
     var spacing: CGFloat = 0
 
+    /// A piece longer than a whole line wraps inside itself. On one line it ran off the screen.
+    private func size(_ view: LayoutSubview, in width: CGFloat) -> CGSize {
+        let whole = view.sizeThatFits(.unspecified)
+        return whole.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : whole
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = self.size(view, in: width)
             if x + size.width > width, x > 0 { x = 0; y += lineHeight + spacing; lineHeight = 0 }
             x += size.width; lineHeight = max(lineHeight, size.height)
         }
@@ -166,7 +144,7 @@ struct FlowLayout: SwiftUI.Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, lineHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = self.size(view, in: bounds.width)
             if x + size.width > bounds.maxX, x > bounds.minX {
                 x = bounds.minX; y += lineHeight + spacing; lineHeight = 0
             }

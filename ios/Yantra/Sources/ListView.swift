@@ -25,6 +25,16 @@ struct ListView: View {
     /// The open rows as last drawn, which is where a row ticked since then stays.
     @State private var drawn: [String] = []
 
+    /// The row being carried to another place in the list, and the page it was picked up from.
+    @State private var lifter = RowLifter()
+    @State private var lifted: PageDoc?
+    @State private var liftedRows: [String] = []
+    /// A finished row is held to be chosen. It is not carried.
+    @State private var doneLifter = RowLifter()
+    /// The rows chosen, while rows are being chosen, and the page as they were chosen on.
+    @State private var choice = LineChoice()
+    @State private var chosenOn: PageDoc?
+
     private var node: Node? { model.index.nodes[nodeId] }
 
     /// What this view has already said. A plain list page has no rule — its rule is "children of
@@ -68,9 +78,10 @@ struct ListView: View {
         let openRows = openOf(rows)
         let doneRows = doneOf(rows)
         VStack(spacing: 0) {
-            header(rows)
+            header(rows, shown: (openRows + (showDone ? doneRows : [])).map(\.id))
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
+                    if isSmart { AbsentWorkspacesNote(viewId: nodeId) }
                     if openRows.isEmpty && doneRows.isEmpty {
                         ComposedEmpty(line: isSmart ? "Nothing matches right now" : "Nothing here yet")
                     } else if openRows.isEmpty {
@@ -78,20 +89,40 @@ struct ListView: View {
                     }
                     // Once for the screen: a workspace's name is read from its manifest.
                     let colours = model.workspaceColours
-                    ForEach(openRows) { row in
-                        if row.type == NodeType.event {
-                            EventBlockRow(node: row) { path.append(Route.node(row.id)) }
-                        } else {
-                            taskRow(row, colours)
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(openRows) { row in
+                            Group {
+                                if row.type == NodeType.event {
+                                    EventBlockRow(node: row) { lifter.tap { path.append(Route.node(row.id)) } }
+                                } else {
+                                    taskRow(row, colours, lifter)
+                                }
+                            }
+                            .tickable(choice.on, picked: choice.ids.contains(row.id), name: name(of: row)) {
+                                lifter.tap { choice.flip(row.id) }
+                            }
+                            .liftable(row.id, lifter, grip: !isSmart && row.type == NodeType.task)
                         }
                     }
+                    .carriesRows(lifter, liftRules(openRows))
                     if !doneRows.isEmpty {
                         HStack {
                             SectionLabel(text: "Done · \(doneRows.count)")
                             Spacer()
                             Button(showDone ? "Hide" : "Show") { withAnimation { showDone.toggle() } }.font(Face.text(12, .bold)).foregroundStyle(y.accentText)
                         }.padding(.top, 18).padding(.bottom, 4)
-                        if showDone { ForEach(doneRows) { row in taskRow(row, colours) } }
+                        if showDone {
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(doneRows) { row in
+                                    taskRow(row, colours, doneLifter)
+                                        .tickable(choice.on, picked: choice.ids.contains(row.id), name: name(of: row)) {
+                                            doneLifter.tap { choice.flip(row.id) }
+                                        }
+                                        .liftable(row.id, doneLifter, grip: false)
+                                }
+                            }
+                            .carriesRows(doneLifter, heldRules(doneRows))
+                        }
                     }
                     Spacer().frame(height: 20)
                 }
@@ -100,7 +131,9 @@ struct ListView: View {
             // Capture is always open — writing something down should never cost a mode — and the
             // player slots in above it, so the field is pinned to the screen edge whatever is or is
             // not running.
-            BottomBar(onOpenNow: { path.append(Route.focus($0.nodeId)) }) {
+            if choice.on, let chosenOn {
+                ChoiceBar(page: chosenOn, choice: $choice, onPage: false)
+            } else { BottomBar(onOpenNow: { path.append(Route.focus($0.nodeId)) }) {
                 if !isSmart || model.index.smartLists[nodeId]?.captureHome != nil {
                     QuickAddBar(text: $capture, placeholder: "Add a task…",
                                 workspaceId: node?.workspaceId ?? "") {
@@ -109,7 +142,7 @@ struct ListView: View {
                         model.capture(capture, into: node); capture = ""
                     }
                 }
-            }
+            } }
         }
         // Pull the list down to sync. The one deliberate, waited-for sync in the app: everything
         // else happens on its own and says so quietly in the chrome. This one is asked for, so it
@@ -132,17 +165,86 @@ struct ListView: View {
         // place too, or ticking what you just added threw it straight into Done.
         .onChange(of: rows.filter { !$0.done }.map(\.id)) { _, open in standing.formUnion(open) }
         .onChange(of: openRows.map(\.id), initial: true) { _, now in drawn = now }
+        // The list with the row in its new place has come, or one that is not the list under the finger.
+        .onReceive(model.$index) { _ in
+            if lifter.carrying, page?.blocks != lifted?.blocks { lifter.cancel() }
+            lifter.settled()
+            guard choice.on else { return }
+            let now = page
+            choice.follow(from: chosenOn, to: now)
+            chosenOn = now
+        }
+        .backLeavesFirst(choice.on) { choice.stop() }
         .sheet(isPresented: $editingRules) { if let n = node { SmartListBuilder(editing: n, path: $path) } }
     }
 
-    private func taskRow(_ row: Node, _ colours: [String: Int64]) -> some View {
-        TaskRow(node: row, showOrigin: isSmart, grammar: grammar, workspaceColour: colours[row.workspaceId],
-                onOpen: { path.append(Route.node(row.id)) })
+    private func name(of row: Node) -> String {
+        let words = inlinePlain(row.title ?? "") { model.index.title(of: $0) }
+        return words.isEmpty ? "Empty line" : words
     }
 
-    private func header(_ allRows: [Node]) -> some View {
+    private func taskRow(_ row: Node, _ colours: [String: Int64], _ lifter: RowLifter) -> some View {
+        TaskRow(node: row, showOrigin: isSmart, grammar: grammar, workspaceColour: colours[row.workspaceId],
+                onOpen: { lifter.tap { path.append(Route.node(row.id)) } }, tap: lifter.tap)
+    }
+
+    // MARK: carrying a row
+
+    private var page: PageDoc? { model.storeFor(nodeId).readPage(nodeId) }
+
+    /// A list of its own only: a smart list is the answer to a question, and has no order to change.
+    private func liftRules(_ rows: [Node]) -> LiftRules {
+        let tasks: Set<String> = isSmart ? [] : Set(rows.filter { $0.type == NodeType.task }.map(\.id))
+        return LiftRules(keys: rows.map(\.id), hold: { tasks.contains($0) ? LiftRules.row : nil },
+                         begin: { key in pickUp(key, rows) }, drop: putDown, held: choose,
+                         sorted: model.taskOrder == .asWritten ? nil : saySorted)
+    }
+
+    private func heldRules(_ rows: [Node]) -> LiftRules {
+        LiftRules(keys: rows.map(\.id), hold: { _ in isSmart ? nil : LiftRules.row },
+                  begin: { ($0, false) }, drop: { _, _ in false }, held: choose, sorted: {})
+    }
+
+    /// Held and let go where it was: rows are being chosen now, this one first.
+    private func choose(_ id: String) {
+        guard let now = page else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        chosenOn = now
+        choice.held(id)
+    }
+
+    /// Put in order by a rule, a list cannot also be put in order by hand.
+    private func saySorted() {
+        let by: String = model.taskOrder.label.lowercased()
+        model.refusal = "Sorted by \(by) \u{2014} choose \u{201C}As written\u{201D} in Settings to arrange by hand"
+    }
+
+    private func pickUp(_ key: String, _ rows: [Node]) -> (key: String, wait: Bool)? {
+        guard let now = page else { return nil }
+        lifted = now
+        liftedRows = rows.map(\.id)
+        // The screen is drawn from the index. A row that is not where it says is not carried by it.
+        let here = Set(WorkspaceWriter.lineIds(now))
+        guard liftedRows.allSatisfy(here.contains) else { return nil }
+        return (key, false)
+    }
+
+    private func putDown(_ key: String, _ to: Int) -> Bool {
+        guard let lifted else { return false }
+        let ids: [String] = WorkspaceWriter.lineIds(lifted)
+        guard let from = ids.firstIndex(of: key) else { return false }
+        let shown: [Int] = liftedRows.compactMap { ids.firstIndex(of: $0) }
+        var came = WorkspaceWriter.Dropped.changed
+        let wrote = model.write {
+            came = try model.writerFor(nodeId).moveRow(pageId: nodeId, from: from, to: to, among: shown, of: lifted.blocks)
+        }
+        if wrote, came == .changed { model.refusal = "This list changed meanwhile, so the task stays where it was" }
+        return came == .moved
+    }
+
+    private func header(_ allRows: [Node], shown: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            if choice.on { ChoiceHeader(choice: $choice, shown: shown) } else { HStack {
                 // Guarded: a second tap landing during the pop, or a link that reset the path, would
                 // otherwise trap on an empty path.
                 NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
@@ -158,7 +260,7 @@ struct ListView: View {
                     }
                     .accessibilityLabel("More")
                 }
-            }
+            } }
             if isSmart {
                 smartBrief
             }
@@ -215,6 +317,8 @@ struct TaskRow: View {
     /// The dot before the list's name; nil while only one workspace is open.
     var workspaceColour: Int64?
     let onOpen: () -> Void
+    /// Does what a tap asks for, unless the touch was carrying the row (`RowLifter.tap`).
+    var tap: (() -> Void) -> Void = { $0() }
     @State private var swipe: CGFloat = 0
 
     private var state: TaskGlyphState { node.done ? .done : node.inProgress ? .inProgress : .open }
@@ -222,7 +326,7 @@ struct TaskRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             YantraCheckbox(state: state, size: 23, frameTint: node.done ? nil : y.priority(node.priority),
-                           swipeProgress: swipe) { model.toggleDone(node) }
+                           swipeProgress: swipe) { tap { model.toggleDone(node) } }
                 .padding(.top, 1)
                 .accessibilityIdentifier("task.check.\(inlinePlain(node.title ?? ""))")
                 .accessibilityLabel(node.done ? "Mark not done" : "Mark done")
@@ -267,7 +371,7 @@ struct TaskRow: View {
         .onTapGesture(perform: onOpen)
         // The drag used to track a distance nothing drew, so a swipe looked like nothing at all
         // until it committed — and a task already finished still ran the gesture to no effect.
-        .swipeToProgress($swipe, enabled: !node.done, inProgress: node.inProgress) { model.toggleInProgress(node) }
+        .swipeToProgress($swipe, enabled: !node.done, inProgress: node.inProgress) { tap { model.toggleInProgress(node) } }
     }
 
     /// The row's grammar, defaulting to a list page's when nobody has said otherwise.

@@ -14,6 +14,9 @@ public protocol LineSurface: AnyObject {
     func endComposing()
     /// Shows a text, with the keyboard on it.
     func put(_ text: String, caret: Int)
+    /// The caret or the words selected.
+    var selection: NSRange { get }
+    func select(_ range: NSRange)
 }
 
 /// The page's hold on its open field: what it was told the field says, and how it changes that.
@@ -90,6 +93,18 @@ public final class OpenLine {
         seen = text
         composed = nil
     }
+
+    /// Shows a text with these words of it selected, which they stay, for a second mark over them.
+    public func show(_ text: String, selecting words: NSRange) {
+        show(text, caret: NSMaxRange(words))
+        guard NSMaxRange(words) <= text.utf16.count else { return }
+        changing = true
+        surface?.select(words)
+        changing = false
+    }
+
+    /// What is selected in the field now, or nil when there is no field.
+    public var selection: NSRange? { surface?.selection }
 
     private func typed(_ now: String, caret: Int) -> News {
         composed = nil

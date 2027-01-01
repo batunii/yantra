@@ -285,10 +285,9 @@ promises.
     (`SmartListScreen.kt:370`).
 - **Batch 4, the core of the task page.** The screens for these are still not written, except markdown as you
   type (above).
-  - P5: nothing to wire until lines can be dragged (P4). A list page calls `moveRow(pageId:from:to:)` with
-    indices counted in the rows it shows; `moveBlock` takes indices into the whole page.
-  - P7: the Highlight and Underline chips call `Markdown.isMarked` (lit or not) and `Markdown.toggleMark`
-    (new text and selection), both in UTF-16 offsets. Now, without new code: a title holding `==x==` or
+  - P5: wired with P4, through `moveRow(pageId:from:to:among:of:)`, which writes only when the page is still
+    the one the row was picked up from.
+  - P7: the Highlight and Underline chips are wired with P6. Without new code: a title holding `==x==` or
     `<u>x</u>` should read `x` in widgets, notifications and the player.
   - P9, for P8's screens: `copyTextRange`, `editTextRange` (`.delete`, `.highlight`, `.underline`), and for
     rows `copyLines`, `removeLines`, `completeTasks`, `moveLines`. Call each once per workspace with the ids
@@ -432,8 +431,7 @@ reading, and Android was not changed.
 - The player ordered iOS's started tasks by a stamp they all shared. Fixed, `84fa67c`.
 - Link reading in the core went through `NSString`, which on Linux moved a range off a combining mark and left
   a bracket behind, and `Links.draft` was placed wrong after an emoji. Fixed, `5345102`.
-  `ios/Yantra/Sources/LinkSuggestions.swift` `pieces` still cuts with `NSString`; not checked on Apple.
-- `LinkedText` draws a line's words around a link with their markers in (P6).
+- `LinkedText` drew a line's words around a link with their markers in. Fixed with P6.
 - The focus screen writes time as `%d:%02d` of whole minutes (`FocusView.swift:83`), past an hour too.
 - **Android loses lines on two moves of several** (`WorkspaceWriter.kt`): `appendLines` writes nothing when
   the destination has no page, and the lines are struck anyway; and a picked line carries an indented line
@@ -492,7 +490,7 @@ focus logs, 10,000 sets of pages for notifications. The app screens that would s
 Found by reading; nothing was seen on a screen.
 
 - SwiftUI's `TextField` gives no caret or selection before iOS 18, so `#` completion reads the caret from each
-  edit. P6, P7's chips, P8 and probably P1 and P2 need a UIKit text view in the block rows.
+  edit. The lines of a page have a UIKit text view for this (`LineField.swift`).
 - One `draft` serves every line of a task page. Without a check, loading one line's text into it could be read as
   typing on another and change that line's kind. Guarded in `BlockRow.typed`; try it on the Mac.
 - Android opens on the week. iOS still opens on the old Home, with the week one tap away, until somebody has
@@ -996,7 +994,7 @@ fixed here and not there:
 **Left out**
 
 - The list widget that scrolls to 20 rows: an iOS widget cannot scroll.
-- The message on dragging a row in a sorted list: list pages here have no drag to reorder (P4).
+- The message on dragging a row in a sorted list: done since, with P4.
 - Holding a label in the picker to delete it everywhere (not part of these commits; iPhone never had it).
 - The rail's shelf for the day being planned (not part of these commits).
 
@@ -1032,14 +1030,14 @@ Ordered by what it costs a person using both apps side by side.
 | P1 written, not compiled (Android merges back only from an empty line, and so does this) | Enter splits at the caret (empty bullet leaves the list); Backspace at the start merges, refused with children | `a:ui/node/NodePageScreen.kt:935-938,2801-2814`; `NodePageViewModel.kt:779` | `S/TaskPageView.swift` (likely a UIKit text view) | L | eyes |
 | P2 written, not compiled | Caret hand-off between blocks, kept in view with 28dp of air | `NodePageScreen.kt:3023-3025` | with P1 | M | eyes |
 | P3 core done `6b6c1d2`; wired `f861715`; the field no longer rewritten, not compiled | Markdown as you type (`- `, `# ` and friends) | `a:ui/node/BlockMarkdown.kt:16`; `NodePageScreen.kt:2770` | `C/` new, `S/TaskPageView.swift` | S | core |
-| P4 | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `S/TaskPageView.swift` | L | eyes |
+| P4 written, not compiled on a Mac | Long-press to lift and reorder; a line **carries its indented children**; 72dp auto-scroll | `NodePageScreen.kt:844-997`; `a:data/format/BlockRuns.kt` | `C/RowLift.swift`, `S/RowLifter.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P5 done `7e31d75` | `BlockRuns` (move a run, slot among shown rows) | `BlockRuns.kt` | `C/WorkspaceWriter.swift` `moveBlock` | S | core |
-| P6 | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `S/TaskPageView.swift` | L | eyes |
-| P7 done `5345102` (chips not drawn) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
-| P8 | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
+| P6 written, not compiled on a Mac | Inline bold, italic, code, **`==highlight==`, `<u>underline</u>`** and links drawn in the field, markers hidden except under the caret; Highlight and Underline chips | `a:ui/components/InlineText.kt:248`, `InlineMarks.kt` | `C/InlineLook.swift`, `S/InlineText.swift`, `S/LineField.swift` | L | eyes |
+| P7 done `5345102` (chips drawn with P6) | The same parsing, `toggleMark`, and `plain()` stripping marks from titles and widgets | `a:data/format/Markdown.kt:71-213` | `C/PageCodec.swift` (inline section) | S | core |
+| P8 lines chosen: written, not compiled on a Mac; text across blocks not started | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `C/LineChoice.swift`, `S/LineChoosing.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
-| P10 | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
-| P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
+| P10 written, not compiled on a Mac | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
+| P11 written, not compiled on a Mac | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
 | P12 bar done, not compiled; keyboard and text menu left | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
 
 ### 3. Reminders, players and focus
@@ -1119,11 +1117,9 @@ line it writes, a sitting's line, the strip and the blocks, and the tray's shelv
   event rows and MeetingHeader; row salience; tap-to-place from the rail; calendar swipe; pull to refresh
   (Home and lists); NetworkPulse; multiple workspaces; Add a workspace; "already has tasks / Keep both";
   started tasks first in smart lists; link tap.
-- **Still missing:** reorder (P4); split and merge
-  (P1); markdown as you type (P3); caret hand-off (P2); inline markdown (P6); `[[` on pages and "Links to"
-  (P10); deadline and property pills, PropertySheet (P11); the not-on-device notes in place on the list page (S4);
-  header fold (L4); stats (R6, R7).
-- **Changed on Android since:** reorder now moves children (P4); inline markdown adds marks (P6); the rules
+- **Still missing:** text selection across blocks (P8); header fold and the rest of the design system (L4);
+  "Added by" from git history (W2); pairing a laptop by QR (W5).
+- **Changed on Android since:** the rules
   builder (S2); row grammar (L1); stats cuts and People (R6); the page bar now shows only the parent, as a
   key (`NodePageScreen.kt:1826`; iOS shows the whole trail; add to L4). The September "Props chip, Focus chip,
   indent gating" item: iOS shows Indent and Outdent whenever a line is being edited; Android's current gating
@@ -1132,6 +1128,8 @@ line it writes, a sitting's line, the strip and the blocks, and the tray's shelv
   widget's events (W1), a pasted access token (W3), the always-on focus view (W4).
 - **Written since, not compiled:** block drag and resize (C1), the calendar's pagers and the tray that follows the
   day (C2), PickForRange (C3).
+- **Written since, not compiled on a Mac:** carrying a line with its children (P4), inline markdown and marks
+  (P6), `[[` on pages and "Links to" (P10), deadline pill and PropertySheet (P11).
 - **Written since, compiles, not run:** markdown as you type (P3), stats (R6, R7), row grammar in the app's
   rows (L1).
 
@@ -1143,12 +1141,12 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 2. **Data loss and crash:** F5, F6, F10, F14. *Done on Linux, green in CI, not yet run.*
 3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, green in CI, not yet run.*
 4. **Focus and player:** R1, R2, R3, S3. *Green in CI, not yet run; R2 and R3 wired since, compiles, not run.*
-5. **Core for the page:** P3, P5, P7, P9. *Green in CI, not yet run; only P3 is wired (compiles, not run).*
+5. **Core for the page:** P3, P5, P7, P9. *Green in CI, not yet run; all wired since; not run.*
 6. **Core for rows, rules and capture:** L1, S1, S5. *Green in CI, not yet run; rows and `#` wired since, compiles, not run.*
 7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Green in CI, not yet run; screens written since, compiles, not run.*
-8. **Compile-only wiring:** P10, S4 (one line), S6, S7, C3. *H5 and W3 written, not compiled.*
+8. **Compile-only wiring:** S6, S7. *H5, P10, S4, C3 and W3 written, not compiled.*
 9. **From here a simulator is needed:** first run what is written (`docs/MAC_FIRST_HOUR.md`), then the rest of H1,
-   P1-P2, L2-L4, P4, P6, S2 (C1-C2 are written).
+   L2 and L4.
 
 ## Could not be determined by reading
 
@@ -1163,3 +1161,92 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 - Sync: the device flow's final approval step, and whether a real token refresh works with `client_id` alone.
 - Release: free personal signing cannot grant App Groups, so widgets and the share extension read another
   container on such a build; `yantra://` links have no Universal Links (deliberate).
+
+## The task page and lists: lines carried, chosen, marked and linked (2027-01-01)
+
+P4, P8, P6, P10 and P11 against Android's `NodePageScreen.kt`. Nothing here has been built on a Mac yet: the
+changed screens were type-checked on Linux against stand-ins for SwiftUI and UIKit, which finds a wrong name or
+type and not how anything looks or feels.
+
+**P4, a line carried to another place**
+
+- `RowLift` (core, tested) is the arithmetic: which row is under the finger, when two change places (the
+  leading edge past the neighbour's middle), and how fast the page goes along near its edges (the last 72
+  points, 14 points a frame at most). `RowLifter` is the finger. `WorkspaceWriter.moveRow` writes once, on
+  letting go, and the line takes what is indented under it. If the page is no longer the one the line was picked
+  up from, nothing is written and the app says so. Nothing is written when the system takes the touch away.
+- On a page: tasks, sketches and pictures. Writing is not carried, as on Android. On a list: its open tasks; a smart list
+  is not arranged by hand. A list in another order than As written lifts the row, leaves it, and says why.
+- Different from Android: a hold in the words of the **open** line stays iOS's own (caret, Paste), so that line
+  is carried from its edge or after Done. Lifting any line saves and closes the open one; Android keeps it open.
+  The handle shows only while a line is carried.
+- **Needs a hand:** the hold beside a scroll and beside a row's swipe; the ticks; the page running at its edges.
+
+**P8, several lines chosen**
+
+- Hold a task, sketch or picture and let go: the page is choosing, with that one ticked. Every row then steps
+  right and a tap ticks it, notes too. The top says how many, with a way out and Select all; the bottom has
+  Move to…, Copy, Done and Delete, dimmed where they do not apply. A list does the same with its open and its
+  shown finished rows. A smart list does not, as on Android. With words selected in the open line, **Whole
+  page** chooses every line.
+- `LineChoice` and `ChosenLines` (core, tested) hold the choice, what may be done to it, and the words. Every
+  change goes through `WorkspaceWriter`'s calls for several lines with what the screen held, so a line that a
+  sync changed is left alone, and the app says some were.
+- Different from Android: a choice stays on a note when a sync puts lines above it (Android knows it by its
+  number, and the tick moves to another line). The swipe from the edge leaves choosing first, as Android's Back.
+- A picture's long press was a menu with Delete and, on a list item, Edit line. It is this now, as on Android,
+  so Delete asks first, and the words of a picture's own line are not edited.
+- Finished rows of a list are held to be chosen and are not carried; Android carries them too.
+- **Left out whole: text selected across blocks** (Copy · Cut · Delete · Highlight · Underline over part of
+  several lines). Only the open line is a text view; the rest are drawn by SwiftUI, which does not say which
+  letter is under a finger. It needs every line of the page in one UIKit text view, or a second drawing of each
+  line to measure. Its core (`copyTextRange`, `editTextRange`) is done and tested.
+- **Needs a hand:** the hold on a picture before a scroll; choosing with VoiceOver; a picture copied here and
+  pasted into another app.
+
+**P6, emphasis, marks and links drawn in the field**
+
+- `InlineLook` (core, tested at every caret position of its sample lines) says which letters of a line are
+  bold, italic, code, highlighted, underlined or a link, and which are hidden: every marker but those of the
+  run the caret touches, and all of a link but its name. **The field's text is the file's, always.** Hidden
+  letters are still there, set too small to see; only attributes change, never a letter, and none while a word
+  is being composed.
+- The caret goes over a link in one step, a selection takes a link whole, Backspace after a link takes all of
+  it, and a tap on one goes to its task. With words selected in a note, heading or list item, **Highlight** and
+  **Underline** come after Whole page; each is lit when the words wear it. A task's title is a name and has
+  links only.
+- Lines nobody is writing on are drawn by the same rules. They used to show the words with no emphasis. Words
+  longer than a line, beside a link, ran off the screen and now wrap.
+- Different from Android: a highlight is a wash the height of the line (Android: the lower half) and an
+  underline is straight (Android: drawn by hand). In the **open** line a link reads by the label in the file,
+  and by its task's name now once it is closed: a UIKit field draws the text it has, and changing it would be
+  changing the file. A mark is saved when the line is left, as typing is; Android writes it at once.
+- Still missing: a link in the page's own title field is shown as it is written in the file.
+- **Needs eyes:** the letters set too small to see, on a line that wraps at one; the height of the caret beside
+  a link; italic, which is the upright face leaned; VoiceOver, which reads the open line with its markers.
+
+**P10, links on a page**
+
+- `[[` in the open line offers tasks above the keys, in Android's order (beginning with it, then open, then the
+  shorter), never the page or the line itself. With nothing to offer it says so, in Android's words. The link
+  takes the place of what was typed, with the caret after it.
+- **Links to**, under a task's properties: everything the title and the page's lines point at, in the order it is
+  said. A link to something this phone does not have is left out.
+- Different from Android: none in the page. The capture bar's own strip still offers lists too.
+
+**P11, the deadline pill and the property sheet**
+
+- Before this there were pills for Due, Priority, the labels and the assignee; no deadline, and no sheet.
+- The row is in Android's order: what the task has (Assignee, Deadline, Due, Priority), its labels, then offers
+  for the rest and **+ Label**. **Deadline** counts down ("3d left", "Due today", "2d over") and opens Change
+  date… and Clear. **Priority** opens its options, from the workspace's own file; it used to step to the next one
+  at each tap. A late Due says "overdue" and is red by its own date, not the deadline's. An assignee who cannot
+  push says "no access".
+- **Props** and **Focus** on the type bar, for a task line. Props saves and closes the line, then opens
+  **Properties**: the four fields and the labels, each change written as it is made.
+- Different from Android: a set Due opens its sheet at once, which has Clear in it (Android: a menu first), as
+  the existing UI tests require; the deadline's calendar starts on today and not on nothing, since the system's
+  always has a day; Props closes the line, so that nothing is being written under the sheet.
+- Android's editors for number, tick and free-text properties are not built: its page and its sheet list only
+  the four fixed fields (`builtInDefs`), so nobody can reach them there.
+- A long press on a label in the picker does not delete it everywhere, as Android's does: not part of this work.

@@ -700,6 +700,33 @@ public final class WorkspaceWriter {
         try moveBlock(pageId: pageId, from: from, to: to, shown: document ? nil : BlockRuns.shownOnListPage)
     }
 
+    /// What came of letting a carried row go.
+    public enum Dropped: Equatable, Sendable {
+        case moved
+        /// Where it was, or among its own children.
+        case unchanged
+        /// The page is not the one that was on the screen. Nothing was written.
+        case changed
+    }
+
+    /// The same, for a page that was on the screen as `seen` while the row was carried. The numbers mean
+    /// lines of that page, so they are used on no other.
+    ///
+    /// `shown`, when only some of the lines were drawn: which they were, and `to` is counted in them.
+    public func moveRow(pageId: String, from: Int, to: Int, among shown: [Int]? = nil, of seen: [Block]) throws -> Dropped {
+        var came = Dropped.changed
+        _ = try editPage(pageId, change: .structural) { page in
+            guard page.blocks == seen, seen.indices.contains(from) else { return page }
+            let drawn = shown.map(Set.init)
+            let slot = drawn.map { rows in BlockRuns.slotAmong(seen, from: from, to: to, shownAt: rows.contains) } ?? to
+            var p = page
+            p.blocks = BlockRuns.normalized(BlockRuns.move(seen, from: from, to: slot))
+            came = p.blocks == seen ? .unchanged : .moved
+            return p
+        }
+        return came
+    }
+
     public func writeInk(_ nodeId: String, _ strokes: [Data]) throws {
         try guardWritable()
         try locked { try store.saveInk(nodeId, strokes) }
@@ -828,6 +855,18 @@ public final class WorkspaceWriter {
         return home
     }
 
+    /// What the index calls each line of a page, in order.
+    public static func lineIds(_ page: PageDoc) -> [String] {
+        page.blocks.indices.map { lineId(page.blocks[$0], page.id, $0) }
+    }
+
+    /// A page as a screen holds it, for the calls that change several lines at once.
+    public static func seen(on page: PageDoc) -> [String: LineRef] {
+        var out: [String: LineRef] = [:]
+        for (i, id) in lineIds(page).enumerated() where out[id] == nil { out[id] = LineRef(page.blocks[i], at: i) }
+        return out
+    }
+
     private static func lineId(_ b: Block, _ pageId: String, _ index: Int) -> String {
         switch b {
         case let .task(t) where !t.id.isEmpty: return t.id
@@ -848,7 +887,7 @@ public final class WorkspaceWriter {
     /// the same ids) it is found by what it said, nearest to where it was, each line once. One that
     /// has gone, changed or was never described is left out. Without `seen` the number is believed,
     /// as Android does.
-    private static func positions(_ ids: [String], on page: PageDoc, _ seen: [String: LineRef]?) -> Set<Int> {
+    static func positions(_ ids: [String], on page: PageDoc, _ seen: [String: LineRef]?) -> Set<Int> {
         guard let seen else {
             return Set(ids.compactMap { id in page.blocks.indices.first { KText.same(lineId(page.blocks[$0], page.id, $0), id) } })
         }

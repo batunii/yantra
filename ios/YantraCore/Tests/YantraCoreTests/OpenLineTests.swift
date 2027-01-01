@@ -19,7 +19,11 @@ private final class Field: LineSurface {
         isComposing = false
         if report == .atOnce { onChange() }
     }
-    func put(_ text: String, caret: Int) { words = text; caretAt = caret }
+    func put(_ text: String, caret: Int) { words = text; caretAt = caret; length = 0 }
+    private var length = 0
+    var selection: NSRange { NSRange(location: caretAt, length: length) }
+    /// UIKit tells of a selection as it does of a change, in the middle of being asked for it.
+    func select(_ range: NSRange) { caretAt = range.location; length = range.length; onChange() }
 
     func type(_ s: String) { insert(s); onChange() }
     /// Letters under composition, in place of those there were.
@@ -153,5 +157,21 @@ final class OpenLineTests: XCTestCase {
             XCTAssertEqual(p.line.settle(), .nothing)
             XCTAssertEqual(p.told, ["abcd"])
         }
+    }
+
+    /// A mark put round the words selected, by its key: the words stay selected for a second one, and the
+    /// change is the page's own and not typing.
+    @MainActor func testWordsStaySelectedWhenTheyAreMarked() {
+        let page = Page(.atOnce, "buy the milk")
+        page.field.select(NSRange(location: 4, length: 3))
+        guard let sel = page.line.selection, let marked = Markdown.toggleMark(page.draft, sel.location, NSMaxRange(sel), .highlight) else {
+            return XCTFail("nothing is selected")
+        }
+        page.told = []
+        page.line.show(marked.text, selecting: marked.selection)
+        XCTAssertEqual(page.field.words, "buy ==the== milk")
+        XCTAssertEqual(page.line.selection, NSRange(location: 6, length: 3))
+        XCTAssertEqual(page.line.seen, "buy ==the== milk")
+        XCTAssertEqual(page.told, [], "the page was told of its own change as typing")
     }
 }

@@ -34,14 +34,27 @@ struct TaskPageView: View {
     /// One sheet, chosen by what was asked for: two `.sheet` modifiers on one view is one sheet
     /// (see `PropertyPills`).
     private enum PageSheet: Identifiable {
-        case move, time
-        var id: Int { self == .move ? 0 : 1 }
+        case move, time, properties(String)
+        var id: String {
+            switch self {
+            case .move: return "move"
+            case .time: return "time"
+            case let .properties(task): return "properties." + task
+            }
+        }
     }
     @State private var sheet: PageSheet?
     /// The open line is a task with things on its page, and Delete would take them.
     @State private var confirmingLineDelete = false
     /// The field of the open line (`LineField`).
     @State private var field = OpenLine()
+    /// The row being carried to another place on the page, and the page as it was picked up from.
+    @State private var lifter = RowLifter()
+    @State private var lifted: [Block] = []
+    /// The lines chosen, while lines are being chosen (`LineChoice`).
+    @State private var choice = LineChoice()
+    /// The words selected in the open line.
+    @State private var chosenWords = NSRange(location: 0, length: 0)
     /// The task whose page this one is being left for.
     @State private var opening: String?
     /// The page as last read. Reading and parsing the file in `body` did it on every keystroke; it
@@ -79,6 +92,7 @@ struct TaskPageView: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .move: MoveToListSheet(nodeId: nodeId)
+            case let .properties(task): PropertySheet(taskId: task)
             case .time:
                 // The model is made when the sheet is, not on every redraw of the page.
                 if let n = node, n.event != nil { EventSheet(target: .editing(n.id), cal: CalendarModel()) {} }
@@ -111,10 +125,16 @@ struct TaskPageView: View {
         }
         // Out of sight the app can be closed without another word. `.inactive` comes first on the way
         // out, and also over Control Center, where a save does no harm.
-        .onChange(of: phase) { _, now in if now != .active { saveOpenLine() } }
+        .onChange(of: phase) { _, now in
+            guard now != .active else { return }
+            lifter.cancel()
+            saveOpenLine()
+        }
         // `$index` publishes before the new value is stored, so the new value is the one handed in.
         .onReceive(model.$index) { ix in
-            page = model.storeFor(nodeId).readPage(nodeId)
+            take(model.storeFor(nodeId).readPage(nodeId))
+            // The numbers of the lines under the finger are those of a page that has gone.
+            if lifter.carrying, page?.blocks != lifted { lifter.cancel() }
             guard ix.nodes[nodeId] != nil else {
                 if seen, shown { leave() }
                 return
@@ -126,6 +146,7 @@ struct TaskPageView: View {
             // when the index is the new one.
             if arrived { DispatchQueue.main.async { bringBack() } }
         }
+        .backLeavesFirst(choice.on) { choice.stop() }
     }
 
     /// The task or event has gone — deleted from its own sheet, or by a sync — so the page closes.
@@ -143,26 +164,28 @@ struct TaskPageView: View {
         DispatchQueue.main.async { if !path.isEmpty { path.removeLast() } }
     }
 
+    /// The page as it is now. What was chosen on it goes with its lines.
+    private func take(_ fresh: PageDoc?) {
+        choice.follow(from: page, to: fresh)
+        page = fresh
+    }
+
     private var document: some View {
         VStack(spacing: 0) {
             band
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     let blocks = page?.blocks ?? []
+                    let names: [String] = page.map(WorkspaceWriter.lineIds) ?? []
                     if blocks.isEmpty {
                         Button { addBlock(NodeType.paragraph) } label: {
                             Text("Write something…").font(Face.text(14.5)).foregroundStyle(y.dim).padding(.vertical, 12)
                         }.buttonStyle(.plain)
                     }
-                    ForEach(rows(blocks)) { row in
-                        let i = row.index, b = row.block
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
-                                 draft: draft, caret: caret, closedWords: closedWords, field: field, said: said,
-                                 onBegin: { begin(i, b) }, onTyped: { typed($0, $1, caret: $2, pasted: $3) },
-                                 onComposing: { draft = $0; caret = $1 }, onBackspace: mergeBack,
-                            onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in opening = id; path.append(Route.node(id)) },
-                            onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(rows(blocks)) { row in lineRow(row, blocks, name: names[row.index]) }
                     }
+                    .carriesRows(lifter, liftRules(blocks))
                     Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture(perform: writeBelow)
                 }
                 .padding(.leading, Layout.pageMargin).padding(.trailing, 20).padding(.top, 8)
@@ -171,24 +194,195 @@ struct TaskPageView: View {
             // its picture is being looked at. Not beside `.sheet` on the page either (one
             // presentation a view, see `PropertyPills`).
             .fullScreenCover(item: $viewing) { PictureViewer(image: $0.image) }
-            labelStrip
-            typeBar
+            if choice.on, let page {
+                ChoiceBar(page: page, choice: $choice, onPage: true)
+            } else {
+                linkStrip
+                labelStrip
+                typeBar
+            }
         }
+    }
+
+    /// One line. `name` is what the index calls it, which is what it is chosen by.
+    private func lineRow(_ row: Row, _ blocks: [Block], name: String) -> some View {
+        let i = row.index, b = row.block
+        let line = BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
+                            draft: draft, caret: caret, closedWords: closedWords, field: field, said: said,
+                            onBegin: { lifter.tap { begin(i, b) } },
+                            onTyped: { typed($0, $1, caret: $2, pasted: $3) },
+                            onComposing: { draft = $0; caret = $1 }, onBackspace: mergeBack,
+                            onView: { image in lifter.tap { look(at: image) } },
+                            onOpen: { id in lifter.tap { opening = id; path.append(Route.node(id)) } },
+                            onOpenCalendar: { day in lifter.tap { path.append(Route.calendar(day.description)) } },
+                            onSelect: { chosenWords = $0 },
+                            tap: lifter.tap)
+        return line
+            .tickable(choice.on, picked: choice.ids.contains(name),
+                      name: ChosenLines.name(of: b) { model.index.title(of: $0) }) { lifter.tap { choice.flip(name) } }
+            .liftable("\(i)", lifter, grip: Self.hold(b) != nil)
     }
 
     /// Which row a line is drawn in. The open line has one of its own wherever it is, so its field is
     /// the same field when Return moves it to the next line, and the keyboard stays (`LineField`).
-    private enum RowID: Hashable { case open, at(Int) }
+    ///
+    /// A sketch or a picture goes by its own name while there is one of it: it keeps what it has loaded
+    /// when the lines round it move.
+    private enum RowID: Hashable { case open, at(Int), named(String) }
     private struct Row: Identifiable { let id: RowID; let index: Int; let block: Block }
     private func rows(_ blocks: [Block]) -> [Row] {
-        blocks.enumerated().map { Row(id: $0.offset == editing ? .open : .at($0.offset), index: $0.offset, block: $0.element) }
+        let names: [String?] = blocks.map { b in
+            switch b {
+            case let .ink(id, _, _): return "ink " + id
+            case let .image(uri, _, _): return "image " + uri
+            default: return nil
+            }
+        }
+        var times: [String: Int] = [:]
+        for name in names.compactMap({ $0 }) { times[name, default: 0] += 1 }
+        return blocks.enumerated().map { i, b in
+            var id = RowID.at(i)
+            if i == editing { id = .open } else if let name = names[i], times[name] == 1 { id = .named(name) }
+            return Row(id: id, index: i, block: b)
+        }
+    }
+
+    // MARK: carrying a line
+
+    /// How long a line is held to be picked up, or nil for writing, which stays where it is: a page full
+    /// of handles is noise, and a hold on words means the words (`PageRow.draggable`).
+    private static func hold(_ b: Block) -> TimeInterval? {
+        switch b {
+        case .task, .ink: return LiftRules.row
+        // A picture as a list item is a picture to the hand.
+        default: return b.picture == nil ? nil : LiftRules.picture
+        }
+    }
+
+    private func liftRules(_ blocks: [Block]) -> LiftRules {
+        LiftRules(keys: blocks.indices.map { "\($0)" },
+                  hold: { key in Int(key).flatMap { blocks[safe: $0] }.flatMap(Self.hold) },
+                  begin: pickUp, drop: putDown, held: choose, sorted: nil)
+    }
+
+    /// Held and let go where it was: lines are being chosen now, this one first. The open line was saved
+    /// as it was picked up, and nothing is written on the page until this is over.
+    private func choose(_ key: String) {
+        guard let page, let i = Int(key), let id = WorkspaceWriter.lineIds(page)[safe: i] else { return }
+        putKeyboardAway()
+        choice.held(id)
+    }
+
+    /// Each line is a field of its own, so Select all stops at the one the caret is in. This takes the
+    /// page, where Copy, Delete and Move to… reach all of it.
+    private func chooseWholePage() {
+        if let e = editing, case .refused = commit(e) { return }
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        putKeyboardAway()
+        choice.start(all: fresh.map(WorkspaceWriter.lineIds) ?? [])
+    }
+
+    /// The title's too, which is saved.
+    private func putKeyboardAway() {
+        if titleDraft != titleWas { commitTitle() }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    /// The line being written is saved first: what moves is the file's lines, and it may be one of them.
+    private func pickUp(_ key: String) -> (key: String, wait: Bool)? {
+        guard let i = Int(key), let b = page?.blocks[safe: i] else { return nil }
+        let mine = LineRef(b, at: i), shown = page?.blocks, writing = editing != nil
+        if let e = editing, case .refused = commit(e) { return nil }
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        take(fresh)
+        lifted = fresh?.blocks ?? []
+        guard let at = mine.find(in: lifted) else { return nil }
+        return ("\(at)", writing || lifted != shown)
+    }
+
+    /// One write, and the line takes what is indented under it (`WorkspaceWriter.moveRow`).
+    private func putDown(_ key: String, _ to: Int) -> Bool {
+        guard let from = Int(key) else { return false }
+        var came = WorkspaceWriter.Dropped.changed
+        let wrote = model.write { came = try model.writerFor(nodeId).moveRow(pageId: nodeId, from: from, to: to, of: lifted) }
+        if wrote, came == .changed { model.refusal = "This page changed meanwhile, so the line stays where it was" }
+        // At once, with the row let go: the index is a turn behind.
+        take(model.storeFor(nodeId).readPage(nodeId))
+        return false
+    }
+
+    /// What `[[` in the open line could mean (`LinkSuggestions.kt`).
+    @ViewBuilder
+    private var linkStrip: some View {
+        if editing != nil, let (_, typed) = Links.draft(draft, caret: caret) {
+            // Never the line being written: it is the one thing sure to match what was just typed.
+            let found = model.index.linkTargets(typed, except: [nodeId, line?.id ?? ""])
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if found.isEmpty {
+                        // Nothing is offered to be made: a link to nothing has nowhere to point.
+                        Text(typed.trimmingCharacters(in: .whitespaces).isEmpty
+                             ? "Type to find a task or list to link" : "Nothing called \u{201C}\(typed)\u{201D} to link to")
+                            .font(Face.text(12)).foregroundStyle(y.dim).padding(.vertical, 6)
+                    }
+                    ForEach(found) { target in
+                        let name: String = plainTitle(target)
+                        SelectChip(label: name, selected: false, mark: .task) { putLink(to: target) }
+                            .accessibilityIdentifier("link.suggestion.\(name)")
+                    }
+                }
+                .padding(.horizontal, Layout.pageMargin).padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func plainTitle(_ n: Node) -> String {
+        let words = inlinePlain(n.title ?? "") { model.index.title(of: $0) }
+        return words.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled" : words
+    }
+
+    /// The link in place of what was typed, with the caret after it. Inside it the strip would open again
+    /// on the name just chosen.
+    private func putLink(to target: Node) {
+        settle()
+        guard let (span, _) = Links.draft(draft, caret: caret) else { return }
+        let link: String = Links.encode(label: plainTitle(target), targetId: target.id)
+        let units = Array(draft.utf16)
+        let next: String = String(decoding: units[..<span.location] + Array(link.utf16) + units[NSMaxRange(span)...], as: UTF16.self)
+        let now: TimeInterval = ProcessInfo.processInfo.systemUptime
+        closedWords.edited(from: draft, to: next, at: now)
+        closedWords.handled(at: now)
+        show(next, caret: span.location + link.utf16.count)
+    }
+
+    /// Everywhere the page points, in the order it says so: what it is about, and a way there that needs
+    /// no line to be found first. Nothing when it points nowhere.
+    @ViewBuilder
+    private var linksTo: some View {
+        let targets: [Node] = model.index.linked(from: node?.title, page?.blocks ?? [])
+        if !targets.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    SectionLabel(text: "Links to")
+                    ForEach(targets) { target in
+                        let name: String = plainTitle(target)
+                        SelectChip(label: name, selected: false, mark: target.type == NodeType.task ? .task : .list) {
+                            opening = target.id
+                            path.append(Route.node(target.id))
+                        }
+                        .accessibilityIdentifier("linked.\(name)")
+                    }
+                }
+            }
+        }
     }
 
     /// `#` in a task's row: the tags it could mean, and the typed word as a new one —
     /// `LabelSuggestions.kt`. Tasks only; a heading or a bullet has nowhere to put a label.
     @ViewBuilder
     private var labelStrip: some View {
-        if editing != nil, let line, line.type == NodeType.task, !line.id.isEmpty,
+        if editing != nil, let line, line.type == NodeType.task, !line.id.isEmpty, Links.draft(draft, caret: caret) == nil,
            let (span, typed) = CaptureParse.labelDraft(draft, caret: caret) {
             let strip = CaptureParse.rowLabelStrip(typed, model.index.labelNames)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -241,7 +435,9 @@ struct TaskPageView: View {
 
     private var band: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            if choice.on, let page {
+                ChoiceHeader(choice: $choice, shown: WorkspaceWriter.lineIds(page))
+            } else { HStack {
                 NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }.accessibilityIdentifier("nav.back")
                 Spacer()
                 if let n = node, n.type == NodeType.task {
@@ -261,7 +457,7 @@ struct TaskPageView: View {
                     YantraIcon(mark: .more, size: YantraIcons.medium, tint: y.secondary).frame(width: 38, height: 38).background(Circle().fill(y.ink.opacity(0.05)))
                 }
                 .accessibilityLabel("More")
-            }
+            } }
             // With a line open the band folds to its title, one line of it: on a small phone the
             // full band, the type bar and the keyboard left no room for the line being typed.
             let compact = editing != nil
@@ -277,7 +473,10 @@ struct TaskPageView: View {
                     .onSubmit(commitTitle)
                     .onChange(of: titleDraft) { _, v in if v.contains("\n") { titleDraft = v.replacingOccurrences(of: "\n", with: ""); commitTitle() } }
             }
-            if !compact, let n = node, n.type == NodeType.task { PropertyPills(node: n) }
+            if !compact, let n = node, n.type == NodeType.task {
+                PropertyPills(node: n)
+                linksTo
+            }
             // Who added it and who is on it, when a newer Android build recorded that on the line —
             // in its words: "Added by @sai" or "Added by you", and "On it: @sai".
             if !compact, let n = node, n.addedBy != nil || !n.onIt.isEmpty {
@@ -343,6 +542,15 @@ struct TaskPageView: View {
                 // First of all while it is offered: it exists only because something was just copied,
                 // and at the far end of a bar that scrolls it was offered and never seen.
                 PastePictureKey(onPaste: pastePicture)
+                // Then what the hand that just selected words is reaching for.
+                if editing != nil, chosenWords.length > 0 {
+                    SelectChip(label: "Whole page", selected: false, action: chooseWholePage)
+                    // Prose only: a task's title is a name, and names carry no marks.
+                    if line?.type != NodeType.task {
+                        SelectChip(label: "Highlight", selected: isMarked(.highlight)) { mark(.highlight) }
+                        SelectChip(label: "Underline", selected: isMarked(.underline)) { mark(.underline) }
+                    }
+                }
                 // The kinds, in the Kotlin's order and wearing the Kotlin's marks. Task and Note
                 // carry none on purpose: a task's mark is the checkbox its row already draws, and a
                 // note is the absence of a kind rather than a kind of its own.
@@ -366,6 +574,14 @@ struct TaskPageView: View {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
                     SelectChip(label: "Outdent", selected: false, mark: .indentOut) { indent(-1) }
                     SelectChip(label: "Indent", selected: false, mark: .indentIn) { indent(1) }
+                    if line?.type == NodeType.task {
+                        SelectChip(label: "Props", selected: false, mark: .properties) {
+                            if let id = leaveForTask() { sheet = .properties(id) }
+                        }
+                        SelectChip(label: "Focus", selected: false, mark: .focus) {
+                            if let id = leaveForTask() { path.append(Route.focus(id)) }
+                        }
+                    }
                 }
                 if editing != nil {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
@@ -402,6 +618,8 @@ struct TaskPageView: View {
 
     /// A tap under the last line: the empty line there, or a new one.
     private func writeBelow() {
+        // Nothing is written while lines are being chosen.
+        guard !choice.on else { return }
         settle()
         let blocks = page?.blocks ?? []
         // The open line is asked by its field: it is on the page as it was when it was opened.
@@ -600,15 +818,6 @@ struct TaskPageView: View {
         viewing = OpenedPicture(image: image)
     }
 
-    /// Delete from a picture's long press.
-    private func remove(_ i: Int, _ b: Block) {
-        // Found again by what it is, so it does not matter that saving the open line can put a note
-        // above it.
-        let held = LineRef(b, at: i)
-        if let e = editing, case .refused = commit(e) { return }
-        model.write { try model.writerFor(nodeId).removeBlock(pageId: nodeId, line: held) }
-    }
-
     /// A sync may have moved the open line: the field goes with it. One that has gone is closed, and
     /// what was typed on it kept.
     private func follow() {
@@ -616,6 +825,38 @@ struct TaskPageView: View {
         guard let at = held.find(in: blocks) else { commit(e); return }
         guard at != e else { return }
         line?.index = at; editing = at
+    }
+
+    /// Saves the open task line and closes it, for what is done to its task by its id. Nil when it is not
+    /// in the file: refused, with its words still open, or gone.
+    private func leaveForTask() -> String? {
+        guard let e = editing, case let .at(place) = commit(e) else { return nil }
+        // From the file: `page` catches up a turn later.
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        guard let blocks = fresh?.blocks, blocks.indices.contains(place), case let .task(task) = blocks[place] else { return nil }
+        return task.id
+    }
+
+    private func isMarked(_ kind: Markdown.Kind) -> Bool {
+        Markdown.isMarked(draft, chosenWords.location, NSMaxRange(chosenWords), kind)
+    }
+
+    /// Puts a mark round the words selected, or takes off the one they are in. They stay selected, for a
+    /// second mark. It is saved as typing is, when the line is left.
+    private func mark(_ kind: Markdown.Kind) {
+        guard editing != nil, let held = line, held.type != NodeType.task else { return }
+        settle()
+        // The field's own, which is never a turn behind.
+        let words: NSRange = field.selection ?? chosenWords
+        guard let marked = Markdown.toggleMark(draft, words.location, NSMaxRange(words), kind) else { return }
+        let now: TimeInterval = ProcessInfo.processInfo.systemUptime
+        // What waits to leave the line keeps its place among the letters.
+        closedWords.edited(from: draft, to: marked.text, at: now)
+        closedWords.handled(at: now)
+        draft = marked.text; caret = NSMaxRange(marked.selection)
+        field.show(marked.text, selecting: marked.selection)
+        chosenWords = marked.selection
     }
 
     private func indent(_ delta: Int) {
@@ -732,6 +973,7 @@ struct TaskPageView: View {
         let text = b.text ?? ""
         line = LineRef(b, at: i); editing = i
         closedWords.reset(holding: text)
+        chosenWords = NSRange(location: 0, length: 0)
         show(text, caret: at ?? text.utf16.count)
     }
 
@@ -949,13 +1191,15 @@ struct BlockRow: View {
     let onTyped: (String, String, Int, Bool) -> Void
     let onComposing: (String, Int) -> Void
     let onBackspace: () -> Void
-    let onDelete: () -> Void
     /// A picture tapped.
     let onView: (UIImage) -> Void
     let onOpen: (String) -> Void
     /// Where an event line with no id of its own goes: the calendar, on its day. One with an id opens
     /// its own page, as it does from a list and as Android's `EventBlockRow` does on a page.
     let onOpenCalendar: (LocalDate) -> Void
+    let onSelect: (NSRange) -> Void
+    /// Does what a tap asks for, unless the touch was carrying a line (`RowLifter.tap`).
+    let tap: (() -> Void) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -974,7 +1218,6 @@ struct BlockRow: View {
                 InkBlockPreview(inkId: id) { onOpen(id) }.padding(.vertical, 4)
             case let .image(uri, _, _):
                 ImageBlock(uri: uri, onView: onView).padding(.vertical, 6)
-                    .contextMenu { deleteKey }
             case let .event(e):
                 // An event has no box to tick — it is not finished, it simply passes — so the row
                 // leads with when rather than with a checkbox. It opens its own page, where its
@@ -1008,7 +1251,7 @@ struct BlockRow: View {
             // A line written by hand has no id; the index knows it by its place.
             let n = model.index.nodes[t.id.isEmpty ? WorkspaceIndex.blockId(pageId: pageId, index: index) : t.id]
             YantraCheckbox(state: t.status == .done ? .done : t.status == .inProgress ? .inProgress : .open, size: 23) {
-                if let n { model.toggleDone(n) }
+                if let n { tap { model.toggleDone(n) } }
             }.padding(.top, 10)
         case .bullet: listMarker("•", font: Face.text(15))
         case .numbered: listMarker("\(ordinal).", font: Face.text(14.5))
@@ -1030,12 +1273,6 @@ struct BlockRow: View {
     private var words: some View {
         if !isEditing, let picture = listPicture {
             ImageBlock(uri: picture, onView: onView, onMissing: onBegin).padding(.vertical, 6)
-                // Android's long press selects the line. Here a tap used to open it for editing, and
-                // now opens the picture, so the line's own keys are under the long press.
-                .contextMenu {
-                    Button("Edit line", action: onBegin)
-                    deleteKey
-                }
         } else {
             writing(look)
         }
@@ -1048,7 +1285,6 @@ struct BlockRow: View {
         }
     }
 
-    private var deleteKey: some View { Button("Delete", role: .destructive, action: onDelete) }
 
     /// How each kind of line is set.
     private var look: Look {
@@ -1062,7 +1298,6 @@ struct BlockRow: View {
 
     private struct Look {
         let placeholder: String, size: CGFloat, weight: Font.Weight, color: Color, padding: CGFloat
-        var font: Font { Face.text(size, weight) }
     }
 
     /// The way into a task's own page.
@@ -1080,14 +1315,24 @@ struct BlockRow: View {
         }
     }
 
+    private func hint(_ words: String) -> AttributedString {
+        var out = AttributedString(words)
+        out.font = Face.text(look.size, look.weight)
+        out.foregroundColor = y.dim
+        return out
+    }
+
     @ViewBuilder
     private func writing(_ look: Look) -> some View {
-        let placeholder = look.placeholder, font = look.font, color = look.color, padding = look.padding
+        let placeholder = look.placeholder, padding = look.padding
+        let paint = InlinePaint(size: look.size, weight: look.weight, ink: look.color, y)
+        let isTask: Bool = block.nodeType == NodeType.task
         if isEditing {
-            LineField(line: field, text: draft, caret: caret, placeholder: placeholder,
-                      font: Face.uiText(look.size, look.weight), color: UIColor(color), dim: UIColor(y.dim),
-                      accent: UIColor(y.accentText), said: said,
-                      onTyped: onTyped, onComposing: onComposing, onBackspace: onBackspace)
+            LineField(line: field, text: draft, caret: caret, placeholder: placeholder, dim: UIColor(y.dim),
+                      brush: .init(paint: paint, emphasis: !isTask, isOpen: { model.index.title(of: $0) != nil },
+                                   said: said, accent: UIColor(y.accentText)),
+                      onTyped: onTyped, onComposing: onComposing, onBackspace: onBackspace,
+                      onSelect: onSelect, onFollow: onOpen)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, padding)
         } else {
@@ -1096,15 +1341,16 @@ struct BlockRow: View {
             // renders it as the target's *current* title. A line without them stays a plain Text
             // inside a Button — the ordinary case, and the one where a tap anywhere should start
             // editing rather than navigate.
+            let pieces = InlineLook.pieces(text, emphasis: !isTask) { model.index.title(of: $0) }
             if Links.hasLink(text) {
-                LinkedText(text: text, font: font, color: color, open: onOpen)
+                LinkedText(pieces: pieces, paint: paint, open: onOpen)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, padding)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onBegin)
             } else {
                 Button(action: onBegin) {
-                    Text(text.isEmpty ? placeholder : inlinePlain(text)).font(font).foregroundStyle(text.isEmpty ? y.dim : color)
+                    Text(text.isEmpty ? hint(placeholder) : paint.text(pieces))
                         .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
                         .overlay(alignment: .leading) { if case let .task(t) = block, t.status == .done { InkStrike(id: t.id).frame(height: 20).allowsHitTesting(false) } }
                         .padding(.vertical, padding)
@@ -1118,106 +1364,113 @@ struct BlockRow: View {
 struct PropertyPills: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
+    @ObservedObject private var people = People.shared
     let node: Node
-    /// One sheet, chosen by what was tapped.
-    ///
-    /// Two `.sheet` modifiers on one view is not two sheets: SwiftUI honours one and silently drops
-    /// the rest, so "+ Label" opened nothing while Due worked, and the pill looked broken rather
-    /// than unimplemented. One presentation, one modifier, and adding a third kind cannot
-    /// reintroduce it.
-    private enum PillSheet: Identifiable {
-        case due, label, assignee, recolour(String)
-        var id: String {
-            switch self {
-            case .due: return "due"
-            case .label: return "label"
-            case .assignee: return "assignee"
-            case let .recolour(name): return "recolour." + name
-            }
-        }
-    }
-    @State private var presented: PillSheet?
+    @State private var presented: PropertyAsk?
+    @State private var priorities: [SelectOption] = []
+
+    /// What the task has, its labels with it, and then what it could have.
     var body: some View {
+        let row = TaskProperty.row(of: node)
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                if let due = node.due { pill("Due · " + dueLabel(due) + (due.reminders.isEmpty ? "" : (due.reminders.count == 1 ? " · 🔔" : " · 🔔\(due.reminders.count)")), color: isOverdue(node) ? y.overdue : y.due, ghost: false, id: "task.due") { presented = .due } }
-                if let p = node.priority { pill("Priority · " + p, color: y.priority(p) ?? y.secondary, ghost: false) { cyclePriority() } }
-                ForEach(node.labels, id: \.self) { l in
-                    // Tap detaches, as on Android; a long press recolours — `LabelChip`'s
-                    // `onLongClick`. Only one of the two is ever heard, so holding a label to
-                    // recolour it cannot also take it off the task.
-                    pill("#\(l)", color: LabelPalette.color(l, registry: model.index.labels, dark: y.dark, neutral: y.secondary),
-                         ghost: false, id: "task.label.\(l)", held: { presented = .recolour(l) }) {
-                        model.write { try model.writerFor(node.id).editTask(node.id) { t in var x = t; x.labels.removeAll { $0 == l }; return x } }
-                    }
-                    .accessibilityValue(colourName(l))
-                    .accessibilityHint("Removes the label from this task")
-                    .accessibilityAction(named: "Change colour") { presented = .recolour(l) }
-                }
-                if let who = node.assignee {
-                    pill("@\(who)", color: y.accentText, ghost: false, id: "task.assignee") { presented = .assignee }
-                }
-                if node.due == nil { pill("+ Due", color: y.muted, ghost: true) { presented = .due } }
-                if node.priority == nil { pill("+ Priority", color: y.muted, ghost: true) { cyclePriority() } }
+                ForEach(row.set, id: \.self) { has($0) }
+                ForEach(node.labels, id: \.self) { l in LabelPill(node: node, label: l) { presented = .recolour(l) } }
+                ForEach(row.unset, id: \.self) { offer($0) }
                 pill("+ Label", color: y.muted, ghost: true) { presented = .label }
-                if node.assignee == nil { pill("+ Who", color: y.muted, ghost: true, id: "task.assign") { presented = .assignee } }
             }
         }
-        .sheet(item: $presented) { which in
-            switch which {
-            case .due: DueSheet(node: node)
-            case .label: LabelPicker(node: node)
-            case .assignee: AssigneeSheet(node: node)
-            case let .recolour(name): LabelColourSheet(node: node, label: name)
-            }
-        }
-    }
-    /// What a label is wearing, in words — the colour is otherwise the only way it is said.
-    private func colourName(_ label: String) -> String {
-        guard let stored = LabelPalette.stored(label, registry: model.index.labels) else { return "No colour" }
-        return LabelPalette.swatches.first { $0.light == stored || $0.dark == stored }?.name ?? "Custom colour"
+        .sheet(item: $presented) { PropertyAskView(node: node, ask: $0) }
+        .onAppear { priorities = TaskProperty.priorities(in: model.storeFor(node.id).readProperties()) }
     }
 
-    private func cyclePriority() {
-        let order: [String?] = ["High", "Medium", "Low", nil]
-        // A priority written by hand as "low" is Low: it was not found and the tap jumped to High.
-        let i = order.firstIndex { $0?.lowercased() == node.priority?.lowercased() } ?? 3
-        model.write { try model.writerFor(node.id).setPriority(node.id, order[(i + 1) % order.count]) }
-    }
-    /// With `held`, a long press does that instead of `action`. A `Button` cannot be held without also
-    /// being tapped when the finger lifts, so such a pill is its face with the two gestures on it.
     @ViewBuilder
-    private func pill(_ text: String, color: Color, ghost: Bool, id: String? = nil, held: (() -> Void)? = nil,
-                      action: @escaping () -> Void) -> some View {
-        if let held {
-            pillFace(text, color: color, ghost: ghost)
-                .onTapGesture(perform: action)
-                .onLongPressGesture(perform: held)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { action() }
-                .accessibilityIdentifier(id ?? "")
-        } else {
-            Button(action: action) { pillFace(text, color: color, ghost: ghost) }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(id ?? "")
+    private func has(_ p: TaskProperty) -> some View {
+        switch p {
+        case .assignee:
+            let who: String = node.assignee ?? ""
+            // Nobody GitHub lets near this repository: the task stands, and nobody will be shown it.
+            let stranger: Bool = people.candidates(workspaceId: node.workspaceId, index: model.index)
+                .contains { $0.onRepo == false && $0.login.lowercased() == who.lowercased() }
+            pill(stranger ? "@\(who) · no access" : "@\(who)", color: stranger ? y.warning : y.accentText,
+                 mark: .person, id: "task.assignee") { presented = .assignee }
+        case .deadline:
+            if let day = node.deadline {
+                Menu {
+                    Button("Change date…") { presented = .deadline }
+                    Button("Clear") { model.clear(.deadline, of: node.id) }
+                } label: {
+                    PillFace(text: "Deadline · " + TaskProperty.countdown(to: day),
+                             color: ink(TaskProperty.standing(deadline: day)), mark: .clock)
+                }
+                .accessibilityIdentifier("task.deadline")
+            }
+        case .due:
+            if let due = node.due, let at = node.dueDate {
+                let standing = TaskProperty.standing(due: .of(at))
+                let bells: Int = due.reminders.count
+                let words: String = "Due · " + dueLabel(due) + (standing == .overdue ? " · overdue" : "")
+                    + (bells > 1 ? " · \(bells)" : "")
+                pill(words, color: ink(standing), mark: bells > 0 ? .alarm : .calendar, id: "task.due") { presented = .due }
+                    .accessibilityHint(bells == 0 ? "" : bells == 1 ? "1 reminder" : "\(bells) reminders")
+            }
+        case .priority:
+            let name: String = TaskProperty.spelled(node.priority ?? "", priorities)
+            priorityMenu { PillFace(text: "Priority · " + name, color: y.priority(name) ?? y.secondary, mark: .priority) }
         }
     }
-    private func pillFace(_ text: String, color: Color, ghost: Bool) -> some View {
-        Text(text).font(Face.text(11.5, .semibold)).foregroundStyle(color).padding(.horizontal, 9).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 5).fill(ghost ? .clear : color.opacity(0.14)))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(color.opacity(ghost ? 0.55 : 0), style: StrokeStyle(lineWidth: 1, dash: ghost ? [6, 4] : [])))
-            .opacity(ghost ? 0.7 : 1)
-            // The pill is drawn 24 pt tall; the place a finger can land is 44, so a tap aimed at
-            // the row of pills lands on the one under it rather than the gap.
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+
+    @ViewBuilder
+    private func offer(_ p: TaskProperty) -> some View {
+        switch p {
+        case .assignee: pill("+ Assignee", color: y.muted, ghost: true, id: "task.assign") { presented = .assignee }
+        case .deadline: pill("+ Deadline", color: y.muted, ghost: true, id: "task.deadline.add") { presented = .deadline }
+        case .due: pill("+ Due", color: y.muted, ghost: true, id: "task.due.add") { presented = .due }
+        case .priority: priorityMenu { PillFace(text: "+ Priority", color: y.muted, ghost: true) }
+        }
+    }
+
+    private func priorityMenu<Face: View>(@ViewBuilder _ face: () -> Face) -> some View {
+        Menu {
+            ForEach(priorities, id: \.name) { option in
+                Button { setPriority(option.name) } label: {
+                    if node.priority?.lowercased() == option.name.lowercased() {
+                        Label(option.name, systemImage: "checkmark")
+                    } else {
+                        Text(option.name)
+                    }
+                }
+            }
+            if node.priority != nil { Button("Clear") { model.clear(.priority, of: node.id) } }
+        } label: { face() }
+            .accessibilityIdentifier("task.priority")
+    }
+
+    private func setPriority(_ name: String) {
+        model.write { try model.writerFor(node.id).setPriority(node.id, name) }
+    }
+
+    private func ink(_ s: TaskProperty.Standing) -> Color {
+        switch s {
+        case .none: return y.secondary
+        case .due: return y.due
+        case .warn: return y.warning
+        case .overdue: return y.overdue
+        }
+    }
+
+    private func pill(_ text: String, color: Color, mark: YantraMark? = nil, ghost: Bool = false, id: String? = nil,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) { PillFace(text: text, color: color, mark: mark, ghost: ghost) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id ?? "")
     }
 }
 
 /// A label's colour: the palette in hue order, wrapping, and the neutral at the end — Android's
 /// `LabelSwatchRow` in its dialog, laid out as `LabelPicker` lays out the same swatches. A closed set,
 /// and tapping one commits: there is nothing to confirm about a colour you can see.
-private struct LabelColourSheet: View {
+struct LabelColourSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Environment(\.dismiss) private var dismiss

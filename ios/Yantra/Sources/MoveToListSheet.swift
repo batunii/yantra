@@ -11,17 +11,44 @@ struct MoveToListSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Environment(\.dismiss) private var dismiss
-    let nodeId: String
+    /// What is going: a page with everything under it, or the lines chosen on one.
+    private let nodeIds: [String]
+    /// The page the chosen lines are on, which is no place to move them to.
+    private let from: String?
+    private let heading: String?
+    private let onPick: ((String) -> Void)?
     @State private var search = ""
 
+    init(nodeId: String) { nodeIds = [nodeId]; from = nil; heading = nil; onPick = nil }
+
+    init(nodeIds: [String], from page: String, heading: String, onPick: @escaping (String) -> Void) {
+        self.nodeIds = nodeIds; from = page; self.heading = heading; self.onPick = onPick
+    }
+
+    /// Where all of them can go.
+    private var targets: [(list: Node, workspace: String)] {
+        guard let first = nodeIds.first else { return [] }
+        var all = model.moveTargets(for: first).filter { $0.list.id != from }
+        for other in nodeIds.dropFirst() {
+            let theirs = Set(model.moveTargets(for: other).map(\.list.id))
+            all.removeAll { !theirs.contains($0.list.id) }
+        }
+        return all
+    }
+
+    private func pick(_ listId: String) {
+        if let onPick { onPick(listId) } else if let id = nodeIds.first { model.move(nodeId: id, toList: listId) }
+        dismiss()
+    }
+
     var body: some View {
-        let targets = model.moveTargets(for: nodeId)
+        let targets = self.targets
         let shown = targets.filter { search.isEmpty || inlinePlain($0.list.title ?? "").localizedCaseInsensitiveContains(search) }
         let byWorkspace = Dictionary(grouping: shown) { $0.workspace }
 
         VStack(alignment: .leading, spacing: 0) {
             Text("Move to").font(Face.display(24)).foregroundStyle(y.ink).padding(.bottom, 4)
-            Text(inlinePlain(model.index.nodes[nodeId]?.title ?? "")).font(Face.text(13)).foregroundStyle(y.muted)
+            Text(heading ?? inlinePlain(nodeIds.first.flatMap { model.index.nodes[$0]?.title } ?? "")).font(Face.text(13)).foregroundStyle(y.muted)
 
             if targets.count > 8 {
                 TextField("Search lists", text: $search).font(Face.text(14)).foregroundStyle(y.ink)
@@ -48,8 +75,7 @@ struct MoveToListSheet: View {
                         }
                         ForEach(byWorkspace[workspace] ?? [], id: \.list.id) { target in
                             Button {
-                                model.move(nodeId: nodeId, toList: target.list.id)
-                                dismiss()
+                                pick(target.list.id)
                             } label: {
                                 HStack(spacing: 10) {
                                     ListGlyph(icon: target.list.icon, color: target.list.color, smart: false)

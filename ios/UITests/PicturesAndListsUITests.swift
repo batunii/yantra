@@ -53,7 +53,7 @@ final class PictureViewerUITests: YantraUITestCase {
         XCTAssertTrue(el("picture.viewer").waitForNonExistence(timeout: 5), "the cross did not close a zoomed picture")
     }
 
-    /// Delete under a picture's long press takes the picture, and only that, off the page.
+    /// A picture held is chosen, and Delete then takes the picture, and only that, off the page.
     func testALongPressDeletesThePicture() {
         launch(route: "open:\(Fixture.plainTaskId)")
         let picture = el("picture.open.fixture-image")
@@ -61,10 +61,13 @@ final class PictureViewerUITests: YantraUITestCase {
         for _ in 0..<6 where !picture.isHittable { app.swipeUp() }
         XCTAssertTrue(picture.isHittable, "the picture could not be scrolled into reach")
         picture.press(forDuration: 1.2)
-        // No line is open, so the type bar has no Delete of its own.
-        let delete = app.buttons["Delete"]
+        let delete = el("choose.Delete")
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "a long press offered no Delete")
+        XCTAssertFalse(el("picture.viewer").exists, "the long press opened the picture")
         delete.tap()
+        let question = app.alerts["Delete 1 block?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "nobody asked before deleting")
+        question.buttons["Delete"].tap()
         XCTAssertTrue(picture.waitForNonExistence(timeout: 5), "the picture is still on the page")
         XCTAssertFalse(el("picture.viewer").exists, "the long press opened the picture as well")
 
