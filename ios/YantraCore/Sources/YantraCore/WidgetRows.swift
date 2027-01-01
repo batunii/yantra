@@ -13,8 +13,15 @@ public enum WidgetRows {
         public init(rows: Int, headed: Bool) { self.rows = rows; self.headed = headed }
     }
 
+    public static let rowCost = 2, headerCost = 1
+
+    /// What all of it would take.
+    public static func cost(_ sections: [Section]) -> Int {
+        sections.reduce(0) { $0 + ($1.rows == 0 ? 0 : $1.rows * rowCost + ($1.headed ? headerCost : 0)) }
+    }
+
     /// Rows shown per section, in the order given; zero means the section, header too, is left out.
-    public static func fit(_ sections: [Section], budget: Int, rowCost: Int = 2, headerCost: Int = 1) -> [Int] {
+    public static func fit(_ sections: [Section], budget: Int, rowCost: Int = rowCost, headerCost: Int = headerCost) -> [Int] {
         var left = budget
         var out: [Int] = []
         var stopped = false

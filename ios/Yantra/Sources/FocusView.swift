@@ -13,6 +13,9 @@ struct FocusView: View {
     @State private var askShort: (() -> Void)? = nil
     @State private var switchTo: Int? = nil
     @FocusState private var typingMinutes: Bool
+    /// The always-on view is up, over the days it was opened with.
+    @State private var ambient = false
+    @State private var ambientDays: [Int] = []
 
     /// Watched directly: the app model no longer forwards the clock's every second.
     @EnvironmentObject private var timer: FocusTimer
@@ -21,7 +24,17 @@ struct FocusView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack { NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }; Spacer() }.padding(.horizontal, Layout.pageMargin).padding(.top, 8)
+            HStack {
+                NavCircle(mark: .back) { if !path.isEmpty { path.removeLast() } }
+                Spacer()
+                // Only while a session is counting, and only on its own page; never entered by itself.
+                if let s = live, !s.isFinished, requestedNodeId == nil || s.nodeId == requestedNodeId {
+                    NavCircle(mark: .ambient, label: "Always-on view") {
+                        ambientDays = dayCounts(model.sessions(for: s.nodeId))
+                        ambient = true
+                    }
+                }
+            }.padding(.horizontal, Layout.pageMargin).padding(.top, 8)
             if let s = live, s.isFinished {
                 done(s)
             } else if let s = live, requestedNodeId == nil || s.nodeId == requestedNodeId {
@@ -39,6 +52,7 @@ struct FocusView: View {
         }
         .background(y.page.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .fullScreenCover(isPresented: $ambient) { AmbientFocusView(timer: model.timer, dayCounts: ambientDays, open: $ambient) }
         .alert("Too short to record", isPresented: Binding(get: { askShort != nil }, set: { if !$0 { askShort = nil } })) {
             Button("End anyway", role: .destructive) { askShort?(); askShort = nil }
             Button("Keep going", role: .cancel) { askShort = nil }

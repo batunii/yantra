@@ -868,6 +868,9 @@ public struct WorkspaceIndex: Sendable {
                 case let .image(uri, _, _): n.id = blockId(pageId: p.id, index: i); n.payload = uri
                 default: n.id = blockId(pageId: p.id, index: i)
                 }
+                // A list, a view and a group stand by themselves. The one line that says anything about
+                // them is on the group they are filed in (`PageMapper`: the page's row, not the line's).
+                if let own = pageDocs[n.id], own.id == n.id, !WorkspaceStore.canBelongToALine(own), own.parent != p.id { continue }
                 lineNodes[n.id] = n
             }
         }
@@ -882,6 +885,11 @@ public struct WorkspaceIndex: Sendable {
             } else if let line = lineNodes[p.id] {
                 // The page file supplies identity and body; the parent's line supplies title, status, indent, rank.
                 var n = line; n.systemKey = p.systemKey
+                if !WorkspaceStore.canBelongToALine(p) {
+                    n.type = p.type
+                    // Android writes that line without words, and then has no name to show.
+                    if KText.isBlank(n.title ?? "") { n.title = p.title }
+                }
                 n.createdAt = millis(p)
                 n.pinned = p.pinned ?? false
                 // A grouped list's look is on its own page too, as `PageMapper` reads it.
@@ -891,7 +899,9 @@ public struct WorkspaceIndex: Sendable {
                 ix.problems.append("page \(p.id) has a parent but no line names it")
                 ix.nodes[p.id] = Node(id: p.id, workspaceId: ws, parentId: p.parent, type: p.type, title: p.title, rank: Rank.first, done: false, inProgress: false,
                                       indent: 0, systemKey: p.systemKey, createdAt: millis(p), due: nil, deadline: nil, priority: nil, labels: [], assignee: nil,
-                                      doneAt: nil, homePageId: nil, lineIndex: nil, payload: nil)
+                                      doneAt: nil, homePageId: nil, lineIndex: nil, payload: nil,
+                                      icon: p.icon, color: p.color)
+                ix.nodes[p.id]?.pinned = p.pinned ?? false
                 ix.nodes[p.id]?.updatedAt = millis(p)
             }
         }

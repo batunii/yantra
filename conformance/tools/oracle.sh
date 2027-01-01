@@ -216,13 +216,29 @@ RECEIVER="$REM/ReminderReceiver.kt"
   echo 'return listOf(text) + summary.first.map { line(it) } }'
 } > "$GEN/Notify.kt"
 
+# The Today widget: its rules are compiled whole, the sections cut out of a Glance file. A row is cut
+# down to the fields those rules ask of one.
+LIST="$SRC/../widget/ListWidget.kt"
+{ echo "package ie.shoonya.yantra.widget"
+  echo "data class WidgetRow(val id: String, val dueLabel: String?, val dueOverdue: Boolean, val deadlinePast: Boolean,"
+  echo "  val dueDate: java.time.LocalDate?, val dueTime: java.time.LocalTime?)"
+  cut_out "$LIST" '^sealed interface WidgetItem' '^}'
+  cut_out "$LIST" '^internal fun groupToday[(]' '^}'
+} > "$GEN/Today.kt"
+
+# The always-on focus view reads the timer's state, the one part of that file with no Android in it.
+{ echo "package ie.shoonya.yantra.domain"; echo "class FocusTimer {"
+  cut_out "$SRC/../domain/FocusTimer.kt" '^    data class State[(]' '^    }'
+  echo "}"
+} > "$GEN/Timer.kt"
+
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
   "$SRC/filter/Filter.kt" "$GEN/TaskOrder.kt" "$SRC/filter/RuleForm.kt" "$SRC/filter/RuleSets.kt" "$SRC/filter/RuleQuery.kt" "$HERE/Rules.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
   "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$GEN/ReminderRow.kt" "$REM/NotificationPlanner.kt" "$GEN/Notify.kt" "$HERE/Notify.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
-  "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
+  "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt" "$HERE/Small.kt" "$GEN/Today.kt" "$GEN/Timer.kt" "$SRC/../domain/AmbientFrame.kt" "$SRC/../widget/TodayEvents.kt"
 )
 
 if [ -x "$KOTLINC_HOME/bin/kotlinc" ]; then
@@ -279,6 +295,9 @@ case "${1:-fixtures}" in
     mkdir -p "$F/notify"
     run notify "$F/notify/random.json" 200
     run labeldraft "$F/capture/label-draft.json" 1500
+    run small absent "$F/meta/absent-random.json"
+    run small today "$F/calendar/today-widget.json"
+    run small ambient "$F/stats/ambient-random.json"
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
     ;;

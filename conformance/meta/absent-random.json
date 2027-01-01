@@ -1,0 +1,5590 @@
+[
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"}]},{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"napkin-studio/Napkin\"}}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"done\",\"value\":true},{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[]}}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}]}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}},{\"kind\":\"done\",\"value\":false}]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"done\",\"value\":true},{\"kind\":\"done\",\"value\":false}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"sai/notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}]}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"  \"}]}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            },
+            {
+                "id": "other-2",
+                "slug": ""
+            },
+            {
+                "id": "other-3",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names 3 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[]}},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"}]}",
+        "open": [
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}}]}}",
+        "open": [],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"napkin-studio/Napkin\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"café/İx\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}]}]}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"  \"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[]}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"done\",\"value\":false},{\"kind\":\"any\",\"filters\":[]}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"someone/else\"}}},{\"kind\":\"all\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"\"}]},{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"napkin-studio/Napkin\"}},{\"kind\":\"done\",\"value\":true}]}}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            },
+            {
+                "id": "other-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"}]},{\"kind\":\"done\",\"value\":true},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"\"}}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}}}]}",
+        "open": [
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "other-1",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}}},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"napkin-studio/Napkin\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"},{\"kind\":\"all\",\"filters\":[]}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"napkin-studio/Napkin\"}]}]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "other-3",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "sai/notes, napkin-studio/Napkin aren't on this device — tasks from them aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"napkin-studio/Napkin\"}]},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"done\",\"value\":true}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[]}}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"}}},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"}]}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"}]}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "other-3",
+                "slug": "someone/else"
+            },
+            {
+                "id": "other-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "Sai/Notes, someone/else aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"}]}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            },
+            {
+                "id": "here-2"
+            },
+            {
+                "id": "other-1",
+                "slug": "  "
+            },
+            {
+                "id": "other-2"
+            },
+            {
+                "id": "other-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names 4 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"},{\"kind\":\"done\",\"value\":true}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}},{\"kind\":\"done\",\"value\":false}]},{\"kind\":\"done\",\"value\":false},{\"kind\":\"any\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"sai/notes\"}]}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"}}}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"napkin-studio/Napkin\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"\"}}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"}}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}]}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"\"}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"}}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"  \"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}]}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": ""
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"sai/notes\"},{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"  \"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"}]},{\"kind\":\"done\",\"value\":true},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"café/İx\"}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}]}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"}]}}}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"any\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"\"}]}]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"someone/else\"}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"\"}}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"café/İx\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"}]}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}},{\"kind\":\"any\",\"filters\":[]}]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "  "
+            },
+            {
+                "id": "other-3",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[]}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"}},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"\"}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"napkin-studio/Napkin\"}]}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "other-2",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"},{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"napkin-studio/Napkin\"}]}},{\"kind\":\"done\",\"value\":false},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"napkin-studio/Napkin\"}}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"}}}}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[]}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}]}]},{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"}}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"napkin-studio/Napkin\"}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"}]}]},{\"kind\":\"any\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            },
+            {
+                "id": "other-2",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"  \"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"}}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[]}},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"done\",\"value\":false}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"Sai/Notes\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}},{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"café/İx\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[]}},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"}]}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"}]}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"}]}},{\"kind\":\"done\",\"value\":false},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"}}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            },
+            {
+                "id": "other-3",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"}}]},{\"kind\":\"all\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"Sai/Notes\"}]}},{\"kind\":\"done\",\"value\":false},{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}]}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"sai/notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}]}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}]},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"sai/notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}]}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-2",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "notes": [
+            "sai/notes, napkin-studio/Napkin aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"café/İx\"},{\"kind\":\"done\",\"value\":true}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true}]},{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":true}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"done\",\"value\":true}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"}}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"café/İx\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"}]}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"}},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"café/İx\"}]}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"napkin-studio/Napkin\"}},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}]}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"}]}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "other-3",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"\"}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"}]}]}}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "  "
+            },
+            {
+                "id": ""
+            },
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"},{\"kind\":\"done\",\"value\":false}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"sai/notes\"}}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"}}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[]}]}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"},{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"café/İx\"}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"sai/notes\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"someone/else\"}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"napkin-studio/Napkin\"}]}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            },
+            {
+                "id": "other-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "other-3"
+            },
+            {
+                "id": "other-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "someone/else, napkin-studio/Napkin aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"café/İx\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}}]},{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "other-3",
+                "slug": ""
+            },
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here.",
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"\"}]}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"café/İx\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}]}}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "  "
+            },
+            {
+                "id": "other-2",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "other-3",
+                "slug": ""
+            },
+            {
+                "id": "other-3",
+                "slug": "café/İx"
+            },
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin, café/İx aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names 3 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"napkin-studio/Napkin\"}]}]}",
+        "open": [
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "notes": [
+            "sai/notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"sai/notes\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"café/İx\"}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"}]}}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"someone/else\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"  \"}]},{\"kind\":\"done\",\"value\":true},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"}}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}]}},{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}}}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"}},{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"Sai/Notes\"}]}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            },
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names 3 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"café/İx\"},{\"kind\":\"done\",\"value\":true},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"café/İx\"}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":true},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"napkin-studio/Napkin\"}}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"Sai/Notes\"}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"},{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"}]}]},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}]}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"done\",\"value\":false},{\"kind\":\"done\",\"value\":true},{\"kind\":\"all\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"}},{\"kind\":\"any\",\"filters\":[]},{\"kind\":\"all\",\"filters\":[]}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-2"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"done\",\"value\":false}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"Sai/Notes\"}}},{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"someone/else\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"napkin-studio/Napkin\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\",\"slug\":\"café/İx\"}]},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"café/İx\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}]}]}}",
+        "open": [],
+        "absent": [
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "other-1"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "other-3",
+                "slug": "  "
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "notes": [
+            "napkin-studio/Napkin, café/İx aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names 3 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"  \"},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"Sai/Notes\"},{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"napkin-studio/Napkin\"}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}]}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "  "
+            },
+            {
+                "id": "other-2",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "other-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "Sai/Notes, napkin-studio/Napkin aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"someone/else\"}},{\"kind\":\"done\",\"value\":true},{\"kind\":\"any\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"}}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":true}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"Sai/Notes\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\"}}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"},{\"kind\":\"done\",\"value\":false}]},{\"kind\":\"any\",\"filters\":[]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"here-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "sai/notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2",
+                "slug": ""
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-1"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"Sai/Notes\"}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "Sai/Notes isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"any\",\"filters\":[]}},{\"kind\":\"any\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"  \"}]},{\"kind\":\"done\",\"value\":true}]}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-1",
+                "slug": "  "
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"café/İx\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-2",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"here-1\"}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "napkin-studio/Napkin"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "here-1"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\",\"slug\":\"sai/notes\"}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "someone/else"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}}",
+        "open": [
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"  \"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-2\"},{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"someone/else\"}]},{\"kind\":\"any\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-1\",\"slug\":\"Sai/Notes\"}]}]}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "  "
+            },
+            {
+                "id": "other-2"
+            },
+            {
+                "id": "other-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "other-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "notes": [
+            "someone/else, Sai/Notes aren't on this device — tasks from them aren't shown here.",
+            "This view was made on another device and names 2 workspaces by ids this phone doesn't use. Open the rules and pick the workspaces again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\"}]}}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "  "
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3"
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"done\",\"value\":false}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"café/İx\"}}}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "  "
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [
+            {
+                "id": "",
+                "slug": "café/İx"
+            }
+        ],
+        "notes": [
+            "café/İx isn't on this device — tasks from it aren't shown here."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"not\",\"filter\":{\"kind\":\"all\",\"filters\":[{\"kind\":\"all\",\"filters\":[]},{\"kind\":\"done\",\"value\":false}]}}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            },
+            {
+                "id": "here-1",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":true}}]}",
+        "open": [
+            {
+                "id": "",
+                "slug": "Sai/Notes"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[]}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "someone/else"
+            },
+            {
+                "id": "here-2"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"any\",\"filters\":[]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": ""
+            },
+            {
+                "id": "here-2",
+                "slug": "café/İx"
+            }
+        ],
+        "absent": [],
+        "notes": []
+    },
+    {
+        "rule": "{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"\"}",
+        "open": [
+            {
+                "id": "here-1",
+                "slug": "sai/notes"
+            },
+            {
+                "id": "here-2",
+                "slug": "  "
+            }
+        ],
+        "absent": [
+            {
+                "id": "",
+                "slug": ""
+            }
+        ],
+        "notes": [
+            "This view was made on another device and names a workspace by an id this phone doesn't use. Open the rules and pick the workspace again."
+        ]
+    },
+    {
+        "rule": "{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"done\",\"value\":false}},{\"kind\":\"all\",\"filters\":[{\"kind\":\"not\",\"filter\":{\"kind\":\"in_workspace\",\"workspaceId\":\"other-3\",\"slug\":\"someone/else\"}}]},{\"kind\":\"in_workspace\",\"workspaceId\":\"\",\"slug\":\"someone/else\"}]}",
+        "open": [
+            {
+                "id": ""
+            },
+            {
+                "id": "here-1",
+                "slug": "napkin-studio/Napkin"
+            }
+        ],
+        "absent": [
+            {
+                "id": "other-3",
+                "slug": "someone/else"
+            }
+        ],
+        "notes": [
+            "someone/else isn't on this device — tasks from it aren't shown here."
+        ]
+    }
+]

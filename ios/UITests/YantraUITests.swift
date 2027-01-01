@@ -735,7 +735,7 @@ final class ListLookUITests: YantraUITestCase {
         // A long press opens the context menu; the menu's item is what opens the sheet. Asserting
         // on the sheet straight after the press was asking for the second step to have happened.
         app.staticTexts[Fixture.list].press(forDuration: 1.2)
-        let item = app.buttons["Icon & colour…"]
+        let item = app.buttons["Icon and colour…"]
         guard item.waitForExistence(timeout: 6) else {
             XCTFail("long-pressing a list offered no menu"); return
         }
@@ -766,8 +766,8 @@ final class ListLookUITests: YantraUITestCase {
             XCTAssertNil(error, "the row never came back after the sheet closed")
         }
         row.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Icon & colour…"].waitForExistence(timeout: 6), "no menu on reopen")
-        app.buttons["Icon & colour…"].tap()
+        XCTAssertTrue(app.buttons["Icon and colour…"].waitForExistence(timeout: 6), "no menu on reopen")
+        app.buttons["Icon and colour…"].tap()
         XCTAssertTrue(look.waitForExistence(timeout: 6), "the sheet did not reopen")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", ListIconGrid.first)).firstMatch.exists,
                       "the chosen icon is not in the sheet")

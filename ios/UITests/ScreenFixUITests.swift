@@ -97,7 +97,7 @@ final class ScreenFixUITests: YantraUITestCase {
         let row = app.staticTexts[Fixture.secondList]
         XCTAssertTrue(row.waitForExistence(timeout: 8), "no \(Fixture.secondList) on Home")
         row.press(forDuration: 1.0)
-        let rename = app.buttons["Rename…"]
+        let rename = app.buttons["Rename"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5), "the list's menu offers no Rename")
         rename.tap()
         let field = app.alerts["Rename"].textFields.firstMatch
@@ -106,11 +106,11 @@ final class ScreenFixUITests: YantraUITestCase {
         // and XCTest took that alert for an interruption and cancelled it.
         let old = (field.value as? String) ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(old.count, 1) + 2) + "Office")
-        app.alerts["Rename"].buttons["Rename"].tap()
+        app.alerts["Rename"].buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Office"].waitForExistence(timeout: 5), "the new name is not on Home")
 
         app.staticTexts["Office"].press(forDuration: 1.0)
-        app.buttons["Delete…"].tap()
+        app.buttons["Delete"].tap()
         let ask = app.alerts.firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "deleting a list did not ask")
         XCTAssertTrue(ask.staticTexts["The list and everything inside it will be deleted."].exists, "not Android's words")
@@ -127,7 +127,7 @@ final class ScreenFixUITests: YantraUITestCase {
         let delete = app.buttons["Delete group"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "the group's long press offers no Delete group")
         delete.tap()
-        app.alerts.firstMatch.buttons["Delete group"].tap()
+        app.alerts.firstMatch.buttons["Delete"].tap()
         XCTAssertTrue(el("home.group.\(Fixture.group)").waitForNonExistence(timeout: 5), "the group is still there")
         XCTAssertTrue(app.staticTexts[Fixture.groupedList].exists, "its list went with it")
     }
@@ -139,8 +139,8 @@ final class ScreenFixUITests: YantraUITestCase {
         XCTAssertTrue(inbox.waitForExistence(timeout: 8), "no Inbox on Home")
         inbox.press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["Colour…"].waitForExistence(timeout: 5), "the Inbox menu did not open")
-        XCTAssertFalse(app.buttons["Rename…"].exists, "Inbox offered Rename")
-        XCTAssertFalse(app.buttons["Delete…"].exists, "Inbox offered Delete")
+        XCTAssertFalse(app.buttons["Rename"].exists, "Inbox offered Rename")
+        XCTAssertFalse(app.buttons["Delete"].exists, "Inbox offered Delete")
     }
 
     /// F43: the Search key puts the keyboard away.

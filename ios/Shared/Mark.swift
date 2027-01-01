@@ -1,4 +1,5 @@
 import SwiftUI
+import YantraCore
 
 /// The mark: a gated square from a 28-unit design space. One path; the checkbox, the focus glyph,
 /// widgets, the Live Activity and the icon all draw this. The centre point is the bindu.
@@ -49,13 +50,7 @@ public struct SharedPalette {
     public let page, surface, ink, secondary, dim, accent, onAccent, overdue: Color
     public init(dark: Bool = true) {
         self.dark = dark
-        let accentName = AppGroup.defaults.string(forKey: "theme_accent") ?? "Coral"
-        let accents: [String: (UInt32, UInt32)] = [
-            "Coral": (0xFFD85A30, 0xFFE8865F), "Jade": (0xFF00A072, 0xFF3BBE8F), "Azure": (0xFF0097B1, 0xFF00B8D6),
-            "Indigo": (0xFF5480EB, 0xFF7BA1F7), "Orchid": (0xFFA864CF, 0xFFC08BE0),
-        ]
-        let a = accents[accentName] ?? accents["Coral"]!
-        accent = Color(argb: dark ? a.1 : a.0)
+        accent = Color(argb: AccentInk.from(AppGroup.defaults.string(forKey: "theme_accent")).ink(dark: dark))
         page = dark ? Color(red: 0.102, green: 0.098, blue: 0.09) : Color(red: 0.972, green: 0.965, blue: 0.95)
         surface = dark ? Color(red: 0.145, green: 0.141, blue: 0.133) : .white
         ink = dark ? Color(red: 0.945, green: 0.933, blue: 0.906) : Color(red: 0.16, green: 0.155, blue: 0.14)

@@ -1,4 +1,5 @@
 import AppIntents
+import EventKit
 import SwiftUI
 import WidgetKit
 import YantraCore
@@ -68,12 +69,35 @@ struct WidgetRow: Identifiable {
 struct ListSnapshot {
     var title: String
     var summary: String
-    var sections: [(header: String?, urgent: Bool, rows: [WidgetRow])]
+    /// What is drawn and in what order: tasks by their id in `rows`, and on Today the day's events.
+    var sections: [TodaySection]
+    private(set) var rows: [String: WidgetRow] = [:]
     var targetId: String?
     var isSmart: Bool
+    var isToday = false
+
+    init(title: String, summary: String, sections: [TodaySection], rows: [WidgetRow] = [], targetId: String?, isSmart: Bool, isToday: Bool = false) {
+        self.title = title; self.summary = summary; self.sections = sections; self.targetId = targetId
+        self.isSmart = isSmart; self.isToday = isToday
+        for row in rows { self.rows[row.id] = row }
+    }
 }
 
 enum WidgetData {
+    /// One for the process: making an `EKEventStore` is not free.
+    private static let store = EKEventStore()
+
+    /// Today's events of both kinds. Without the calendar permission, or with calendars turned off in the
+    /// app, only Yantra's own.
+    private static func happening(_ ix: WorkspaceIndex, today: LocalDate) -> [DayItem] {
+        let device: [DeviceEvent] = CalendarChoice.enabled
+            ? DeviceEvents.read(from: today.startOfDay(), to: today.adding(days: 1).startOfDay(), calendarIds: CalendarChoice.chosen, store: store)
+            : []
+        return TodayEvents.happening(Array(ix.nodes.values), device: device, today: today)
+    }
+
+    private static func plain(_ rows: [WidgetRow]) -> [TodaySection] { [TodaySection(items: rows.map { .task($0.id) })] }
+
     static func snapshot(targetId: String?, forceToday: Bool, hideTodayDue: Bool) -> ListSnapshot {
         let ix = AppGroup.readIndex()
         let node: Node? = forceToday ? ix.node(systemKey: SystemKey.today) : targetId.flatMap { ix.nodes[$0] }
@@ -87,26 +111,32 @@ enum WidgetData {
                              overdue: overdue(t), labels: t.labels, origin: origin, reminder: !(t.due?.reminders.isEmpty ?? true))
         }
         if isSmart, let def = ix.smartLists[n.id] {
-            let open = SmartListQuery.run(def, in: ix, order: AppGroup.taskOrder).map(row)
-            var sections: [(String?, Bool, [WidgetRow])] = []
-            if forceToday {
-                let over = open.filter(\.overdue), today = open.filter { !$0.overdue }
-                if !over.isEmpty, !today.isEmpty { sections.append(("OVERDUE · \(over.count)", true, over)); sections.append(("TODAY", false, today)) }
-                else { sections.append((nil, false, open)) }
-                if let f = def.filter, let flipped = completedVariant(f) {
-                    let doneDef = SmartListDef(nodeId: def.nodeId, scopeRootId: def.scopeRootId, filterJson: FilterJSON.encode(flipped), sortJson: def.sortJson)
-                    let todayStart = LocalDate.today().startOfDay()
-                    let done = SmartListQuery.run(doneDef, in: ix, order: AppGroup.taskOrder).filter { ($0.doneAt?.startOfDay() ?? .distantPast) >= todayStart }.prefix(3).map(row)
-                    if !done.isEmpty { sections.append(("DONE · \(done.count)", false, Array(done))) }
-                    let summary = done.isEmpty ? "\(open.count) task\(open.count == 1 ? "" : "s")" : "\(open.count) of \(open.count + done.count)"
-                    return ListSnapshot(title: inlinePlain(n.title ?? "Today"), summary: summary, sections: sections, targetId: n.id, isSmart: true)
-                }
-            } else { sections.append((nil, false, open)) }
-            return ListSnapshot(title: inlinePlain(n.title ?? "List"), summary: "\(open.count) task\(open.count == 1 ? "" : "s")", sections: sections, targetId: n.id, isSmart: true)
+            let tasks: [Node] = SmartListQuery.run(def, in: ix, order: AppGroup.taskOrder)
+            let open: [WidgetRow] = tasks.map(row)
+            let count = "\(open.count) task\(open.count == 1 ? "" : "s")"
+            guard forceToday else {
+                return ListSnapshot(title: inlinePlain(n.title ?? "List"), summary: count, sections: plain(open), rows: open, targetId: n.id, isSmart: true)
+            }
+            let today = LocalDate.today()
+            var done: [WidgetRow] = []
+            if let f = def.filter, let flipped = completedVariant(f) {
+                let doneDef = SmartListDef(nodeId: def.nodeId, scopeRootId: def.scopeRootId, filterJson: FilterJSON.encode(flipped), sortJson: def.sortJson)
+                let todayStart = today.startOfDay()
+                let all: [Node] = SmartListQuery.run(doneDef, in: ix, order: AppGroup.taskOrder)
+                done = all.filter { ($0.doneAt?.startOfDay() ?? .distantPast) >= todayStart }.prefix(3).map(row)
+            }
+            let shown = Set(tasks.map(\.id))
+            let day: [DayItem] = happening(ix, today: today)
+            let sections: [TodaySection] = TodayEvents.sections(tasks.map { TodayTask($0, today: today) }, done: done.map(\.id),
+                                                                events: TodayEvents.events(day, shown: shown), today: today,
+                                                                sittings: TodayEvents.sittings(day, shown: shown))
+            let summary = done.isEmpty ? count : "\(open.count) of \(open.count + done.count)"
+            return ListSnapshot(title: inlinePlain(n.title ?? "Today"), summary: summary, sections: sections, rows: open + done,
+                                targetId: n.id, isSmart: true, isToday: true)
         }
         let kids = ix.children(of: n.id).filter { $0.type == NodeType.task }
         let open = TaskOrdering.sort(kids.filter { !$0.done }, by: AppGroup.taskOrder).map(row)
-        return ListSnapshot(title: inlinePlain(n.title ?? "List"), summary: "\(kids.filter(\.done).count) of \(kids.count) done", sections: [(nil, false, open)], targetId: n.id, isSmart: false)
+        return ListSnapshot(title: inlinePlain(n.title ?? "List"), summary: "\(kids.filter(\.done).count) of \(kids.count) done", sections: plain(open), rows: open, targetId: n.id, isSmart: false)
     }
 
     static func dueText(_ d: DueSpec) -> String {
@@ -121,7 +151,8 @@ enum WidgetData {
         }
     }
     static func overdue(_ n: Node) -> Bool {
-        if let d = n.dueDate, d < (n.dueHasTime ? Date() : LocalDate.today().startOfDay()) { return true }
+        // By the day, as the sections are: 09:00 this morning is under TODAY and is not late yet.
+        if let d = n.dueDate, d < LocalDate.today().startOfDay() { return true }
         if let dl = n.deadline, dl < .today() { return true }
         return false
     }
@@ -180,14 +211,31 @@ struct TodayBody: View {
     let entry: ListEntry
     var body: some View {
         if family == .accessoryRectangular {
-            let rows = entry.snap.sections.flatMap(\.rows).filter { !$0.done }.prefix(3)
+            // No room for what is over, nor for what was finished.
+            let left: [TodayItem] = TodayEvents.fitting(entry.snap.sections, budget: 0, now: LocalDateTime.of(entry.date)).flatMap(\.items).filter { item in
+                if case let .task(id) = item { return entry.snap.rows[id]?.done == false }
+                return true
+            }
             VStack(alignment: .leading, spacing: 1) {
-                Text("TODAY · \(entry.snap.sections.flatMap(\.rows).filter { !$0.done }.count)").font(.system(size: 10, weight: .bold, design: .monospaced))
-                // Task titles on the lock screen are redacted while the phone is locked.
-                ForEach(Array(rows)) { r in Text(r.title.isEmpty ? "Untitled" : r.title).font(.system(size: 12, weight: .medium)).lineLimit(1).privacySensitive() }
+                Text("TODAY · \(left.count)").font(.system(size: 10, weight: .bold, design: .monospaced))
+                // Titles on the lock screen, tasks' and meetings', are redacted while the phone is locked.
+                ForEach(Array(left.prefix(3).enumerated()), id: \.offset) { _, item in
+                    Text(line(item)).font(.system(size: 12, weight: .medium)).lineLimit(1).privacySensitive()
+                }
             }.containerBackground(for: .widget) { Color.clear }.widgetURL(YantraLink.open(entry.snap.targetId))
         } else {
             ListPanel(entry: entry).containerBackground(SharedPalette().surface.opacity(entry.opacity), for: .widget)
+        }
+    }
+
+    private func line(_ item: TodayItem) -> String {
+        switch item {
+        case let .task(id):
+            let title = entry.snap.rows[id]?.title ?? ""
+            return title.isEmpty ? "Untitled" : title
+        case let .event(e):
+            guard let time = e.time else { return e.title }
+            return Clock.format(time) + " " + e.title
         }
     }
 }
@@ -212,26 +260,33 @@ struct ListPanel: View {
                     .accessibilityLabel("Add task")
                 }
             }
-            let allRows = entry.snap.sections
-            if allRows.flatMap(\.rows).isEmpty {
+            let budget = compact ? WidgetRows.medium : WidgetRows.large
+            let sections: [TodaySection] = TodayEvents.fitting(entry.snap.sections, budget: budget, now: LocalDateTime.of(entry.date))
+            if sections.allSatisfy(\.items.isEmpty) {
                 Spacer()
                 VStack(spacing: 6) {
                     AppMark(size: 24, color: p.accent)
-                    Text(entry.snap.targetId == nil ? "Tap and hold to set up" : "All clear").font(SharedFace.text(12)).foregroundStyle(p.dim)
+                    Text(entry.snap.targetId == nil ? "Tap and hold to set up" : (entry.snap.isToday ? "Nothing left today" : "All clear")).font(SharedFace.text(12)).foregroundStyle(p.dim)
                 }.frame(maxWidth: .infinity)
                 Spacer()
             } else {
                 // Worked out before the view, in plain code: what fits, header and rows together.
-                let fit = WidgetRows.fit(allRows.map { WidgetRows.Section(rows: $0.rows.count, headed: $0.header != nil) },
-                                         budget: compact ? WidgetRows.medium : WidgetRows.large)
-                ForEach(Array(allRows.enumerated()), id: \.offset) { i, s in
+                let fit = WidgetRows.fit(sections.map { WidgetRows.Section(rows: $0.items.count, headed: $0.header != nil) }, budget: budget)
+                ForEach(Array(sections.enumerated()), id: \.offset) { i, s in
                     if fit[i] > 0 {
                         if let h = s.header {
                             if i > 0 { Rectangle().fill(p.ink.opacity(0.09)).frame(height: 1) }
                             Text(h).font(SharedFace.text(compact ? 10 : 11, bold: true)).foregroundStyle(s.urgent ? p.overdue : p.dim)
                         }
-                        ForEach(s.rows.prefix(fit[i])) { r in
-                            RowView(row: r, titleSize: rowTitle, metaSize: meta, box: box, titleLines: compact ? 1 : 2)
+                        ForEach(Array(s.items.prefix(fit[i]).enumerated()), id: \.offset) { _, item in
+                            switch item {
+                            case let .task(id):
+                                if let r = entry.snap.rows[id] {
+                                    RowView(row: r, titleSize: rowTitle, metaSize: meta, box: box, titleLines: compact ? 1 : 2)
+                                }
+                            case let .event(e):
+                                EventRow(event: e, titleSize: rowTitle, metaSize: meta, box: box)
+                            }
                         }
                     }
                 }
@@ -240,6 +295,33 @@ struct ListPanel: View {
         }
         // Anything that still does not fit is cut at the bottom, never the title at the top.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Something that happens rather than something to do (Android's `EventRow`): a small ring where a task
+/// has its glyph, since there is nothing to tick, then the time, then the title, quieter when it is
+/// somebody else's meeting. A tap opens the calendar on today.
+struct EventRow: View {
+    let event: TodayEvent
+    let titleSize: CGFloat, metaSize: CGFloat, box: CGFloat
+
+    var body: some View {
+        if let calendar = URL(string: "yantra://calendar/\(LocalDate.today())") {
+            Link(destination: calendar) { words }
+        } else { words }
+    }
+
+    private var words: some View {
+        let p = SharedPalette()
+        return HStack(alignment: .center, spacing: 8) {
+            Circle().stroke(p.dim, lineWidth: box * 1.7 / 24).frame(width: box * 6.3 / 24, height: box * 6.3 / 24)
+                .frame(width: box, height: box)
+            if let time = event.time {
+                Text(Clock.format(time)).font(SharedFace.text(metaSize, bold: true)).foregroundStyle(p.dim).lineLimit(1).fixedSize()
+            }
+            Text(event.title).font(SharedFace.text(titleSize)).foregroundStyle(event.ours ? p.ink : p.secondary).lineLimit(1)
+            Spacer(minLength: 0)
+        }
     }
 }
 

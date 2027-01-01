@@ -98,6 +98,17 @@ public enum SyncSettings {
         set { AppGroup.defaults.set(newValue.rawValue, forKey: GitHubAuth.methodKey) }
     }
 
+    /// The token was made on GitHub and pasted here. `method` then reads `.full`, which is what Android's
+    /// "no method" comes to: nothing to install first, and making a repository is at least tried.
+    public static var isPasted: Bool { AppGroup.defaults.string(forKey: GitHubAuth.methodKey) == PastedToken.marker }
+
+    /// Keeps a token GitHub has just named the owner of. It has no refresh token, so nothing renews it.
+    public static func paste(_ token: GitHubAuth.Token, login who: String) {
+        AppGroup.defaults.set(PastedToken.marker, forKey: GitHubAuth.methodKey)
+        Keychain.accountToken = token
+        login = who
+    }
+
     public static var login: String? {
         get { AppGroup.defaults.string(forKey: "github_login") }
         set { AppGroup.defaults.set(newValue, forKey: "github_login") }

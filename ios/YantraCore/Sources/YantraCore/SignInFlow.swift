@@ -146,3 +146,50 @@ public enum DeviceSignIn {
         return .failed("The code expired. Start again for a fresh one")
     }
 }
+
+/// The other way in: an access token made on GitHub and pasted here (`Credentials.paste` on Android).
+///
+/// As with `DeviceSignIn`, nothing is stored here: the caller stores the token on `.signedIn` alone, which
+/// comes only after GitHub has said whose it is. No sentence here repeats what was typed.
+public enum PastedToken {
+    public enum Outcome: Equatable {
+        case signedIn(GitHubAuth.Token, login: String)
+        case failed(String)
+        case cancelled
+    }
+
+    /// What `GitHubAuth.methodKey` holds for one. Not a `Method`: it came from neither registration, so
+    /// there is nothing to install, nothing to renew and no application page to revoke it on.
+    public static let marker = "pasted"
+    public static let makeURL = URL(string: "https://github.com/settings/personal-access-tokens/new")!
+    /// Where its owner deletes it.
+    public static let manageURL = URL(string: "https://github.com/settings/personal-access-tokens")!
+
+    /// The token without the spaces and line ends copied around it, or nil when it cannot be one. It goes
+    /// into a request header, where a line break in the middle would start another.
+    public static func clean(_ typed: String) -> String? {
+        let s = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty, s.unicodeScalars.allSatisfy({ (0x21...0x7E).contains($0.value) }) else { return nil }
+        return s
+    }
+
+    /// Asks GitHub whose it is. Refused and not reached are two answers: a tunnel is no fault of the token.
+    public static func check(_ typed: String, http: GitHubTransport.HTTP? = nil) async -> Outcome {
+        guard let token = clean(typed) else { return .failed("That is not a token — it has a space or a letter in it that no token has") }
+        let nobody = RepoRef(owner: "x", name: "x")
+        let github = http.map { GitHubTransport(repo: nobody, token: token, http: $0) } ?? GitHubTransport(repo: nobody, token: token)
+        do {
+            let (code, data) = try await github.request("GET", "/user")
+            if Task.isCancelled { return .cancelled }
+            switch code {
+            case 200:
+                let login = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["login"] as? String ?? ""
+                return login.isEmpty ? .failed("GitHub did not say whose token that is") : .signedIn(GitHubAuth.Token(accessToken: token), login: login)
+            case 401: return .failed("GitHub rejected that token")
+            default: return .failed("GitHub returned \(code) — try again in a while")
+            }
+        } catch {
+            return Task.isCancelled ? .cancelled : .failed("Cannot reach GitHub — check the connection and try again")
+        }
+    }
+}

@@ -633,6 +633,8 @@ fun inlineCases(count: Int): List<InlineCase> {
 
 fun main(args: Array<String>) {
     when (args[0]) {
+        // small <which> <out>: the fixtures of Small.kt.
+        "small" -> small(args[1], args[2])
         // lines <in.json: array of strings> <out.json>
         "lines" -> {
             val sources = FilterJson.decodeFromString(ListSerializer(String.serializer()), File(args[1]).readText())
