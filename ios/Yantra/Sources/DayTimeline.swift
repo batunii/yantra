@@ -425,7 +425,7 @@ struct CalendarTaskRail: View {
 
     private var shelves: [RailBucket: [Node]] {
         let open = model.index.nodes.values.filter { $0.type == NodeType.task && !$0.done }
-        return railShelves(Array(open))
+        return railShelves(Array(open), order: model.taskOrder)
     }
 
     var body: some View {

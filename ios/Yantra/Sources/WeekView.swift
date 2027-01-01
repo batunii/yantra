@@ -54,6 +54,7 @@ struct WeekView: View {
             if top == nil { DispatchQueue.main.async { top = "h|\(today.description)" } }
         }
         .onReceive(model.$index) { rebuild($0) }
+        .onChange(of: model.taskOrder) { _, _ in rebuild(model.index) }
         // Back, a task opened from the week, the calendar: what is typed is written on the way.
         .onDisappear { writePending() }
     }
@@ -65,8 +66,8 @@ struct WeekView: View {
         let device = CalendarChoice.enabled
             ? DeviceCalendars.shared.events(from: from.startOfDay(), to: to.startOfDay(), calendarIds: CalendarChoice.chosen)
             : []
-        days = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device, from: from, toExclusive: to)
-        someday = WeekModel.someday(index)
+        days = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device, from: from, toExclusive: to, order: model.taskOrder)
+        someday = WeekModel.someday(index, order: model.taskOrder)
         colours = model.workspaceColours
     }
 

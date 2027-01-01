@@ -25,6 +25,17 @@ struct SettingsView: View {
                 SectionLabel(text: "Theme").padding(.bottom, 10)
                 HStack(spacing: 8) { ForEach(ThemeMode.allCases, id: \.self) { m in SelectChip(label: m.rawValue, selected: theme.mode == m, stretch: true) { theme.modeRaw = m.rawValue } } }
 
+                // One order for every view that lists tasks — a list, a smart list, Today, the week, the
+                // calendar's day and the widgets (TaskOrder). Started tasks lead whatever is chosen.
+                SectionLabel(text: "Order tasks by").padding(.top, 28)
+                Text(model.taskOrder.detail).font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 12)
+                    .accessibilityIdentifier("settings.order.detail")
+                HStack(spacing: 8) {
+                    orderChip("Priority", .priorityThenDate)
+                    orderChip("Date", .dateThenPriority)
+                    orderChip("As written", .asWritten)
+                }
+
                 SectionLabel(text: "GitHub").padding(.top, 28).padding(.bottom, 10)
                 Button { path.append(Route.github) } label: {
                     row(title: login ?? "Not signed in",
@@ -107,6 +118,10 @@ struct SettingsView: View {
                 Link(destination: URL(string: AppLinks.privacyPolicy)!) {
                     row(title: "Privacy policy", subtitle: "What is stored, and where it goes", chevron: true)
                 }.buttonStyle(.plain)
+                // The build this phone is running, which is the first thing a bug report needs.
+                row(title: "Version", subtitle: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?", chevron: false)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("settings.version")
 
                 SectionLabel(text: "Accent").padding(.top, 28)
                 Text("The ink that means your effort").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 12)
@@ -167,6 +182,11 @@ struct SettingsView: View {
         let summary = Diagnostics.summary()
         logSummary = (summary.lines, summary.bytes)
         login = SyncSettings.login
+    }
+
+    private func orderChip(_ label: String, _ order: TaskOrder) -> some View {
+        SelectChip(label: label, selected: model.taskOrder == order, stretch: true) { model.taskOrder = order }
+            .accessibilityIdentifier("settings.order.\(order.rawValue)")
     }
 
     private func row(dot: Color? = nil, title: String, subtitle: String, chevron: Bool) -> some View {

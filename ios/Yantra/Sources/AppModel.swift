@@ -24,6 +24,14 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var index = WorkspaceIndex()
     @Published private(set) var sessions: [FocusSession] = []
+    /// How every view that lists tasks orders them (Settings, "Order tasks by").
+    @Published var taskOrder = AppGroup.taskOrder {
+        didSet {
+            guard taskOrder != oldValue else { return }
+            AppGroup.taskOrder = taskOrder
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
     let timer: FocusTimer
     private var bag = Set<AnyCancellable>()
 
@@ -31,6 +39,8 @@ final class AppModel: ObservableObject {
         registry = AppGroup.registry
         timer = FocusTimer()
         openAll()
+        // Read again: opening the workspace is what wipes the settings when a UI test asks for a reset.
+        taskOrder = AppGroup.taskOrder
         // The clock ticks on `timer`, and every screen observes `model`. A nested ObservableObject
         // publishes on *itself*, so the second hand moved and nothing redrew — the focus screen and
         // the player bar sat on the number they were built with and only caught up when some other
@@ -358,7 +368,7 @@ final class AppModel: ObservableObject {
             guard let made = index.viewCapture(raw, def: def, people: people,
                                                links: index.linkIds(for: raw)) else { return nil }
             var added: String?
-            write { added = try writerFor(home).add(made) }
+            write { added = try writerFor(home).add(made, known: index) }
             return added
         }
         // Every list, those filed in groups too: `allListsOnce` in `Repos.quickCapture`.
@@ -407,7 +417,7 @@ final class AppModel: ObservableObject {
                                     deadline: stamp.deadline, assignee: parsed.assignee ?? stamp.assignee)
             // Every `#tag` becomes a label the workspace knows, as `captureTask` does on Android —
             // or it has no colour of its own to change, and the other device draws it neutral.
-            for l in typed { try writer.upsertLabel(l) }
+            for l in typed { try writer.upsertLabel(l, known: index) }
         }
         return written
     }
@@ -590,12 +600,12 @@ final class AppModel: ObservableObject {
 
     func smartListRows(_ n: Node) -> [Node] {
         guard let def = index.smartLists[n.id] else { return [] }
-        return SmartListQuery.run(def, in: index)
+        return SmartListQuery.run(def, in: index, order: taskOrder)
     }
 
     func completedRows(_ n: Node) -> [Node] {
         guard let def = index.smartLists[n.id] else { return [] }
-        return SmartListQuery.completed(def, in: index) ?? []
+        return SmartListQuery.completed(def, in: index, order: taskOrder) ?? []
     }
 
     // MARK: archive — the threshold is the workspace's, in its manifest; the sweep runs on launch too

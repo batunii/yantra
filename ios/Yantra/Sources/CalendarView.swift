@@ -148,8 +148,9 @@ final class CalendarModel: ObservableObject {
         for n in index.nodes.values where n.type == NodeType.task {
             if let c = listColor(n.id) { listTints[n.id] = c }
         }
+        // Read from the phone's settings, where `AppModel.taskOrder` has already put it: this runs a turn later.
         days = CalendarBucketer.bucket(nodes: Array(index.nodes.values), device: device,
-                                       listTints: listTints, from: readFrom, toExclusive: readTo)
+                                       listTints: listTints, from: readFrom, toExclusive: readTo, order: AppGroup.taskOrder)
     }
 
     func items(_ day: LocalDate) -> [DayItem] { days[day] ?? [] }
