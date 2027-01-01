@@ -205,6 +205,9 @@ private struct DayPicker: View {
     /// Counting days: 1 for "in … days", -1 for "… days ago", 0 for neither. Its own state, because 1 and 0
     /// are days with names, and the field must not go away, or refuse them, on the way to typing 14.
     @State private var counting: Int
+    /// What "in … days" and "a date" open, under the chips and so under the fold of the sheet.
+    @State private var opened = UUID()
+    @Environment(\.reveal) private var reveal
 
     init(day: DayRef, onPick: @escaping (DayRef) -> Void) {
         self.day = day
@@ -244,18 +247,38 @@ private struct DayPicker: View {
             }
             .accessibilityIdentifier("smart.day.date")
         }
+        .onChange(of: counting) { _, now in if now != 0 { show() } }
+        .onChange(of: calendar) { _, now in if now { show() } }
         if counting != 0, !calendar {
             // As typed: 1 is tomorrow and 0 is today, and the rule says so.
-            NumberField(value: abs(day.n), placeholder: "Days") { n in onPick(.days(counting * n)) }
+            NumberField(value: abs(day.n), placeholder: "Days") { n in onPick(.days(counting * n)) }.id(opened)
         }
         if calendar {
-            SmallMonth(selected: day.date.flatMap { LocalDate($0) }) { pick(.on($0)) }
+            SmallMonth(selected: day.date.flatMap { LocalDate($0) }) { pick(.on($0)) }.id(opened)
         }
     }
+
+    /// Once it has been laid out: until then there is nowhere to scroll to.
+    private func show() { DispatchQueue.main.async { reveal(opened) } }
 
     private func chip(_ label: String, _ d: DayRef) -> some View {
         SelectChip(label: label, selected: counting == 0 && day == d) { pick(d) }
             .accessibilityIdentifier("smart.day.\(label)")
+    }
+}
+
+/// Scrolls a chip's sheet to something that has just been opened in it.
+struct Reveal {
+    var to: (UUID) -> Void = { _ in }
+    func callAsFunction(_ place: UUID) { to(place) }
+}
+
+private struct RevealKey: EnvironmentKey { static let defaultValue = Reveal() }
+
+extension EnvironmentValues {
+    var reveal: Reveal {
+        get { self[RevealKey.self] }
+        set { self[RevealKey.self] = newValue }
     }
 }
 

@@ -159,7 +159,9 @@ struct RootView: View {
                     // Said as well as shown: it is gone again before VoiceOver would get to it.
                     .task(id: r) {
                         UIAccessibility.post(notification: .announcement, argument: r)
-                        try? await Task.sleep(for: .seconds(3.5)); model.refusal = nil
+                        // Cut short when another message takes its place: that one has its own time.
+                        do { try await Task.sleep(for: .seconds(3.5)) } catch { return }
+                        model.refusal = nil
                     }
             }
         }

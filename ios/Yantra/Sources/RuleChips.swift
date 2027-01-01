@@ -326,13 +326,16 @@ struct RuleChips: View {
     private func asking(_ target: RuleTarget) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             RuleSheetTitle(title(target)).padding(.bottom, 14)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) { asked(target) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .id(target.opening)
-                    .padding(.bottom, 16)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) { asked(target) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .id(target.opening)
+                        .padding(.bottom, 16)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .environment(\.reveal, Reveal { place in withAnimation { scroll.scrollTo(place) } })
             }
-            .scrollDismissesKeyboard(.interactively)
             HStack(spacing: 10) {
                 if line(target) != nil {
                     YantraButton(label: "Remove", tone: .quiet) { remove() }
