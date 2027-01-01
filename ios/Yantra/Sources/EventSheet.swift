@@ -107,9 +107,9 @@ struct EventSheet: View {
                     field("Colour") {
                         // A closed set, and "none" is a real choice: an uncoloured event wears the
                         // accent, which is what an uncoloured thing looks like everywhere else.
-                        HStack(spacing: 8) {
+                        YFlow(spacing: 8) {
                             swatchButton(nil)
-                            ForEach(LabelPalette.swatches, id: \.name) { s in swatchButton(s.name) }
+                            ForEach(LabelPalette.inHueOrder, id: \.name) { s in swatchButton(s.name) }
                         }
                     }
 

@@ -102,9 +102,9 @@ struct ListLookSheet: View {
                         SectionLabel(text: "Colour")
                         Text(icon != nil ? "Sits behind the emoji" : "Colours the mark")
                             .font(Face.text(12)).foregroundStyle(y.muted)
-                        HStack(spacing: 10) {
+                        YFlow(spacing: 10) {
                             swatch(nil)
-                            ForEach(LabelPalette.swatches, id: \.name) { s in swatch(s.name) }
+                            ForEach(LabelPalette.inHueOrder, id: \.name) { s in swatch(s.name) }
                         }
                     }
                     Spacer().frame(height: 20)
