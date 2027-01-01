@@ -26,6 +26,24 @@ public enum Keychain {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key] as CFDictionary)
     }
 
+    /// iOS keeps an app's Keychain items when the app is deleted, so the GitHub token came back with a
+    /// reinstall. Called once per launch, by the app and before anything else: on the first launch
+    /// after an install, every item of Yantra's goes. `FirstLaunch` decides, and someone who is only
+    /// updating stays signed in.
+    public static func forgetAfterReinstall() {
+        let own = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // Both, because a build signed without the App Group keeps its workspaces in the app itself.
+        let places = Set([own, AppGroup.container]).map { $0.appendingPathComponent("workspaces") }
+        let defaults = AppGroup.defaults
+        // The app's own keys, not the system's, which `dictionaryRepresentation` mixes in.
+        let kept = Set((defaults.persistentDomain(forName: AppGroup.id) ?? [:]).keys)
+            .union(["github_login", "sync_repo"].filter { defaults.object(forKey: $0) != nil })
+        let verdict = FirstLaunch.settle(marker: own.appendingPathComponent("installed"), workspaces: places, defaults: kept) {
+            SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
+        }
+        if verdict != .seenBefore { Diagnostics.log("install", ["first": verdict == .newInstall]) }
+    }
+
     /// The signed-in account's token — `Credentials.ACCOUNT` on Android.
     public static var accountToken: GitHubAuth.Token? {
         get { get("token:@account").flatMap { try? JSONDecoder().decode(GitHubAuth.Token.self, from: $0) } }

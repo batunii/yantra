@@ -10,6 +10,8 @@ struct YantraApp: App {
     /// task handler to be installed **before launching finishes**. One registered later is never
     /// called and says nothing about it.
     init() {
+        // First: nothing may read the Keychain, or open a workspace, before this has looked.
+        Keychain.forgetAfterReinstall()
         BackgroundSync.register()
         // Before launching finishes, or a button pressed on a notification that opened the app is lost.
         MainActor.assumeIsolated {
