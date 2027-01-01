@@ -1019,19 +1019,6 @@ func dueLabel(_ due: DueSpec) -> String {
     }
 }
 
-func deadlineLabel(_ d: LocalDate) -> String {
-    let days = LocalDate.today().days(until: d)
-    if days > 0 { return "\(days)d left" }
-    if days == 0 { return "Due today" }
-    return "\(-days)d over"
-}
-
-func isOverdue(_ n: Node) -> Bool {
-    if let d = n.dueDate, d < (n.dueHasTime ? Date() : LocalDate.today().startOfDay()) { return true }
-    if let dl = n.deadline, dl < .today() { return true }
-    return false
-}
-
 func isDueToday(_ n: Node) -> Bool {
     if let d = n.dueDate { return LocalDate.of(d) == .today() }
     return false

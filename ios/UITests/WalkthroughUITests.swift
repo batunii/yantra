@@ -34,7 +34,8 @@ final class WalkthroughUITests: YantraUITestCase {
         openTaskPage(Fixture.overdueTask)
         let label = shelf("+ Label")
         assertExists(label, "the task page has no label pill")
-        label.tap()
+        // Last in the row, after the offers of the four properties, and so past the edge of a phone.
+        tapKey("+ Label")
         XCTAssertTrue(app.staticTexts["Labels"].waitForExistence(timeout: 5)
                       || app.textFields.firstMatch.waitForExistence(timeout: 5),
                       "the label pill opened nothing — a second sheet on one view is dropped")

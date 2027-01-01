@@ -34,8 +34,14 @@ struct TaskPageView: View {
     /// One sheet, chosen by what was asked for: two `.sheet` modifiers on one view is one sheet
     /// (see `PropertyPills`).
     private enum PageSheet: Identifiable {
-        case move, time
-        var id: Int { self == .move ? 0 : 1 }
+        case move, time, properties(String)
+        var id: String {
+            switch self {
+            case .move: return "move"
+            case .time: return "time"
+            case let .properties(task): return "properties." + task
+            }
+        }
     }
     @State private var sheet: PageSheet?
     /// The open line is a task with things on its page, and Delete would take them.
@@ -86,6 +92,7 @@ struct TaskPageView: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .move: MoveToListSheet(nodeId: nodeId)
+            case let .properties(task): PropertySheet(taskId: task)
             case .time:
                 // The model is made when the sheet is, not on every redraw of the page.
                 if let n = node, n.event != nil { EventSheet(target: .editing(n.id), cal: CalendarModel()) {} }
@@ -567,6 +574,14 @@ struct TaskPageView: View {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
                     SelectChip(label: "Outdent", selected: false, mark: .indentOut) { indent(-1) }
                     SelectChip(label: "Indent", selected: false, mark: .indentIn) { indent(1) }
+                    if line?.type == NodeType.task {
+                        SelectChip(label: "Props", selected: false, mark: .properties) {
+                            if let id = leaveForTask() { sheet = .properties(id) }
+                        }
+                        SelectChip(label: "Focus", selected: false, mark: .focus) {
+                            if let id = leaveForTask() { path.append(Route.focus(id)) }
+                        }
+                    }
                 }
                 if editing != nil {
                     Rectangle().fill(y.hairline).frame(width: 1, height: 22)
@@ -810,6 +825,17 @@ struct TaskPageView: View {
         guard let at = held.find(in: blocks) else { commit(e); return }
         guard at != e else { return }
         line?.index = at; editing = at
+    }
+
+    /// Saves the open task line and closes it, for what is done to its task by its id. Nil when it is not
+    /// in the file: refused, with its words still open, or gone.
+    private func leaveForTask() -> String? {
+        guard let e = editing, case let .at(place) = commit(e) else { return nil }
+        // From the file: `page` catches up a turn later.
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        guard let blocks = fresh?.blocks, blocks.indices.contains(place), case let .task(task) = blocks[place] else { return nil }
+        return task.id
     }
 
     private func isMarked(_ kind: Markdown.Kind) -> Bool {
@@ -1338,106 +1364,113 @@ struct BlockRow: View {
 struct PropertyPills: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
+    @ObservedObject private var people = People.shared
     let node: Node
-    /// One sheet, chosen by what was tapped.
-    ///
-    /// Two `.sheet` modifiers on one view is not two sheets: SwiftUI honours one and silently drops
-    /// the rest, so "+ Label" opened nothing while Due worked, and the pill looked broken rather
-    /// than unimplemented. One presentation, one modifier, and adding a third kind cannot
-    /// reintroduce it.
-    private enum PillSheet: Identifiable {
-        case due, label, assignee, recolour(String)
-        var id: String {
-            switch self {
-            case .due: return "due"
-            case .label: return "label"
-            case .assignee: return "assignee"
-            case let .recolour(name): return "recolour." + name
-            }
-        }
-    }
-    @State private var presented: PillSheet?
+    @State private var presented: PropertyAsk?
+    @State private var priorities: [SelectOption] = []
+
+    /// What the task has, its labels with it, and then what it could have.
     var body: some View {
+        let row = TaskProperty.row(of: node)
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                if let due = node.due { pill("Due · " + dueLabel(due) + (due.reminders.isEmpty ? "" : (due.reminders.count == 1 ? " · 🔔" : " · 🔔\(due.reminders.count)")), color: isOverdue(node) ? y.overdue : y.due, ghost: false, id: "task.due") { presented = .due } }
-                if let p = node.priority { pill("Priority · " + p, color: y.priority(p) ?? y.secondary, ghost: false) { cyclePriority() } }
-                ForEach(node.labels, id: \.self) { l in
-                    // Tap detaches, as on Android; a long press recolours — `LabelChip`'s
-                    // `onLongClick`. Only one of the two is ever heard, so holding a label to
-                    // recolour it cannot also take it off the task.
-                    pill("#\(l)", color: LabelPalette.color(l, registry: model.index.labels, dark: y.dark, neutral: y.secondary),
-                         ghost: false, id: "task.label.\(l)", held: { presented = .recolour(l) }) {
-                        model.write { try model.writerFor(node.id).editTask(node.id) { t in var x = t; x.labels.removeAll { $0 == l }; return x } }
-                    }
-                    .accessibilityValue(colourName(l))
-                    .accessibilityHint("Removes the label from this task")
-                    .accessibilityAction(named: "Change colour") { presented = .recolour(l) }
-                }
-                if let who = node.assignee {
-                    pill("@\(who)", color: y.accentText, ghost: false, id: "task.assignee") { presented = .assignee }
-                }
-                if node.due == nil { pill("+ Due", color: y.muted, ghost: true) { presented = .due } }
-                if node.priority == nil { pill("+ Priority", color: y.muted, ghost: true) { cyclePriority() } }
+                ForEach(row.set, id: \.self) { has($0) }
+                ForEach(node.labels, id: \.self) { l in LabelPill(node: node, label: l) { presented = .recolour(l) } }
+                ForEach(row.unset, id: \.self) { offer($0) }
                 pill("+ Label", color: y.muted, ghost: true) { presented = .label }
-                if node.assignee == nil { pill("+ Who", color: y.muted, ghost: true, id: "task.assign") { presented = .assignee } }
             }
         }
-        .sheet(item: $presented) { which in
-            switch which {
-            case .due: DueSheet(node: node)
-            case .label: LabelPicker(node: node)
-            case .assignee: AssigneeSheet(node: node)
-            case let .recolour(name): LabelColourSheet(node: node, label: name)
-            }
-        }
-    }
-    /// What a label is wearing, in words — the colour is otherwise the only way it is said.
-    private func colourName(_ label: String) -> String {
-        guard let stored = LabelPalette.stored(label, registry: model.index.labels) else { return "No colour" }
-        return LabelPalette.swatches.first { $0.light == stored || $0.dark == stored }?.name ?? "Custom colour"
+        .sheet(item: $presented) { PropertyAskView(node: node, ask: $0) }
+        .onAppear { priorities = TaskProperty.priorities(in: model.storeFor(node.id).readProperties()) }
     }
 
-    private func cyclePriority() {
-        let order: [String?] = ["High", "Medium", "Low", nil]
-        // A priority written by hand as "low" is Low: it was not found and the tap jumped to High.
-        let i = order.firstIndex { $0?.lowercased() == node.priority?.lowercased() } ?? 3
-        model.write { try model.writerFor(node.id).setPriority(node.id, order[(i + 1) % order.count]) }
-    }
-    /// With `held`, a long press does that instead of `action`. A `Button` cannot be held without also
-    /// being tapped when the finger lifts, so such a pill is its face with the two gestures on it.
     @ViewBuilder
-    private func pill(_ text: String, color: Color, ghost: Bool, id: String? = nil, held: (() -> Void)? = nil,
-                      action: @escaping () -> Void) -> some View {
-        if let held {
-            pillFace(text, color: color, ghost: ghost)
-                .onTapGesture(perform: action)
-                .onLongPressGesture(perform: held)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { action() }
-                .accessibilityIdentifier(id ?? "")
-        } else {
-            Button(action: action) { pillFace(text, color: color, ghost: ghost) }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(id ?? "")
+    private func has(_ p: TaskProperty) -> some View {
+        switch p {
+        case .assignee:
+            let who: String = node.assignee ?? ""
+            // Nobody GitHub lets near this repository: the task stands, and nobody will be shown it.
+            let stranger: Bool = people.candidates(workspaceId: node.workspaceId, index: model.index)
+                .contains { $0.onRepo == false && $0.login.lowercased() == who.lowercased() }
+            pill(stranger ? "@\(who) · no access" : "@\(who)", color: stranger ? y.warning : y.accentText,
+                 mark: .person, id: "task.assignee") { presented = .assignee }
+        case .deadline:
+            if let day = node.deadline {
+                Menu {
+                    Button("Change date…") { presented = .deadline }
+                    Button("Clear") { model.clear(.deadline, of: node.id) }
+                } label: {
+                    PillFace(text: "Deadline · " + TaskProperty.countdown(to: day),
+                             color: ink(TaskProperty.standing(deadline: day)), mark: .clock)
+                }
+                .accessibilityIdentifier("task.deadline")
+            }
+        case .due:
+            if let due = node.due, let at = node.dueDate {
+                let standing = TaskProperty.standing(due: .of(at))
+                let bells: Int = due.reminders.count
+                let words: String = "Due · " + dueLabel(due) + (standing == .overdue ? " · overdue" : "")
+                    + (bells > 1 ? " · \(bells)" : "")
+                pill(words, color: ink(standing), mark: bells > 0 ? .alarm : .calendar, id: "task.due") { presented = .due }
+                    .accessibilityHint(bells == 0 ? "" : bells == 1 ? "1 reminder" : "\(bells) reminders")
+            }
+        case .priority:
+            let name: String = TaskProperty.spelled(node.priority ?? "", priorities)
+            priorityMenu { PillFace(text: "Priority · " + name, color: y.priority(name) ?? y.secondary, mark: .priority) }
         }
     }
-    private func pillFace(_ text: String, color: Color, ghost: Bool) -> some View {
-        Text(text).font(Face.text(11.5, .semibold)).foregroundStyle(color).padding(.horizontal, 9).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 5).fill(ghost ? .clear : color.opacity(0.14)))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(color.opacity(ghost ? 0.55 : 0), style: StrokeStyle(lineWidth: 1, dash: ghost ? [6, 4] : [])))
-            .opacity(ghost ? 0.7 : 1)
-            // The pill is drawn 24 pt tall; the place a finger can land is 44, so a tap aimed at
-            // the row of pills lands on the one under it rather than the gap.
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+
+    @ViewBuilder
+    private func offer(_ p: TaskProperty) -> some View {
+        switch p {
+        case .assignee: pill("+ Assignee", color: y.muted, ghost: true, id: "task.assign") { presented = .assignee }
+        case .deadline: pill("+ Deadline", color: y.muted, ghost: true, id: "task.deadline.add") { presented = .deadline }
+        case .due: pill("+ Due", color: y.muted, ghost: true, id: "task.due.add") { presented = .due }
+        case .priority: priorityMenu { PillFace(text: "+ Priority", color: y.muted, ghost: true) }
+        }
+    }
+
+    private func priorityMenu<Face: View>(@ViewBuilder _ face: () -> Face) -> some View {
+        Menu {
+            ForEach(priorities, id: \.name) { option in
+                Button { setPriority(option.name) } label: {
+                    if node.priority?.lowercased() == option.name.lowercased() {
+                        Label(option.name, systemImage: "checkmark")
+                    } else {
+                        Text(option.name)
+                    }
+                }
+            }
+            if node.priority != nil { Button("Clear") { model.clear(.priority, of: node.id) } }
+        } label: { face() }
+            .accessibilityIdentifier("task.priority")
+    }
+
+    private func setPriority(_ name: String) {
+        model.write { try model.writerFor(node.id).setPriority(node.id, name) }
+    }
+
+    private func ink(_ s: TaskProperty.Standing) -> Color {
+        switch s {
+        case .none: return y.secondary
+        case .due: return y.due
+        case .warn: return y.warning
+        case .overdue: return y.overdue
+        }
+    }
+
+    private func pill(_ text: String, color: Color, mark: YantraMark? = nil, ghost: Bool = false, id: String? = nil,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) { PillFace(text: text, color: color, mark: mark, ghost: ghost) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id ?? "")
     }
 }
 
 /// A label's colour: the palette in hue order, wrapping, and the neutral at the end — Android's
 /// `LabelSwatchRow` in its dialog, laid out as `LabelPicker` lays out the same swatches. A closed set,
 /// and tapping one commits: there is nothing to confirm about a colour you can see.
-private struct LabelColourSheet: View {
+struct LabelColourSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Environment(\.dismiss) private var dismiss

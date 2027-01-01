@@ -274,8 +274,7 @@ promises.
   type (above).
   - P5: wired with P4, through `moveRow(pageId:from:to:among:of:)`, which writes only when the page is still
     the one the row was picked up from.
-  - P7: the Highlight and Underline chips call `Markdown.isMarked` (lit or not) and `Markdown.toggleMark`
-    (new text and selection), both in UTF-16 offsets. Now, without new code: a title holding `==x==` or
+  - P7: the Highlight and Underline chips are wired with P6. Without new code: a title holding `==x==` or
     `<u>x</u>` should read `x` in widgets, notifications and the player.
   - P9, for P8's screens: `copyTextRange`, `editTextRange` (`.delete`, `.highlight`, `.underline`), and for
     rows `copyLines`, `removeLines`, `completeTasks`, `moveLines`. Call each once per workspace with the ids
@@ -420,7 +419,7 @@ reading, and Android was not changed.
 - Link reading in the core went through `NSString`, which on Linux moved a range off a combining mark and left
   a bracket behind, and `Links.draft` was placed wrong after an emoji. Fixed, `5345102`.
   `ios/Yantra/Sources/LinkSuggestions.swift` `pieces` still cuts with `NSString`; not checked on Apple.
-- `LinkedText` draws a line's words around a link with their markers in (P6).
+- `LinkedText` drew a line's words around a link with their markers in. Fixed with P6.
 - The focus screen writes time as `%d:%02d` of whole minutes (`FocusView.swift:83`), past an hour too.
 - **Android loses lines on two moves of several** (`WorkspaceWriter.kt`): `appendLines` writes nothing when
   the destination has no page, and the lines are struck anyway; and a picked line carries an indented line
@@ -479,7 +478,7 @@ focus logs, 10,000 sets of pages for notifications. The app screens that would s
 Found by reading; nothing was seen on a screen.
 
 - SwiftUI's `TextField` gives no caret or selection before iOS 18, so `#` completion reads the caret from each
-  edit. P6, P7's chips, P8 and probably P1 and P2 need a UIKit text view in the block rows.
+  edit. The lines of a page have a UIKit text view for this (`LineField.swift`).
 - One `draft` serves every line of a task page. Without a check, loading one line's text into it could be read as
   typing on another and change that line's kind. Guarded in `BlockRow.typed`; try it on the Mac.
 - Android opens on the week. iOS still opens on the old Home, with the week one tap away, until somebody has
@@ -1026,7 +1025,7 @@ Ordered by what it costs a person using both apps side by side.
 | P8 lines chosen: written, not compiled on a Mac; text across blocks not started | Text selection across blocks, and multi-select on lists (Copy, Done, Move, Delete, "Whole page") | `a:ui/node/PageTextSelection.kt`; `NodePageScreen.kt:534-544,3647-3814` | `C/LineChoice.swift`, `S/LineChoosing.swift`, `S/TaskPageView.swift`, `S/ListView.swift` | L | eyes |
 | P9 done `98c1837` | The arithmetic for P8: slice, join, delete, mark; bulk move, delete, complete, copy | `a:data/format/PageText.kt`; `WorkspaceWriter.kt:509-701` | new `C/PageText.swift`, `C/WorkspaceWriter.swift` | M | core |
 | P10 written, not compiled on a Mac | `[[` strip on page blocks (iOS has it on the capture bar only) and "Links to" chips | `NodePageScreen.kt:954,3898` | `S/TaskPageView.swift`, `S/LinkSuggestions.swift` | S | compile |
-| P11 | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
+| P11 written, not compiled on a Mac | Deadline pill, generic property pills, PropertySheet | `a:ui/node/PropertyPills.kt:503`, `PropertySheet.kt` | `S/TaskPageView.swift` | M | eyes |
 | P12 bar done, not compiled; keyboard and text menu left | Paste an image (keyboard, menu, bar), as a list item on a list line | `NodePageScreen.kt:1218,3642` | `S/TaskPageView.swift` | M | eyes |
 
 ### 3. Reminders, players and focus
@@ -1088,14 +1087,15 @@ Ordered by what it costs a person using both apps side by side.
   (Home and lists); NetworkPulse; multiple workspaces; Add a workspace; "already has tasks / Keep both";
   started tasks first in smart lists; link tap.
 - **Still missing:** group long-press (H5); list long-press, partly done (H5); split and merge
-  (P1); markdown as you type (P3); caret hand-off (P2); inline markdown (P6); `[[` on pages and "Links to"
-  (P10); deadline and property pills, PropertySheet (P11); access token (W3); not-on-device banner, rule
+  (P1); markdown as you type (P3); caret hand-off (P2); access token (W3); not-on-device banner, rule
   description, DONE open (S4); PickForRange (C3); block drag and resize (C1); header fold (L4); stats (R6, R7).
-- **Changed on Android since:** reorder now moves children (P4); inline markdown adds marks (P6); the rules
+- **Changed on Android since:** the rules
   builder (S2); row grammar (L1); stats cuts and People (R6); the page bar now shows only the parent, as a
   key (`NodePageScreen.kt:1826`; iOS shows the whole trail; add to L4). The September "Props chip, Focus chip,
   indent gating" item: iOS shows Indent and Outdent whenever a line is being edited; Android's current gating
   was not re-read.
+- **Written since, not compiled on a Mac:** carrying a line with its children (P4), inline markdown and marks
+  (P6), `[[` on pages and "Links to" (P10), deadline pill and PropertySheet (P11).
 - **Written since, compiles, not run:** markdown as you type (P3), stats (R6, R7), row grammar in the app's
   rows (L1).
 
@@ -1107,12 +1107,12 @@ About a day each, core first. Each batch ends with `swift test` green in CI.
 2. **Data loss and crash:** F5, F6, F10, F14. *Done on Linux, green in CI, not yet run.*
 3. **Sync and log:** F7, F8, F9, F11, F12, F13. *Done on Linux, green in CI, not yet run.*
 4. **Focus and player:** R1, R2, R3, S3. *Green in CI, not yet run; R2 and R3 wired since, compiles, not run.*
-5. **Core for the page:** P3, P5, P7, P9. *Green in CI, not yet run; only P3 is wired (compiles, not run).*
+5. **Core for the page:** P3, P5, P7, P9. *Green in CI, not yet run; all wired since; not run.*
 6. **Core for rows, rules and capture:** L1, S1, S5. *Green in CI, not yet run; rows and `#` wired since, compiles, not run.*
 7. **Core for week, search, stats, notifications:** H2, H4, R6, R4. *Green in CI, not yet run; screens written since, compiles, not run.*
-8. **Compile-only wiring:** H5, P10, S4, S6, S7, C3, W3.
+8. **Compile-only wiring:** H5, S4, S6, S7, C3, W3.
 9. **From here a simulator is needed:** first run what is written (`docs/MAC_FIRST_HOUR.md`), then the rest of H1,
-   P1-P2, L2-L4, P4, P6, S2, C1-C2.
+   P1-P2, L2-L4, S2, C1-C2.
 
 ## Could not be determined by reading
 
@@ -1198,3 +1198,20 @@ type and not how anything looks or feels.
 - **Links to**, under a task's properties: everything the title and the page's lines point at, in the order it is
   said. A link to something this phone does not have is left out.
 - Different from Android: none in the page. The capture bar's own strip still offers lists too.
+
+**P11, the deadline pill and the property sheet**
+
+- Before this there were pills for Due, Priority, the labels and the assignee; no deadline, and no sheet.
+- The row is in Android's order: what the task has (Assignee, Deadline, Due, Priority), its labels, then offers
+  for the rest and **+ Label**. **Deadline** counts down ("3d left", "Due today", "2d over") and opens Change
+  date… and Clear. **Priority** opens its options, from the workspace's own file; it used to step to the next one
+  at each tap. A late Due says "overdue" and is red by its own date, not the deadline's. An assignee who cannot
+  push says "no access".
+- **Props** and **Focus** on the type bar, for a task line. Props saves and closes the line, then opens
+  **Properties**: the four fields and the labels, each change written as it is made.
+- Different from Android: a set Due opens its sheet at once, which has Clear in it (Android: a menu first), as
+  the existing UI tests require; the deadline's calendar starts on today and not on nothing, since the system's
+  always has a day; Props closes the line, so that nothing is being written under the sheet.
+- Android's editors for number, tick and free-text properties are not built: its page and its sheet list only
+  the four fixed fields (`builtInDefs`), so nobody can reach them there.
+- A long press on a label in the picker does not delete it everywhere, as Android's does: not part of this work.
