@@ -222,7 +222,7 @@ SOURCES=(
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
   "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$GEN/ReminderRow.kt" "$REM/NotificationPlanner.kt" "$GEN/Notify.kt" "$HERE/Notify.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
-  "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt"
+  "$GEN/Db.kt" "$GEN/Select.kt" "$GEN/Trace.kt" "$GEN/Log.kt" "$GEN/Canon.kt" "$GEN/Cut.kt" "$HERE/Oracle.kt" "$HERE/Views.kt" "$HERE/Small.kt"
 )
 
 if [ -x "$KOTLINC_HOME/bin/kotlinc" ]; then
@@ -279,6 +279,7 @@ case "${1:-fixtures}" in
     mkdir -p "$F/notify"
     run notify "$F/notify/random.json" 200
     run labeldraft "$F/capture/label-draft.json" 1500
+    run small absent "$F/meta/absent-random.json"
     run views "$OUT/views.json" 30 30
     python3 -I "$HERE/run-views.py" "$OUT/views.json" "$F/meta/views-random.json"
     ;;

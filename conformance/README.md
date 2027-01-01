@@ -32,6 +32,7 @@ not change for iOS; nothing here is written by a modified Android.
 | `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | iOS |
 | `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
 | `meta/rules-random.json` | the smart-list builder: what opening and saving each of those 400 rules writes, its chips, its words and the line over its list; and 1200 typed rules, with what each becomes or why it cannot be read (`tools/Rules.kt`) | `tools/oracle.sh` | iOS |
+| `meta/absent-random.json` | 300 random rules naming workspaces: which are not here, and what the view says about it | `tools/oracle.sh` | iOS |
 | `meta/views-random.json` | 900 random saved views over random workspaces, in each of the three task orders by turns: the tasks each shows, in order, and its done half (`tools/Views.kt`; `tools/run-views.py` runs `FilterCompiler`'s SQL on the tables in `app/schemas`) | `tools/oracle.sh` | iOS |
 | `meta/rowmeta.json` | 1500 random tasks, each read in a random view: the line under its title, part for part (`tools/Rows.kt`; `oracle.sh rowmeta OUT N` for a bigger run) | `tools/oracle.sh` | iOS |
 | `capture/label-draft.json` | 1500 random `#` drafts in a row: the word under the caret, what a space or Enter makes of it, the text without it, the tags offered | `tools/oracle.sh` | iOS |
