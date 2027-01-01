@@ -56,14 +56,15 @@ extension WorkspaceIndex {
 }
 
 extension WorkspaceWriter {
-    /// Writes it. Call on the writer that owns `capture.home`.
+    /// Writes it. Call on the writer that owns `capture.home`; `known` is every label there is, which a
+    /// tag made here takes its colour beside.
     @discardableResult
-    public func add(_ capture: ViewCapture) throws -> String {
+    public func add(_ capture: ViewCapture, known: WorkspaceIndex? = nil) throws -> String {
         let id = try addBlock(to: capture.home, type: NodeType.task, text: capture.title, due: capture.due,
                               priority: capture.priority, labels: capture.labels, deadline: capture.deadline,
                               assignee: capture.assignee)
         // Or the tag has no colour of its own to change, and the other device draws it neutral.
-        for tag in capture.typed { try upsertLabel(tag) }
+        for tag in capture.typed { try upsertLabel(tag, known: known) }
         return id
     }
 }

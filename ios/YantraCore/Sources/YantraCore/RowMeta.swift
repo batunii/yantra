@@ -150,9 +150,11 @@ public func rowMetaParts(_ task: RowMetaTask, _ context: RowMetaContext) -> [Met
         list = [MetaPart(name, .list, colour: task.listColour, dot: task.workspaceColour)]
     }
 
+    // Written as it is typed and stored, `#bug`: a tag reads as one in plain words and does not lean on
+    // its colour alone, which nine colours across a workspace's labels cannot carry.
     let tags = task.tags
         .filter { tag in !context.hiddenTagIds.contains { KText.sameIgnoringCase($0, tag.id) } }
-        .map { MetaPart($0.name, .tag, colour: $0.colour) }
+        .map { MetaPart("#" + ($0.name.hasPrefix("#") ? String($0.name.dropFirst()) : $0.name), .tag, colour: $0.colour) }
 
     return (hour.map { [$0] } ?? []) + chips + list + words + tags
 }
@@ -166,7 +168,7 @@ public func tagsToDrop(tagCount: Int, available: Int, lineWidth: (Int) -> Int) -
     return tagCount
 }
 
-/// The line as plain text: "Today · Errands · home".
+/// The line as plain text: "Today · Errands · #home".
 public func rowMetaText(_ parts: [MetaPart]) -> String { parts.map(\.text).joined(separator: " · ") }
 
 // MARK: - the view's part — `ui/components/RowContext.kt`
@@ -265,7 +267,10 @@ extension WorkspaceIndex {
 
     /// Every tag there is, one name each, the speaking row's (`LabelRepository.all`), in the order
     /// `LabelDao.all` sorts them: by name, folding only ASCII.
-    public var labelNames: [String] {
+    public var labelNames: [String] { labelTags.map(\.name) }
+
+    /// The same with the row id and colour that speak for each.
+    public var labelTags: [MetaTag] {
         func folded(_ s: String) -> [UInt8] { s.utf8.map { (65...90).contains($0) ? $0 + 32 : $0 } }
         var seen = Set<[UInt16]>()
         return labelRows.sorted {
@@ -273,7 +278,7 @@ extension WorkspaceIndex {
             return a != b ? a.lexicographicallyPrecedes(b) : $0.key.utf16.lexicographicallyPrecedes($1.key.utf16)
         }.compactMap { row in
             let key = LabelCanon.key(row.value)
-            return seen.insert(Array(key.utf16)).inserted ? speaker(key)?.name : nil
+            return seen.insert(Array(key.utf16)).inserted ? speaker(key).map { MetaTag(id: $0.id, name: $0.name, colour: $0.colour) } : nil
         }
     }
 
