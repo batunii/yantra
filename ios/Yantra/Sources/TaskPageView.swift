@@ -34,7 +34,10 @@ struct TaskPageView: View {
     @State private var sheet: PageSheet?
     /// The open line is a task with things on its page, and Delete would take them.
     @State private var confirmingLineDelete = false
-    @FocusState private var focus: Int?
+    /// The field of the open line (`LineField`).
+    @State private var field = OpenLine()
+    /// The task whose page this one is being left for.
+    @State private var opening: String?
     /// The page as last read. Reading and parsing the file in `body` did it on every keystroke; it
     /// is read on arrival and again whenever the index changes, which every write and sync does.
     @State private var page: PageDoc?
@@ -79,6 +82,7 @@ struct TaskPageView: View {
             // Marked first: `leave` only pops a page that is showing. Coming back to a page whose
             // node went while another was on top of it closes it then.
             shown = true
+            opening = nil
             page = model.storeFor(nodeId).readPage(nodeId)
             if node != nil { seen = true } else if seen { leave(); return }
             titleDraft = node?.title ?? ""; titleWas = titleDraft
@@ -89,6 +93,9 @@ struct TaskPageView: View {
             shown = false
             if let e = editing { commit(e) }
             if titleDraft != titleWas { commitTitle() }
+            // Empty lines are room to write in until the page is left, and litter after that
+            // (`pruneTrailingBlanks`). Tidying that cannot be done is not worth a message.
+            _ = try? model.writerFor(nodeId).removeLitter(pageId: nodeId, opening: opening)
         }
         // `$index` publishes before the new value is stored, so the new value is the one handed in.
         .onReceive(model.$index) { ix in
@@ -103,7 +110,7 @@ struct TaskPageView: View {
         // Once: a second index change before the pop lands must not pop the page under this one.
         guard shown else { return }
         shown = false
-        editing = nil; line = nil; focus = nil; titleWas = titleDraft
+        editing = nil; line = nil; titleWas = titleDraft
         DispatchQueue.main.async { if !path.isEmpty { path.removeLast() } }
     }
 
@@ -118,13 +125,16 @@ struct TaskPageView: View {
                             Text("Write something…").font(Face.text(14.5)).foregroundStyle(y.dim).padding(.vertical, 12)
                         }.buttonStyle(.plain)
                     }
-                    ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i, draft: $draft,
-                                 closedWords: closedWords, focus: $focus, onBegin: { begin(i, b) }, onCommit: { commit(i) }, onTyped: { typed(i, $0, $1) },
-                            onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in path.append(Route.node(id)) },
+                    ForEach(rows(blocks)) { row in
+                        let i = row.index, b = row.block
+                        BlockRow(pageId: nodeId, index: i, block: b, ordinal: ordinal(blocks, i), isEditing: editing == i,
+                                 draft: draft, caret: caret, closedWords: closedWords, field: field,
+                                 onBegin: { begin(i, b) }, onTyped: { typed($0, $1, caret: $2) },
+                                 onComposing: { draft = $0 }, onBackspace: mergeBack,
+                            onDelete: { remove(i, b) }, onView: { look(at: $0) }, onOpen: { id in opening = id; path.append(Route.node(id)) },
                             onOpenCalendar: { day in path.append(Route.calendar(day.description)) })
                     }
-                    Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture { addBlock(NodeType.paragraph) }
+                    Color.clear.frame(height: 160).contentShape(Rectangle()).onTapGesture(perform: writeBelow)
                 }
                 .padding(.leading, Layout.pageMargin).padding(.trailing, 20).padding(.top, 8)
             }
@@ -135,6 +145,14 @@ struct TaskPageView: View {
             labelStrip
             typeBar
         }
+    }
+
+    /// Which row a line is drawn in. The open line has one of its own wherever it is, so its field is
+    /// the same field when Return moves it to the next line, and the keyboard stays (`LineField`).
+    private enum RowID: Hashable { case open, at(Int) }
+    private struct Row: Identifiable { let id: RowID; let index: Int; let block: Block }
+    private func rows(_ blocks: [Block]) -> [Row] {
+        blocks.enumerated().map { Row(id: $0.offset == editing ? .open : .at($0.offset), index: $0.offset, block: $0.element) }
     }
 
     /// `#` in a task's row: the tags it could mean, and the typed word as a new one —
@@ -168,7 +186,15 @@ struct TaskPageView: View {
         // Refused (read-only, or the task has gone): the word stays in the title.
         guard attached else { return }
         let (next, at) = CaptureParse.withoutToken(draft, span)
-        draft = next; caret = at
+        // The words waiting to leave keep their places in what is left.
+        closedWords.edited(from: draft, to: next, at: ProcessInfo.processInfo.systemUptime)
+        show(next, caret: at)
+    }
+
+    /// Puts text in the open line's field, at once (`OpenLine.show`).
+    private func show(_ text: String, caret at: Int) {
+        draft = text; caret = at
+        field.show(text, caret: at)
     }
 
     private var band: some View {
@@ -244,6 +270,32 @@ struct TaskPageView: View {
     @State private var picked: PhotosPickerItem?
 
     private var typeBar: some View {
+        HStack(spacing: 0) {
+            lineKeys
+            // Return makes another line, so something else has to close one and put the keyboard away.
+            // Android has its back gesture for it. Outside the keys that scroll, where it is always seen.
+            if let e = editing {
+                Rectangle().fill(y.hairline).frame(width: 1, height: 22)
+                Button { commit(e) } label: {
+                    Text("Done").font(Face.text(13, .bold)).foregroundStyle(y.accentText)
+                        .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("page.done")
+            }
+        }
+        .background(y.page)
+        // On the bar, not beside the page's own delete question: one alert per view is the rule
+        // `.sheet` taught (see `PropertyPills`).
+        .alert("Delete this task and its page?", isPresented: $confirmingLineDelete) {
+            Button("Delete", role: .destructive) { removeOpenLine() }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("Everything written under it, its subtasks too, will be deleted.")
+        }
+    }
+
+    private var lineKeys: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 // First of all while it is offered: it exists only because something was just copied,
@@ -282,15 +334,6 @@ struct TaskPageView: View {
                 }
             }.padding(.horizontal, Layout.pageMargin).padding(.vertical, 10)
         }
-        .background(y.page)
-        // On the bar, not beside the page's own delete question: one alert per view is the rule
-        // `.sheet` taught (see `PropertyPills`).
-        .alert("Delete this task and its page?", isPresented: $confirmingLineDelete) {
-            Button("Delete", role: .destructive) { removeOpenLine() }
-            Button("Keep it", role: .cancel) {}
-        } message: {
-            Text("Everything written under it, its subtasks too, will be deleted.")
-        }
     }
 
     // MARK: actions
@@ -306,11 +349,26 @@ struct TaskPageView: View {
         let tapped = LineRef(b, at: i)
         if let e = editing, e != i { commit(e) }
         // Saving the other line may have put a note above this one.
-        // From the file: the index, and `page` with it, catch up a turn later.
-        let at = tapped.find(in: model.storeFor(nodeId).readPage(nodeId)?.blocks ?? []) ?? i
-        line = LineRef(b, at: at); editing = at; draft = b.text ?? ""; focus = at
-        caret = draft.utf16.count; closedWords.reset(holding: draft)
+        // From the file: the index, and `page` with it, catch up a turn later, and the row that opens
+        // must be drawn as the line it is.
+        let fresh = model.storeFor(nodeId).readPage(nodeId)
+        page = fresh
+        startTyping(on: b, at: tapped.find(in: fresh?.blocks ?? []) ?? i)
     }
+
+    /// A tap under the last line: the empty line there, or a new one.
+    private func writeBelow() {
+        let blocks = page?.blocks ?? []
+        // The open line is asked by its field: it is on the page as it was when it was opened.
+        if let e = editing, e == blocks.count - 1, draft.trimmingCharacters(in: .whitespaces).isEmpty {
+            show(draft, caret: caret)
+        } else if let i = PageLines.emptyTail(of: blocks), i != editing {
+            begin(i, blocks[i])
+        } else {
+            addBlock(NodeType.paragraph)
+        }
+    }
+
 
     /// Saves and closes the open line. Returns where its words are on the page now, which is not
     /// always where the line was opened (`WorkspaceWriter.closeLine`): whatever goes under it is put by
@@ -320,7 +378,7 @@ struct TaskPageView: View {
         guard editing == i, let held = line else { return nil }
         // The words of labels already attached leave the text as it is now.
         let text = closedWords.take(from: draft, caret: caret).text
-        editing = nil; line = nil; focus = nil
+        editing = nil; line = nil
         // Refused, the page is as it was.
         var closed = WorkspaceWriter.Closed.saved(at: held.index)
         model.write {
@@ -332,15 +390,40 @@ struct TaskPageView: View {
         return closed.at
     }
 
-    /// Return with words after it: this line is saved without them, and they open on a new one below,
-    /// of the same kind and at the same depth (`NodePageViewModel.splitBlock`).
-    private func split(_ i: Int, _ after: String) {
+    /// Return: this line is saved with the words before it, and those after it, or none, open on a new
+    /// line of this kind below, at the same depth (`NodePageViewModel.splitBlock`).
+    private func split(_ i: Int, _ after: String, into kind: String) {
         guard editing == i, let held = line else { return }
         // Gone, and nothing was typed on it: they go where it was.
         let under = commit(i) ?? held.index - 1
         // From the file, for the reason in `begin`.
         let depth = model.storeFor(nodeId).readPage(nodeId)?.blocks[safe: under]?.indent ?? 0
-        addBlock(BlockMarkdown.kindAfterReturn(held.type), text: after, under: under, indent: depth)
+        addBlock(kind, text: after, under: under, indent: depth)
+    }
+
+    /// Return on an empty list item makes a note of it.
+    private func leaveList() {
+        guard let held = line else { return }
+        model.write {
+            guard let now = try model.writerFor(nodeId).convertBlock(pageId: nodeId, line: held, to: NodeType.paragraph, text: "") else { return }
+            line = now
+        }
+    }
+
+    /// Backspace on an empty line takes it away, and the writing goes on at the end of the line above
+    /// (`mergeBack`, NodePageScreen.kt). Not when that is a picture, or the line is a task with a page.
+    private func mergeBack() {
+        guard let e = editing, let held = line, draft.isEmpty else { return }
+        let writer = model.writerFor(nodeId)
+        guard let blocks = model.storeFor(nodeId).readPage(nodeId)?.blocks, let i = held.find(in: blocks),
+              let above = PageLines.mergesBack(at: i, in: blocks, hasPage: writer.hasPage) else { return }
+        // Closed first, or its going would be taken for a sync's (`follow`).
+        editing = nil; line = nil
+        var gone = false
+        model.write { gone = try writer.removeBlock(pageId: nodeId, line: held) }
+        guard gone else { editing = e; line = held; return }
+        page = model.storeFor(nodeId).readPage(nodeId)
+        startTyping(on: blocks[above], at: above)
     }
 
     /// A picture tapped: the line being written is saved and the keyboard goes, as a tap on any other
@@ -366,7 +449,6 @@ struct TaskPageView: View {
         guard let at = held.find(in: blocks) else { commit(e); return }
         guard at != e else { return }
         line?.index = at; editing = at
-        DispatchQueue.main.async { focus = at }
     }
 
     private func indent(_ delta: Int) {
@@ -464,7 +546,10 @@ struct TaskPageView: View {
 
     /// The typing starts on a line just made.
     private func startTyping(on b: Block, at i: Int) {
-        line = LineRef(b, at: i); editing = i; draft = b.text ?? ""; caret = draft.utf16.count; closedWords.reset(holding: draft); focus = i
+        let text = b.text ?? ""
+        line = LineRef(b, at: i); editing = i
+        closedWords.reset(holding: text)
+        show(text, caret: text.utf16.count)
     }
 
     private func addBlock(_ type: String, text: String = "", under: Int? = nil, indent: Int = 0) {
@@ -492,19 +577,18 @@ struct TaskPageView: View {
     /// What a change to the open line's field meant besides its letters: a marker that says what the
     /// line is (`BlockMarkdown`), a space or Return that finishes a `#label` on a task, or Return alone.
     ///
-    /// **Nothing here sets the field's text while the line stays open.** Keys can be queued below
-    /// SwiftUI where this cannot see them, and a text set under them replaces them (`ClosedLabelWords`,
-    /// run 52642720402). What was acted on waits in `closedWords` and is left out when the line is saved.
-    private func typed(_ i: Int, _ old: String, _ new: String) {
-        // `draft` is shared by every line: a change that is another line being loaded into it is not
-        // typing here, and must not turn this line into something else.
-        guard editing == i, var held = line else { return }
+    /// What was acted on is not taken out of the field: it waits in `closedWords` and is left out when
+    /// the line is saved.
+    ///
+    /// Not asked which row it came from: there is one field, and the row it was in when this key was
+    /// sent may be the line above by now.
+    private func typed(_ old: String, _ new: String, caret at: Int) {
+        guard var held = line, editing != nil else { return }
+        draft = new; caret = at
         closedWords.edited(from: old, to: new, at: ProcessInfo.processInfo.systemUptime)
         var closing = false
         // Not once Return has closed the line: a paste just after it was read as more typing.
         defer { if !closing { closedWords.handled(at: ProcessInfo.processInfo.systemUptime) } }
-        let at = CaptureParse.caretAfter(before: old, after: new)
-        caret = at
         if let become = closedWords.markerTyped(from: old, to: new, currentType: held.type), become.type != held.type {
             let rest = OneLine.spaces(closedWords.taken(from: new, caret: at).text)
             var became = false
@@ -517,8 +601,6 @@ struct TaskPageView: View {
             }
             // Refused, or the line has gone: the marker is still words, and is saved as words.
             if !became { closedWords.markerRefused() }
-            // The field is the same one (see `BlockRow.body`); this only puts the keyboard back if it went.
-            DispatchQueue.main.async { if let e = editing { focus = e } }
         }
         let inBurst = closedWords.inBurst
         let enter = BlockMarkdown.returnTyped(old: old, new: new, inBurst: inBurst)
@@ -539,24 +621,34 @@ struct TaskPageView: View {
                 if attached { closedWords.closed(word.name, near: word.near) }
             }
         }
-        // A line is one line of the file. Return closes it, and with words after the caret those go
-        // to a new line under it, as on Android. (At the end Android opens an empty one; P1 in
-        // docs/IOS_PARITY.md.) Breaks pasted several at a time are left in the field and saved as
-        // spaces. A write above may have moved the line, so it is closed where it is now.
+        // A line is one line of the file, so Return ends it. Breaks pasted several at a time are left in
+        // the field and saved as spaces. A write above may have moved the line, so it is closed where
+        // it is now.
         guard let enter, let here = editing else { return }
-        closing = true
         let parts = closedWords.returned(new, at: enter.at, typed: enter.typed)
-        draft = parts.before
-        guard let after = parts.after else { commit(here); return }
-        split(here, after)
-        // Keys typed after the Return, in the same run, are typing on the new line: a finished tag, a
-        // marker or another Return among them counts there, where a paste is only words.
-        guard inBurst, enter.typed > 0, let next = editing else { return }
-        // As typed: the file does not keep the spaces at the end of a line.
-        draft = after
-        closedWords.reset(holding: parts.stood)
-        closedWords.handled(at: ProcessInfo.processInfo.systemUptime)
-        typed(next, parts.stood, after)
+        let after = parts.after ?? ""
+        switch PageLines.afterReturn(type: held.type, before: parts.before, after: after) {
+        case .nothing:
+            closedWords.reset()
+            show(parts.before, caret: parts.before.utf16.count)
+        case .leaveList:
+            leaveList()
+            closedWords.reset()
+            show("", caret: 0)
+        case let .newLine(kind):
+            closing = true
+            draft = parts.before
+            split(here, after, into: kind)
+            // Keys that came in the same change as the Return, after it, are typing on the new line: a
+            // finished tag, a marker or another Return among them counts there, where a paste is only
+            // words.
+            guard inBurst, enter.typed > 0, !after.isEmpty, editing != nil else { return }
+            // As typed: the file does not keep the spaces at the end of a line.
+            closedWords.reset(holding: parts.stood)
+            closedWords.handled(at: ProcessInfo.processInfo.systemUptime)
+            show(after, caret: min(enter.typed, after.utf16.count))
+            typed(parts.stood, after, caret: caret)
+        }
     }
 
     /// The core's convert keeps a task's id when the line stays a task, and takes its page with it
@@ -595,14 +687,16 @@ struct BlockRow: View {
     let block: Block
     let ordinal: Int
     let isEditing: Bool
-    /// The open line's text, shared by every row.
-    @Binding var draft: String
+    /// The open line's text and caret, as its field is first made with them.
+    let draft: String
+    let caret: Int
     let closedWords: ClosedLabelWords
-    var focus: FocusState<Int?>.Binding
+    let field: OpenLine
     let onBegin: () -> Void
-    let onCommit: () -> Void
-    /// The field went from one text to another (`TaskPageView.typed`).
-    let onTyped: (String, String) -> Void
+    /// See `LineField`.
+    let onTyped: (String, String, Int) -> Void
+    let onComposing: (String) -> Void
+    let onBackspace: () -> Void
     let onDelete: () -> Void
     /// A picture tapped.
     let onView: (UIImage) -> Void
@@ -691,7 +785,7 @@ struct BlockRow: View {
                     deleteKey
                 }
         } else {
-            field(placeholder: look.placeholder, font: look.font, color: look.color, padding: look.padding)
+            writing(look)
         }
     }
 
@@ -705,13 +799,18 @@ struct BlockRow: View {
     private var deleteKey: some View { Button("Delete", role: .destructive, action: onDelete) }
 
     /// How each kind of line is set.
-    private var look: (placeholder: String, font: Font, color: Color, padding: CGFloat) {
+    private var look: Look {
         switch block {
-        case let .task(t): return ("New task", Face.text(15, .medium), t.status == .done ? y.dim : y.ink, 10)
-        case .heading: return ("Heading", Face.text(16, .heavy), y.ink, 14)
-        case .bullet, .numbered: return ("List item", Face.text(14.5), y.ink, 6)
-        default: return ("Write something…", Face.text(14.5), y.ink, 9)
+        case let .task(t): return Look(placeholder: "New task", size: 15, weight: .medium, color: t.status == .done ? y.dim : y.ink, padding: 10)
+        case .heading: return Look(placeholder: "Heading", size: 16, weight: .heavy, color: y.ink, padding: 14)
+        case .bullet, .numbered: return Look(placeholder: "List item", size: 14.5, weight: .regular, color: y.ink, padding: 6)
+        default: return Look(placeholder: "Write something…", size: 14.5, weight: .regular, color: y.ink, padding: 9)
         }
+    }
+
+    private struct Look {
+        let placeholder: String, size: CGFloat, weight: Font.Weight, color: Color, padding: CGFloat
+        var font: Font { Face.text(size, weight) }
     }
 
     /// The way into a task's own page.
@@ -730,12 +829,13 @@ struct BlockRow: View {
     }
 
     @ViewBuilder
-    private func field(placeholder: String, font: Font, color: Color, padding: CGFloat) -> some View {
+    private func writing(_ look: Look) -> some View {
+        let placeholder = look.placeholder, font = look.font, color = look.color, padding = look.padding
         if isEditing {
-            TextField(placeholder, text: $draft, axis: .vertical)
-                .font(font).foregroundStyle(color).focused(focus, equals: index)
-                .onSubmit(onCommit).submitLabel(.done)
-                .onChange(of: draft) { old, new in onTyped(old, new) }
+            LineField(line: field, text: draft, caret: caret, placeholder: placeholder,
+                      font: Face.uiText(look.size, look.weight), color: UIColor(color), dim: UIColor(y.dim),
+                      onTyped: onTyped, onComposing: onComposing, onBackspace: onBackspace)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, padding)
         } else {
             let text = block.text ?? ""
