@@ -147,6 +147,39 @@ public enum DeviceSignIn {
     }
 }
 
+extension GitHubTransport {
+    /// Whose token it was, in the body of `GET /user`. Empty when it does not say.
+    static func login(in data: Data) -> String {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["login"] as? String ?? ""
+    }
+}
+
+/// A token on the phone with no login beside it, which earlier builds left when `/user` failed straight
+/// after the poll. The screen hides Sign out without a login, so GitHub is asked whose it is.
+public enum OrphanToken {
+    public enum Outcome: Equatable {
+        /// Nothing to do, no answer, or the person signed in meanwhile. Change nothing.
+        case leave
+        case belongs(to: String)
+        /// GitHub refused this token, and it is still the one that is there.
+        case remove
+    }
+
+    /// `token` is read again after the answer. The answer can take half a minute, and is about the token
+    /// that was asked about: one stored in the meantime is not this one's to name or to remove.
+    public static func settle(token: () -> GitHubAuth.Token?, signedIn: () -> Bool, http: GitHubTransport.HTTP? = nil,
+                              isolation: isolated (any Actor)? = #isolation) async -> Outcome {
+        guard !signedIn(), let asked = token() else { return .leave }
+        let nobody = RepoRef(owner: "x", name: "x")
+        let github = http.map { GitHubTransport(repo: nobody, token: asked.accessToken, http: $0) }
+            ?? GitHubTransport(repo: nobody, token: asked.accessToken)
+        guard let (code, data) = try? await github.request("GET", "/user"), !signedIn(), token() == asked else { return .leave }
+        if code == 401 { return .remove }
+        let login = code == 200 ? GitHubTransport.login(in: data) : ""
+        return login.isEmpty ? .leave : .belongs(to: login)
+    }
+}
+
 /// The other way in: an access token made on GitHub and pasted here (`Credentials.paste` on Android).
 ///
 /// As with `DeviceSignIn`, nothing is stored here: the caller stores the token on `.signedIn` alone, which
@@ -183,7 +216,7 @@ public enum PastedToken {
             if Task.isCancelled { return .cancelled }
             switch code {
             case 200:
-                let login = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["login"] as? String ?? ""
+                let login = GitHubTransport.login(in: data)
                 return login.isEmpty ? .failed("GitHub did not say whose token that is") : .signedIn(GitHubAuth.Token(accessToken: token), login: login)
             case 401: return .failed("GitHub rejected that token")
             default: return .failed("GitHub returned \(code) — try again in a while")

@@ -51,6 +51,9 @@ public final class TokenKeeper: @unchecked Sendable {
         guard t.needsRenewal else { return .ok(t.accessToken) }
         switch await refresh(t) {
         case let .renewed(fresh):
+            // Signed out, or in again, while GitHub was being asked: what is there now is what was meant.
+            let now = load()
+            if now != t { return now.map { .ok($0.accessToken) } ?? .needsSignIn("Sign in to sync") }
             // GitHub rotates the refresh token, so what came back replaces what was sent.
             save(fresh); note(.renewed)
             return .ok(fresh.accessToken)

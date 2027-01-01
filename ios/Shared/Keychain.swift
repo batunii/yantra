@@ -58,9 +58,16 @@ public enum Keychain {
     public static var accountToken: GitHubAuth.Token? {
         get { get("token:@account").flatMap { try? JSONDecoder().decode(GitHubAuth.Token.self, from: $0) } }
         set {
-            guard let t = newValue, let d = try? JSONEncoder().encode(t) else { return remove("token:@account") }
-            if set(d, for: "token:@account") { firstLaunch.signedIn() }
+            if let t = newValue { store(t) } else { remove("token:@account") }
         }
+    }
+
+    /// False when the Keychain would not take it. What was there before is then still there.
+    @discardableResult
+    public static func store(_ token: GitHubAuth.Token) -> Bool {
+        guard let d = try? JSONEncoder().encode(token), set(d, for: "token:@account") else { return false }
+        firstLaunch.signedIn()
+        return true
     }
 }
 
@@ -102,11 +109,14 @@ public enum SyncSettings {
     /// "no method" comes to: nothing to install first, and making a repository is at least tried.
     public static var isPasted: Bool { AppGroup.defaults.string(forKey: GitHubAuth.methodKey) == PastedToken.marker }
 
-    /// Keeps a token GitHub has just named the owner of. It has no refresh token, so nothing renews it.
-    public static func paste(_ token: GitHubAuth.Token, login who: String) {
-        AppGroup.defaults.set(PastedToken.marker, forKey: GitHubAuth.methodKey)
-        Keychain.accountToken = token
+    /// Keeps a token GitHub has just named the owner of, and how it was come by: nil for one that was
+    /// pasted, which has no refresh token, so nothing renews it. False, with nothing changed, when the
+    /// Keychain would not take it.
+    public static func signIn(_ token: GitHubAuth.Token, login who: String, with method: GitHubAuth.Method?) -> Bool {
+        guard Keychain.store(token) else { return false }
+        AppGroup.defaults.set(method?.rawValue ?? PastedToken.marker, forKey: GitHubAuth.methodKey)
         login = who
+        return true
     }
 
     public static var login: String? {
