@@ -618,7 +618,11 @@ public final class WorkspaceWriter {
 
     public func deletePage(_ id: String) throws {
         try guardWritable()
-        locked { store.deletePage(id) }
+        try locked {
+            // A list in a group has a line on the group's page. Left there it reads as a task.
+            if let page = store.ownPage(id), !WorkspaceStore.canBelongToALine(page) { try unfile(id, from: page.parent) }
+            store.deletePage(id)
+        }
         // The other half of the same rule as `removeBlock`: whatever time was set aside for this
         // goes with it, or the calendar keeps drawing a block for something that is not there.
         try dropSittings(for: id)
@@ -1389,6 +1393,68 @@ public final class WorkspaceWriter {
 
     public func renamePage(_ id: String, _ title: String) throws {
         try editPage(id) { var p = $0; p.title = OneLine.spaces(title); return p }
+        // A list in a group goes by the name on the group's line, where there is one.
+        guard let page = store.ownPage(id), !WorkspaceStore.canBelongToALine(page), let group = page.parent else { return }
+        try editPage(group) { var p = $0
+            guard p.type == NodeType.group else { return p }
+            p.blocks = p.blocks.map { b in
+                guard case var .task(t) = b.strippingRaw, t.id == id else { return b }
+                t.title = OneLine.spaces(title)
+                return .task(t)
+            }
+            return p
+        }
+    }
+
+    /// Files a list or a view in a group of this workspace, or back at the top level with nil:
+    /// `NodeRepository.moveToGroup`.
+    ///
+    /// As on Android (`WorkspaceWriter.reparent`) a list in a group is named twice: by `parent:` on its
+    /// own page and by a task line with its id on the group's. Android leaves that line without words,
+    /// and the list then has no name there; this writes the name. The line first and the page after it,
+    /// since the page decides where the list is and a line with nothing behind it changes nothing.
+    public func moveToGroup(_ id: String, _ groupId: String?) throws {
+        try guardWritable()
+        let moved: Bool = try locked {
+            guard var page = store.ownPage(id) else {
+                if store.readPage(id) != nil { throw Misfiled() }
+                throw NotHere(what: "list", id: id)
+            }
+            guard page.type == NodeType.list || page.type == NodeType.smartList else { throw MoveRefused(reason: "only a list goes in a group") }
+            if page.parent == groupId { return false }
+            let old = page.parent
+            if let name = groupedName(of: id, in: old) { page.title = name }
+            if let groupId {
+                guard var group = store.ownPage(groupId), group.type == NodeType.group else {
+                    throw MoveRefused(reason: "that group is in another workspace")
+                }
+                group.blocks.removeAll { Self.ownName($0) == id }
+                group.blocks.append(.task(TaskRef(id: id, title: OneLine.spaces(page.title ?? ""))))
+                try save(group)
+            }
+            page.parent = groupId
+            try save(page)
+            try unfile(id, from: old)
+            return true
+        }
+        if moved { onChange(.structural) }
+    }
+
+    /// The name a group's line gives the list `id`, when it gives one.
+    private func groupedName(of id: String, in groupId: String?) -> String? {
+        guard let groupId, let group = store.ownPage(groupId), group.type == NodeType.group else { return nil }
+        for case let .task(t) in group.blocks where t.id == id && !KText.isBlank(t.title) { return t.title }
+        return nil
+    }
+
+    /// Takes the line that files the list `id` off its group's page. The list's own page is what holds
+    /// it, so nothing but its place goes. The caller holds the lock.
+    private func unfile(_ id: String, from groupId: String?) throws {
+        guard let groupId, var group = store.ownPage(groupId), group.type == NodeType.group else { return }
+        let left = group.blocks.filter { Self.ownName($0) != id }
+        if left.count == group.blocks.count { return }
+        group.blocks = left
+        try save(group)
     }
 
     /// Removes a group and keeps what was filed in it: its lists go back to the top level, nothing
@@ -1397,7 +1463,12 @@ public final class WorkspaceWriter {
         try guardWritable()
         guard store.readPage(id)?.type == NodeType.group else { return }
         for child in store.ownPages() where child.parent == id {
-            try editPage(child.id, change: .structural) { var p = $0; p.parent = nil; return p }
+            let name = groupedName(of: child.id, in: id)
+            try editPage(child.id, change: .structural) { var p = $0
+                p.parent = nil
+                if let name, !WorkspaceStore.canBelongToALine(p) { p.title = name }
+                return p
+            }
         }
         try deletePage(id)
     }

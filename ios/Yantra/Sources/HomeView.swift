@@ -53,13 +53,24 @@ struct HomeView: View {
     enum Presented: Identifiable {
         case create
         case look(Node)
-        var id: String { if case let .look(n) = self { return "look:\(n.id)" }; return "create" }
+        case move(Node)
+        var id: String {
+            switch self {
+            case .create: return "create"
+            case let .look(n): return "look:\(n.id)"
+            case let .move(n): return "move:\(n.id)"
+            }
+        }
     }
     @State private var presented: Presented?
     @State private var folded: Set<String> = FoldedGroups.load()
     /// A list, smart list or group being renamed, and the name being typed — Android's `RenameDialog`.
     @State private var renaming: Node?
     @State private var newName = ""
+    /// "New group…" in the move sheet: asked for, then asked about once that sheet has gone. Two
+    /// things presented by one view at one moment is one thing presented.
+    @State private var wantsGroup = false
+    @State private var namingGroup = false
     /// One being deleted, waiting on the question — Android's `ConfirmDialog`, its words.
     @State private var deleting: Node?
     /// The time Home is drawn for. The date, the greeting and "next" were read once and went stale:
@@ -270,11 +281,12 @@ struct HomeView: View {
         .background(y.page.ignoresSafeArea())
         // One modifier: a second `.sheet` on the same view is silently dropped, which is how the
         // create key and "Icon & colour" ended up fighting over which one opened.
-        .sheet(item: $presented) { what in
+        .sheet(item: $presented, onDismiss: askForGroup) { what in
             switch what {
             case .create: CreateSheet(path: $path)
             case let .look(n):
                 ListLookSheet(nodeId: n.id, title: inlinePlain(n.title ?? ""), smart: n.type == NodeType.smartList)
+            case let .move(n): MoveToGroupSheet(node: n) { wantsGroup = true }
             }
         }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
@@ -283,18 +295,19 @@ struct HomeView: View {
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                presenting: renaming) { n in
             TextField("Name", text: $newName)
-            Button("Rename") { rename(n) }
+            Button("Save") { rename(n) }
             Button("Cancel", role: .cancel) {}
         }
         // On a view of its own, not beside the rename: one alert per view.
-        .background(Color.clear.alert(deleting.map { "Delete \u{201C}\(inlinePlain($0.title ?? ""))\u{201D}?" } ?? "",
+        .background(Color.clear.alert(deleting.map { "Delete \"\(inlinePlain($0.title ?? ""))\"?" } ?? "",
                                       isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                       presenting: deleting) { n in
-            Button(n.type == NodeType.group ? "Delete group" : "Delete", role: .destructive) { delete(n) }
-            Button("Keep it", role: .cancel) {}
+            Button("Delete", role: .destructive) { delete(n) }
+            Button("Cancel", role: .cancel) {}
         } message: { n in
             Text(Self.deleteWords(n))
         })
+        .background(NewGroupQuestion(asked: $namingGroup, onCreate: makeGroup))
     }
 
     /// Android's three bodies, word for word.
@@ -319,6 +332,18 @@ struct HomeView: View {
         model.write { try model.writerFor(n.id).renamePage(n.id, t) }
     }
 
+    private func askForGroup() {
+        if wantsGroup { wantsGroup = false; namingGroup = true }
+    }
+
+    /// In this phone's own workspace, as on Android: no picker here, and the create sheet has one. The
+    /// list that was being moved stays where it is.
+    private func makeGroup(_ name: String) {
+        let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        model.write { _ = try model.writerIn("").createTopLevel(type: NodeType.group, title: t) }
+    }
+
     private func delete(_ n: Node) {
         deleting = nil
         guard SystemKeys.editable(n) else { return }
@@ -339,7 +364,8 @@ extension HomeView {
     fileprivate func row(_ n: Node) -> some View {
         let smart = n.type == NodeType.smartList
         return HomeRow(node: n, isSmart: smart, open: { path.append(smart ? Route.smart(n.id) : Route.node(n.id)) },
-                       onLook: { presented = .look($0) }, onRename: { startRename($0) }, onDelete: { deleting = $0 })
+                       onLook: { presented = .look($0) }, onRename: { startRename($0) },
+                       onMove: { presented = .move($0) }, onDelete: { deleting = $0 })
     }
 
     /// Open work, the one number a view is looked at for.
@@ -399,11 +425,9 @@ struct ViewRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("home.view.\(inlinePlain(node.title ?? ""))")
         .contextMenu {
-            Button("Colour…") { onLook(node) }
-            if SystemKeys.editable(node) {
-                Button("Rename…") { onRename(node) }
-                Button("Delete…", role: .destructive) { onDelete(node) }
-            }
+            if SystemKeys.editable(node) { Button("Rename") { onRename(node) } }
+            Button(node.systemKey == nil ? "Icon and colour…" : "Colour…") { onLook(node) }
+            if SystemKeys.editable(node) { Button("Delete", role: .destructive) { onDelete(node) } }
         }
     }
 }
@@ -449,6 +473,7 @@ struct HomeRow: View {
     let open: () -> Void
     var onLook: (Node) -> Void
     var onRename: (Node) -> Void = { _ in }
+    var onMove: (Node) -> Void = { _ in }
     var onDelete: (Node) -> Void = { _ in }
 
     private var counts: (done: Int, total: Int) {
@@ -491,12 +516,11 @@ struct HomeRow: View {
             Button(node.pinned ? "Unpin from top" : "Pin to top") {
                 model.write { try model.writerFor(node.id).setPinned(node.id, !node.pinned) }
             }
-            Button("Icon & colour…") { onLook(node) }
-            // Android's row menu: Rename, Delete (Move to group is still to come, H5).
-            if SystemKeys.editable(node) {
-                Button("Rename…") { onRename(node) }
-                Button("Delete…", role: .destructive) { onDelete(node) }
-            }
+            // Android's menu, in its order and its words (`NodeActionsMenu`).
+            if SystemKeys.editable(node) { Button("Rename") { onRename(node) } }
+            Button("Icon and colour…") { onLook(node) }
+            Button(node.parentId == nil ? "Move to group…" : "Move to another group…") { onMove(node) }
+            if SystemKeys.editable(node) { Button("Delete", role: .destructive) { onDelete(node) } }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(y.hairline).frame(height: 1) }
     }
@@ -693,7 +717,7 @@ struct GroupBanner: View {
         .accessibilityValue(folded ? "folded" : "open")
         // Tap folds, long press is the menu — Android's `GroupBanner`.
         .contextMenu {
-            Button("Rename…") { onRename(group) }
+            Button("Rename") { onRename(group) }
             Button("Delete group", role: .destructive) { onDelete(group) }
         }
     }
