@@ -176,7 +176,8 @@ class Workspaces(
         // in neither list by 21:43. Then it became copy, put, take — but as four calls, each taking
         // and releasing one workspace's lock, so a sync or a widget writing into the task's page in
         // between had its write deleted with the page (review finding H2). The writer now does the
-        // whole move under both locks; see [WorkspaceWriter.moveLineTo].
+        // whole move under both writers' locks, and under the one a sync holds while it rewrites
+        // files; see [WorkspaceWriter.moveLineTo].
         sourceWriter.moveLineTo(destWriter, nodeId, newParent)
     }
 

@@ -7,6 +7,7 @@ import ie.shoonya.yantra.data.repo.SelectConfig
 import ie.shoonya.yantra.data.repo.SelectOption
 import ie.shoonya.yantra.data.format.PageCodec
 import ie.shoonya.yantra.data.format.PageDoc
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -103,6 +104,8 @@ class WorkspaceStore(
         /** A file name may be 255 bytes, and the longest thing added to an id is `.json.tmp`. */
         private const val MAX_ID_BYTES = 240
 
+        /** One lock per directory, however many stores are opened on it — see [treeLock]. */
+        private val treeLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
 
         /**
          * What an id that is not a file name resolves to: a path under a device file, so it can
@@ -175,6 +178,16 @@ class WorkspaceStore(
         return parse(this).also { fileCache[path] = Cached(stamp, it) }
     }
 
+    /**
+     * Held by whoever is changing many of this workspace's files and would be undone by somebody
+     * else doing the same: a sync while it commits and rebases, and a move to or from another
+     * workspace.
+     *
+     * Not by an ordinary edit, on purpose — see [ensureGitignore]. And not by a sync while it is
+     * talking to the network, so a move waits for some file writes and never for a connection.
+     */
+    val treeLock: Mutex = treeLocks.getOrPut(root.absoluteFile.normalize().path) { Mutex() }
+
     private val metaDir get() = File(root, META)
     private val pagesDir get() = File(root, PAGES)
     private val manifestFile get() = File(metaDir, "manifest.json")
@@ -241,7 +254,8 @@ class WorkspaceStore(
      *
      * The whole sync failed on that, and the only thing that had happened was that somebody was
      * typing while it ran. There is no lock to take: the writer and the sync engine hold different
-     * mutexes on purpose, because making a keystroke wait on a push is the worse trade.
+     * mutexes on purpose, because making a keystroke wait on a push is the worse trade. (A move
+     * between workspaces is the exception, and takes [treeLock].)
      *
      * So the transient name is declared transient, in the repository, where both git and a person
      * reading the repo can see it. Written on scaffold and ensured on open, because every workspace
@@ -532,21 +546,38 @@ class WorkspaceStore(
      * them, and every link into the moved page goes on resolving. The caller removes the originals
      * once this has returned; doing it the other way round is how a failed copy becomes a lost page.
      *
-     * Returns the files it made that were not there before, which [discard] takes back if the move
-     * fails before the originals go.
+     * **Never writes over a file that is already here.** Whoever asks has checked that one of the
+     * same name says the same thing ([holdsAnother]); this is what holds if they have not.
+     *
+     * Each file it makes goes into [made] before it is written, so that a copy which fails part-way
+     * still says what [discard] has to take back.
      */
-    fun adopt(from: WorkspaceStore, id: String): List<File> {
+    fun adopt(from: WorkspaceStore, id: String, made: MutableList<File> = ArrayList()): List<File> {
         if (refuseWhenAhead("adopt($id)")) return emptyList()
         pagesDir.mkdirs()
-        val made = ArrayList<File>()
         from.subtreeFiles(id).forEach { src ->
             val dest = File(pagesDir, src.name)
-            if (!dest.exists()) made += dest
+            if (dest.exists()) return@forEach
+            made += dest
             dest.writeBytesAtomically(src.readBytes())
             pageCache.remove(dest.name)
             inkCache.remove(dest.name)
         }
         return made
+    }
+
+    /**
+     * True when a file named as [theirs] is here and says something else.
+     *
+     * For a page, something other than where it hangs and when it was saved: those are what a move
+     * itself writes on the copy it makes, so they differ when a move that died half way is retried.
+     */
+    fun holdsAnother(theirs: File): Boolean {
+        val mine = File(pagesDir, theirs.name)
+        if (!mine.exists() || mine.readBytes().contentEquals(theirs.readBytes())) return false
+        if (theirs.extension != "md") return true
+        val (a, b) = PageCodec.decode(mine.readText()) to PageCodec.decode(theirs.readText())
+        return a != b.copy(parent = a.parent, modifiedAt = a.modifiedAt, device = a.device)
     }
 
     /**

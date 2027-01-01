@@ -198,7 +198,10 @@ class NodeRepository(private val db: AppDatabase, private val ws: Workspaces) {
         workspaceId: String? = null,
     ): String =
         if (parentId == null) writerFor(workspaceId).createTopLevel(type, title)
+        // Asked again on an empty answer: the page may have moved to another workspace while this
+        // waited for it, and by now the index says where. See [WorkspaceWriter.addBlock].
         else ws.writerFor(parentId).addBlock(parentId, type, title, afterId, indent)
+            .ifEmpty { ws.writerFor(parentId).addBlock(parentId, type, title, afterId, indent) }
 
 
     /**

@@ -162,7 +162,7 @@ open class GitRepo(private val dir: File, private val branch: String) {
         runCatching { git.reset().setMode(ResetCommand.ResetType.HARD).call() }
     }
 
-    fun fetch(git: Git, creds: CredentialsProvider?) {
+    open fun fetch(git: Git, creds: CredentialsProvider?) {
         git.fetch().setRemote("origin").apply { creds?.let { setCredentialsProvider(it) } }.call()
     }
 
