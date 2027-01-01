@@ -98,60 +98,114 @@ struct DueSheet: View {
 }
 
 /// Add a label: search or create — `LabelPickerDialog`.
+///
+/// The labels are the chips they become on the task, `#bug` with the hash in the label's colour: one look
+/// for a label everywhere. They wrap, and scroll inside a bounded height, so what follows them stays on
+/// screen however many there are.
 struct LabelPicker: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.y) private var y
     @Environment(\.dismiss) private var dismiss
     let node: Node
     @State private var query = ""
+    /// Touching a swatch pins it, after which typing on does not move it back.
+    @State private var picked: Int64?
+    @State private var tall: CGFloat = 0
     @FocusState private var focused: Bool
 
-    private var known: [String] {
-        var names = Set(model.index.labels.map(\.name))
-        for n in model.index.nodes.values { for l in n.labels { names.insert(l) } }
-        return names.sorted { $0.lowercased() < $1.lowercased() }
-    }
-    private var matches: [String] { known.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) } }
-    private var canCreate: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty && !known.contains { $0.caseInsensitiveCompare(query) == .orderedSame } }
+    /// What typing would make, which is a single word: "work trips" is the tag `work-trips`, and comparing
+    /// the raw text would offer to create a tag that is already there.
+    private var word: String { LabelCanon.wordFor(query) }
+
+    private func on(_ name: String) -> Bool { node.labels.contains { LabelCanon.key($0) == LabelCanon.key(name) } }
 
     var body: some View {
+        let all = model.index.labelTags
+        let matches = all.filter { !on($0.name) && (word.isEmpty || $0.name.localizedCaseInsensitiveContains(word)) }
+        let exact = all.contains { LabelCanon.key($0.name) == LabelCanon.key(word) }
         VStack(alignment: .leading, spacing: 14) {
             Text("Add label").font(Face.display(22)).foregroundStyle(y.ink)
             TextField("Search or create…", text: $query).font(Face.text(15)).foregroundStyle(y.ink).focused($focused).autocorrectionDisabled()
                 .padding(14).background(RoundedRectangle(cornerRadius: 12).fill(y.surfaceHigh)).overlay(RoundedRectangle(cornerRadius: 12).stroke(y.tileBorder, lineWidth: 1))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(matches, id: \.self) { name in
-                        Button { attach(name) } label: {
-                            HStack(spacing: 12) {
-                                Circle().fill(LabelPalette.color(name, registry: model.index.labels, dark: y.dark, neutral: y.dim)).frame(width: 10, height: 10)
-                                Text(name).font(Face.text(15, .medium)).foregroundStyle(y.ink)
-                                Spacer()
-                                if node.labels.contains(name) { YantraIcon(mark: .check, size: YantraIcons.small, tint: y.accent) }
-                            }.padding(.vertical, 10)
-                        }.buttonStyle(.plain)
-                    }
-                    if canCreate {
-                        Button { attach(query.trimmingCharacters(in: .whitespaces)) } label: {
-                            HStack(spacing: 12) {
-                                Circle().fill(LabelPalette.color(query, registry: [], dark: y.dark, neutral: y.dim)).frame(width: 10, height: 10)
-                                Text("Create \"\(query.trimmingCharacters(in: .whitespaces))\"").font(Face.text(15, .bold)).foregroundStyle(y.accentText)
-                            }.padding(.vertical, 10)
-                        }.buttonStyle(.plain)
-                    }
+                .accessibilityIdentifier("label.query")
+            if !matches.isEmpty {
+                ScrollView {
+                    YFlow(spacing: 8) { ForEach(matches, id: \.id) { chip($0) } }
+                        .background(GeometryReader { g in
+                            Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { _, h in tall = h }
+                        })
                 }
+                .frame(height: min(max(tall, 32), 280))
             }
+            if !word.isEmpty, on(word) {
+                // A tag already on this task is not offered, so without this its exact name left the sheet
+                // empty with no explanation.
+                Text("\"\(word)\" is already on this task").font(Face.text(12.5)).foregroundStyle(y.muted)
+            } else if !word.isEmpty, !exact {
+                create
+            }
+            Spacer(minLength: 0)
         }
         .padding(22).background(y.cardBg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .onAppear { focused = true }
     }
 
+    private func chip(_ tag: MetaTag) -> some View {
+        let hue = tag.colour.map { Color(argb: UInt32(truncatingIfNeeded: LabelPalette.display($0, dark: y.dark))) } ?? y.dim
+        return Button { attach(tag.name) } label: {
+            (Text("#").foregroundColor(hue) + Text(tag.name).foregroundColor(y.ink)).font(Face.text(13, .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: Layout.chipRadius).fill(y.neutralChipBg))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tag.name)
+        .accessibilityIdentifier("label.pick.\(tag.name)")
+    }
+
+    /// What creating would give it unasked is the colour fewest labels wear.
+    @ViewBuilder
+    private var create: some View {
+        let colour = picked ?? model.index.freshColour(for: word)
+        YFlow(spacing: 12) {
+            ForEach(LabelPalette.inHueOrder, id: \.name) { s in
+                let chosen = s.light == colour || s.dark == colour
+                Button { picked = s.light } label: {
+                    Circle().fill(LabelPalette.swatchColor(s.name, dark: y.dark) ?? y.dim).frame(width: 26, height: 26)
+                        .overlay(Circle().stroke(chosen ? y.ink : .clear, lineWidth: 2).padding(-4))
+                        .padding(4).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(s.name)
+                .accessibilityAddTraits(chosen ? [.isSelected] : [])
+                .accessibilityIdentifier("label.colour.\(s.name)")
+            }
+        }
+        Button { make(word, colour) } label: {
+            HStack(spacing: 8) {
+                YantraIcon(mark: .add, size: YantraIcons.small, tint: y.secondary)
+                Text("Create \"\(word)\"").font(Face.text(15, .bold)).foregroundStyle(y.ink)
+            }
+            .padding(.vertical, 10).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("label.create")
+    }
+
+    private func make(_ name: String, _ colour: Int64) {
+        let done = model.write {
+            let writer = model.writerFor(node.id)
+            try writer.upsertLabel(name, color: colour, known: model.index)
+            try writer.attachLabel(node.id, name, known: model.index)
+        }
+        if done { dismiss() }
+    }
+
     private func attach(_ name: String) {
-        model.write {
+        let done = model.write {
             try model.writerFor(node.id).attachLabel(node.id, name, known: model.index)
         }
-        dismiss()
+        if done { dismiss() }
     }
 }
 

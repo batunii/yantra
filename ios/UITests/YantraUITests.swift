@@ -819,65 +819,159 @@ final class ReminderUITests: YantraUITestCase {
 
 // MARK: - the smart list builder
 
-/// The rule editor. What matters here is not that the controls draw but that opening a rule the
-/// form cannot fully express, and saving, leaves the part it cannot show alone.
+/// The rule editor: a builder of chips that grows. What matters here is not that the chips draw but that
+/// a rule opens as what it is, and that saving leaves the parts nobody touched alone.
 final class SmartListBuilderUITests: YantraUITestCase {
 
-    /// The seeded Today rule is "open AND (due today-or-earlier OR deadline today-or-earlier)".
-    /// The OR has no control, so the sheet has to say so rather than claim there are no conditions.
-    func testARuleTheFormCannotExpressSaysSoRatherThanLooksEmpty() {
-        launch(route: "rules:fixture-today")
-        assertExists(el("smart.show.Open"), "the builder did not come up")
-        XCTAssertTrue(el("smart.show.Open").isSelected, "Today shows open tasks, so Open should be the mode")
-        assertExists(el("smart.extrasNote"), "a rule with a clause the form cannot show said nothing about it")
-        // And no starting point claims to be what this rule is, because none of them is.
-        for t in ["Due today", "High priority", "All open tasks"] {
-            XCTAssertFalse(el("smart.preset.\(t)").isSelected,
-                           "\(t) claimed to be the current rule while a hidden clause was present")
-        }
+    /// A chip by the words on it, which is what a person reads.
+    private func chip(_ words: String) -> XCUIElement { app.buttons[words].firstMatch }
+
+    private func openToday(reset: Bool = true) {
+        launch(route: "rules:fixture-today", reset: reset)
+        assertExists(el("smart.status"), "the builder did not come up")
     }
 
-    /// The property this asserts is the one the whole `extras` mechanism exists for: edit what the
-    /// form controls, save, and the branch it never showed you is still in the rule afterwards.
-    func testSavingDoesNotDropTheClauseTheFormNeverShowed() {
-        launch(route: "rules:fixture-today")
-        assertExists(el("smart.show.All"), "the builder did not come up")
-        tap("smart.show.All", "could not change what the list shows")
+    private func save() {
         tap("smart.save", "could not save the rule")
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("smart.save"))
+        wait(for: [gone], timeout: 8)
+    }
 
-        // Reopen and look again: the note is still there, so the branch survived the write.
-        launch(route: "rules:fixture-today")
-        assertExists(el("smart.extrasNote"),
-                     "saving an edit dropped the clause the form could not show — the rule was rewritten")
+    /// The seeded Today rule is "open AND (due today-or-earlier OR deadline today-or-earlier)": the OR
+    /// the old form could not draw is two sets here, each saying its own half.
+    func testTodayOpensAsTheTwoSetsItIs() {
+        openToday()
+        assertExists(chip("Open"), "Today shows open tasks, and the status chip does not say so")
+        XCTAssertTrue(el("smart.status").isSelected, "a rule that filters by status does not show it as chosen")
+        assertExists(chip("Due today or earlier"), "the first half of Today's rule is not on the page")
+        assertExists(chip("Deadline today or earlier"), "the second half of Today's rule is not on the page")
+        assertExists(el("smart.addTo.0"), "the first set has no Add")
+        assertExists(el("smart.addTo.1"), "the two halves are not two sets")
+    }
+
+    /// Edit one thing, save, and everything else is still in the rule after a real relaunch.
+    func testSavingAnEditKeepsBothSets() {
+        openToday()
+        tap("smart.status", "the status chip does not open")
+        tap("smart.show.All", "could not change what the list shows")
+        tap("smart.sheet.done")
+        assertExists(chip("Any status"), "the status chip did not follow the choice")
+        save()
+
+        openToday(reset: false)
+        assertExists(chip("Any status"), "the change was not saved")
+        assertExists(chip("Due today or earlier"), "saving an edit dropped the first set")
+        assertExists(chip("Deadline today or earlier"), "saving an edit dropped the second set")
     }
 
     func testAConditionCanBeAddedAndRemoved() {
-        launch(route: "rules:fixture-today")
-        assertExists(el("smart.addCondition"), "the builder did not come up")
-        tap("smart.addCondition")
-        app.buttons["Priority"].tap()
+        openToday()
+        tap("smart.addTo.0", "the first set has no Add")
+        tap("smart.offer.Priority", "Priority is not offered")
+        tap("smart.priority.High", "High is not offered")
+        XCTAssertTrue(el("smart.priority.High").isSelected, "High was pressed and is not chosen")
+        tap("smart.sheet.done")
+        let added = el("smart.chip.0.1")
+        assertExists(added, "adding Priority put no chip in the set")
+        assertExists(chip("High"), "the new chip does not say what it asks")
 
-        let op = el("smart.op.builtin-priority")
-        assertExists(op, "adding Priority produced no condition row")
-        // A freshly added select condition already says something true rather than sitting blank.
-        assertExists(el("smart.value.builtin-priority"), "the new condition has no value to match")
-
-        tap("smart.remove.builtin-priority", "the condition could not be removed")
-        XCTAssertFalse(op.waitForExistence(timeout: 2), "the removed condition is still on screen")
+        added.tap()
+        tap("smart.sheet.remove", "the condition could not be removed")
+        XCTAssertTrue(added.waitForNonExistence(timeout: 5), "the removed condition is still on screen")
+        XCTAssertTrue(el("smart.chip.0.0").exists, "removing one condition took another with it")
     }
 
-    /// Choosing a starting point is the one action that may discard the hidden branch — and it says
-    /// as much on screen before you touch it.
-    func testAStartingPointReplacesTheWholeRule() {
-        launch(route: "rules:fixture-today")
-        assertExists(el("smart.preset.High priority"), "the builder did not come up")
-        tap("smart.preset.High priority")
+    /// A chip opened and left saying nothing is not a condition, so it does not stay on the page.
+    func testAnotherSetIsDroppedWhenNothingIsAskedInIt() {
+        openToday()
+        tap("smart.anotherSet", "no way to add a set")
+        assertExists(el("smart.offer.When"), "a new set did not ask what goes in it")
+        tap("smart.sheet.done")
+        XCTAssertTrue(el("smart.addTo.2").waitForNonExistence(timeout: 5), "an empty set was left on the page")
+        XCTAssertTrue(el("smart.addTo.1").exists, "dropping the empty set took a real one")
+    }
 
-        XCTAssertFalse(el("smart.extrasNote").exists,
-                       "a starting point kept a clause it said it would replace")
-        assertExists(el("smart.op.builtin-priority"), "the starting point did not fill in its condition")
-        XCTAssertTrue(el("smart.preset.High priority").isSelected,
-                      "the starting point did not light up after being chosen")
+    /// Leaving things out is a tap inside the chip's sheet, and a label can be made from there.
+    func testALabelIsMadeAndLeftOut() {
+        openToday()
+        tap("smart.addTo.0")
+        tap("smart.offer.Labels", "Labels is not offered")
+        tap("smart.find", "no field to find a label in")
+        app.typeText("someday")
+        tap("smart.make", "a label that does not exist is not offered to be made")
+        assertExists(chip("#someday"), "the label just made is not chosen")
+        tap("smart.way.None of", "no way to leave a label out")
+        assertExists(chip("Not #someday"), "a label left out reads like one asked for")
+        tap("smart.sheet.done")
+        assertExists(el("smart.chip.0.1"), "the label is not in the set")
+        XCTAssertEqual(el("smart.chip.0.1").label, "Not #someday")
+    }
+
+    /// "Type instead": the same rule in words, read back as it is typed.
+    func testTheRuleCanBeTyped() {
+        openToday()
+        tap("smart.type", "no way to type the rule")
+        let field = el("smart.typed")
+        assertExists(field, "nothing to type in")
+        XCTAssertTrue((field.value as? String ?? "").hasPrefix("is:open"), "the field does not start with the rule as it is")
+        // At the end of the words, wherever they wrap to.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.9)).tap()
+        app.typeText(" #nosuchlabel")
+        assertExists(el("smart.wrong"), "a label that does not exist was read as one")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: " #nosuchlabel".count) + " !high")
+        XCTAssertTrue(el("smart.wrong").waitForNonExistence(timeout: 5), "a good rule is still called wrong")
+        tap("smart.chips", "no way back to the chips")
+        assertExists(chip("High"), "the typed priority is not a chip")
+        assertExists(chip("Due today or earlier"), "typing one condition lost another")
+    }
+}
+
+// MARK: - the order tasks are in
+
+/// "Order tasks by" in Settings: one order for every view, and only ever how the rows are laid out.
+final class TaskOrderUITests: YantraUITestCase {
+
+    private func top(_ name: String) -> CGFloat {
+        let row = el("task.row.\(name)")
+        assertExists(row, "\(name) is not on the list")
+        return row.frame.minY
+    }
+
+    private func assertOrder(_ names: [String], _ message: String) {
+        let tops = names.map(top)
+        XCTAssertEqual(tops, tops.sorted(), "\(message): \(zip(names, tops).map { "\($0) \($1)" })")
+    }
+
+    func testStartedThenPriorityThenDateAndBackToAsWritten() {
+        launch(route: "open:\(Fixture.listId)")
+        // In the file: Plain, Overdue (High), Timed, Started. Nothing was chosen, so this is the default.
+        assertOrder([Fixture.startedTask, Fixture.overdueTask, Fixture.todayTask, Fixture.plainTask],
+                    "not started, then priority, then date")
+
+        launch(route: "settings", reset: false)
+        assertExists(el("settings.order.\(Order.priority)"), "Settings does not offer an order")
+        XCTAssertTrue(el("settings.order.\(Order.priority)").isSelected, "Priority is not the order to begin with")
+        tap("settings.order.\(Order.written)")
+        XCTAssertTrue(el("settings.order.\(Order.written)").isSelected, "As written was pressed and is not chosen")
+
+        launch(route: "open:\(Fixture.listId)", reset: false)
+        assertOrder([Fixture.plainTask, Fixture.overdueTask, Fixture.todayTask, Fixture.startedTask],
+                    "As written is not the order of the file")
+    }
+
+    /// The raw values of `TaskOrder`, which the chips are named by.
+    private enum Order {
+        static let priority = "PRIORITY_THEN_DATE"
+        static let written = "AS_WRITTEN"
+    }
+
+    func testSettingsSaysWhichVersionThisIs() {
+        launch(route: "settings")
+        let row = el("settings.version")
+        for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
+        assertExists(row, "Settings does not say which version this is")
+        XCTAssertTrue(row.label.contains("Version"), "the row is not called Version: \(row.label)")
+        XCTAssertNotNil(row.label.range(of: "[0-9]+\\.[0-9]+", options: .regularExpression), "no version number: \(row.label)")
     }
 }
 

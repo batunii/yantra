@@ -664,7 +664,7 @@ Linux. **The app files and UI tests are only parsed (`swiftc -parse`): not type-
 | `14d44b9` exact alarms | Not applicable. iOS has no such permission: a `UNCalendarNotificationTrigger` needs only leave to notify, asked for when the first reminder is set, with the note in Settings when refused |
 | `0625797` Recents icon | Not applicable. `setAlternateIconName` changes the icon for the system, the app switcher included |
 | `25f8c5b` lint | One of the nine has an equivalent: a reminder refused between the check and the post. iOS cannot crash there, but the refusal was swallowed; it is logged now (`reminder.refused`, a count and a code). The locale fix does not apply (widget words are made fresh at each reload, and iOS restarts an app's processes when the language or region changes); nor do the StateFlow reads, `BoxWithConstraints` or the if/else |
-| `3d388e5` Ready for Play | Privacy policy checked, below. Settings already links to it. Android also shows the **version** under "About"; iPhone does not (`SettingsView.swift`, not in this branch). The App Bundle, Play text and art are Android's |
+| `3d388e5` Ready for Play | Privacy policy checked, below. Settings already links to it. Android also shows the **version** under "About"; iPhone does too since `8aaa9f2`. The App Bundle, Play text and art are Android's |
 
 **The field is never rewritten while it has the keyboard.** A `#tag` used to leave the field 0.6 s after typing
 stopped, and "1. " on the keystroke. Both set a focused field's text, which can replace keys queued below SwiftUI,
@@ -766,6 +766,63 @@ Not fixed:
   off the page, and only the finished one is in the archive.
 - `restoreFromArchive` copies over a live page (`overwrite = true`).
 
+## Android 0.7.6: task order, the smart-list builder, label colours (1 January 2027)
+
+Branch `ios/076-order-lists`, on `ios/parity-0.7.6` at 3c34144. The other half of Android's 4ead5d7..1d7090c. Core: 801
+tests, 18 opt-in skipped, 0 failures on Linux. **The app files and UI tests have not been compiled or run on a Mac.**
+All are parsed (`swiftc -parse`); the builder's three files and the label picker were also type-checked on Linux
+against a small stand-in for SwiftUI, which catches a wrong call into YantraCore and not a wrong one into SwiftUI.
+
+| Android | iPhone |
+|---|---|
+| `e88ae40` one task order | Ported. `TaskOrder.swift`; "Order tasks by" in Settings; used by lists, smart lists, the week, Someday, the calendar's days and rail, and the list, Today and calendar widgets |
+| `3b92b0e` the builder of chips | Ported. `RuleForm`, `RuleSets`, `RuleQuery` in the core replace `SmartListRule`; `SmartListBuilder`, `RuleChips`, `RuleLineEditor` in the app. A smart list's page says its rule in words where it said "SMART VIEW" and "N rules"; pressing that opens the builder |
+| `0446308` nine label colours | Ported. A new label gets the colour fewest labels wear; the picker's chips wrap and scroll in a bounded height; swatches are in hue order; a row says `#bug` |
+| `3d388e5` the version | A Version row under "Privacy policy" in Settings |
+
+**One rule for order, not two.** `Node.byRank` (rank, then id) is the order of the file, and the only place ranks are
+compared. `TaskOrdering.sort` is stable and is given rows in that order, so started, priority and date decide first and
+what they leave equal stays as written. "As written" is that order alone. The two places that compared ranks
+themselves (`ListView`, `ListWidgets`) no longer do. The order is a setting of the phone, never written to a file.
+
+**Recolouring a label** on a task's page (hold its pill) was a menu, which cannot wrap. It is now a small sheet with the
+picker's swatches, `LabelPalette.inHueOrder` in a `YFlow`, and "No colour" last, as Android's `LabelSwatchRow`. Done in
+the merge into `ios/safe-moves`; parsed only.
+
+**The files.** `conformance/tools/oracle.sh fixtures` has Android's own Kotlin write `meta/rules-random.json` (400 rules
+read, drawn as chips, said in words and saved again, byte for byte, and 1,200 typed ones), `labels/palette.json`, and the
+orders in `meta/views-random.json` and `calendar/week-random.json`. Larger runs of the same comparison, not kept:
+40,000 typed rules, 10,000 weeks and 12,000 views, no difference.
+
+**Where the iPhone differs, on purpose**
+
+- A row ticked while its list is open stays where it was drawn (`TaskOrdering.holding`), since an order with the
+  finished task in another half would move it from under the finger.
+- "New tasks land in" starts on this phone's own Inbox. Android takes the first list, which with a shared workspace open
+  can be somebody else's.
+- An iPhone keyboard types curly quotes; in "Type instead" they are made straight, since only those open a title.
+- "Recent" labels in the builder are those on the pages changed last: the files hold no time for a label.
+- `due:in-99999999999-days` crashes Android; here it is a word rules do not know.
+- On a calendar day, an event sharing a task's minute keeps its place, and the tasks trade only among their own slots.
+  Android's comparison there is not consistent with itself. With no such event the two agree.
+
+**Left out**
+
+- The list widget that scrolls to 20 rows: an iOS widget cannot scroll.
+- The message on dragging a row in a sorted list: list pages here have no drag to reorder (P4).
+- Holding a label in the picker to delete it everywhere (not part of these commits; iPhone never had it).
+- The rail's shelf for the day being planned (not part of these commits).
+
+**For the owner:** the Version row reads `Info.plist`, which says 1.0, while `project.yml` says `MARKETING_VERSION`
+0.1.0. Neither is Android's number.
+
+**UI tests.** `SmartListBuilderUITests` is rewritten: the form it drove is gone. Its old "saving keeps the hidden clause"
+test relaunched with a reset, so it looked at a fresh fixture and could not fail; the new one relaunches without.
+`ScreenFixUITests` looks for the new builder. New: `TaskOrderUITests` (the default order, As written, the version).
+
+**To try on a phone:** the builder's sheets at half height with the keyboard up, a long rule wrapping inside a chip, and a
+tick in a list ordered by date.
+
 ## Missing, by area
 
 Ordered by what it costs a person using both apps side by side.
@@ -814,9 +871,9 @@ Ordered by what it costs a person using both apps side by side.
 | # | Item | Android | iOS files | Size | Verify |
 |---|---|---|---|---|---|
 | S1 done `2bbd546` (app compiled, not run) | Evaluate the new rules: in list, title, subtasks, time spent, before/after/between, relative days, "me" as the viewer, workspaces by slug | `a:data/filter/FilterCompiler.kt`, `Filter.kt:474` | `C/Workspace.swift` `SmartListQuery`, after F5 | M | core |
-| S2 | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `C/SmartListRule.swift` | L | eyes |
+| S2 written `1070c2e` (not compiled) | The rebuilt rules page: any/all groups, sort choice, "Look in", presets This week, Overdue, Assigned to me | `a:ui/smart/SmartListBuilder.kt:199-430`; `a:data/filter/RuleForm.kt` | `S/SmartListBuilder.swift`, `S/RuleChips.swift`, `S/RuleLineEditor.swift`, `C/RuleForm.swift` | L | eyes |
 | S3 done `e52bf6d`, `69fbe7a` (app compiled, not run) | A task added from a view gets the rule's labels and assignee and the typed date | `Repos.kt:535-560,1064` | `S/AppModel.swift` `capture` | S | core |
-| S4 | Screen: rule said in words (iOS: "N rules"), "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
+| S4 partly (the words, `8aaa9f2`, not compiled) | Screen: rule said in words, "isn't on this device" notes, DONE always open | `a:ui/smart/SmartListScreen.kt:436`; `Filter.kt:520` | `S/ListView.swift`, `C/Filter.swift` | S | compile |
 | S5 core done `eaefded`; wired `f861715`, compiles, not run | `#` completion wherever a task is typed; a row's `#word` becomes a label on space or Enter | `a:data/capture/CaptureParse.kt` `labelDraft`, `labelClosedBy` | `C/CaptureParse.swift` | S | core |
 | S6 written `f861715` (compiles, not run) | Its strip above the keyboard | `a:ui/components/LabelSuggestions.kt` | `S/LinkSuggestions.swift`, `S/TaskPageView.swift` | S | compile |
 | S7 | A line typed on a list page is read for date and time when you leave it | `Repos.kt:571` | `S/TaskPageView.swift`, `S/AppModel.swift` | S | compile |

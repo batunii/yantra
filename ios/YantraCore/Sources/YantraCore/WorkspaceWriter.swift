@@ -1092,18 +1092,19 @@ public final class WorkspaceWriter {
     /// is, so this writes nothing. Returns the spelling the tag has, or nil for a name with nothing
     /// usable in it.
     ///
-    /// A new label is written **with** the colour its name seeds to, not with none. On Android a
-    /// stored nil is a choice — the neutral chip somebody picked — so a label this device made
-    /// without a colour came out grey on every other device while it was coloured here.
+    /// A new label is written **with** a colour, not with none: on Android a stored nil is a choice —
+    /// the neutral chip somebody picked — so one made without came out grey on every other device. It
+    /// is the colour fewest labels wear (`WorkspaceIndex.freshColour`), counted over `known`, or over
+    /// this workspace's own labels where the caller has no index.
     @discardableResult
-    public func upsertLabel(_ name: String, color: Int64? = nil) throws -> String? {
+    public func upsertLabel(_ name: String, color: Int64? = nil, known: WorkspaceIndex? = nil) throws -> String? {
         let word = LabelCanon.wordFor(name)
         if word.isEmpty { return nil }
         let had = registry()
         if let known = LabelRegistry.find(had, word) { return known.name }
         try guardWritable()
         try store.saveLabels(had + [LabelDef(id: Self.labelId(workspace: store.id, name: LabelCanon.key(word)), name: word,
-                                          color: color ?? LabelPalette.defaultFor(word))])
+                                             color: color ?? (known ?? WorkspaceIndex()).freshColour(for: word, registry: had))])
         onChange(.edit)
         return word
     }
@@ -1113,7 +1114,7 @@ public final class WorkspaceWriter {
     public func attachLabel(_ taskId: String, _ typed: String, known: WorkspaceIndex) throws {
         guard let name = known.attaching([typed], to: []).first else { return }
         try editTask(taskId) { var x = $0; if !x.labels.contains(where: { KText.same($0, name) }) { x.labels.append(name) }; return x }
-        try upsertLabel(name)
+        try upsertLabel(name, known: known)
     }
 
     /// Recolours a label — `LabelRepository.setColor`, which writes `upsertLabel` with the label's

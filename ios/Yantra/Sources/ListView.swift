@@ -22,6 +22,8 @@ struct ListView: View {
     /// time you come to it. Held by id rather than by copying the rows, so everything else about
     /// them — the title, the labels, the ring — stays live.
     @State private var standing: Set<String> = []
+    /// The open rows as last drawn, which is where a row ticked since then stays.
+    @State private var drawn: [String] = []
 
     private var node: Node? { model.index.nodes[nodeId] }
 
@@ -48,12 +50,16 @@ struct ListView: View {
             $0.type == NodeType.task || ($0.type == NodeType.event && $0.event?.forTaskId == nil)
         }
     }
+    /// The phone's task order. A smart list's query has already applied it, before the rule's own sort;
+    /// a page's rows come in file order. Only how the rows are laid out: the file is never rewritten.
     private func openOf(_ all: [Node]) -> [Node] {
-        all.filter { !$0.done || standing.contains($0.id) }
-            .sorted { a, b in a.inProgress != b.inProgress ? a.inProgress : a.rank < b.rank }
+        let open = all.filter { !$0.done }
+        return TaskOrdering.holding(all.filter { $0.done && standing.contains($0.id) },
+                                    in: isSmart ? open : TaskOrdering.sort(open, by: model.taskOrder), drawn: drawn)
     }
     private func doneOf(_ all: [Node]) -> [Node] {
-        all.filter { $0.done && !standing.contains($0.id) }
+        let done = all.filter { $0.done && !standing.contains($0.id) }
+        return isSmart ? done : TaskOrdering.sort(done, by: model.taskOrder)
     }
 
     var body: some View {
@@ -125,6 +131,7 @@ struct ListView: View {
         // A task that turns up while the list is open — added in the bar, synced in — is held in
         // place too, or ticking what you just added threw it straight into Done.
         .onChange(of: rows.filter { !$0.done }.map(\.id)) { _, open in standing.formUnion(open) }
+        .onChange(of: openRows.map(\.id), initial: true) { _, now in drawn = now }
         .sheet(isPresented: $editingRules) { if let n = node { SmartListBuilder(editing: n, path: $path) } }
     }
 
@@ -153,19 +160,10 @@ struct ListView: View {
                 }
             }
             if isSmart {
-                HStack(spacing: 6) { YantraIcon(mark: .smartList, size: YantraIcons.small, tint: y.accent); Text("SMART VIEW").font(Face.text(11, .semibold)).kerning(1.5) }.foregroundStyle(y.accent).padding(.top, 8)
+                smartBrief
             }
             Text(inlinePlain(node?.title ?? "").isEmpty ? "Untitled" : inlinePlain(node?.title ?? "")).font(Face.display(isSmart ? 22 : 32)).tracking(-0.6).foregroundStyle(y.ink).lineLimit(3)
-            if isSmart, let def = model.index.smartLists[nodeId] {
-                let rules = def.filter.map { countRules($0) } ?? 0
-                let home = def.homeParentId.flatMap { model.index.nodes[$0]?.title }
-                HStack(spacing: 8) {
-                    Circle().fill(y.accent).frame(width: 6, height: 6)
-                    Text("\(rules) rule\(rules == 1 ? "" : "s")" + (home.map { " · lands in \($0)" } ?? "")).font(Face.text(11.5, .semibold)).foregroundStyle(y.secondary)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Capsule().fill(y.page)).overlay(Capsule().stroke(y.tileBorder, lineWidth: 1))
-            } else if let n = node {
+            if !isSmart, let n = node {
                 let kids = model.index.children(of: n.id).filter { $0.type == NodeType.task }
                 // "Empty" only when it is: a page of meetings and no tasks has nothing to count, and
                 // saying it is empty is the lie the event rows exist to stop telling.
@@ -182,13 +180,26 @@ struct ListView: View {
         .background(y.band.clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20)).ignoresSafeArea(edges: .top))
     }
 
-    private func countRules(_ f: Filter) -> Int {
-        switch f {
-        case let .all(fs): return fs.filter { if case .type = $0 { return false }; if case .done = $0 { return false }; return true }.reduce(0) { $0 + max(countRules($1), 1) }
-        case let .anyOf(fs): return fs.isEmpty ? 0 : 1
-        case .type, .done: return 0
-        default: return 1
+    /// The rule in a few words, where "SMART VIEW" used to say only what kind of page this is — the mark
+    /// beside it already says that. Pressing it opens the whole rule, in the same words.
+    private var smartBrief: some View {
+        let brief = model.index.smartLists[nodeId].map { model.index.ruleBrief($0) } ?? ""
+        return Button { editingRules = true } label: {
+            HStack(spacing: 7) {
+                // The view's own icon where it has been given one; Today and Inbox keep the mark.
+                if let own = node?.icon, node?.systemKey == nil {
+                    Text(own).font(Face.text(15))
+                } else {
+                    YantraIcon(mark: .smartList, size: YantraIcons.small, tint: y.muted)
+                }
+                Text(brief.isEmpty ? "every task" : brief).font(Face.text(12, .semibold)).foregroundStyle(y.muted)
+                    .lineLimit(1).truncationMode(.tail)
+            }
+            .padding(.vertical, 8).contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Edit rules")
+        .accessibilityIdentifier("smart.brief")
     }
 }
 

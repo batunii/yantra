@@ -4,7 +4,7 @@ The contract between the Android app and the iOS app, as files.
 
 Everything a workspace repository holds is written by one platform and read by the other, so the
 two implementations have to agree on **bytes**, not just meaning. These golden files pin that:
-each is an input and the exact output **Android at 0.7.5 (`4ead5d7`)** produces for it. Android does
+each is an input and the exact output **Android's `main` after 0.7.5 (`1d7090c`)** produces for it. Android does
 not change for iOS; nothing here is written by a modified Android.
 
 | Folder | What it pins | Written by | Checked by |
@@ -16,7 +16,8 @@ not change for iOS; nothing here is written by a modified Android.
 | `focus/lock-random.json` | 300 random logs: which session locks this device, its minutes, and the line "Stop it here" appends | `tools/oracle.sh` | iOS |
 | `capture/` | the quick-capture grammar | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `capture/typed-random.json` | 500 random lines as a view's capture bar reads them: no list names | `tools/oracle.sh` | iOS |
-| `labels/` | the label palette and list icons | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
+| `labels/palette.json` | the nine label colours, their order in the picker, what a name seeds to, and what a new label is given beside 150 random sets of labels (`tools/Rules.kt`) | `tools/oracle.sh` | iOS |
+| `labels/list-icon.json` | list icons | an earlier Kotlin writer (unchanged at 17d0beb) | iOS |
 | `pages/lines.json` | lines through `decodeBlock`: kind, rebuilt line, raw passthrough | `tools/oracle.sh` | iOS |
 | `pages/roundtrip/` | 26 whole pages, `in/` and what `encode(decode(in))` makes of them in `out/` | `tools/oracle.sh` | iOS |
 | `meta/json.json` | manifest, labels, properties, seeded smart lists, the older filter shapes, JVM doubles | `tools/oracle.sh` | iOS |
@@ -30,10 +31,11 @@ not change for iOS; nothing here is written by a modified Android.
 | `pages/merge-random.json` | 200 random three-way page merges: moves, edits, drops and additions on both sides | `tools/oracle.sh` | iOS |
 | `meta/filters.json` | the newer rule kinds, unknown kinds, and what each rule stamps on a new task | `tools/oracle.sh` | iOS |
 | `meta/filters-random.json` | 400 random rules, hand-broken ones among them (`tools/make-filters.py`) | `tools/oracle.sh` | iOS |
-| `meta/views-random.json` | 900 random saved views over random workspaces: the tasks each shows, in order, and its done half (`tools/Views.kt`; `tools/run-views.py` runs `FilterCompiler`'s SQL on the tables in `app/schemas`) | `tools/oracle.sh` | iOS |
+| `meta/rules-random.json` | the smart-list builder: what opening and saving each of those 400 rules writes, its chips, its words and the line over its list; and 1200 typed rules, with what each becomes or why it cannot be read (`tools/Rules.kt`) | `tools/oracle.sh` | iOS |
+| `meta/views-random.json` | 900 random saved views over random workspaces, in each of the three task orders by turns: the tasks each shows, in order, and its done half (`tools/Views.kt`; `tools/run-views.py` runs `FilterCompiler`'s SQL on the tables in `app/schemas`) | `tools/oracle.sh` | iOS |
 | `meta/rowmeta.json` | 1500 random tasks, each read in a random view: the line under its title, part for part (`tools/Rows.kt`; `oracle.sh rowmeta OUT N` for a bigger run) | `tools/oracle.sh` | iOS |
 | `capture/label-draft.json` | 1500 random `#` drafts in a row: the word under the caret, what a space or Enter makes of it, the text without it, the tags offered | `tools/oracle.sh` | iOS |
-| `calendar/week-random.json` | 300 random weeks: the lines on the week Home and on Someday, in order, and what the strip and headings say (`tools/Week.kt`) | `tools/oracle.sh` | iOS |
+| `calendar/week-random.json` | 300 random weeks: the lines on the week Home and on Someday and the shelves of the calendar's rail, in the phone's task order, and what the strip and headings say (`tools/Week.kt`) | `tools/oracle.sh` | iOS |
 | `search/random.json` | 1800 queries over 150 random sets of rows, tags and archive files: what is found, in order, with the marked letters and the snippet (`tools/Search.kt`) | `tools/oracle.sh` | iOS |
 | `stats/random.json` | 100 random focus logs over up to three workspaces: the Focus page's sums, breakdowns and words (`tools/Stats.kt`) | `tools/oracle.sh` | iOS |
 | `notify/random.json` | 200 random sets of pages: every alarm Android keeps, and what each notification still ahead would say, the next seven morning notes among them (`tools/Notify.kt`) | `tools/oracle.sh` | iOS |

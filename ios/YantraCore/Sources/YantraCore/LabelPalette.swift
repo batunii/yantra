@@ -1,6 +1,6 @@
 import Foundation
 
-/// The five colours a label may wear.
+/// The nine colours a label may wear: five hues, and four more in a second tone.
 ///
 /// Labels are the app's one open-ended, user-extensible mechanism, and they are the only place a
 /// user picks a colour — the accent is not a preference and never becomes one. So this is a closed,
@@ -11,8 +11,8 @@ import Foundation
 /// below are spread across the remaining arc at roughly 50° apart, which is the closest two labels
 /// can sit and still be told apart on an 11pt chip.
 ///
-/// **Why they look like a set.** Every swatch is the same OKLCH lightness and chroma; only the hue
-/// moves. Chroma is capped at what teal can actually reach in sRGB, so the set stays uniform rather
+/// **Why they look like a set.** Every swatch of a tone is the same OKLCH lightness and chroma; only the
+/// hue moves. Chroma is capped at what teal can actually reach in sRGB, so the set stays uniform rather
 /// than letting four hues be vivid and one be flat.
 ///
 /// **Stored vs shown.** A label stores its light-mode value; `display` swaps in the dark twin at
@@ -28,15 +28,39 @@ public enum LabelPalette {
         public let name: String, light: Int64, dark: Int64
     }
 
-    // Generated at OKLCH L=0.600 C=0.104 (light) and L=0.730 C=0.125 (dark).
+    // The first tone: OKLCH L=0.600 C=0.104 (light) and L=0.730 C=0.125 (dark).
     // Hues: 140 / 190 / 240 / 290 / 335 — every one of them clear of the 24°–71° reserved arc.
+    //
+    // The second tone: five colours left a dozen labels wearing two and three alike, and more hues
+    // will not go in what the reserved arc and the accents leave. So the next are the same idea deeper
+    // by day (L=0.48) and paler by night (L=0.84), on the hues that are free and 40° apart from each
+    // other: 115 / 197 / 245 / 310. Lightness is what tells Navy from Blue on a chip.
+    //
+    // **Order is stored meaning.** `defaultFor` picks by index, and every client copies this list in
+    // this order; new colours only ever go on the end. A picker shows them by hue (`inHueOrder`).
     public static let swatches: [Swatch] = [
         Swatch(name: "Moss",   light: 0xFF5D8F52, dark: 0xFF7CBB6E),
         Swatch(name: "Teal",   light: 0xFF00948E, dark: 0xFF0AC0B9),
         Swatch(name: "Blue",   light: 0xFF3D88B8, dark: 0xFF54B1EE),
         Swatch(name: "Violet", light: 0xFF8075BA, dark: 0xFFA799F1),
         Swatch(name: "Plum",   light: 0xFFA66799, dark: 0xFFD889C7),
+        Swatch(name: "Olive",  light: 0xFF5C640C, dark: 0xFFC8D386),
+        Swatch(name: "Lagoon", light: 0xFF036B6D, dark: 0xFF73DFE1),
+        Swatch(name: "Navy",   light: 0xFF1E6294, dark: 0xFF9CD1FF),
+        Swatch(name: "Orchid", light: 0xFF704B89, dark: 0xFFDFB9FC),
     ]
+
+    /// What a name seeds to: the first five, as it always was. A colour equal to the seed is read as
+    /// "nobody picked this" when two entries for one tag are reconciled, and lists and workspaces with
+    /// no stored colour are drawn from it, so widening it would have repainted them all.
+    private static let firstFive = Array(swatches.prefix(5))
+
+    /// The two tones, each a uniform set of its own.
+    public static let tones: [[Swatch]] = [firstFive, Array(swatches.dropFirst(5))]
+
+    /// The swatches as a picker lays them out: round the hue circle, each tone beside its kin.
+    public static let inHueOrder: [Swatch] = ["Olive", "Moss", "Teal", "Lagoon", "Blue", "Navy", "Violet", "Orchid", "Plum"]
+        .compactMap { name in swatches.first { $0.name == name } }
 
     private static let darkOf: [Int64: Int64] = Dictionary(uniqueKeysWithValues: swatches.map { ($0.light, $0.dark) })
     private static let lightOf: [Int64: Int64] = Dictionary(uniqueKeysWithValues: swatches.map { ($0.dark, $0.light) })
@@ -64,24 +88,44 @@ public enum LabelPalette {
         return h
     }
 
-    static func swatchIndex(for name: String) -> Int {
-        // `name.trim().lowercase()` — Kotlin's trim, which also takes line separators and NBSP.
+    /// `name.trim().lowercase()` — Kotlin's trim, which also takes line separators and NBSP — hashed
+    /// to a place among `count`.
+    private static func seed(_ name: String, of count: Int) -> Int {
         let h = Int(javaHash(LabelCanon.key(name)))
-        let n = swatches.count
-        return ((h % n) + n) % n
+        return ((h % count) + count) % count
     }
 
-    /// The colour a label gets when nobody picks one.
+    /// The colour a name seeds to: what a tag no registry holds is drawn in, and what a list or a
+    /// workspace wears until it is given one. A label being *made* gets `freshFor`.
     ///
     /// Derived from the name rather than assigned in order, so the same tag is the same colour on
     /// every device and across a reinstall — and so a handful of new labels come out different
     /// colours instead of all landing on the first swatch.
-    public static func defaultFor(_ name: String) -> Int64 { swatches[swatchIndex(for: name)].light }
+    public static func defaultFor(_ name: String) -> Int64 { firstFive[seed(name, of: 5)].light }
 
     /// The same seed, given as a palette **name** — for the things that store a colour rather than
     /// recompute it, a workspace or a list, so the seed and the stored value are the same kind of
     /// thing and a hand-edited file can hold either.
-    public static func defaultNameFor(_ name: String) -> String { swatches[swatchIndex(for: name)].name }
+    public static func defaultNameFor(_ name: String) -> String { firstFive[seed(name, of: 5)].name }
+
+    /// The colour a new label is given when nobody picks one: the one fewest of `inUse` already wear,
+    /// so a workspace's labels spread over all nine before any repeats. A stored dark twin counts as
+    /// its light self, and a label with no colour wears none.
+    ///
+    /// Among the equally unused, the name's own `defaultFor` if it is one of them — so the first
+    /// labels come out as they always did — and otherwise the next one round the palette from the
+    /// name, which keeps the choice the same for the same name and the same labels.
+    public static func freshFor(_ name: String, inUse: [Int64?]) -> Int64 {
+        let worn = inUse.compactMap { $0.map { display($0, dark: false) } }
+        let counts = swatches.map { s in worn.filter { $0 == s.light }.count }
+        let least = counts.min() ?? 0
+        let free = swatches.indices.filter { counts[$0] == least }
+        let own = defaultFor(name)
+        if free.contains(where: { swatches[$0].light == own }) { return own }
+        let start = seed(name, of: swatches.count)
+        let next = (0..<swatches.count).map { (start + $0) % swatches.count }.first(where: free.contains) ?? start
+        return swatches[next].light
+    }
 
     /// What a label named `name` is painted, as a stored value, or nil for the neutral chip.
     ///
@@ -93,7 +137,7 @@ public enum LabelPalette {
         return defaultFor(name)
     }
 
-    /// The hues of the five light swatches, in HSV degrees: Moss 109, Teal 178, Blue 203,
+    /// The hues of the first five light swatches, in HSV degrees: Moss 109, Teal 178, Blue 203,
     /// Violet 250, Plum 312. Measured from `swatches`, not chosen — they are the same arc.
     private static let hues: [Double] = [109, 178, 203, 250, 312]
 
@@ -126,7 +170,7 @@ public enum LabelPalette {
             let d = min(raw, 360 - raw)
             if d < bestDistance { bestDistance = d; best = i }
         }
-        return dark ? swatches[best].dark : swatches[best].light
+        return dark ? firstFive[best].dark : firstFive[best].light
     }
 }
 
@@ -209,6 +253,18 @@ extension WorkspaceIndex {
             if !out.contains(where: { KText.same($0, name) }) { out.append(name) }
         }
         return out
+    }
+
+    /// The colour `word` would be registered with if it were made now: `freshFor`, over every label
+    /// there is, one colour each. `registry` is the file about to be written, which is ahead of the
+    /// index when one line makes two labels. A tag some workspace already has is not new: here it gets
+    /// only its seed, so the colour that workspace holds still speaks for it.
+    public func freshColour(for word: String, registry: [LabelDef] = []) -> Int64 {
+        var worn: [[UInt16]: Int64?] = [:]
+        for d in registry { worn[Array(LabelCanon.key(d.name).utf16)] = d.color }
+        for row in labelTags { worn[Array(LabelCanon.key(row.name).utf16)] = row.colour }
+        if worn[Array(LabelCanon.key(word).utf16)] != nil { return LabelPalette.defaultFor(word) }
+        return LabelPalette.freshFor(word, inUse: Array(worn.values))
     }
 
     /// The name one tag goes by (`LabelCanon.speakerFor`): a registry entry whose colour is not the

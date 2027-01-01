@@ -79,7 +79,7 @@ struct CalendarWidgetProvider: AppIntentTimelineProvider {
                                 calendarIds: CalendarChoice.chosen, store: Self.store)
             : []
         let data = CalendarWidgetBuilder.build(shape: shape, anchor: today, index: index,
-                                               device: device, rowLimit: rowLimit)
+                                               device: device, rowLimit: rowLimit, order: AppGroup.taskOrder)
         return CalendarWidgetEntry(date: Date(), data: data, opacity: intent.opacity)
     }
 }

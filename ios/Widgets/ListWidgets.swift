@@ -87,7 +87,7 @@ enum WidgetData {
                              overdue: overdue(t), labels: t.labels, origin: origin, reminder: !(t.due?.reminders.isEmpty ?? true))
         }
         if isSmart, let def = ix.smartLists[n.id] {
-            let open = SmartListQuery.run(def, in: ix).map(row)
+            let open = SmartListQuery.run(def, in: ix, order: AppGroup.taskOrder).map(row)
             var sections: [(String?, Bool, [WidgetRow])] = []
             if forceToday {
                 let over = open.filter(\.overdue), today = open.filter { !$0.overdue }
@@ -96,7 +96,7 @@ enum WidgetData {
                 if let f = def.filter, let flipped = completedVariant(f) {
                     let doneDef = SmartListDef(nodeId: def.nodeId, scopeRootId: def.scopeRootId, filterJson: FilterJSON.encode(flipped), sortJson: def.sortJson)
                     let todayStart = LocalDate.today().startOfDay()
-                    let done = SmartListQuery.run(doneDef, in: ix).filter { ($0.doneAt?.startOfDay() ?? .distantPast) >= todayStart }.prefix(3).map(row)
+                    let done = SmartListQuery.run(doneDef, in: ix, order: AppGroup.taskOrder).filter { ($0.doneAt?.startOfDay() ?? .distantPast) >= todayStart }.prefix(3).map(row)
                     if !done.isEmpty { sections.append(("DONE · \(done.count)", false, Array(done))) }
                     let summary = done.isEmpty ? "\(open.count) task\(open.count == 1 ? "" : "s")" : "\(open.count) of \(open.count + done.count)"
                     return ListSnapshot(title: inlinePlain(n.title ?? "Today"), summary: summary, sections: sections, targetId: n.id, isSmart: true)
@@ -105,7 +105,7 @@ enum WidgetData {
             return ListSnapshot(title: inlinePlain(n.title ?? "List"), summary: "\(open.count) task\(open.count == 1 ? "" : "s")", sections: sections, targetId: n.id, isSmart: true)
         }
         let kids = ix.children(of: n.id).filter { $0.type == NodeType.task }
-        let open = kids.filter { !$0.done }.sorted { a, b in a.inProgress != b.inProgress ? a.inProgress : a.rank < b.rank }.map(row)
+        let open = TaskOrdering.sort(kids.filter { !$0.done }, by: AppGroup.taskOrder).map(row)
         return ListSnapshot(title: inlinePlain(n.title ?? "List"), summary: "\(kids.filter(\.done).count) of \(kids.count) done", sections: [(nil, false, open)], targetId: n.id, isSmart: false)
     }
 

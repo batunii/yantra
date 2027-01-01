@@ -303,8 +303,8 @@ struct WorkspaceView: View {
                 Text("How this workspace's lists are marked wherever they appear beside another's")
                     .font(Face.text(12.5)).foregroundStyle(y.muted)
                 let chosen = model.workspaceColorName(workspaceId)
-                HStack(spacing: 12) {
-                    ForEach(LabelPalette.swatches, id: \.name) { swatch in
+                YFlow(spacing: 12) {
+                    ForEach(LabelPalette.inHueOrder, id: \.name) { swatch in
                         Button { model.setWorkspaceColor(swatch.name, for: workspaceId) } label: {
                             Circle().fill(LabelPalette.swatchColor(swatch.name, dark: y.dark) ?? y.dim)
                                 .frame(width: 30, height: 30)

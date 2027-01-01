@@ -225,7 +225,8 @@ extension ConformanceTests {
 
     struct SwatchFixture: Decodable { let name: String, light: String, dark: String }
     struct SeedCase: Decodable { let name: String, swatch: String, light: String }
-    struct PaletteFixture: Decodable { let swatches: [SwatchFixture], seeds: [SeedCase] }
+    struct FreshCase: Decodable { let name: String, inUse: [Int64?], light: String }
+    struct PaletteFixture: Decodable { let swatches: [SwatchFixture], inHueOrder: [String], seeds: [SeedCase], fresh: [FreshCase] }
 
     func testLabelPalette() throws {
         let f = try JSONDecoder().decode(PaletteFixture.self, from: fixture("labels/palette.json"))
@@ -245,6 +246,11 @@ extension ConformanceTests {
         for c in f.seeds {
             XCTAssertEqual(LabelPalette.defaultNameFor(c.name), c.swatch, "seed of \(c.name.debugDescription)")
             XCTAssertEqual(hex(LabelPalette.defaultFor(c.name)), c.light, "seed of \(c.name.debugDescription)")
+        }
+        XCTAssertEqual(LabelPalette.inHueOrder.map(\.name), f.inHueOrder)
+        XCTAssertEqual(f.fresh.count, 150)
+        for c in f.fresh {
+            XCTAssertEqual(hex(LabelPalette.freshFor(c.name, inUse: c.inUse)), c.light, "\(c.name.debugDescription) beside \(c.inUse)")
         }
     }
 

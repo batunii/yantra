@@ -521,11 +521,24 @@ final class LabelPalettePortTests: XCTestCase {
     }
     func gap(_ a: Double, _ b: Double) -> Double { let d = abs(a - b).truncatingRemainder(dividingBy: 360); return d > 180 ? 360 - d : d }
 
-    func testEverySwatchSharesOneLightnessAndChroma() {
-        for s in LabelPalette.swatches {
+    func testEachToneSharesOneLightnessAndTheFirstOneChroma() {
+        for s in LabelPalette.tones[0] {
             XCTAssertEqual(lch(s.light).l, 0.600, accuracy: 0.01); XCTAssertEqual(lch(s.light).c, 0.104, accuracy: 0.008)
             XCTAssertEqual(lch(s.dark).l, 0.730, accuracy: 0.01); XCTAssertEqual(lch(s.dark).c, 0.125, accuracy: 0.008)
         }
+        // The second tone: deeper by day, paler by night; chroma as near the first's as sRGB allows.
+        for s in LabelPalette.tones[1] {
+            XCTAssertEqual(lch(s.light).l, 0.48, accuracy: 0.01); XCTAssertTrue((0.075...0.112).contains(lch(s.light).c), s.name)
+            XCTAssertEqual(lch(s.dark).l, 0.84, accuracy: 0.01); XCTAssertTrue((0.075...0.112).contains(lch(s.dark).c), s.name)
+        }
+        XCTAssertEqual(LabelPalette.tones.map(\.count), [5, 4])
+    }
+    /// Navy sits on Blue's hue; what tells them apart on a chip is a tenth of lightness or more.
+    func testAColourOfOneToneIsToldFromTheOtherByItsLightness() {
+        for a in LabelPalette.tones[0] { for b in LabelPalette.tones[1] {
+            XCTAssertGreaterThanOrEqual(abs(lch(a.light).l - lch(b.light).l), 0.1, "\(a.name) and \(b.name) by day")
+            XCTAssertGreaterThanOrEqual(abs(lch(a.dark).l - lch(b.dark).l), 0.1, "\(a.name) and \(b.name) by night")
+        } }
     }
     func testASwatchKeepsItsHueAcrossThemes() {
         for s in LabelPalette.swatches { XCTAssertLessThan(gap(lch(s.light).h, lch(s.dark).h), 2, s.name) }
@@ -533,9 +546,11 @@ final class LabelPalettePortTests: XCTestCase {
     func testNoSwatchEntersTheHuesTheColourLawHasSpokenFor() {
         for s in LabelPalette.swatches { for h in [25.0, 38.0, 71.0] { XCTAssertGreaterThan(gap(lch(s.light).h, h), 35, s.name) } }
     }
-    func testNoTwoSwatchesAreCloseEnoughToConfuse() {
-        let hs = LabelPalette.swatches.map { lch($0.light).h }
-        for i in hs.indices { for j in hs.indices where j > i { XCTAssertGreaterThan(gap(hs[i], hs[j]), 40) } }
+    func testNoTwoSwatchesOfAToneAreCloseEnoughToConfuse() {
+        for tone in LabelPalette.tones {
+            let hs = tone.map { lch($0.light).h }
+            for i in hs.indices { for j in hs.indices where j > i { XCTAssertGreaterThan(gap(hs[i], hs[j]), 40, "\(tone[i].name) and \(tone[j].name)") } }
+        }
     }
     func testDisplaySwapsASwatchForItsTwinAndLeavesEverythingElseAlone() {
         let s = LabelPalette.swatches[0]
@@ -557,5 +572,31 @@ final class LabelPalettePortTests: XCTestCase {
     }
     func testDifferentNamesGenerallyGetDifferentColours() {
         XCTAssertNotEqual(Set(["work", "home", "errands", "reading", "health"].map(LabelPalette.defaultFor)).count, 1)
+    }
+    func testTheNamesDefaultNeverLeavesTheFirstFive() {
+        let firstFive = Set(LabelPalette.tones[0].map(\.light))
+        for n in ["a", "work", "home", "errands", "reading", "bug", "napkin-os", "tendays"] { XCTAssertTrue(firstFive.contains(LabelPalette.defaultFor(n)), n) }
+    }
+    func testANewLabelTakesAColourNobodyWearsUntilEveryOneIsWorn() {
+        var worn: [Int64?] = []
+        for name in ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india"] {
+            let c = LabelPalette.freshFor(name, inUse: worn)
+            XCTAssertFalse(worn.contains(c), "\(name) repeated a colour while others were free")
+            worn.append(c)
+        }
+        XCTAssertEqual(Set(worn), Set(LabelPalette.swatches.map { $0.light }))
+        // The tenth repeats one, as it must — but only one, and a label with no colour wears none.
+        let tenth = LabelPalette.freshFor("juliet", inUse: worn + [nil])
+        XCTAssertEqual(worn.filter { $0 == tenth }.count, 1)
+    }
+    func testAFreshColourKeepsTheNamesOwnWhenThatOneIsFree() {
+        XCTAssertEqual(LabelPalette.freshFor("groceries", inUse: []), LabelPalette.defaultFor("groceries"))
+        // A colour stored in its dark dress counts as worn.
+        let worn = LabelPalette.swatches.dropFirst().map { Int64?($0.light) } + [LabelPalette.swatches[0].dark]
+        XCTAssertEqual(LabelPalette.freshFor("groceries", inUse: worn), LabelPalette.defaultFor("groceries"))
+    }
+    func testThePickersOrderHoldsEverySwatchOnce() {
+        XCTAssertEqual(LabelPalette.inHueOrder.count, 9)
+        XCTAssertEqual(Set(LabelPalette.inHueOrder.map(\.name)), Set(LabelPalette.swatches.map(\.name)))
     }
 }

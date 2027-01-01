@@ -16,6 +16,14 @@ public enum AppGroup {
 
     public static var defaults: UserDefaults { UserDefaults(suiteName: id) ?? .standard }
 
+    /// How this phone orders tasks, in every view and widget (`TaskOrderStore`). Kept here and never in a
+    /// file: how a person likes to read a list is a fact about them on this phone, and the pages stay
+    /// exactly as written whatever is chosen.
+    public static var taskOrder: TaskOrder {
+        get { TaskOrder.from(defaults.string(forKey: "task_order")) }
+        set { defaults.set(newValue.rawValue, forKey: "task_order") }
+    }
+
     /// The sync engine's tiebreak identity — the GitHub login once signed in, else a fixed name.
     /// Not what goes on a page: see `pageDevice`.
     public static var device: String {

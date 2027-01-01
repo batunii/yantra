@@ -260,7 +260,7 @@ struct YFlow: SwiftUI.Layout {
         for row in layout(subviews, in: bounds.width) {
             var x = bounds.minX
             for i in row.range {
-                let size = subviews[i].sizeThatFits(.unspecified)
+                let size = measure(subviews[i], in: bounds.width)
                 subviews[i].place(at: CGPoint(x: x, y: bounds.minY + row.y),
                                   proposal: ProposedViewSize(size))
                 x += size.width + spacing
@@ -270,11 +270,18 @@ struct YFlow: SwiftUI.Layout {
 
     private struct Row { var range: Range<Int>; var y: CGFloat; var width: CGFloat; var height: CGFloat }
 
+    /// Its own size, or the line's width when it asks for more: a chip that says a whole rule wraps its
+    /// words rather than running off the screen.
+    private func measure(_ child: SwiftUI.LayoutSubview, in width: CGFloat) -> CGSize {
+        let own = child.sizeThatFits(.unspecified)
+        return own.width > width ? child.sizeThatFits(ProposedViewSize(width: width, height: nil)) : own
+    }
+
     private func layout(_ subviews: SwiftUI.LayoutSubviews, in width: CGFloat) -> [Row] {
         var rows: [Row] = []
         var start = 0, x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
         for i in subviews.indices {
-            let size = subviews[i].sizeThatFits(.unspecified)
+            let size = measure(subviews[i], in: width)
             // A single child wider than the line still gets its own line rather than none.
             if x > 0, x + size.width > width {
                 rows.append(Row(range: start..<i, y: y, width: x - spacing, height: lineHeight))

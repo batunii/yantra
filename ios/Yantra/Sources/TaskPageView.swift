@@ -744,9 +744,14 @@ struct PropertyPills: View {
     /// than unimplemented. One presentation, one modifier, and adding a third kind cannot
     /// reintroduce it.
     private enum PillSheet: Identifiable {
-        case due, label, assignee
-        var id: Int {
-            switch self { case .due: return 0; case .label: return 1; case .assignee: return 2 }
+        case due, label, assignee, recolour(String)
+        var id: String {
+            switch self {
+            case .due: return "due"
+            case .label: return "label"
+            case .assignee: return "assignee"
+            case let .recolour(name): return "recolour." + name
+            }
         }
     }
     @State private var presented: PillSheet?
@@ -757,15 +762,15 @@ struct PropertyPills: View {
                 if let p = node.priority { pill("Priority · " + p, color: y.priority(p) ?? y.secondary, ghost: false) { cyclePriority() } }
                 ForEach(node.labels, id: \.self) { l in
                     // Tap detaches, as on Android; a long press recolours — `LabelChip`'s
-                    // `onLongClick`. A context menu is iOS's long press: it cancels the tap, so
-                    // holding a label to recolour it cannot also take it off the task.
+                    // `onLongClick`. Only one of the two is ever heard, so holding a label to
+                    // recolour it cannot also take it off the task.
                     pill("#\(l)", color: LabelPalette.color(l, registry: model.index.labels, dark: y.dark, neutral: y.secondary),
-                         ghost: false, id: "task.label.\(l)") {
+                         ghost: false, id: "task.label.\(l)", held: { presented = .recolour(l) }) {
                         model.write { try model.writerFor(node.id).editTask(node.id) { t in var x = t; x.labels.removeAll { $0 == l }; return x } }
                     }
                     .accessibilityValue(colourName(l))
                     .accessibilityHint("Removes the label from this task")
-                    .contextMenu { recolourMenu(l) }
+                    .accessibilityAction(named: "Change colour") { presented = .recolour(l) }
                 }
                 if let who = node.assignee {
                     pill("@\(who)", color: y.accentText, ghost: false, id: "task.assignee") { presented = .assignee }
@@ -781,38 +786,14 @@ struct PropertyPills: View {
             case .due: DueSheet(node: node)
             case .label: LabelPicker(node: node)
             case .assignee: AssigneeSheet(node: node)
+            case let .recolour(name): LabelColourSheet(node: node, label: name)
             }
         }
     }
-    /// The five palette colours and the neutral — Android's `SwatchStrip`, as a menu. A closed set,
-    /// and tapping one commits: there is nothing to confirm about a colour you can see.
-    @ViewBuilder
-    private func recolourMenu(_ label: String) -> some View {
-        let current = LabelPalette.stored(label, registry: model.index.labels)
-        Picker("Colour", selection: Binding(
-            get: { current },
-            set: { c in model.write { try model.writerFor(node.id).setLabelColor(label, c) } })) {
-            ForEach(LabelPalette.swatches, id: \.name) { sw in
-                Label { Text(sw.name) } icon: { Image(uiImage: dot(LabelPalette.display(sw.light, dark: y.dark))) }
-                    .tag(Optional(sw.light))
-            }
-            Label { Text("No colour") } icon: { Image(uiImage: dot(nil)) }.tag(Int64?.none)
-        }
-        .pickerStyle(.inline)
-    }
-
     /// What a label is wearing, in words — the colour is otherwise the only way it is said.
     private func colourName(_ label: String) -> String {
         guard let stored = LabelPalette.stored(label, registry: model.index.labels) else { return "No colour" }
         return LabelPalette.swatches.first { $0.light == stored || $0.dark == stored }?.name ?? "Custom colour"
-    }
-
-    /// A menu row's swatch. Drawn as original rendering, or the menu tints every dot the same.
-    private func dot(_ argb: Int64?) -> UIImage {
-        let colour = argb.map { UIColor(Color(argb: UInt32(truncatingIfNeeded: $0))) } ?? UIColor(y.dim)
-        return UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { _ in
-            colour.setFill(); UIBezierPath(ovalIn: CGRect(x: 1, y: 1, width: 14, height: 14)).fill()
-        }.withRenderingMode(.alwaysOriginal)
     }
 
     private func cyclePriority() {
@@ -821,20 +802,77 @@ struct PropertyPills: View {
         let i = order.firstIndex { $0?.lowercased() == node.priority?.lowercased() } ?? 3
         model.write { try model.writerFor(node.id).setPriority(node.id, order[(i + 1) % order.count]) }
     }
-    private func pill(_ text: String, color: Color, ghost: Bool, id: String? = nil,
+    /// With `held`, a long press does that instead of `action`. A `Button` cannot be held without also
+    /// being tapped when the finger lifts, so such a pill is its face with the two gestures on it.
+    @ViewBuilder
+    private func pill(_ text: String, color: Color, ghost: Bool, id: String? = nil, held: (() -> Void)? = nil,
                       action: @escaping () -> Void) -> some View {
+        if let held {
+            pillFace(text, color: color, ghost: ghost)
+                .onTapGesture(perform: action)
+                .onLongPressGesture(perform: held)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { action() }
+                .accessibilityIdentifier(id ?? "")
+        } else {
+            Button(action: action) { pillFace(text, color: color, ghost: ghost) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(id ?? "")
+        }
+    }
+    private func pillFace(_ text: String, color: Color, ghost: Bool) -> some View {
+        Text(text).font(Face.text(11.5, .semibold)).foregroundStyle(color).padding(.horizontal, 9).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 5).fill(ghost ? .clear : color.opacity(0.14)))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(color.opacity(ghost ? 0.55 : 0), style: StrokeStyle(lineWidth: 1, dash: ghost ? [6, 4] : [])))
+            .opacity(ghost ? 0.7 : 1)
+            // The pill is drawn 24 pt tall; the place a finger can land is 44, so a tap aimed at
+            // the row of pills lands on the one under it rather than the gap.
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A label's colour: the palette in hue order, wrapping, and the neutral at the end — Android's
+/// `LabelSwatchRow` in its dialog, laid out as `LabelPicker` lays out the same swatches. A closed set,
+/// and tapping one commits: there is nothing to confirm about a colour you can see.
+private struct LabelColourSheet: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.y) private var y
+    @Environment(\.dismiss) private var dismiss
+    let node: Node
+    let label: String
+
+    var body: some View {
+        let current = LabelPalette.stored(label, registry: model.index.labels)
+        VStack(alignment: .leading, spacing: 14) {
+            Text(label).font(Face.display(22)).foregroundStyle(y.ink)
+            YFlow(spacing: 12) {
+                ForEach(LabelPalette.inHueOrder, id: \.name) { s in
+                    swatch(s.name, LabelPalette.swatchColor(s.name, dark: y.dark) ?? y.dim,
+                           chosen: s.light == current || s.dark == current) { pick(s.light) }
+                }
+                swatch("No colour", y.dim, chosen: current == nil) { pick(nil) }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(22).background(y.cardBg.ignoresSafeArea())
+        .presentationDetents([.height(200), .medium])
+    }
+
+    private func swatch(_ name: String, _ colour: Color, chosen: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(text).font(Face.text(11.5, .semibold)).foregroundStyle(color).padding(.horizontal, 9).padding(.vertical, 5)
-                .background(RoundedRectangle(cornerRadius: 5).fill(ghost ? .clear : color.opacity(0.14)))
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(color.opacity(ghost ? 0.55 : 0), style: StrokeStyle(lineWidth: 1, dash: ghost ? [6, 4] : [])))
-                .opacity(ghost ? 0.7 : 1)
-                // The pill is drawn 24 pt tall; the place a finger can land is 44, so a tap aimed at
-                // the row of pills lands on the one under it rather than the gap.
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+            Circle().fill(colour).frame(width: 26, height: 26)
+                .overlay(Circle().stroke(chosen ? y.ink : .clear, lineWidth: 2).padding(-4))
+                .padding(4).contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(id ?? "")
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(chosen ? [.isSelected] : [])
+    }
+
+    private func pick(_ colour: Int64?) {
+        if model.write({ try model.writerFor(node.id).setLabelColor(label, colour) }) { dismiss() }
     }
 }
 

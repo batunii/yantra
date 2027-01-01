@@ -69,13 +69,14 @@ printf 'package android.util\nobject Log { fun w(tag: String, message: String) {
   echo "}"
 } > "$GEN/Canon.kt"
 
-# The palette's seed colour; the rest of that file needs android.graphics.
-{ echo "package ie.shoonya.yantra.data.label"
-  echo "object LabelPalette {"
-  cut_out "$SRC/label/LabelPalette.kt" '^    data class Swatch[(]' '^    [)]'
-  cut_out "$SRC/label/LabelPalette.kt" '^    fun defaultFor[(]' '^    }'
-  echo "}"
-} > "$GEN/Palette.kt"
+# The palette without `nearest`, the one thing in it that needs android.graphics.
+sed '/^    fun nearest(/,/^    }/d' "$SRC/label/LabelPalette.kt" > "$GEN/Palette.kt"
+grep -q 'fun freshFor(' "$GEN/Palette.kt" && ! grep -q 'android[.]graphics' "$GEN/Palette.kt" \
+  || { echo "oracle: LabelPalette.kt is no longer shaped as it was" >&2; exit 1; }
+
+# The task order without the store that keeps the choice in Android's preferences.
+sed -e '/^class TaskOrderStore(/,$d' -e '/^import android[.]/d' -e '/^import kotlinx[.]coroutines[.]/d' \
+  "$SRC/filter/TaskOrder.kt" > "$GEN/TaskOrder.kt"
 
 { echo "package oracle.cut"
   echo "import ie.shoonya.yantra.data.db.*"
@@ -217,7 +218,7 @@ RECEIVER="$REM/ReminderReceiver.kt"
 
 SOURCES=(
   "$SRC/format/PageDoc.kt" "$SRC/format/PageCodec.kt" "$SRC/format/Links.kt" "$SRC/format/ImageEmbed.kt" "$SRC/format/BlockRuns.kt" "$SRC/format/Markdown.kt" "$SRC/format/PageText.kt"
-  "$SRC/filter/Filter.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
+  "$SRC/filter/Filter.kt" "$GEN/TaskOrder.kt" "$SRC/filter/RuleForm.kt" "$SRC/filter/RuleSets.kt" "$SRC/filter/RuleQuery.kt" "$HERE/Rules.kt" "$SRC/rank/Rank.kt" "$SRC/time/Days.kt" "$SRC/sync/ConflictResolver.kt" "$SRC/workspace/FocusLog.kt"
   "$SRC/label/LabelRegistry.kt" "$SRC/capture/CaptureParse.kt"
   "$SRC/filter/FilterCompiler.kt" "$SRC/db/BuiltIns.kt" "$SRC/workspace/WorkspaceStore.kt" "$SRC/workspace/WorkspaceReconciler.kt"
   "$SRC/workspace/PageMapper.kt" "$SRC/format/Reminders.kt" "$SRC/filter/Salience.kt" "$SRC/../ui/format/RowMeta.kt" "$SRC/../ui/format/Dates.kt" "$GEN/Row.kt" "$HERE/Rows.kt" "$GEN/Day.kt" "$GEN/Rail.kt" "$CAL/WeekModel.kt" "$CAL/RailBuckets.kt" "$SRC/../ui/format/Durations.kt" "$HERE/Week.kt" "$GEN/SearchRows.kt" "$SRC/search/SearchText.kt" "$SRC/search/SearchCorpus.kt" "$SRC/search/SearchEngine.kt" "$SRC/search/SearchArchive.kt" "$HERE/Search.kt" "$GEN/Stats.kt" "$HERE/Stats.kt" "$GEN/ReminderRow.kt" "$REM/NotificationPlanner.kt" "$GEN/Notify.kt" "$HERE/Notify.kt" "$SRC/../ui/node/BlockMarkdown.kt" "$GEN/Palette.kt" "$SRC/../domain/FocusLock.kt"
@@ -253,6 +254,8 @@ case "${1:-fixtures}" in
     run merge "$F/pages/merge.json"
     run filters "$F/meta/filters.json"
     run filterfile "$HERE/filter-sources.json" "$F/meta/filters-random.json"
+    run rules "$HERE/filter-sources.json" "$F/meta/rules-random.json" 1200
+    run palette "$F/labels/palette.json"
     run log "$F/focus/log.json"
     run logmerge "$F/focus/merge-random.json" 200
     run pagemerge "$F/pages/merge-random.json" 200
