@@ -12,6 +12,11 @@ final class SmallerGapsUITests: YantraUITestCase {
         row.press(forDuration: 1.0)
     }
 
+    private func waits(_ element: XCUIElement, _ state: String, _ why: String, file: StaticString = #filePath, line: UInt = #line) {
+        let met = XCTNSPredicateExpectation(predicate: NSPredicate(format: state), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [met], timeout: 6), .completed, why, file: file, line: line)
+    }
+
     // MARK: H5
 
     /// The list's menu is Android's, and "Move to group…" files it: the same menu then says it is in one.
@@ -52,5 +57,32 @@ final class SmallerGapsUITests: YantraUITestCase {
         ask.textFields.firstMatch.typeText("Errands")
         ask.buttons["Create"].tap()
         XCTAssertTrue(el("home.group.Errands").waitForExistence(timeout: 5), "the group is not on Home")
+    }
+
+    // MARK: L3
+
+    /// The four colours by name, Neel chosen, and choosing another marks that one. The system says the
+    /// icon has changed, in an alert of its own over the page.
+    func testTheAccentIsOneOfFourAndNeelAtFirst() {
+        launch(route: "settings")
+        let neel = app.buttons["settings.accent.Neel"]
+        XCTAssertTrue(neel.waitForExistence(timeout: 8), "no colours in Settings")
+        for _ in 0..<12 where !neel.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(neel.isHittable, "the colours cannot be scrolled to")
+        XCTAssertTrue(neel.isSelected, "a new install does not open in Neel")
+        for name in ["Rani", "Panna", "Firozi"] {
+            XCTAssertTrue(app.buttons["settings.accent.\(name)"].exists, "no \(name)")
+            XCTAssertFalse(app.buttons["settings.accent.\(name)"].isSelected)
+        }
+        XCTAssertTrue(app.buttons["settings.icon.Day"].isSelected, "a new install does not wear the Day icon")
+
+        app.buttons["settings.accent.Panna"].tap()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for alert in [app.alerts.firstMatch, system.alerts.firstMatch] where alert.waitForExistence(timeout: 3) {
+            alert.buttons.firstMatch.tap()
+            break
+        }
+        waits(app.buttons["settings.accent.Panna"], "isSelected == true", "Panna is not the one chosen")
+        XCTAssertFalse(neel.isSelected)
     }
 }

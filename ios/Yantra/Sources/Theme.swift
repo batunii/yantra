@@ -19,19 +19,8 @@ func oklch(_ l: Double, _ c: Double, _ hueDeg: Double) -> Color {
 
 enum ThemeMode: String, CaseIterable { case system = "System", dark = "Dark", oled = "OLED", light = "Light" }
 
-/// The five accents, a closed set. The accent moves only the effort layer.
-enum Accent: String, CaseIterable {
-    case coral = "Coral", jade = "Jade", azure = "Azure", indigo = "Indigo", orchid = "Orchid"
-    func ink(dark: Bool) -> Color {
-        switch self {
-        case .coral: return dark ? Color(argb: 0xFFE8865F) : Color(argb: 0xFFD85A30)
-        case .jade: return dark ? Color(argb: 0xFF3BBE8F) : Color(argb: 0xFF00A072)
-        case .azure: return dark ? Color(argb: 0xFF00B8D6) : Color(argb: 0xFF0097B1)
-        case .indigo: return dark ? Color(argb: 0xFF7BA1F7) : Color(argb: 0xFF5480EB)
-        case .orchid: return dark ? Color(argb: 0xFFC08BE0) : Color(argb: 0xFFA864CF)
-        }
-    }
-}
+/// The four accents, a closed set (`AccentInk`). The accent moves only the effort layer.
+typealias Accent = AccentInk
 
 /// The palette — `yantraColors(mode, accent)`. Neutral is structure, the accent is your effort,
 /// crimson and amber are the world asking, grey is rest.
@@ -50,7 +39,7 @@ struct YantraColors {
     let checkOutline: Color
     /// Chip grounds, one per layer of the colour law — `yantraColors`.
     let neutralChipBg, accentChipBg, dueChipBg, overdueChipBg, warningChipBg, successChipBg: Color
-    /// The accent as an eyebrow: a touch softer on light paper.
+    /// The accent as an eyebrow.
     let accentEyebrow: Color
     /// The wash behind a task that is under way.
     let startedWash: Color
@@ -75,12 +64,12 @@ struct YantraColors {
         hairline = ink.opacity(0.085)
         inkPageSep = ink.opacity(0.095)
         tileBorder = ink.opacity(0.105)
-        let a = accent.ink(dark: !light)
+        let a = Color(argb: accent.ink(dark: !light)), words = Color(argb: accent.text(dark: !light))
         self.accent = a
-        accentText = a
+        accentText = words
         accentFill = a.opacity(light ? 0.12 : 0.15)
         accentBorder = a.opacity(0.44)
-        accentEyebrow = light ? a.opacity(0.85) : a
+        accentEyebrow = words
         accentChipBg = a.opacity(light ? 0.15 : 0.20)
         dueChipBg = a.opacity(0.14)
         successChipBg = a.opacity(light ? 0.13 : 0.16)
@@ -94,7 +83,7 @@ struct YantraColors {
         overdueChipBg = crimson.opacity(light ? 0.13 : 0.16)
         warningChipBg = amber.opacity(light ? 0.13 : 0.16)
         overdue = crimson
-        due = a
+        due = words
         warning = amber
     }
 
@@ -103,19 +92,21 @@ struct YantraColors {
     }
 }
 
-/// Persisted theme choice — the same two prefs Android keeps (mode + accent), default Dark + Coral.
+/// Persisted theme choice — the same two prefs Android keeps (mode + accent), default Dark + Neel.
 final class ThemeController: ObservableObject {
     @AppStorage("theme_mode", store: AppGroup.defaults) var modeRaw: String = ThemeMode.dark.rawValue
-    @AppStorage("theme_accent", store: AppGroup.defaults) var accentRaw: String = Accent.coral.rawValue
+    @AppStorage("theme_accent", store: AppGroup.defaults) var accentRaw: String = Accent.standard.rawValue
+    @AppStorage("icon_style", store: AppGroup.defaults) var iconRaw: String = IconStyle.standard.rawValue
     var mode: ThemeMode { ThemeMode(rawValue: modeRaw) ?? .dark }
-    var accent: Accent { Accent(rawValue: accentRaw) ?? .coral }
+    var accent: Accent { Accent.from(accentRaw) }
+    var iconStyle: IconStyle { IconStyle.from(iconRaw) }
     func colors(systemDark: Bool) -> YantraColors {
         let m = mode == .system ? (systemDark ? .dark : .light) : mode
         return YantraColors(mode: m, accent: accent)
     }
 }
 
-private struct YantraColorsKey: EnvironmentKey { static let defaultValue = YantraColors(mode: .dark, accent: .coral) }
+private struct YantraColorsKey: EnvironmentKey { static let defaultValue = YantraColors(mode: .dark, accent: .standard) }
 extension EnvironmentValues { var y: YantraColors { get { self[YantraColorsKey.self] } set { self[YantraColorsKey.self] = newValue } } }
 
 // MARK: - type: three voices
@@ -384,7 +375,7 @@ struct SelectChip: View {
         }
         .buttonStyle(.plain)
         // Colour is the only thing that says "chosen" here, which VoiceOver cannot see. The trait
-        // is how the state reaches anyone not looking at the coral.
+        // is how the state reaches anyone not looking at the colour.
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

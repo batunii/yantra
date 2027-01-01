@@ -123,33 +123,7 @@ struct SettingsView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("settings.version")
 
-                SectionLabel(text: "Accent").padding(.top, 28)
-                Text("The ink that means your effort").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 12)
-                HStack(spacing: 14) {
-                    ForEach(Accent.allCases, id: \.self) { a in
-                        Button {
-                            let was = theme.accent
-                            theme.accentRaw = a.rawValue
-                            // The launcher icon follows the accent, as Android's activity-alias trick
-                            // does. Only when it changes, and only where alternate icons exist: the
-                            // system says so with an alert each time, even for the icon already set.
-                            let icon = a == .coral ? nil : "AppIcon-\(a.rawValue)"
-                            if was != a, UIApplication.shared.supportsAlternateIcons,
-                               UIApplication.shared.alternateIconName != icon {
-                                UIApplication.shared.setAlternateIconName(icon) { error in
-                                    if let error { Diagnostics.log("settings.iconRefused", ["error": "\(error)"]) }
-                                }
-                            }
-                        } label: {
-                            Circle().fill(a.ink(dark: y.dark)).frame(width: 44, height: 44)
-                                .overlay(Circle().stroke(theme.accent == a ? y.ink : .clear, lineWidth: 2).padding(-4))
-                        }
-                        .buttonStyle(.plain)
-                        // A colour alone says nothing to VoiceOver, and the ring alone is the selection.
-                        .accessibilityLabel(a.rawValue)
-                        .accessibilityAddTraits(theme.accent == a ? .isSelected : [])
-                    }
-                }
+                AppearanceSettings()
 
                 SectionLabel(text: "Ink").padding(.top, 28)
                 Text("Each colour means one thing, so a glance is enough").font(Face.text(12.5)).foregroundStyle(y.muted).padding(.top, 2).padding(.bottom, 10)
